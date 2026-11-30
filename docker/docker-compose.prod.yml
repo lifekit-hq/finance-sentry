@@ -56,6 +56,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:5000
+      # GC sized to mem_limit (issue #1563). ASP.NET defaults to Server GC: one heap per host core (10 here) with a
+      # budget of 75% of mem_limit (768 MiB). At this api's ~0.4 MB/s allocation rate it kept 515-780 MB committed
+      # over a ~200 MB live set (post-gen2 7-day peak 378 MB), and that plus ~130-190 MB of JIT code (counted as
+      # shmem) and page cache held the container at its limit and into swap. Workstation GC (still concurrent)
+      # commits close to the live set; the hard limit (hex: 0x32 = 50% = 512 MiB) keeps the GC heap under the
+      # container cap with room for JIT code, native memory and the /tmp tmpfs below.
+      DOTNET_gcServer: "0"
+      DOTNET_GCHeapHardLimitPercent: "0x32"
       Logging__LogLevel__Default: Information
       Logging__LogLevel__Microsoft: Warning
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${DB_NAME:-finance_sentry};Username=${DB_USER:-finance_user};Password=${DB_PASSWORD}"
