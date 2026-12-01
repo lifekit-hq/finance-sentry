@@ -41,6 +41,7 @@ public sealed class LedgerThesisAuditTests
             await using var ctx = fixture.CreateContext(UserId);
             var handler = new SaveThesisCommandHandler(
                 new ThesisRepository(ctx), Recorder(), new ResearchWriteScope(ctx), new ThesisOriginReader(Journal),
+                LiveThesisTriggerEvaluators.OverNoData(),
                 NullLogger<SaveThesisCommandHandler>.Instance);
             return await handler.Handle(
                 new SaveThesisCommand(
@@ -259,6 +260,7 @@ public sealed class LedgerThesisAuditTests
             new RecordingThesisEventRecorder { FailWith = new InvalidOperationException("journal down") },
             new ResearchWriteScope(ctx),
             new ThesisOriginReader(new InMemoryThesisEventRepository()),
+            LiveThesisTriggerEvaluators.OverNoData(),
             NullLogger<SaveThesisCommandHandler>.Instance);
         return await handler.Handle(
             new SaveThesisCommand(UserId, id, Ticker, text, [], [], [Drawdown45], Origin: origin),

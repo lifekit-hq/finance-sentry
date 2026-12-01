@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Validation;
 
 using FinanceSentry.Modules.Research.Domain;
+using FinanceSentry.Modules.Research.Domain.Exceptions;
 using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 
 /// <summary>
@@ -24,12 +25,23 @@ public static class ThesisTriggerBreachGuard
     public static IReadOnlyList<ThesisInvalidationTrigger> AddedOrChanged(
         IReadOnlyList<ThesisInvalidationTrigger> previous,
         IReadOnlyList<ThesisInvalidationTrigger> next)
-        => throw new NotImplementedException("#1571: pinned by ThesisTriggerBreachGuardTests.");
+    {
+        // A trigger is "the same" when every field a monitor run reads is the same, which is record equality;
+        // matching as a multiset (each stored trigger accounts for at most one of the saved ones) makes
+        // reordering a no-change and still reports a genuine duplicate as added.
+        var unmatched = previous.ToList();
+        return next.Where(trigger => !unmatched.Remove(trigger)).ToList();
+    }
 
     /// <summary>
     /// Refuses the save with <see cref="Domain.Exceptions.ThesisTriggerAlreadyBreachedException"/> on the
     /// first verdict that breaches; silent otherwise.
     /// </summary>
     public static void EnsureNotAlreadyBreached(IReadOnlyList<TriggerVerdict> verdicts)
-        => throw new NotImplementedException("#1571: pinned by ThesisTriggerBreachGuardTests.");
+    {
+        if (verdicts.OfType<TriggerVerdict.Breached>().FirstOrDefault() is { } breach)
+        {
+            throw new ThesisTriggerAlreadyBreachedException(breach.Metric, breach.DescribeObservation());
+        }
+    }
 }

@@ -39,6 +39,7 @@ public sealed class NarrativeFalsifiersTests
             await using var ctx = fixture.CreateContext(UserId);
             var handler = new SaveThesisCommandHandler(
                 new ThesisRepository(ctx), Recorder(), new ResearchWriteScope(ctx), new ThesisOriginReader(Journal),
+                LiveThesisTriggerEvaluators.OverNoData(),
                 NullLogger<SaveThesisCommandHandler>.Instance);
             return await handler.Handle(
                 new SaveThesisCommand(

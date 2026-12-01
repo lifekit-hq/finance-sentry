@@ -168,6 +168,10 @@ public sealed class ToolParityTests
         services.AddScoped<IThesisEventRecorder, ThesisEventRecorder>();
         services.AddScoped<IResearchWriteScope, ResearchWriteScope>();
         services.AddScoped<ThesisOriginReader>();
+
+        // Reads the data a trigger evaluation needs, over the two fakes above: the monitor run and
+        // save_thesis's breach guard (#1571) both go through it.
+        services.AddScoped<LiveThesisTriggerEvaluator>();
         services.AddHttpContextAccessor();
         services.AddScoped<IThesisPerformanceCalculator, ThesisPerformanceCalculator>();
         services.Configure<FrictionConfig>(_ => { });

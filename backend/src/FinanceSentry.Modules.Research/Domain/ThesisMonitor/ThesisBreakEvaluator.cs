@@ -205,7 +205,12 @@ public static class ThesisBreakEvaluator
         var readings = SamplePeriodReadings(closes, trigger.PeriodType);
         if (readings.Count < trigger.ConsecutivePeriods)
         {
-            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.InsufficientPeriods);
+            // #1571: the window is short because the thesis is young, not because data is missing — the price
+            // history behind it is complete. A breach needs the condition to hold over EVERY period of the
+            // window (BuildVerdict), so a window not yet full cannot breach: that is a verdict (held), not a
+            // blind spot. Reporting insufficient_periods here made every quarterly price trigger unmonitorable
+            // for its first quarters and raised a monitoring-blind alert on complete data.
+            return new TriggerVerdict.Held();
         }
 
         var trailing = readings.TakeLast(trigger.ConsecutivePeriods).ToList();

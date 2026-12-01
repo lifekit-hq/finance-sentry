@@ -522,6 +522,11 @@ public static class ResearchModule
         services.AddScoped<IThesisEventRecorder, ThesisEventRecorder>();
         services.AddScoped<IResearchWriteScope, ResearchWriteScope>();
         services.AddScoped<ThesisOriginReader>();
+
+        // Scoped: its fundamentals/price reads are cached per request, so the save-time breach check (#1571)
+        // asks each provider once however many triggers a save carries. The monitor run makes its own
+        // per-run instance instead, so one long run's cache cannot outlive it.
+        services.AddScoped<LiveThesisTriggerEvaluator>();
         services.AddScoped<IThesisPerformanceCalculator, ThesisPerformanceCalculator>();
         services.Configure<FrictionConfig>(config.GetSection(FrictionConfig.SectionName));
         services.Configure<RelativePerformanceConfig>(config.GetSection(RelativePerformanceConfig.SectionName));
