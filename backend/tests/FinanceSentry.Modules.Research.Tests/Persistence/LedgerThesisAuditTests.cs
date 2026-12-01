@@ -53,7 +53,8 @@ public sealed class LedgerThesisAuditTests
         public async Task<RevertThesisRevisionResult> RevertAsync(Guid eventId, ThesisEventOrigin origin, string? rationale = null)
         {
             await using var ctx = fixture.CreateContext(UserId);
-            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx));
+            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx),
+                LiveThesisTriggerEvaluators.OverNoData(), NullLogger<RevertThesisRevisionCommandHandler>.Instance);
             return await handler.Handle(
                 new RevertThesisRevisionCommand(UserId, eventId, rationale, origin), CancellationToken.None);
         }

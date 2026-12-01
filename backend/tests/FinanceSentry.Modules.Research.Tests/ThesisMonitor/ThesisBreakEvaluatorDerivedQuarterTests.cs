@@ -81,4 +81,56 @@ public sealed class ThesisBreakEvaluatorDerivedQuarterTests
         verdict.Should().BeOfType<TriggerVerdict.NonEvaluable>()
             .Which.Reason.Should().Be(NonEvaluableReason.InsufficientPeriods);
     }
+
+    [Fact]
+    public void RevenueYoy_WhenTheSkippedFourthQuarterCannotBeDerived_IsNotEvaluable_NotAPairOfNonAdjacentQuarters()
+    {
+        // FY2024 is missing, so Q4 2024 cannot be derived and Q4 2025 has no prior-year pair. Dropping it would
+        // leave Q1 2026 next to Q3 2025 — two quarters apart — and read them as consecutive.
+        var facts = TwoYearsOfRevenue().Where(f => f.PeriodEnd != DateOnly.Parse("2024-12-31")).ToList();
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.RevenueYoy, ThesisTriggerDirection.LessThan, 0.40m, ConsecutivePeriods: 2);
+
+        ThesisBreakEvaluator.Evaluate(trigger, CreatedAt, facts, [])
+            .Should().BeOfType<TriggerVerdict.NonEvaluable>()
+            .Which.Reason.Should().Be(NonEvaluableReason.InsufficientPeriods);
+    }
+
+    [Fact]
+    public void Revenue_RawQuarterlyWindow_ThatSkipsAQuarter_IsNotEvaluable()
+    {
+        var facts = new List<FundamentalFact>
+        {
+            Quarter("2026-03-31", 90m, "Q1", 2026),
+            Quarter("2025-09-30", 80m, "Q3", 2025),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.Revenue, ThesisTriggerDirection.LessThan, 100m, ConsecutivePeriods: 2);
+
+        ThesisBreakEvaluator.Evaluate(trigger, CreatedAt, facts, [])
+            .Should().BeOfType<TriggerVerdict.NonEvaluable>()
+            .Which.Reason.Should().Be(NonEvaluableReason.InsufficientPeriods);
+    }
+
+    [Fact]
+    public void GrossMargin_WhenAQuartersDenominatorIsMissing_IsNotEvaluable_NotAPairOfNonAdjacentQuarters()
+    {
+        FundamentalFact Fact(string concept, string end, decimal value, string fiscalPeriod)
+            => new("MU", concept, concept, "USD", value, DateOnly.Parse(end), fiscalPeriod, 2026, "10-Q");
+
+        var facts = new List<FundamentalFact>
+        {
+            Fact(FundamentalMath.GrossProfitConcept, "2026-06-30", 30m, "Q2"),
+            Fact(FundamentalMath.RevenueConcept, "2026-06-30", 100m, "Q2"),
+            Fact(FundamentalMath.GrossProfitConcept, "2026-03-31", 30m, "Q1"),
+            Fact(FundamentalMath.GrossProfitConcept, "2025-12-31", 30m, "Q4"),
+            Fact(FundamentalMath.RevenueConcept, "2025-12-31", 100m, "Q4"),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.GrossMargin, ThesisTriggerDirection.LessThan, 0.35m, ConsecutivePeriods: 2);
+
+        ThesisBreakEvaluator.Evaluate(trigger, CreatedAt, facts, [])
+            .Should().BeOfType<TriggerVerdict.NonEvaluable>()
+            .Which.Reason.Should().Be(NonEvaluableReason.InsufficientPeriods);
+    }
 }

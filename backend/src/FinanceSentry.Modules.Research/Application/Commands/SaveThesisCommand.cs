@@ -7,7 +7,6 @@ using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Validation;
 using FinanceSentry.Modules.Research.Domain.Exceptions;
 using FinanceSentry.Modules.Research.Domain.Repositories;
-using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 using Microsoft.Extensions.Logging;
 
 public record SaveThesisCommand(
@@ -59,7 +58,9 @@ public class SaveThesisCommandHandler(
             thesis = new InvestmentThesis { UserId = cmd.UserId };
         }
 
-        await RefuseTriggersAlreadyBreachedAsync(cmd, thesis, ct);
+        await ThesisTriggerBreachCheck.RefuseAlreadyBreachedAsync(
+            triggerEvaluator, logger, thesis, cmd.Ticker.Trim().ToUpperInvariant(),
+            cmd.InvalidationTriggers, cmd.EntryPrice, ct);
 
         thesis.Ticker = cmd.Ticker.Trim().ToUpperInvariant();
         thesis.ThesisText = cmd.ThesisText.Trim();
@@ -103,59 +104,6 @@ public class SaveThesisCommandHandler(
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>
-    /// The data half of the save-time trigger gate (#1571): a trigger this save adds or changes that ALREADY
-    /// breaches on current data is refused, because the monitor's next run would break the thesis on a
-    /// condition the owner never watched it cross. Structural validation
-    /// (<see cref="ThesisTriggerVocabulary"/>) runs first and needs no data; this runs before the write, so a
-    /// refused save changes nothing.
-    ///
-    /// A trigger the stored thesis already carried is left alone — re-checking it would make a thesis whose
-    /// trigger is legitimately in breach impossible to edit. A data gap or a provider outage never blocks the
-    /// owner from writing down a thesis: a non-evaluable verdict holds the save open, and a failed fetch is
-    /// logged and skipped (the monitor reports the gap on its own run).
-    ///
-    /// Only a trigger that can BREAK the thesis is refused. A price or relative-return breach opens a review
-    /// and never marks a thesis broken (<see cref="RunThesisMonitorCommandHandler"/>), so a position already
-    /// past its drawdown line stays recordable: the review on the next run is the signal the owner asked for,
-    /// not a false break.
-    /// </summary>
-    private async Task RefuseTriggersAlreadyBreachedAsync(
-        SaveThesisCommand cmd, InvestmentThesis thesis, CancellationToken ct)
-    {
-        var ticker = cmd.Ticker.Trim().ToUpperInvariant();
-        var subjectChanged = !string.Equals(thesis.Ticker, ticker, StringComparison.Ordinal);
-        var stored = subjectChanged
-            ? thesis.InvalidationTriggers.Where(t => !string.IsNullOrEmpty(t.ProxyTicker)).ToList()
-            : thesis.InvalidationTriggers;
-        var toCheck = ThesisTriggerBreachGuard
-            .AddedOrChanged(stored, cmd.InvalidationTriggers)
-            .Where(trigger => ThesisMetric.CanBreakThesis(trigger.Metric))
-            .ToList();
-        if (toCheck.Count == 0)
-        {
-            return;
-        }
-
-        var verdicts = new List<TriggerVerdict>(toCheck.Count);
-        foreach (var trigger in toCheck)
-        {
-            try
-            {
-                verdicts.Add(await triggerEvaluator.EvaluateAsync(
-                    trigger, ticker, thesis.CreatedAt, cmd.EntryPrice, ct));
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                logger.LogWarning(
-                    ex, "Save-time breach check skipped for {Metric} on {Ticker} — the data could not be read",
-                    trigger.Metric, ticker);
-            }
-        }
-
-        ThesisTriggerBreachGuard.EnsureNotAlreadyBreached(verdicts);
-    }
 
     /// <summary>
     /// FR-001/FR-002: one Created event per thesis, never on update; a Revised event for a content change. When Ledger

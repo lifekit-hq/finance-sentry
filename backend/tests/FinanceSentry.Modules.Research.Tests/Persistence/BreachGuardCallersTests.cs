@@ -24,7 +24,8 @@ using Xunit;
 /// <summary>
 /// #1571 (bug 4): the save-time breach guard lives in the shared <see cref="SaveThesisCommandHandler"/>, so the
 /// candidate-promotion and revision-confirmation callers must inherit it. These run both callers over the REAL
-/// save handler (their own tests mock it) and pin that a refusal leaves their state untouched.
+/// save handler (their own tests mock it) and pin that a refusal leaves their state untouched. A revert restores
+/// triggers exactly as a save writes them, so it runs the same gate through the shared check.
 /// </summary>
 public sealed class BreachGuardCallersTests
 {
@@ -138,4 +139,90 @@ public sealed class BreachGuardCallersTests
         var stored = await repo.FindAsync(UserId, thesis.Id, CancellationToken.None);
         stored!.InvalidationTriggers.Should().Equal(Holding);
     }
+
+    [Fact]
+    public async Task Revert_ToATriggerAlreadyInBreach_IsRefused_AndTheThesisAndJournalStayAsTheyWere()
+    {
+        // The owner saved the revenue line at 0%, it breached, they loosened it to -20% (the revision), and now
+        // revert: the restored 0% trigger is already in breach, so the next monitor run would break the thesis
+        // on a condition the owner never watched it cross. The same save would be refused.
+        await using var fixture = await ThesisSqliteFixture.CreateAsync();
+        await using var ctx = fixture.CreateContext(UserId);
+        var repo = new ThesisRepository(ctx);
+        var thesis = await SeedAsync(repo, Holding);
+        var journal = new InMemoryThesisEventRepository();
+        var revision = LoosenedRevision(thesis, RevenueFalling, Holding);
+        journal.Rows.Add(revision);
+
+        var act = () => RealRevert(ctx, journal).Handle(
+            new RevertThesisRevisionCommand(UserId, revision.Id), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<ThesisTriggerAlreadyBreachedException>())
+            .Which.ErrorCode.Should().Be("THESIS_TRIGGER_ALREADY_BREACHED");
+        (await repo.FindAsync(UserId, thesis.Id, CancellationToken.None))!
+            .InvalidationTriggers.Should().Equal(Holding);
+        journal.Rows.Should().ContainSingle("a refused revert journals nothing");
+    }
+
+    [Fact]
+    public async Task Revert_ToATriggerThatStillHolds_IsApplied()
+    {
+        await using var fixture = await ThesisSqliteFixture.CreateAsync();
+        await using var ctx = fixture.CreateContext(UserId);
+        var repo = new ThesisRepository(ctx);
+        var tighter = Holding with { Threshold = -0.10m };
+        var thesis = await SeedAsync(repo, tighter);
+        var journal = new InMemoryThesisEventRepository();
+        var revision = LoosenedRevision(thesis, Holding, tighter);
+        journal.Rows.Add(revision);
+
+        var result = await RealRevert(ctx, journal).Handle(
+            new RevertThesisRevisionCommand(UserId, revision.Id), CancellationToken.None);
+
+        result.Outcome.Should().Be(RevertOutcome.Reverted);
+        (await repo.FindAsync(UserId, thesis.Id, CancellationToken.None))!
+            .InvalidationTriggers.Should().Equal(Holding);
+    }
+
+    private static async Task<InvestmentThesis> SeedAsync(ThesisRepository repo, ThesisInvalidationTrigger trigger)
+    {
+        var thesis = new InvestmentThesis
+        {
+            UserId = UserId,
+            Ticker = Ticker,
+            ThesisText = "Memory pricing holds through the cycle.",
+            InvalidationTriggers = [trigger],
+        };
+        await repo.UpsertAsync(thesis, CancellationToken.None);
+        return thesis;
+    }
+
+    private static ThesisEvent LoosenedRevision(
+        InvestmentThesis thesis, ThesisInvalidationTrigger before, ThesisInvalidationTrigger after)
+    {
+        var current = ThesisVersion.Of(thesis);
+        return new ThesisEvent
+        {
+            UserId = UserId,
+            SubjectType = ThesisSubjectType.Thesis,
+            SubjectId = thesis.Id,
+            Ticker = Ticker,
+            EventType = ThesisEventType.Revised,
+            Audit = new ThesisAudit(
+                current with { InvalidationTriggers = [before] },
+                current with { InvalidationTriggers = [after] },
+                Rationale: null,
+                Evidence: null),
+        };
+    }
+
+    private static RevertThesisRevisionCommandHandler RealRevert(
+        ResearchDbContext ctx, InMemoryThesisEventRepository journal)
+        => new(
+            new ThesisRepository(ctx),
+            journal,
+            new RecordingThesisEventRecorder(),
+            new ResearchWriteScope(ctx),
+            LiveThesisTriggerEvaluators.Over(RevenueDownFivePercent),
+            NullLogger<RevertThesisRevisionCommandHandler>.Instance);
 }
