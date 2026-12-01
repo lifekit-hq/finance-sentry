@@ -80,3 +80,12 @@ devclaw worktree sandbox under the SDK's default server GC (`csc` exit 137 as MS
 is loaded and swap is full — `-m:1` alone is not enough. Re-run it as
 `DOTNET_gcServer=0 DOTNET_GCConserveMemory=9 .devclaw/verify --skip-restore`; that project then compiles
 in ~20 s. The env prefix stays out of the script, which the test pass froze.
+
+CONSTRAINT: the devclaw sandbox's no-mistakes state (`/var/lib/devclaw/no-mistakes/state.sqlite`) holds a single
+finance-sentry run, so an N-run attribution window for the harness scorecard cannot be produced here — whoever
+runs `scripts/harness/attribution.py` on the real history must pass `--archive-cycle` so the reading lands in the
+page's cycle history; a reading pasted into an issue comment is not a record (cycle 1 arrived truncated).
+
+CONSTRAINT: `SshProblemReportRelayTests.A_hung_ssh_is_killed_at_the_timeout_and_fails` asserts a wall clock
+(1 s relay timeout, 15 s margin) and flakes in the full-solution Release run when the shared host is loaded
+(observed 17.8 s); it passes in 3 s on its own. Re-run that project alone before suspecting your diff.

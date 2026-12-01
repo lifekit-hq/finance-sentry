@@ -19,12 +19,18 @@ The assignment is mechanical, by the rules in classify_owner(); it is a first cu
 read, not a verdict. Metric of record is recurrence per defect class and rounds per run, never the
 raw findings count.
 
+A retire condition is phrased over two consecutive cycles, so one reading cannot decide one.
+--archive-cycle appends the condensed reading of this run to the scorecard's cycle history, which is
+the only record a later cycle can compare against; the live summary block is overwritten every run.
+
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
                  [--state-dir ~/.no-mistakes] [--hooks-log PATH ...  default: <repo>/.claude/hooks.log.jsonl]
                  [--out summary.json] [--embed-into docs/harness/scorecard.html]
+                 [--archive-cycle [--cycle-note TEXT]]
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -40,6 +46,12 @@ CLASSES = ("correctness", "scope", "docs", "style", "missing-test", "perf", "rul
 LINKED_ONLY_DOCS = ("money-semantics", "finance-framework", "app-state.md", "qa.md", "ai-pipeline")
 EMBED_RE = re.compile(
     r'(<script type="application/json" id="summary">).*?(</script>)', re.S)
+# The cycle history is JS source, not a JSON block: the scorecard is one self-contained file and the
+# test render harness only wires textContent for the summary block, so history has to be executable.
+# It stays pure JSON between the sentinels so this script can extend it without a JS parser.
+CYCLES_RE = re.compile(
+    r"(/\* cycles:begin.*?\*/\s*const CYCLES = )(\[.*?\])(;\s*/\* cycles:end \*/)", re.S)
+MAX_CYCLES = 8  # a retire condition reads two; keep a few more for trend, drop the rest
 
 CLASS_RULES = (  # first match wins; order matters
     ("rule-violation", re.compile(r"file organi[sz]ation|AGENTS\.md|constitution|\brule\b.*\bviolat", re.I)),
@@ -237,6 +249,49 @@ def build(args):
     return summary
 
 
+def condense(summary, cycle, note):
+    """The reading a later cycle needs to decide a retire condition, and nothing else.
+
+    Only the fields a retire condition is phrased against survive: a full summary per cycle would grow
+    the page without end, and per-run detail is already in the run logs. `hooks.measured` rides along
+    because an unread hook log must never be read back as a quiet cycle.
+    """
+    last = summary["runs"][-1] if summary["runs"] else None
+    hooks = summary["hooks"]
+    return {
+        "cycle": cycle,
+        "date": (datetime.datetime.fromtimestamp(last["created_at"], datetime.timezone.utc).date().isoformat()
+                 if last and last.get("created_at") else None),
+        "window": {"runs": summary["window"]["runs"], "requested": summary["window"]["requested"]},
+        "note": note,
+        "findings_total": summary["findings_total"],
+        "findings_by_owner": dict(summary["findings_by_owner"]),
+        "recurrence_by_class": {c: v["findings"] for c, v in summary["recurrence_by_class"].items()},
+        "review_rounds": {"mean": summary["review_rounds"]["mean"], "max": summary["review_rounds"]["max"]},
+        "rebase_conflicts": summary["rebase_conflicts"],
+        "hooks": {"measured": hooks["measured"], "corrupt_lines": hooks["corrupt_lines"],
+                  "sources": len([src for src in hooks["sources"] if src["present"]]),
+                  "per_hook": {h: {"fires": v["fires"], "blocks": v["blocks"], "decisions": dict(v["decisions"])}
+                               for h, v in hooks["per_hook"].items()}},
+    }
+
+
+def archive_cycle(page, summary, note):
+    """Append this reading to the page's cycle history. Returns the new page text, or None if the
+    sentinels are missing — the same loud failure as an embed target without a summary block."""
+    m = CYCLES_RE.search(page)
+    if not m:
+        return None
+    try:
+        history = json.loads(m.group(2))
+    except ValueError:
+        return None
+    cycle = max([c.get("cycle") or 0 for c in history], default=0) + 1
+    history = (history + [condense(summary, cycle, note)])[-MAX_CYCLES:]
+    text = json.dumps(history, indent=2, sort_keys=True).replace("</", "<\\/")
+    return page[:m.start(2)] + text + page[m.end(2):]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--window", type=int, default=20, help="number of runs (default 20)")
@@ -249,7 +304,14 @@ def main(argv=None):
                     help="hook log to read (default: %s)" % DEFAULT_HOOKS_LOG)
     ap.add_argument("--out")
     ap.add_argument("--embed-into", help="scorecard HTML whose summary block is replaced")
+    ap.add_argument("--archive-cycle", action="store_true",
+                    help="also append this reading to the --embed-into page's cycle history")
+    ap.add_argument("--cycle-note", default=None, help="provenance for the archived cycle record")
     args = ap.parse_args(argv)
+    # Rejected before reading anything: the same print-and-return-2 shape as a malformed embed target.
+    if args.archive_cycle and not args.embed_into:
+        print("--archive-cycle needs --embed-into: the cycle history lives in the scorecard", file=sys.stderr)
+        return 2
     if args.hooks_log is None:
         args.hooks_log = [DEFAULT_HOOKS_LOG]
     summary = build(args)
@@ -265,6 +327,12 @@ def main(argv=None):
             return 2
         safe = text.replace("</", "<\\/")
         page = EMBED_RE.sub(lambda m: m.group(1) + "\n" + safe + "\n" + m.group(2), page, count=1)
+        if args.archive_cycle:
+            archived = archive_cycle(page, summary, args.cycle_note)
+            if archived is None:
+                print("no readable cycle history block in %s" % args.embed_into, file=sys.stderr)
+                return 2
+            page = archived
         with open(args.embed_into, "w", encoding="utf-8") as fh:
             fh.write(page)
     if not args.out:
