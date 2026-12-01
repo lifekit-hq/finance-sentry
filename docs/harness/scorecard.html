@@ -43,7 +43,7 @@
   <div class="scroll"><table id="rounds"></table></div>
 
   <h2>Mechanisms in force</h2>
-  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with zero fires for two consecutive cycles meets its retire condition and is a prune candidate. Incident and retire text is maintained here by hand each cycle.</p>
+  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with a <em>measured</em> zero fires for two consecutive cycles meets its retire condition and is a prune candidate; a cycle whose hook log was never read shows &ldquo;not measured&rdquo; and counts as neither. The log is gitignored and written per working tree, so pass one <code>--hooks-log</code> per tree the window covers. Incident and retire text is maintained here by hand each cycle.</p>
   <div class="scroll"><table id="mechs"></table></div>
 
   <h2>Prunes</h2>
@@ -88,6 +88,14 @@
         "fires": 8
       }
     },
+    "measured": true,
+    "sources": [
+      {
+        "lines": 16,
+        "path": ".claude/hooks.log.jsonl",
+        "present": true
+      }
+    ],
     "total_blocks": 4,
     "total_fires": 16
   },
@@ -258,10 +266,25 @@ const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "-");
 function render() {
   if (!S.window) { $("window").innerHTML = '<p class="warn">No summary embedded yet. Run the script with --embed-into.</p>'; return; }
   const w = S.window, hooks = S.hooks || { per_hook: {} };
+  /* The hook log is gitignored and per working tree, so an omitted or absent log is the normal case.
+     Every retire condition below reads "no fires for two consecutive cycles": rendering an unread log
+     as 0 would retire a mechanism that is in fact working, so an unmeasured cycle says so instead. */
+  const measured = hooks.measured === true;
+  const sources = hooks.sources || [];
+  const UNMEASURED = { v: "not measured" };
+  /* [fires, blocks] for one mechanism: a hook absent from a log that WAS read fired zero times,
+     an unread log tells us nothing, and a mechanism that is not a hook is never counted at all. */
+  const hookCounts = (m) => {
+    if (!m.hook) return [{ v: "n/a (not a hook)" }, { v: "n/a" }];
+    if (!measured) return [UNMEASURED, UNMEASURED];
+    const x = hooks.per_hook[m.hook] || { fires: 0, blocks: 0 };
+    return [x.fires, x.blocks];
+  };
   $("window").innerHTML = '<div class="grid">' + [
     [w.runs + " of " + w.requested, "runs in window"], [S.findings_total, "findings (not the metric)"],
     [S.review_rounds.mean, "review rounds per run (mean)"], [S.rebase_conflicts, "rebase conflicts"],
-    [hooks.total_fires, "hook fires"], [hooks.total_blocks, "hook blocks"]
+    [measured ? hooks.total_fires : UNMEASURED.v, "hook fires"],
+    [measured ? hooks.total_blocks : UNMEASURED.v, "hook blocks"]
   ].map((t) => '<div class="tile"><b>' + esc(t[0]) + "</b><span>" + esc(t[1]) + "</span></div>").join("") + "</div>" +
     (w.runs < w.requested ? '<p class="warn note">Window incomplete: ' + esc(w.runs) + " of " + esc(w.requested) + " runs exist, so rates are not yet comparable to the baseline.</p>" : "");
 
@@ -282,18 +305,22 @@ function render() {
   $("rounds").innerHTML = h;
 
   h = row(["mechanism", "PR", "incident", "retire condition", "fires", "blocks"], true);
-  for (const m of MECHANISMS) {
-    const x = m.hook ? hooks.per_hook[m.hook] : null;
-    h += row([m.name, m.pr, m.incident, m.retire, x ? x.fires : { v: "n/a (not a hook)" }, x ? x.blocks : { v: "n/a" }]);
-  }
+  for (const m of MECHANISMS) h += row([m.name, m.pr, m.incident, m.retire].concat(hookCounts(m)));
   $("mechs").innerHTML = h;
 
   $("prunes").innerHTML = row(["mechanism", "removed in", "why"], true) +
     (PRUNES.length ? PRUNES.map((p) => row([p.name, p.pr, p.why])).join("") : row([{ v: "none yet" }, "", ""]));
 
+  const warnings = S.warnings || [];
+  const srcText = sources.length
+    ? sources.map((src) => esc(src.path) + (src.present ? " (" + esc(src.lines) + " lines)" : " (absent)")).join(", ")
+    : "none passed to the script";
   $("misc").innerHTML = '<p class="note">Rebase conflicts in window: <b>' + esc(S.rebase_conflicts) + "</b> (baseline " + BASELINE.rebaseConflicts + " over 95 runs). Corrupt hook-log lines: <b>" +
-    esc(hooks.corrupt_lines || 0) + "</b>. Warnings: <b>" + esc(S.warnings.length) + "</b>" +
-    (S.warnings.length ? "<br>" + S.warnings.map((x) => esc(JSON.stringify(x))).join("<br>") : "") + "</p>";
+    esc(hooks.corrupt_lines || 0) + "</b>. Warnings: <b>" + esc(warnings.length) + "</b>" +
+    (warnings.length ? "<br>" + warnings.map((x) => esc(JSON.stringify(x))).join("<br>") : "") + "</p>" +
+    '<p class="note">Hook log: ' + (measured
+      ? srcText + "."
+      : '<b class="warn">not measured</b> \u2014 ' + srcText + '. Fires and blocks above are unknown, not zero, so no retire condition is met this cycle.') + "</p>";
 }
 render();
 </script>
