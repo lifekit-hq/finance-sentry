@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
+import {DateRangeUtils} from '../../../shared/utils/date-range.utils';
 import {type HistoryRange} from '../models/dashboard/dashboard.model';
 import {DashboardRangeUtils} from './dashboard-range.utils';
 
@@ -8,13 +9,13 @@ describe('DashboardRangeUtils', () => {
   const january = new Date('2026-01-03T00:00:00.000Z');
 
   describe('isDayWindow', () => {
-    it('is true for the day-resolution presets only', () => {
+    it('is true for every preset but year-to-date and all time', () => {
       expect(
-        ['1w', 'mtd', '1m'].map(r => DashboardRangeUtils.isDayWindow(r as HistoryRange))
-      ).toEqual([true, true, true]);
-      expect(
-        ['3m', 'ytd', '1y', 'all'].some(r => DashboardRangeUtils.isDayWindow(r as HistoryRange))
-      ).toBe(false);
+        ['1w', 'mtd', '1m', '3m', '1y'].map(r => DashboardRangeUtils.isDayWindow(r as HistoryRange))
+      ).toEqual([true, true, true, true, true]);
+      expect(['ytd', 'all'].some(r => DashboardRangeUtils.isDayWindow(r as HistoryRange))).toBe(
+        false
+      );
     });
   });
 
@@ -65,8 +66,25 @@ describe('DashboardRangeUtils', () => {
       );
     });
 
-    it('is undefined for month-based ranges', () => {
-      expect(DashboardRangeUtils.windowFrom('3m', now)).toBeUndefined();
+    it('starts 3M and 1Y on the same day the net worth change starts (#1573)', () => {
+      const dec1 = new Date('2026-12-01T09:00:00.000Z');
+      expect(DashboardRangeUtils.windowFrom('3m', dec1)).toBe('2026-09-01');
+      expect(DashboardRangeUtils.windowFrom('1y', dec1)).toBe('2025-12-01');
+      expect(DashboardRangeUtils.windowFrom('3m', dec1)).toBe(
+        DateRangeUtils.fromRelativeRange('3m', dec1).from
+      );
+      expect(DashboardRangeUtils.windowFrom('1y', dec1)).toBe(
+        DateRangeUtils.fromRelativeRange('1y', dec1).from
+      );
+    });
+
+    it('holds 3M to the start month last day', () => {
+      expect(DashboardRangeUtils.windowFrom('3m', new Date('2026-05-31T00:00:00.000Z'))).toBe(
+        '2026-02-28'
+      );
+    });
+
+    it('is undefined for year-to-date and all time', () => {
       expect(DashboardRangeUtils.windowFrom('ytd', now)).toBeUndefined();
       expect(DashboardRangeUtils.windowFrom('all', now)).toBeUndefined();
     });
@@ -81,9 +99,9 @@ describe('DashboardRangeUtils', () => {
       expect(DashboardRangeUtils.windowMonths('1w', new Date('2027-01-03T09:00:00.000Z'))).toBe(2);
     });
 
-    it('counts the in-progress month in every fixed range', () => {
-      expect(DashboardRangeUtils.windowMonths('3m', now)).toBe(3);
-      expect(DashboardRangeUtils.windowMonths('1y', now)).toBe(12);
+    it('spans the start month through the current one for 3M and 1Y', () => {
+      expect(DashboardRangeUtils.windowMonths('3m', now)).toBe(4);
+      expect(DashboardRangeUtils.windowMonths('1y', now)).toBe(13);
     });
 
     it('counts January through the current month for year-to-date', () => {
@@ -128,18 +146,25 @@ describe('DashboardRangeUtils', () => {
     });
 
     it('steps back across a year boundary', () => {
-      expect(DashboardRangeUtils.windowStartKey('3m', now)).toBe('2026-06');
-      expect(DashboardRangeUtils.windowStartKey('1y', now)).toBe('2025-09');
-      expect(DashboardRangeUtils.windowStartKey('1y', january)).toBe('2025-02');
+      expect(DashboardRangeUtils.windowStartKey('3m', now)).toBe('2026-05');
+      expect(DashboardRangeUtils.windowStartKey('1y', now)).toBe('2025-08');
+      expect(DashboardRangeUtils.windowStartKey('1y', january)).toBe('2025-01');
     });
   });
 
   describe('windowDates', () => {
-    it('spans the first day of the window start month through the last day of this month', () => {
+    it('spans the same days as the net worth change for 3M and 1Y (#1573)', () => {
       expect(DashboardRangeUtils.windowDates('3m', now)).toEqual({
-        from: '2026-06-01',
-        to: '2026-08-31',
+        from: '2026-05-12',
+        to: '2026-08-12',
       });
+      const dec1 = new Date('2026-12-01T09:00:00.000Z');
+      expect(DashboardRangeUtils.windowDates('3m', dec1)).toEqual(
+        DateRangeUtils.fromRelativeRange('3m', dec1)
+      );
+      expect(DashboardRangeUtils.windowDates('1y', dec1)).toEqual(
+        DateRangeUtils.fromRelativeRange('1y', dec1)
+      );
     });
 
     it('spans the start day through today for day-resolution ranges', () => {
@@ -187,9 +212,9 @@ describe('DashboardRangeUtils', () => {
       });
     });
 
-    it('carries a month-based window from its first day, stopping at today', () => {
+    it('carries 3M and year-to-date from their first day, stopping at today', () => {
       expect(DashboardRangeUtils.breakdownParams('3m', now)).toEqual({
-        from: '2026-06-01',
+        from: '2026-05-12',
         to: '2026-08-12',
         months: 3,
       });

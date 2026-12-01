@@ -112,14 +112,6 @@ describe('dashboardComputed', () => {
   });
 
   describe('tiles total the selected window', () => {
-    it('sums the window months, in-progress month included, and drops older buckets', () => {
-      // 3M in August spans June–August; the backend also sends May.
-      const c = computedFor(steadyHistory(500, 900));
-
-      expect(c.windowInflowFormatted()).toBe('$8,500.00');
-      expect(c.windowSpendingFormatted()).toBe('$4,900.00');
-    });
-
     it('reports just the current month for month to date', () => {
       // The backend always returns the previous month alongside the current one.
       const c = computedFor([flow('2026-07', 4000, 2000), flow('2026-08', 500, 169.42)], 'mtd');
@@ -128,7 +120,7 @@ describe('dashboardComputed', () => {
       expect(c.windowSpendingFormatted()).toBe('$169.42');
     });
 
-    it.each(['1w', 'mtd', '1m'] as const)(
+    it.each(['1w', 'mtd', '1m', '3m', '1y'] as const)(
       'totals the backend day-window flow, not whole-month buckets, for %s',
       range => {
         // Whole-month history would say 4000 in / 2000 out for July and 500 / 200 for August;
@@ -150,10 +142,10 @@ describe('dashboardComputed', () => {
       expect(c.windowInflowFormatted()).toBe('$500.00');
     });
 
-    it('ignores the day-window flow for month-based ranges', () => {
-      const c = computedForWindow(steadyHistory(500, 900), [flow('2026-08', 1, 1)], '3m');
+    it('ignores the day-window flow for year-to-date, which sums whole months', () => {
+      const c = computedForWindow(steadyHistory(500, 900), [flow('2026-08', 1, 1)], 'ytd');
 
-      expect(c.windowInflowFormatted()).toBe('$8,500.00');
+      expect(c.windowInflowFormatted()).toBe('$12,500.00');
     });
 
     it('gates the savings rate on every day window while income has not landed', () => {
@@ -201,11 +193,17 @@ describe('dashboardComputed', () => {
       expect(c.windowSavingsRatePercent()).toBe(75);
     });
 
-    it('reports the rate over a longer window without gating', () => {
+    it('reports the rate over a longer window from its day-window flow', () => {
       // (4000 + 4000 + 200 - 2000 - 2000 - 900) / 8200 ≈ 40%.
-      const c = computedFor(steadyHistory(200, 900));
+      const c = computedForWindow(steadyHistory(200, 900), steadyHistory(200, 900).slice(1), '3m');
 
       expect(c.windowSavingsRatePercent()).toBe(40);
+    });
+
+    it.each(['3m', '1y'] as const)('does not gate the %s rate on income landing', range => {
+      const c = computedForWindow([], [flow('2026-08', 200, 900)], range);
+
+      expect(c.windowSavingsRatePercent()).toBe(-350);
     });
 
     it('withholds the rate when the window has no income', () => {
@@ -216,12 +214,51 @@ describe('dashboardComputed', () => {
   });
 
   describe('spending against your normal', () => {
-    it('compares the window with the pace of the closed months', () => {
-      // May–July spent 6,000 over 92 days; June 1 to August 12 is 73 days at that pace (~4,761).
-      const c = computedFor(steadyHistory(500, 900));
+    it('compares the window with the pace of the closed months before it', () => {
+      // July spent 2,000 over 31 days; August 1 to 12 is 12 days at that pace (~774).
+      const c = computedFor([flow('2026-07', 4000, 2000), flow('2026-08', 500, 900)], 'mtd');
 
-      expect(c.windowSpendingVsUsual()).toBe('$139 above your normal');
+      expect(c.windowSpendingVsUsual()).toBe('$126 above your normal');
     });
+
+    it('leaves a closed month the window reaches into out of the baseline', () => {
+      // 1W on 1 October runs from 25 September. September overlaps it, so only August
+      // (3,100 over 31 days, 700 a week) is the usual; the window spent 400.
+      vi.setSystemTime(new Date('2026-10-01T09:00:00.000Z'));
+      const c = computedForWindow(
+        [flow('2026-08', 4000, 3100), flow('2026-09', 4000, 9000), flow('2026-10', 0, 100)],
+        [flow('2026-09', 0, 300), flow('2026-10', 0, 100)],
+        '1w'
+      );
+
+      expect(c.windowSpendingVsUsual()).toBe('$300 below your normal');
+    });
+
+    it('never reads November against November on 1M on 1 December (#1573)', () => {
+      // The 1M window runs 1 November to 1 December, and November is the only closed month
+      // loaded, so there is no month before the window to compare with.
+      vi.setSystemTime(new Date('2026-12-01T09:00:00.000Z'));
+      const c = computedForWindow(
+        [flow('2026-11', 4000, 3000), flow('2026-12', 0, 120)],
+        [flow('2026-11', 4000, 3000), flow('2026-12', 0, 120)],
+        '1m'
+      );
+
+      expect(c.windowSpendingVsUsual()).toBeNull();
+    });
+
+    it.each(['3m', '1y'] as const)(
+      'withholds %s when every loaded closed month is inside the window (#1573)',
+      range => {
+        const c = computedForWindow(
+          steadyHistory(500, 900),
+          steadyHistory(500, 900).slice(1),
+          range
+        );
+
+        expect(c.windowSpendingVsUsual()).toBeNull();
+      }
+    );
 
     it('reads below when the window spent less than usual', () => {
       const c = computedFor([flow('2026-07', 4000, 2000), flow('2026-08', 500, 169.42)], 'mtd');
