@@ -60,93 +60,107 @@
 <script type="application/json" id="summary">
 {
   "findings_by_owner": {
-    "decomposition": 0,
-    "disposition": 4,
-    "gate_error": 3,
-    "harness_load": 4
+    "decomposition": 4,
+    "disposition": 10,
+    "gate_error": 9,
+    "harness_load": 0
   },
-  "findings_total": 11,
+  "findings_total": 23,
   "hooks": {
     "corrupt_lines": 0,
+    "measured": true,
     "per_hook": {
       "PostToolUse": {
         "blocks": 0,
         "decisions": {
-          "skip": 4
+          "skip": 15,
+          "warn": 14
         },
-        "fires": 4
+        "fires": 29
       },
       "PreToolUse": {
         "blocks": 0,
         "decisions": {
-          "allow": 4
+          "allow": 29
         },
-        "fires": 4
+        "fires": 29
       },
       "Stop": {
-        "blocks": 4,
+        "blocks": 223,
         "decisions": {
-          "block": 4,
-          "skip": 4
+          "allow": 189,
+          "block": 223,
+          "skip": 267
         },
-        "fires": 8
+        "fires": 679
       }
     },
-    "measured": true,
     "sources": [
       {
-        "lines": 16,
-        "path": ".claude/hooks.log.jsonl",
+        "lines": 647,
+        "path": "/home/denys/.treehouse/finance-sentry-fdab77/30/finance-sentry/.claude/hooks.log.jsonl",
+        "present": true
+      },
+      {
+        "lines": 71,
+        "path": "/home/denys/.treehouse/finance-sentry-fdab77/32/finance-sentry/.claude/hooks.log.jsonl",
+        "present": true
+      },
+      {
+        "lines": 19,
+        "path": "/home/denys/.treehouse/finance-sentry-fdab77/33/finance-sentry/.claude/hooks.log.jsonl",
         "present": true
       }
     ],
-    "total_blocks": 4,
-    "total_fires": 16
+    "total_blocks": 223,
+    "total_fires": 737
   },
   "owner_by_class": {
-    "decomposition": {},
-    "disposition": {
-      "correctness": 1,
-      "missing-test": 1,
-      "perf": 1,
+    "decomposition": {
+      "docs": 1,
+      "missing-test": 2,
       "scope": 1
+    },
+    "disposition": {
+      "correctness": 4,
+      "docs": 2,
+      "missing-test": 1,
+      "rule-violation": 3
     },
     "gate_error": {
       "correctness": 2,
+      "docs": 6,
       "rule-violation": 1
     },
-    "harness_load": {
-      "docs": 2,
-      "rule-violation": 2
-    }
+    "harness_load": {}
   },
   "pushes": 4,
   "rebase_conflicts": 0,
   "recurrence_by_class": {
     "correctness": {
-      "findings": 3,
+      "findings": 6,
       "recurring": true,
-      "runs": 2
+      "runs": 4
     },
     "docs": {
-      "findings": 2,
+      "findings": 9,
       "recurring": true,
-      "runs": 2
+      "runs": 9
     },
     "missing-test": {
-      "findings": 1,
-      "recurring": false,
-      "runs": 1
-    },
-    "perf": {
-      "findings": 1,
-      "recurring": false,
-      "runs": 1
-    },
-    "rule-violation": {
       "findings": 3,
       "recurring": true,
-      "runs": 2
+      "runs": 3
+    },
+    "perf": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    },
+    "rule-violation": {
+      "findings": 4,
+      "recurring": true,
+      "runs": 3
     },
     "scope": {
       "findings": 1,
@@ -161,68 +175,260 @@
   },
   "review_rounds": {
     "max": 2,
-    "mean": 2.0,
+    "mean": 1.5,
     "per_run": {
-      "01M7NWGNBZHYF3A67JNRZZMR73": 2,
-      "01M7NYXZY39HJ8DBBJC3Y2V4N1": 2,
-      "01M7P16752PXYWPQ1D21NVNTXC": 2,
-      "01M7PK56ZS2RMT16DA510PCMSX": 2
+      "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ": 2,
+      "01M7Q85P7PRTZANDR5TZ6XB3Z6": 1,
+      "01M7QDMDVKYZTENK6TT8KTMVEP": 1,
+      "01M7QJN9Q8GWBM3GRBB2P2V8GC": 1,
+      "01M7QSXBKV0NMJWNSB9W0EYBYX": 1,
+      "01M7R04NKHK8KXJCCYJ4G9MW6H": 1,
+      "01M7R4K520HG8N2TFJQ7DJVPWS": 2,
+      "01M7RK5BKN9GPK52X03MV8V0R7": 2,
+      "01M7RNGGFK8Q7F96JCX86RD30P": 1,
+      "01M7TH2D6N2NEF8R55NPKEF24X": 2,
+      "01M7TSE4ZMYMTS91PPX2B44JCN": 2,
+      "01M7TZ48P5Z7P53GEHNJ5Q5KDV": 2,
+      "01M7V49BWS98K0CPXNV4BVP4DS": 2,
+      "01M7V8A2XTV85Z6YHX4JK28X8B": 2,
+      "01M7VHJYZ4CSQ2HWQ5WJ9SQXHY": 2,
+      "01M80FWVX2K84Q4B7ZZ2CEZC0Z": 2,
+      "01M80Q28G3PWE3PF6PX8REPA74": 1,
+      "01M813K6SAX3G1JX3JRPFFHJMJ": 1,
+      "01M817DH4Z0DSBYEJPDDTGT701": 1,
+      "01M818FHRHVHMK42E4A87J8GJS": 1
     }
   },
   "runs": [
     {
-      "branch": "fm/iss-fs-h1467",
-      "created_at": 1794957137,
-      "findings": 3,
-      "fix_rounds": 1,
-      "pushes": 1,
+      "branch": "fm/iss-fs-h1470-impl",
+      "created_at": 1794999305,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 2,
-      "run": "01M7NWGNBZHYF3A67JNRZZMR73",
+      "run": "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1468",
-      "created_at": 1794959671,
+      "branch": "fm/iss-fs-h1479",
+      "created_at": 1795002915,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M7Q85P7PRTZANDR5TZ6XB3Z6",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1480",
+      "created_at": 1795008640,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M7QDMDVKYZTENK6TT8KTMVEP",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1481",
+      "created_at": 1795013912,
       "findings": 1,
-      "fix_rounds": 1,
-      "pushes": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
       "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7NYXZY39HJ8DBBJC3Y2V4N1",
+      "review_rounds": 1,
+      "run": "01M7QJN9Q8GWBM3GRBB2P2V8GC",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1469",
-      "created_at": 1794962037,
+      "branch": "fm/iss-fs-h1482",
+      "created_at": 1795021516,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M7QSXBKV0NMJWNSB9W0EYBYX",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1483",
+      "created_at": 1795028047,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M7R04NKHK8KXJCCYJ4G9MW6H",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1484",
+      "created_at": 1795032716,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7R4K520HG8N2TFJQ7DJVPWS",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1485",
+      "created_at": 1795047992,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7RK5BKN9GPK52X03MV8V0R7",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1486",
+      "created_at": 1795050455,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M7RNGGFK8Q7F96JCX86RD30P",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1487",
+      "created_at": 1795112907,
       "findings": 3,
-      "fix_rounds": 1,
-      "pushes": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 2,
-      "run": "01M7P16752PXYWPQ1D21NVNTXC",
+      "run": "01M7TH2D6N2NEF8R55NPKEF24X",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1471",
-      "created_at": 1794980879,
-      "findings": 4,
+      "branch": "fm/iss-fs-h1490",
+      "created_at": 1795121681,
+      "findings": 3,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7TSE4ZMYMTS91PPX2B44JCN",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1491",
+      "created_at": 1795127648,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7TZ48P5Z7P53GEHNJ5Q5KDV",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1492",
+      "created_at": 1795133058,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7V49BWS98K0CPXNV4BVP4DS",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1493",
+      "created_at": 1795137276,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7V8A2XTV85Z6YHX4JK28X8B",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1494",
+      "created_at": 1795147004,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M7VHJYZ4CSQ2HWQ5WJ9SQXHY",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1495",
+      "created_at": 1795313004,
+      "findings": 2,
       "fix_rounds": 1,
       "pushes": 1,
       "rebase_conflicts": 0,
       "review_rounds": 2,
-      "run": "01M7PK56ZS2RMT16DA510PCMSX",
+      "run": "01M80FWVX2K84Q4B7ZZ2CEZC0Z",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-h1508",
+      "created_at": 1795320521,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M80Q28G3PWE3PF6PX8REPA74",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1505",
+      "created_at": 1795333659,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M813K6SAX3G1JX3JRPFFHJMJ",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1522",
+      "created_at": 1795337667,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M817DH4Z0DSBYEJPDDTGT701",
+      "status": "failed"
+    },
+    {
+      "branch": "fm/iss-fs-1522",
+      "created_at": 1795338782,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M818FHRHVHMK42E4A87J8GJS",
       "status": "completed"
     }
   ],
   "schema": 1,
   "warnings": [],
   "window": {
-    "first_run": "01M7NWGNBZHYF3A67JNRZZMR73",
-    "last_run": "01M7PK56ZS2RMT16DA510PCMSX",
+    "first_run": "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ",
+    "last_run": "01M818FHRHVHMK42E4A87J8GJS",
     "requested": 20,
-    "runs": 4,
-    "since_ts": 1794957137
+    "runs": 20,
+    "since_ts": 1794994941
   }
 }
 </script>
@@ -289,6 +495,67 @@ const CYCLES = [
       "requested": 20,
       "runs": 20
     }
+  },
+  {
+    "cycle": 2,
+    "date": "2026-11-22",
+    "findings_by_owner": {
+      "decomposition": 4,
+      "disposition": 10,
+      "gate_error": 9,
+      "harness_load": 0
+    },
+    "findings_total": 23,
+    "hooks": {
+      "corrupt_lines": 0,
+      "measured": true,
+      "per_hook": {
+        "PostToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "skip": 15,
+            "warn": 14
+          },
+          "fires": 29
+        },
+        "PreToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "allow": 29
+          },
+          "fires": 29
+        },
+        "Stop": {
+          "blocks": 223,
+          "decisions": {
+            "allow": 189,
+            "block": 223,
+            "skip": 267
+          },
+          "fires": 679
+        }
+      },
+      "sources": 3
+    },
+    "note": "first anchored reading: the first 20 no-mistakes runs created at or after the merge of #1478 (epoch 1794994941), over 6 hook-log trees; supersedes the unanchored cycle 1 transcription",
+    "rebase_conflicts": 0,
+    "recurrence_by_class": {
+      "correctness": 6,
+      "docs": 9,
+      "missing-test": 3,
+      "perf": 0,
+      "rule-violation": 4,
+      "scope": 1,
+      "style": 0
+    },
+    "review_rounds": {
+      "max": 2,
+      "mean": 1.5
+    },
+    "window": {
+      "requested": 20,
+      "runs": 20
+    }
   }
 ];
 /* cycles:end */
@@ -303,6 +570,11 @@ const cycleHook = (c, name) => {
 const decided = (h, key) => (h.decisions && h.decisions[key]) || 0;
 
 /* Mechanisms merged under the harness plan (locked 2026-11-17). hook = key in summary.hooks.per_hook. */
+/* A class is quiet in a cycle when its archived recurrence is exactly 0; a cycle that archived none says so. */
+const classQuiet = (c, cls) => {
+  if (!c.recurrence_by_class) return "cycle " + c.cycle + " did not archive recurrence per class";
+  return c.recurrence_by_class[cls] === 0;
+};
 const MECHANISMS = [
   { name: "PreToolUse block (migrations, lint and format configs, screen baselines)", pr: "#1475", hook: "PreToolUse",
     incident: "pattern 5: baselines regenerated over a data-loss diff or without explanation (8 findings)",
@@ -338,12 +610,12 @@ const MECHANISMS = [
     } },
   { name: "Path-scoped .claude/rules files", pr: "#1474", hook: null,
     incident: "pattern 4: money and currency semantics (6 findings)",
-    retire: "money-class recurrence 0 for two cycles",
-    quiet: () => "the 2026-11-16 taxonomy has no money defect class, so no summary can report its recurrence" },
+    retire: "correctness-class recurrence 0 for two cycles (money defects are correctness findings in the taxonomy)",
+    quiet: (c) => classQuiet(c, "correctness") },
   { name: "Warnings-as-errors backend build", pr: "#1465, superseded by #1478", hook: null,
     incident: "analyzer warnings shipped to review as findings",
-    retire: "no warning-class finding for two cycles",
-    quiet: () => "the 2026-11-16 taxonomy has no warning defect class, so no summary can report it" }
+    retire: "style-class recurrence 0 for two cycles (analyzer warnings are style findings in the taxonomy)",
+    quiet: (c) => classQuiet(c, "style") }
 ];
 const PRUNES = []; /* none yet: no mechanism has met its retire condition over two archived cycles */
 
