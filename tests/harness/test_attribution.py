@@ -228,6 +228,8 @@ class HookLogMeasurement(Fixture):
         s = self.summary(hooks_log=[absent, self.hooks])
         self.assertIs(True, s["hooks"].get("measured"))
         self.assertEqual([absent, self.hooks], [src["path"] for src in s["hooks"]["sources"]])
+        self.assertEqual([False, True], [src["present"] for src in s["hooks"]["sources"]],
+                         "the absent log stays visible so a cycle can refuse the partial read")
         self.assertEqual(4, s["hooks"]["total_fires"])
 
     def test_the_hook_log_defaults_to_the_repo_log(self):

@@ -17,7 +17,6 @@ These imports resolve because run.sh discovers from this directory, which puts i
 """
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -40,7 +39,7 @@ def cycle(n, **over):
         "recurrence_by_class": {c: 0 for c in attribution.CLASSES},
         "review_rounds": {"mean": 1.5, "max": 2},
         "rebase_conflicts": 0,
-        "hooks": {"measured": True, "corrupt_lines": 0, "sources": 1, "per_hook": {
+        "hooks": {"measured": True, "corrupt_lines": 0, "sources": 1, "sources_absent": 0, "per_hook": {
             "PreToolUse": {"fires": 9, "blocks": 0, "decisions": {"allow": 9}},
             "PostToolUse": {"fires": 6, "blocks": 0, "decisions": {"fixed-clean": 6}},
             "Stop": {"fires": 4, "blocks": 0, "decisions": {"allow": 4}},
@@ -105,6 +104,7 @@ class ArchiveCycle(Fixture):
         hooks = cycles_in(self.read(path))[0]["hooks"]
         self.assertIs(True, hooks["measured"])
         self.assertEqual(1, hooks["sources"])
+        self.assertEqual(0, hooks["sources_absent"])
         self.assertEqual(1, hooks["corrupt_lines"], "the corrupted fixture line is still reported")
         self.assertEqual({"fires": 2, "blocks": 1, "decisions": {"block": 1, "skip": 1}},
                          hooks["per_hook"]["Stop"])
@@ -118,7 +118,19 @@ class ArchiveCycle(Fixture):
         self.assertEqual(0, rc)
         hooks = cycles_in(self.read(path))[0]["hooks"]
         self.assertIs(False, hooks["measured"])
-        self.assertEqual(0, hooks["sources"])
+        self.assertEqual((0, 1), (hooks["sources"], hooks["sources_absent"]))
+
+    def test_a_partly_read_hook_log_archives_how_many_logs_were_absent(self):
+        path = self.page()
+        gone = [os.path.join(self.tmp.name, "gone%d.jsonl" % n) for n in range(5)]
+        args = ["--window", "3", "--state-dir", self.state, "--hooks-log", self.hooks]
+        for g in gone:
+            args += ["--hooks-log", g]
+        rc = attribution.main(args + ["--out", os.path.join(self.tmp.name, "o.json"),
+                                      "--embed-into", path, "--archive-cycle"])
+        self.assertEqual(0, rc)
+        hooks = cycles_in(self.read(path))[0]["hooks"]
+        self.assertEqual((1, 5), (hooks["sources"], hooks["sources_absent"]))
 
     def test_the_next_archive_is_the_next_cycle_and_keeps_the_first(self):
         path = self.page()
@@ -150,7 +162,7 @@ class ArchiveCycle(Fixture):
         self.assertEqual(0, self.archive(path))
         written = cycles_in(self.read(path))[0]
         for record in cycles_in(PAGE_TEXT):
-            self.assertEqual(set(written), set(record),
+            self.assertEqual(set(written), set(record) - {"superseded_by"},
                              "cycle %r has fields --archive-cycle would not write" % record.get("cycle"))
 
     def test_the_committed_history_starts_at_cycle_one(self):
@@ -220,9 +232,45 @@ class RetireStatus(NodeRender):
                          status["PreToolUse block (migrations, lint and format configs, screen baselines)"])
 
     def test_an_unread_hook_log_retires_nothing(self):
-        silent = cycle(2, hooks={"measured": False, "corrupt_lines": 0, "sources": 0, "per_hook": {}})
+        silent = cycle(2, hooks={"measured": False, "corrupt_lines": 0, "sources": 0, "sources_absent": 1,
+                                 "per_hook": {}})
         for name, value in self.hook_backed(self.status(cycle(1), silent)).items():
             self.assertEqual("not measurable: cycle 2's hook log was not read", value, name)
+
+    def test_a_partly_read_hook_log_retires_nothing(self):
+        """5 of 6 logs gone: the surviving log's zero blocks is a lower bound, not a measured zero."""
+        partial = cycle(2)
+        partial["hooks"].update(sources=1, sources_absent=5)
+        for name, value in self.hook_backed(self.status(cycle(1), partial)).items():
+            self.assertEqual("not measurable: cycle 2's hook log was only partly read (5 of 6 logs absent)",
+                             value, name)
+
+    def test_a_cycle_that_never_archived_its_absent_logs_decides_nothing(self):
+        old = cycle(2)
+        del old["hooks"]["sources_absent"]
+        for name, value in self.hook_backed(self.status(cycle(1), old)).items():
+            self.assertEqual("not measurable: cycle 2 did not archive how many hook logs were absent", value, name)
+
+    def test_a_superseded_cycle_does_not_count_as_a_second_quiet_cycle(self):
+        status = self.status(cycle(1, superseded_by=2), cycle(2))
+        for name, value in self.hook_backed(status).items():
+            self.assertEqual("quiet 1 of 2 cycles (cycle 2)", value, name)
+
+    def test_a_superseded_cycle_does_not_hide_a_later_failure(self):
+        fired = cycle(3)
+        fired["hooks"]["per_hook"]["Stop"] = {"fires": 4, "blocks": 4, "decisions": {"block": 4}}
+        status = self.status(cycle(1, superseded_by=2), cycle(2), fired)
+        self.assertEqual("in force: condition not met in cycle 3",
+                         status["Stop hook: diff-scoped build and tests refuse the turn on red"])
+
+    def test_the_committed_page_reads_each_mechanism_by_independent_windows(self):
+        """Cycle 2 supersedes cycle 1's transcription of overlapping runs, and read 3 of 6 hook logs."""
+        status = self.status(*cycles_in(PAGE_TEXT))
+        self.assertNotIn("prune candidate", "".join(status.values()))
+        for name, value in self.hook_backed(status).items():
+            self.assertEqual("not measurable: cycle 2's hook log was only partly read (3 of 6 logs absent)",
+                             value, name)
+        self.assertEqual("quiet 1 of 2 cycles (cycle 2)", status["AGENTS.md cut to a table of contents"])
 
     def test_a_formatter_that_never_ran_is_unexercised_not_quiet(self):
         """skip and warn:tool-missing return no violations because nothing looked."""
@@ -292,7 +340,7 @@ class CycleTable(NodeRender):
 
     def test_a_cycle_whose_log_was_unread_says_so_instead_of_zero_fires(self):
         row = self.table(cycle(1, hooks={"measured": False, "corrupt_lines": 0, "sources": 0,
-                                         "per_hook": {}}))[1]
+                                         "sources_absent": 1, "per_hook": {}}))[1]
         self.assertEqual("log not read", row[8])
         self.assertEqual("log not read", row[9])
 
@@ -310,13 +358,18 @@ class CycleTable(NodeRender):
         self.assertIn("&lt;img", rendered, "the value must still be shown, escaped")
 
 
-class PageSource(unittest.TestCase):
-    def test_the_refresh_command_names_the_archive_step(self):
-        self.assertIn("--archive-cycle", PAGE_TEXT)
-
-    def test_the_sentinels_appear_once_so_the_script_has_one_target(self):
-        self.assertEqual(1, len(re.findall(r"/\* cycles:begin", PAGE_TEXT)))
-        self.assertEqual(1, len(re.findall(r"/\* cycles:end \*/", PAGE_TEXT)))
+class CommittedPage(unittest.TestCase):
+    def test_the_committed_page_round_trips_through_archive_cycle(self):
+        """The script finds its one history block in the page it ships with and extends it."""
+        summary = {"runs": [], "window": {"runs": 0, "requested": 20}, "findings_total": 0,
+                   "findings_by_owner": {}, "recurrence_by_class": {},
+                   "review_rounds": {"mean": 0, "max": 0}, "rebase_conflicts": 0,
+                   "hooks": {"measured": False, "corrupt_lines": 0, "sources": [], "per_hook": {}}}
+        archived = attribution.archive_cycle(PAGE_TEXT, summary, "round trip")
+        self.assertIsNotNone(archived)
+        before, after = cycles_in(PAGE_TEXT), cycles_in(archived)
+        self.assertEqual(before, after[:len(before)])
+        self.assertEqual(before[-1]["cycle"] + 1, after[-1]["cycle"])
 
 
 if __name__ == "__main__":

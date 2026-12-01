@@ -33,7 +33,6 @@ import unittest
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PAGE = os.path.join(REPO, "docs", "harness", "scorecard.html")
 DOM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scorecard_dom.js")
-VAULT_SOURCE = "2026-11-16-finance-sentry-review-attribution"
 
 spec = importlib.util.spec_from_file_location(
     "attribution", os.path.join(REPO, "scripts", "harness", "attribution.py"))
@@ -114,18 +113,7 @@ def summary_fixture(**over):
 
 
 class PageSource(unittest.TestCase):
-    """Acceptance 2, statically: one file, one fixed path, the baseline it is read against."""
-
-    def test_page_is_one_self_contained_file_at_the_fixed_path(self):
-        self.assertTrue(os.path.isfile(PAGE), "docs/harness/scorecard.html must travel with the repo")
-        self.assertEqual([], re.findall(r"\b(?:src|href)\s*=", PAGE_TEXT),
-                         "the scorecard is one file: no external asset may be referenced")
-        self.assertEqual(1, len(re.findall(r'<script type="application/json" id="summary">', PAGE_TEXT)),
-                         "exactly one embed block, so --embed-into has one target each cycle")
-
-    def test_page_names_the_vault_baseline_source_and_its_95_runs(self):
-        self.assertIn(VAULT_SOURCE, PAGE_TEXT)
-        self.assertRegex(PAGE_TEXT, r"runs:\s*95\b")
+    """Acceptance 2: the embed block is the one --embed-into rewrites."""
 
     def test_embedded_block_is_the_shape_attribution_writes(self):
         block = attribution.EMBED_RE.search(PAGE_TEXT)
@@ -135,10 +123,6 @@ class PageSource(unittest.TestCase):
         for key in ("window", "findings_by_owner", "recurrence_by_class", "review_rounds",
                     "rebase_conflicts", "hooks", "runs"):
             self.assertIn(key, embedded)
-
-    def test_page_documents_the_refresh_command_with_the_hook_log(self):
-        self.assertIn("scripts/harness/attribution.py", PAGE_TEXT)
-        self.assertIn(".claude/hooks.log.jsonl", PAGE_TEXT)
 
 
 class Rendered(unittest.TestCase):

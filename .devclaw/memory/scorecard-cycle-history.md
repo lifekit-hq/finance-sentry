@@ -22,6 +22,9 @@ Consequences when you touch this:
   quiet one.
 - `null` in a cycle record means "this cycle did not record that field" and must decide nothing.
   Rendering it as `0` would retire a working mechanism.
+- A cycle that read only some of its hook-log trees (`hooks.sources_absent` > 0) is as unreadable as one
+  that read none: the surviving log's zero is a lower bound. A record carrying `superseded_by` (the same
+  window re-read by a later cycle) is skipped, so two readings of one window never count as two cycles.
 - A retire condition phrased against something the summary does not emit (the 2026-11-16 taxonomy has
   no money or warning defect class) renders as not measurable *forever* — a dead edge in the outer
   loop. Fix the condition's wording or the taxonomy; do not let it read as quiet.

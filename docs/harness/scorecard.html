@@ -47,7 +47,7 @@
   <div class="scroll"><table id="cycles"></table></div>
 
   <h2>Mechanisms in force</h2>
-  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with a <em>measured</em> zero fires for two consecutive cycles meets its retire condition and is a prune candidate; a cycle whose hook log was never read shows &ldquo;not measured&rdquo; and counts as neither. The log is gitignored and written per working tree, so pass one <code>--hooks-log</code> per tree the window covers. Incident and retire text is maintained here by hand each cycle; the <b>retire status</b> next to it is computed from the cycle history, never from the live window. A status of <em>not measurable</em> is a defect in the loop, not a quiet mechanism: the condition as phrased cannot be read from what the script emits, so that mechanism can never be pruned.</p>
+  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with a <em>measured</em> zero fires for two consecutive cycles meets its retire condition and is a prune candidate; a cycle whose hook log was never read, or only partly read because some trees&rsquo; logs were gone, is not measurable and counts as neither. A cycle marked <code>superseded_by</code> is skipped: the same window read twice is one cycle. The log is gitignored and written per working tree, so pass one <code>--hooks-log</code> per tree the window covers. Incident and retire text is maintained here by hand each cycle; the <b>retire status</b> next to it is computed from the cycle history, never from the live window. A status of <em>not measurable</em> is a defect in the loop, not a quiet mechanism: the condition as phrased cannot be read from what the script emits, so that mechanism can never be pruned.</p>
   <div class="scroll"><table id="mechs"></table></div>
 
   <h2>Prunes</h2>
@@ -485,12 +485,14 @@ const CYCLES = [
           "fires": 627
         }
       },
-      "sources": 6
+      "sources": 6,
+      "sources_absent": 0
     },
     "note": "first cycle, transcribed from the summary published on issue #1472: attribution.py --window 20 --repo-match finance-sentry, run against this repo's own no-mistakes history over 6 hook-log trees. Review rounds, recurrence per class and rebase conflicts were outside the published excerpt and are recorded as not archived; --archive-cycle writes them from cycle 2 on.",
     "rebase_conflicts": null,
     "recurrence_by_class": null,
     "review_rounds": null,
+    "superseded_by": 2,
     "window": {
       "requested": 20,
       "runs": 20
@@ -535,7 +537,8 @@ const CYCLES = [
           "fires": 679
         }
       },
-      "sources": 3
+      "sources": 3,
+      "sources_absent": 3
     },
     "note": "first anchored reading: the first 20 no-mistakes runs created at or after the merge of #1478 (epoch 1794994941), over 6 hook-log trees; supersedes the unanchored cycle 1 transcription",
     "rebase_conflicts": 0,
@@ -565,6 +568,10 @@ const CYCLES = [
    mechanism that is in fact working. */
 const cycleHook = (c, name) => {
   if (!c.hooks || c.hooks.measured !== true) return "cycle " + c.cycle + "'s hook log was not read";
+  const absent = c.hooks.sources_absent;
+  if (absent === undefined || absent === null) return "cycle " + c.cycle + " did not archive how many hook logs were absent";
+  if (absent > 0)
+    return "cycle " + c.cycle + "'s hook log was only partly read (" + absent + " of " + (c.hooks.sources + absent) + " logs absent)";
   return c.hooks.per_hook[name] || { fires: 0, blocks: 0, decisions: {} };
 };
 const decided = (h, key) => (h.decisions && h.decisions[key]) || 0;
@@ -626,10 +633,12 @@ const QUIET_CYCLES = 2; /* every retire condition above reads "two consecutive c
    which the condition failed keeps the mechanism in force, and only QUIET_CYCLES clean cycles in a row
    make it a prune candidate. The decision itself stays with a human reading this page. */
 function retireStatus(m) {
-  if (!CYCLES.length) return { v: "no cycle archived yet" };
-  const from = Math.max(0, CYCLES.length - QUIET_CYCLES);
-  const recent = CYCLES.slice(from);
-  const verdicts = recent.map((c, i) => m.quiet(c, CYCLES[from + i - 1] || null));
+  /* A superseded cycle is the same window read again by a later record, so it counts once, as that later one. */
+  const live = CYCLES.filter((c) => !c.superseded_by);
+  if (!live.length) return { v: "no cycle archived yet" };
+  const from = Math.max(0, live.length - QUIET_CYCLES);
+  const recent = live.slice(from);
+  const verdicts = recent.map((c, i) => m.quiet(c, live[from + i - 1] || null));
   const unreadable = verdicts.filter((v) => typeof v === "string")[0];
   if (unreadable !== undefined) return { v: "not measurable: " + unreadable };
   const failed = verdicts.lastIndexOf(false);

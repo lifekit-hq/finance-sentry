@@ -255,7 +255,7 @@ def condense(summary, cycle, note):
 
     Only the fields a retire condition is phrased against survive: a full summary per cycle would grow
     the page without end, and per-run detail is already in the run logs. `hooks.measured` rides along
-    because an unread hook log must never be read back as a quiet cycle.
+    because an unread hook log, or one read from only some of its trees, must never be read back as a quiet cycle.
     """
     last = summary["runs"][-1] if summary["runs"] else None
     hooks = summary["hooks"]
@@ -272,6 +272,7 @@ def condense(summary, cycle, note):
         "rebase_conflicts": summary["rebase_conflicts"],
         "hooks": {"measured": hooks["measured"], "corrupt_lines": hooks["corrupt_lines"],
                   "sources": len([src for src in hooks["sources"] if src["present"]]),
+                  "sources_absent": len([src for src in hooks["sources"] if not src["present"]]),
                   "per_hook": {h: {"fires": v["fires"], "blocks": v["blocks"], "decisions": dict(v["decisions"])}
                                for h, v in hooks["per_hook"].items()}},
     }
