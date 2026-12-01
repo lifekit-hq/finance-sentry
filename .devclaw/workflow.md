@@ -24,15 +24,18 @@ the same diff** — that file is the source of truth for every money calculation
 
 ## Build / test / verify
 
-`.devclaw/verify` runs what Backend CI runs: restore → `dotnet build` (Release) →
-`dotnet test` over the **whole solution, unfiltered**. Build parallelism is one
+`.devclaw/verify` runs `tests/harness/run.sh` (Frontend CI's `Harness hook tests`
+step — hooks, attribution script, scorecard page; plain Python plus `node`, seconds)
+and then what Backend CI runs: restore → `dotnet build` (Release) → `dotnet test`
+over the **whole solution, unfiltered**. Build parallelism is one
 node (`backend/Directory.Build.rsp`), so no flags are needed; the default parallel run gets OOM-killed
 inside the sandbox.
 
 Not covered by that script, run by hand when the change touches them:
 
-- **Frontend CI** — `npm ci && npm run lint && npm run format:check && npm run drift
-  && npm run build && npm run test:ci && npx playwright test` in `frontend/`. Needs
+- **Frontend CI** — the rest of the `frontend-checks` job: `npm ci && npm run lint
+  && npm run format:check && npm run drift && npm run build && npm run test:ci
+  && npx playwright test` in `frontend/`. Needs
   `NODE_AUTH_TOKEN` (read:packages) for `@lifekit-hq/*` — see `frontend/.npmrc`.
 - **Postgres-backed tests** — CI provides a `postgres:14-alpine` service; locally
   they skip (`[DockerRequiredFact]`, or a connection failure). A skip is not a pass:
@@ -75,3 +78,7 @@ Read a fact when its hook bears on your task; add one (never a reworded sibling)
 when you learn something a future session on a different task would need.
 `.devclaw/trends.md` is written by devclaw's trend detector — observations, not
 instructions.
+
+## Learned constraints
+
+CONSTRAINT: `tests/harness/test_hooks.py::StopHookTests::test_timeout_refuses_and_kills_the_whole_process_group` fails in the devclaw worktree sandbox (3 of 3 runs in isolation, "grandchild survived the timeout"; it passed inside a full-suite run) — the Stop hook's process-group kill does not reap a detached grandchild here, so treat that one red as environmental, not as your change.
