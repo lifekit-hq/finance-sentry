@@ -479,6 +479,38 @@ public class RunThesisMonitorHandlerTests
     }
 
     [Fact]
+    public async Task PriceDrawdown_OnAThesisYoungerThanItsWindow_StaysMonitored_AndIsNoBlindSpot()
+    {
+        // #1571 (bug 3): a three-quarter drawdown trigger on a thesis a few weeks old returned
+        // insufficient_periods on every run, so the thesis was reported UNMONITORABLE and the owner got a
+        // monitoring-blind alert for a trigger whose price history is complete — the condition simply has
+        // not been sustained for its window yet. That is a verdict (held), not a blind spot.
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
+        var closes = new List<DailyClose>
+        {
+            new(today.AddDays(-20), 100m),
+            new(today.AddDays(-1), 55m),
+            new(today, 50m),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.PriceDrawdown, "greaterThan", 0.30m, ConsecutivePeriods: 3, PeriodType: ThesisPeriodType.Quarter);
+        var thesis = Thesis([trigger]);
+        thesis.CreatedAt = DateTimeOffset.UtcNow.AddDays(-21);
+        thesis.EntryPrice = 100m;
+        var alerts = new FakeAlertGeneratorService();
+        var marketData = new FakeMarketDataService(new Dictionary<string, IReadOnlyList<DailyClose>> { ["MU"] = closes });
+
+        var summary = await BuildHandler(new FakeThesisRepository([thesis]), new StubFundamentalsService([]), alerts, marketData)
+            .Handle(new RunThesisMonitorCommand(UserId), CancellationToken.None);
+
+        summary.Unmonitorable.Should().BeEmpty("the window is short because the thesis is young, not because data is missing");
+        alerts.BlindAlerts.Should().BeEmpty();
+        summary.BreaksRaised.Should().Be(0);
+        thesis.BrokenAt.Should().BeNull();
+        alerts.ReviewDues.Should().BeEmpty("a condition not yet sustained over its window opens no review either");
+    }
+
+    [Fact]
     public async Task Allowed_FundamentalsBreach_StillBreaksTheThesis_EvenAlongsideAPriceBreach()
     {
         var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
