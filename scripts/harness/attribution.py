@@ -4,7 +4,12 @@
 Reads, never writes (the only write is the optional --out / --embed-into target):
   <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro)
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
-  .claude/hooks.log.jsonl           one or more files via --hooks-log
+  .claude/hooks.log.jsonl           this repo's log by default, more via --hooks-log (repeatable)
+
+The hook log is gitignored and written per working tree (see .devclaw/memory/hook-log-is-per-worktree.md),
+so an absent log is the normal case. "No fires" and "never measured" are different facts and every retire
+condition on the scorecard is phrased as no fires for two consecutive cycles, so hooks.measured says
+whether any log was read at all and hooks.sources names each path with its line count.
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
 this script; finding text is used for classification and is not emitted.
@@ -16,7 +21,7 @@ raw findings count.
 
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
-                 [--state-dir ~/.no-mistakes] [--hooks-log PATH ...]
+                 [--state-dir ~/.no-mistakes] [--hooks-log PATH ...  default: <repo>/.claude/hooks.log.jsonl]
                  [--out summary.json] [--embed-into docs/harness/scorecard.html]
 """
 import argparse
@@ -28,6 +33,8 @@ import sys
 from collections import Counter, defaultdict
 
 SCHEMA_VERSION = 1
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_HOOKS_LOG = os.path.join(REPO_ROOT, ".claude", "hooks.log.jsonl")
 OWNERS = ("disposition", "gate_error", "decomposition", "harness_load")
 CLASSES = ("correctness", "scope", "docs", "style", "missing-test", "perf", "rule-violation")
 LINKED_ONLY_DOCS = ("money-semantics", "finance-framework", "app-state.md", "qa.md", "ai-pipeline")
@@ -86,6 +93,21 @@ def read_lines(path, warnings, label):
         return []
 
 
+def read_hook_source(path, warnings):
+    """(present, lines) for one hook log. A log that cannot be read is reported missing, never counted
+    as zero fires: that difference is what keeps a quiet cycle from retiring a working mechanism."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return True, fh.read().splitlines()
+    except FileNotFoundError:
+        warnings.append({"source": "hooks-log", "problem": "missing", "path": path})
+        return False, []
+    except OSError as exc:
+        warnings.append({"source": "hooks-log", "problem": "unreadable: %s" % exc.__class__.__name__,
+                         "path": path})
+        return False, []
+
+
 def pick_runs(conn, repo_match, window, since_ts):
     sql = ("SELECT r.id, r.branch, r.status, r.created_at FROM runs r JOIN repos p ON p.id = r.repo_id "
            "WHERE (p.upstream_url LIKE ? OR p.working_path LIKE ?)")
@@ -134,8 +156,14 @@ def run_findings(conn, run_id, warnings):
 def summarize_hooks(paths, warnings):
     fires, blocks, bad = Counter(), Counter(), 0
     decisions = defaultdict(Counter)
+    sources = []
+    if not paths:
+        warnings.append({"source": "hooks-log", "problem": "not requested",
+                         "detail": "no hook log was read, so fires are unmeasured rather than zero"})
     for p in paths:
-        for n, line in enumerate(read_lines(p, warnings, "hooks-log"), 1):
+        present, lines = read_hook_source(p, warnings)
+        sources.append({"path": p, "present": present, "lines": len(lines)})
+        for n, line in enumerate(lines, 1):
             if not line.strip():
                 continue
             try:
@@ -152,7 +180,7 @@ def summarize_hooks(paths, warnings):
                 blocks[hook] += 1
     hooks = {h: {"fires": fires[h], "blocks": blocks[h], "decisions": dict(decisions[h])} for h in sorted(fires)}
     return {"per_hook": hooks, "total_fires": sum(fires.values()), "total_blocks": sum(blocks.values()),
-            "corrupt_lines": bad}
+            "corrupt_lines": bad, "measured": any(src["present"] for src in sources), "sources": sources}
 
 
 def build(args):
@@ -215,10 +243,15 @@ def main(argv=None):
     ap.add_argument("--since-ts", type=int, default=None, help="epoch; take the first N runs created at or after it")
     ap.add_argument("--repo-match", default="finance-sentry")
     ap.add_argument("--state-dir", default=os.path.expanduser("~/.no-mistakes"))
-    ap.add_argument("--hooks-log", action="append", default=[])
+    # Repeatable; one path is one working tree, not one project. Defaulting to this repo's log keeps a
+    # cycle from silently omitting the input acceptance 1 names.
+    ap.add_argument("--hooks-log", action="append", default=None, metavar="PATH",
+                    help="hook log to read (default: %s)" % DEFAULT_HOOKS_LOG)
     ap.add_argument("--out")
     ap.add_argument("--embed-into", help="scorecard HTML whose summary block is replaced")
     args = ap.parse_args(argv)
+    if args.hooks_log is None:
+        args.hooks_log = [DEFAULT_HOOKS_LOG]
     summary = build(args)
     text = json.dumps(summary, indent=2, sort_keys=True)
     if args.out:
