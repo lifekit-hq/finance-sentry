@@ -218,7 +218,10 @@ public static class FundamentalMath
     public static decimal? LatestYoy(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType = ThesisPeriodType.Quarter)
     {
-        var periods = SelectPeriods(facts, concept, periodType);
+        // Reported periods only, deliberately not SelectPeriods: the opportunity scanner's revenue growth keeps
+        // reading the latest REPORTED quarter against the one a year back (#1571 adds the derived fiscal Q4 to the
+        // thesis monitor only, so a 10-K landing must not move a candidate's score).
+        var periods = SelectReportedPeriods(facts, concept, periodType);
         if (periods.Count == 0)
         {
             return null;

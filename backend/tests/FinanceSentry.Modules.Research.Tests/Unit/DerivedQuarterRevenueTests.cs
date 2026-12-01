@@ -138,4 +138,23 @@ public sealed class DerivedQuarterRevenueTests
 
         periods.Should().HaveCount(3).And.NotContain(f => f.FiscalPeriod == "Q4");
     }
+
+    [Fact]
+    public void ScannerRevenueYoy_StaysOnTheLatestReportedQuarter_WhenAYearEndFilingAddsADerivedFourthQuarter()
+    {
+        // The derived Q4 belongs to the thesis monitor; the opportunity scanner keeps comparing the latest
+        // REPORTED quarter (Q3 2025: 271.7m vs 200m = +35.9%), never the derived Q4 (282.9m vs 250m).
+        var facts = Duol2025().Concat(
+        [
+            Year("2024-12-31", 750_000_000m, 2024),
+            Quarter("2024-09-30", 200_000_000m, "Q3", 2024),
+            Quarter("2024-06-30", 180_000_000m, "Q2", 2024),
+            Quarter("2024-03-31", 120_000_000m, "Q1", 2024),
+        ]).ToList();
+
+        FundamentalMath.LatestYoy(facts, Revenue, ThesisPeriodType.Quarter)
+            .Should().BeApproximately(271_713_000m / 200_000_000m - 1m, 0.0001m);
+        FundamentalsScorer.Evaluate(facts).RevenueYoy
+            .Should().BeApproximately(271_713_000m / 200_000_000m - 1m, 0.0001m);
+    }
 }
