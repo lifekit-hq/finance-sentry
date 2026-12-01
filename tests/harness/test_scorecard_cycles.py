@@ -253,12 +253,17 @@ class RetireStatus(NodeRender):
         self.assertEqual("not measurable: cycle 2 did not archive its review rounds",
                          self.status(cycle(1), cycle(2, review_rounds=None))[name])
 
-    def test_a_condition_the_taxonomy_cannot_express_is_reported_as_such(self):
-        """A retire condition phrased on a class the script never emits is a dead edge, not a quiet one."""
-        status = self.status(cycle(1), cycle(2))
-        for name in ("Path-scoped .claude/rules files", "Warnings-as-errors backend build"):
-            self.assertIn("not measurable", status[name])
-            self.assertIn("taxonomy", status[name])
+    def test_class_conditions_read_the_class_the_script_emits(self):
+        """Money and warning defects are correctness and style findings: both conditions are measurable."""
+        pairs = (("Path-scoped .claude/rules files", "correctness"),
+                 ("Warnings-as-errors backend build", "style"))
+        for name, cls in pairs:
+            self.assertIn("prune candidate", self.status(cycle(1), cycle(2))[name])
+            recurring = cycle(2, recurrence_by_class=dict(cycle(2)["recurrence_by_class"], **{cls: 2}))
+            self.assertEqual("in force: condition not met in cycle 2", self.status(cycle(1), recurring)[name])
+            unarchived = cycle(2, recurrence_by_class=None)
+            self.assertEqual("not measurable: cycle 2 did not archive recurrence per class",
+                             self.status(cycle(1), unarchived)[name])
 
     def test_an_empty_history_decides_nothing_and_still_renders(self):
         elements = self.render(history_of(PAGE_TEXT))
