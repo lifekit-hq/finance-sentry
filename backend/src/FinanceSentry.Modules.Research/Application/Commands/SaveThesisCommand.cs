@@ -124,8 +124,13 @@ public class SaveThesisCommandHandler(
     private async Task RefuseTriggersAlreadyBreachedAsync(
         SaveThesisCommand cmd, InvestmentThesis thesis, CancellationToken ct)
     {
+        var ticker = cmd.Ticker.Trim().ToUpperInvariant();
+        var subjectChanged = !string.Equals(thesis.Ticker, ticker, StringComparison.Ordinal);
+        var stored = subjectChanged
+            ? thesis.InvalidationTriggers.Where(t => !string.IsNullOrEmpty(t.ProxyTicker)).ToList()
+            : thesis.InvalidationTriggers;
         var toCheck = ThesisTriggerBreachGuard
-            .AddedOrChanged(thesis.InvalidationTriggers, cmd.InvalidationTriggers)
+            .AddedOrChanged(stored, cmd.InvalidationTriggers)
             .Where(trigger => ThesisMetric.CanBreakThesis(trigger.Metric))
             .ToList();
         if (toCheck.Count == 0)
@@ -133,7 +138,6 @@ public class SaveThesisCommandHandler(
             return;
         }
 
-        var ticker = cmd.Ticker.Trim().ToUpperInvariant();
         var verdicts = new List<TriggerVerdict>(toCheck.Count);
         foreach (var trigger in toCheck)
         {
