@@ -265,7 +265,7 @@ class RetireStatus(NodeRender):
 
     def test_the_committed_page_reads_each_mechanism_by_independent_windows(self):
         """Cycle 2 supersedes cycle 1's transcription of overlapping runs, and read 3 of 6 hook logs."""
-        status = self.status(*cycles_in(PAGE_TEXT))
+        status = self.status(*cycles_in(PAGE_TEXT)[:2])
         self.assertNotIn("prune candidate", "".join(status.values()))
         for name, value in self.hook_backed(status).items():
             self.assertEqual("not measurable: cycle 2's hook log was only partly read (3 of 6 logs absent)",

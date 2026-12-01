@@ -93,9 +93,3 @@ read on the machine that holds the history, and `scripts/harness/attribution.py`
 there so the reading lands in the page's cycle history. A reading pasted into an issue comment is not a record:
 cycle 1 arrived truncated and lost its review rounds and recurrence. The script now warns when `--embed-into` runs
 without `--archive-cycle` (`tests/harness/test_attribution_archive_guard.py`).
-
-CONSTRAINT: a test that fails only inside the full-solution run and passes alone is not automatically host flake.
-`SshProblemReportRelayTests.A_hung_ssh_is_killed_at_the_timeout_and_fails` read that way and was a real
-unbounded-latency bug: `Process.Kill(entireProcessTree: true)` walks the whole process table per tree node, which
-costs seconds here (see `.devclaw/memory/pid1-never-reaps-so-zombies-linger.md`). Measure the suspect call before
-blaming the host.
