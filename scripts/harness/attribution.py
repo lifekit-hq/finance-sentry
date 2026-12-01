@@ -21,7 +21,8 @@ raw findings count.
 
 A retire condition is phrased over two consecutive cycles, so one reading cannot decide one.
 --archive-cycle appends the condensed reading of this run to the scorecard's cycle history, which is
-the only record a later cycle can compare against; the live summary block is overwritten every run.
+the only record a later cycle can compare against; the live summary block is overwritten every run, so
+an --embed-into run without --archive-cycle warns that it recorded nothing.
 
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
@@ -335,6 +336,13 @@ def main(argv=None):
             page = archived
         with open(args.embed_into, "w", encoding="utf-8") as fh:
             fh.write(page)
+        if not args.archive_cycle:
+            # Cycle 1 of this scorecard was embedded without --archive-cycle and had to be
+            # hand-transcribed from an issue comment that truncated its review rounds and
+            # recurrence away. Losing a reading is silent otherwise: the page looks refreshed.
+            print("warning: %s now holds this reading, but it is not a cycle. The next --embed-into "
+                  "run overwrites it and no retire condition can read it; re-run with --archive-cycle "
+                  "to record it." % args.embed_into, file=sys.stderr)
     if not args.out:
         print(text)
     return 0
