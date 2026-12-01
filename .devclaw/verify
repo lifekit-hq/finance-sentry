@@ -12,6 +12,13 @@ cd "$(dirname "$0")/.."
 
 SOLUTION=backend/FinanceSentry.sln
 
+# Frontend CI's `Harness hook tests` step: the Claude Code hooks, the outer-loop attribution script
+# and the scorecard page (plain Python + node, no model call, seconds). First, so a red harness does
+# not wait behind the backend build. `changed-areas.sh` routes tests/harness, docs/harness and
+# .claude/hooks into that job, and anything under scripts/ turns every area on.
+echo "==> harness tests (python3 unittest; render cases need node)"
+tests/harness/run.sh
+
 # Build parallelism (one node, no shared compiler server) comes from backend/Directory.Build.rsp:
 # the default parallel run gets OOM-killed inside a 2-CPU / 4-6 GB box.
 

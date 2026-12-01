@@ -196,5 +196,52 @@ class BlockedCases(Fixture):
         self.assertEqual(json.loads(body[start:body.index("</script>")])["window"]["runs"], 3)
 
 
+class HookLogMeasurement(Fixture):
+    """A cycle that never read a hook log must not report the same zeros as a cycle in which nothing fired.
+
+    Every retire condition on the scorecard reads "no fires for two consecutive cycles", and the hook log
+    is gitignored and per working tree, so an absent or omitted log is the normal failure. The summary has
+    to say whether hooks were measured at all.
+    """
+
+    def test_a_log_that_was_read_is_measured_and_names_its_source(self):
+        hooks = self.summary()["hooks"]
+        self.assertIs(True, hooks.get("measured"))
+        self.assertEqual([{"path": self.hooks, "present": True, "lines": 5}], hooks.get("sources"))
+
+    def test_an_absent_log_is_reported_unmeasured_not_zero(self):
+        absent = os.path.join(self.tmp.name, "absent.jsonl")
+        s = self.summary(hooks_log=[absent])
+        self.assertIs(False, s["hooks"].get("measured"))
+        self.assertEqual([{"path": absent, "present": False, "lines": 0}], s["hooks"].get("sources"))
+        self.assertTrue(any(w.get("source") == "hooks-log" and w.get("problem") == "missing"
+                            for w in s["warnings"]), s["warnings"])
+
+    def test_no_log_requested_at_all_is_reported_unmeasured(self):
+        s = self.summary(hooks_log=[])
+        self.assertIs(False, s["hooks"].get("measured"))
+        self.assertEqual([], s["hooks"].get("sources"))
+        self.assertTrue(any(w.get("source") == "hooks-log" for w in s["warnings"]), s["warnings"])
+
+    def test_one_readable_log_among_several_still_counts_as_measured(self):
+        absent = os.path.join(self.tmp.name, "absent.jsonl")
+        s = self.summary(hooks_log=[absent, self.hooks])
+        self.assertIs(True, s["hooks"].get("measured"))
+        self.assertEqual([absent, self.hooks], [src["path"] for src in s["hooks"]["sources"]])
+        self.assertEqual(4, s["hooks"]["total_fires"])
+
+    def test_the_hook_log_defaults_to_the_repo_log(self):
+        """Acceptance 1 names .claude/hooks.log.jsonl as an input, so a cycle cannot silently omit it."""
+        out = os.path.join(self.tmp.name, "default.json")
+        self.assertEqual(0, attribution.main(["--window", "3", "--state-dir", self.state, "--out", out]))
+        with open(out, encoding="utf-8") as fh:
+            hooks = json.load(fh)["hooks"]
+        self.assertIn("sources", hooks)
+        sources = hooks["sources"]
+        self.assertEqual(1, len(sources), sources)
+        self.assertTrue(sources[0]["path"].endswith(os.path.join(".claude", "hooks.log.jsonl")),
+                        sources[0]["path"])
+
+
 if __name__ == "__main__":
     unittest.main()
