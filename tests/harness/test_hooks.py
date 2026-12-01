@@ -14,6 +14,28 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 HOOKS = os.path.join(REPO, ".claude", "hooks")
 
 
+def is_running(pid):
+    """Whether `pid` is a live process, counting a zombie as dead.
+
+    SIGKILL-ing a process group orphans whatever it contained: the dead grandchild is reparented to
+    PID 1 and stays in state Z until something reaps it. Under an init that reaps (a CI runner) that
+    is microseconds; in a container whose PID 1 is an app that never calls wait() it is forever. Since
+    `os.kill(pid, 0)` succeeds for a zombie, a liveness probe built on it alone reports a process the
+    kernel has already killed as still running.
+    """
+    try:
+        with open("/proc/%d/stat" % pid, encoding="utf-8") as fh:
+            return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:  # no /proc (non-Linux), or the pid is gone
+        if not os.path.isdir("/proc"):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return False
+            return True
+        return False
+
+
 class HookCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -239,9 +261,7 @@ class StopHookTests(HookCase):
         self.assertIn("timed out", r.stderr)
         pid = int(open(pidfile).read())
         for _ in range(50):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
+            if not is_running(pid):
                 break
             time.sleep(0.1)
         else:
@@ -254,6 +274,27 @@ class StopHookTests(HookCase):
         self.run_stop()
         with open(self.logfile) as fh:
             self.assertEqual(len(fh.read().splitlines()), 2)
+
+
+class LivenessProbeTests(unittest.TestCase):
+    """The Stop-hook timeout test is only as strong as its liveness probe, so pin all three states."""
+
+    def test_a_live_process_counts_as_running(self):
+        live = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(live.wait)
+        self.addCleanup(live.kill)
+        self.assertTrue(is_running(live.pid))
+
+    def test_a_killed_process_does_not_count_as_running_even_before_it_is_reaped(self):
+        dead = subprocess.Popen(["sleep", "30"])
+        dead.kill()
+        for _ in range(50):  # the kernel needs a moment to move it to Z
+            if not is_running(dead.pid):
+                break
+            time.sleep(0.1)
+        self.assertFalse(is_running(dead.pid), "a killed but unreaped process must not count as running")
+        dead.wait()
+        self.assertFalse(is_running(dead.pid))
 
 
 if __name__ == "__main__":
