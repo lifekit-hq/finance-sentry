@@ -155,7 +155,10 @@ describe('BookPerformanceStore', () => {
 
   it('reads the 3M period as the context row', () => {
     const store = create(
-      performance([period({period: 2, bookTwr: -0.164, spyTwr: -0.023}), period({period: 3})])
+      performance([
+        period({period: 2, bookTwr: -0.164, spyTwr: -0.023, bookTwrFrom: '2026-07-19'}),
+        period({period: 3}),
+      ])
     );
 
     expect(store.threeMonths()).toEqual({bookReturn: '-16.4%', benchmarkReturn: '-2.3%'});
@@ -200,6 +203,7 @@ describe('BookPerformanceStore', () => {
       const store = shortHistory();
 
       expect(store.oneYear()).toBeNull();
+      expect(store.oneYearUnmeasured()).toBe(true);
       expect(store.sinceInception()).toBeNull();
     });
 
@@ -231,6 +235,63 @@ describe('BookPerformanceStore', () => {
 
       expect(store.sinceInceptionServed()).toBe(false);
       expect(store.sinceInception()).toBeNull();
+    });
+
+    it('shows a window once when since inception and 3M cover the same dates', () => {
+      // Snapshots start 2026-09-01 and today is 2026-12-01: 3M and since inception both open on the first close.
+      const store = create(
+        performance([
+          period({
+            period: 2,
+            bookTwr: -0.164,
+            spyTwr: -0.023,
+            bookTwrFrom: '2026-09-01',
+            bookTwrTo: '2026-12-01',
+          }),
+          period({period: 3, bookTwr: null, delta: null, bookTwrFrom: null, bookTwrTo: null}),
+          period({
+            period: 4,
+            bookTwr: -0.164,
+            spyTwr: -0.023,
+            bookTwrFrom: '2026-09-01',
+            bookTwrTo: '2026-12-01',
+          }),
+        ])
+      );
+
+      expect(store.sinceInception()?.from).toBe('2026-09-01');
+      expect(store.sinceInception()?.bookReturn).toBe('-16.4%');
+      expect(store.threeMonths()).toBeNull();
+      expect(store.oneYear()).toBeNull();
+      expect(store.oneYearUnmeasured()).toBe(true);
+    });
+
+    it('shows a window once when since inception and 1Y cover the same dates', () => {
+      // History starts 2025-12-05; the 1Y start of 2025-12-01 snaps to that first close within 7 days.
+      const store = create(
+        performance([
+          period({period: 2, bookTwr: -0.164, spyTwr: -0.023, bookTwrFrom: '2026-09-01'}),
+          period({period: 3, bookTwrFrom: '2025-12-05', bookTwrTo: '2026-12-01'}),
+          period({period: 4, bookTwrFrom: '2025-12-05', bookTwrTo: '2026-12-01'}),
+        ])
+      );
+
+      expect(store.sinceInception()?.from).toBe('2025-12-05');
+      expect(store.oneYear()).toBeNull();
+      expect(store.oneYearUnmeasured()).toBe(false);
+      expect(store.threeMonths()).toEqual({bookReturn: '-16.4%', benchmarkReturn: '-2.3%'});
+    });
+
+    it('keeps 1Y and since inception apart when their windows differ only in the end date', () => {
+      const store = create(
+        performance([
+          period({period: 3, bookTwrFrom: '2025-12-05', bookTwrTo: '2026-11-30'}),
+          period({period: 4, bookTwrFrom: '2025-12-05', bookTwrTo: '2026-12-01'}),
+        ])
+      );
+
+      expect(store.oneYear()?.from).toBe('2025-12-05');
+      expect(store.sinceInception()?.from).toBe('2025-12-05');
     });
 
     it('marks a served but unmeasured since-inception period as not measured', () => {

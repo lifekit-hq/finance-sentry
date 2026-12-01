@@ -26,6 +26,7 @@ describe('BookVsSpyComponent', () => {
     status: ReturnType<typeof signal<AsyncStatus>>;
     errorMessage: ReturnType<typeof signal<string>>;
     oneYear: ReturnType<typeof signal<Nullable<BookVsSpy>>>;
+    oneYearUnmeasured: ReturnType<typeof signal<boolean>>;
     sinceInception: ReturnType<typeof signal<Nullable<BookVsSpy>>>;
     sinceInceptionServed: ReturnType<typeof signal<boolean>>;
     threeMonths: ReturnType<typeof signal<Nullable<BookVsSpyShort>>>;
@@ -57,6 +58,7 @@ describe('BookVsSpyComponent', () => {
       status: signal<AsyncStatus>('success'),
       errorMessage: signal(''),
       oneYear: signal<Nullable<BookVsSpy>>(ONE_YEAR),
+      oneYearUnmeasured: signal(false),
       sinceInception: signal<Nullable<BookVsSpy>>(null),
       sinceInceptionServed: signal(false),
       threeMonths: signal<Nullable<BookVsSpyShort>>({
@@ -134,6 +136,7 @@ describe('BookVsSpyComponent', () => {
   describe('short brokerage history (1Y unmeasured, only 3M measured)', () => {
     beforeEach(() => {
       store.oneYear.set(null);
+      store.oneYearUnmeasured.set(true);
     });
 
     it('says the 12 months are not measured yet instead of a "since" row', () => {
@@ -167,6 +170,25 @@ describe('BookVsSpyComponent', () => {
 
       expect(text(el, 'book-vs-spy-inception')).toContain('since inception, 1 Jul 2026');
       expect(text(el, 'book-vs-spy-inception-returns')).toBe('+20.0% vs +10.0%');
+    });
+
+    it('shows a window covered by several periods once, under since inception', () => {
+      store.sinceInceptionServed.set(true);
+      store.sinceInception.set({
+        ...ONE_YEAR,
+        from: '2025-12-05',
+        bookReturn: '+20.0%',
+        benchmarkReturn: '+15.0%',
+      });
+      store.oneYear.set(null);
+      store.threeMonths.set(null);
+
+      const el = render();
+
+      expect(text(el, 'book-vs-spy-inception')).toContain('since inception, 5 Dec 2025');
+      expect(el.textContent?.match(/\+20\.0% vs \+15\.0%/g)).toHaveLength(1);
+      expect(el.querySelector('[data-testid="book-vs-spy-1y"]')).toBeNull();
+      expect(el.querySelector('[data-testid="book-vs-spy-3m"]')).toBeNull();
     });
 
     it('says it is not measured yet when served without a measured window', () => {

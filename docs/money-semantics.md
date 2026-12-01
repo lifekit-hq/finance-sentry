@@ -1611,7 +1611,10 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   2026-11-15) and then one context row. Every row shows the two signed percentages `bookTwr` vs `spyTwr`. The
   TWR is computed on USD values, and a row shows no money amount, so nothing is converted to the base currency.
   A period counts as measured only when it has both TWRs, `delta`, `bookTwrFrom` and `bookTwrTo`, so both
-  returns cover the same dates. No row ever stands in for another row's window.
+  returns cover the same dates. No row ever stands in for another row's window, and no window shows twice:
+  when two measured periods cover the same `bookTwrFrom` and `bookTwrTo`, one row shows it, in the order since
+  inception, then 12 months, then 3 months. A 12-month row whose window since inception already shows is left
+  out, not marked "Not measured yet".
   - **12 months** (the `1Y` period, rolling 12 months). It is shown from `bookTwrFrom`, with QQQ over the same
     dates when measured. While 1Y is not measured, the row reads "Not measured yet". For example, the
     brokerage history may be shorter than a year: `ComputeBookTwr` needs a close within 7 days of the period

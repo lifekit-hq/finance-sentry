@@ -35,7 +35,7 @@
         }
       "
     />
-  } @else {
+  } @else if (store.oneYearUnmeasured()) {
     <ng-container
       *ngTemplateOutlet="unmeasuredRow; context: {sublabel: '12 months', id: 'book-vs-spy-1y'}"
     />
