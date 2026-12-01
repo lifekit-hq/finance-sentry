@@ -46,9 +46,10 @@ public interface IDashboardQueryService
     /// calendar months (in-progress one included) the top categories cover, so they can match
     /// a range narrower than the <paramref name="months"/> history the charts plot.
     /// <para>
-    /// <paramref name="windowFrom"/> is the day-level form (1W, MTD): the window runs from that
-    /// UTC calendar day, inclusive, through now. It wins over <paramref name="windowMonths"/>
-    /// for the top categories and fills <see cref="DashboardData.WindowFlow"/> with the flow
+    /// <paramref name="windowFrom"/> is the day-level form (1W, MTD, 1M, 3M, 1Y): the window
+    /// runs from that UTC calendar day, inclusive, through now. It wins over
+    /// <paramref name="windowMonths"/> for the top categories and fills
+    /// <see cref="DashboardData.WindowFlow"/> with the flow
     /// for exactly those days, while <see cref="DashboardData.MonthlyFlow"/> stays the
     /// whole-month history the charts plot. A date in the future clamps to today; one before
     /// the <paramref name="months"/> window's first day clamps to that day, as no earlier
