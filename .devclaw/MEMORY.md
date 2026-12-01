@@ -8,3 +8,4 @@ One durable fact per file under `memory/`. Open a fact when its hook bears on yo
 - [EDGAR fundamentals arrive as one fact per (period end, fiscal period)](memory/edgar-facts-one-per-period-end.md) — the year-to-date figure is collapsed away and income-statement facts carry no PeriodStart.
 - [The Claude Code hook log is gitignored and written per working tree](memory/hook-log-is-per-worktree.md) — hand the attribution script every log it should cover; "no fires" and "never measured" are different facts.
 - [PID 1 in the devclaw sandbox never reaps, so a killed orphan stays visible forever](memory/pid1-never-reaps-so-zombies-linger.md) — `os.kill(pid, 0)` says yes to a zombie; poll `/proc/<pid>/stat` and treat `Z` as dead.
+- [A retire condition is decided over the scorecard's archived cycles](memory/scorecard-cycle-history.md) — the summary block is overwritten every run; only `--archive-cycle` makes a reading a cycle.

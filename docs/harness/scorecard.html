@@ -27,7 +27,7 @@
 <body>
 <main>
   <h1>Harness scorecard</h1>
-  <p class="sub">Rendered from <code>scripts/harness/attribution.py</code> output (embedded below) next to the 95-run baseline of 2026-11-16. Refresh: <code>python3 scripts/harness/attribution.py --since-ts EPOCH --window 20 --hooks-log .claude/hooks.log.jsonl --embed-into docs/harness/scorecard.html</code>. The metric is recurrence per class and rounds per run, never the raw findings count. Owner classes are a mechanical first cut for a human to read; every mechanism needs Denys's approval.</p>
+  <p class="sub">Rendered from <code>scripts/harness/attribution.py</code> output (embedded below) next to the 95-run baseline of 2026-11-16. Refresh: <code>python3 scripts/harness/attribution.py --since-ts EPOCH --window 20 --hooks-log .claude/hooks.log.jsonl --embed-into docs/harness/scorecard.html --archive-cycle</code> — one <code>--hooks-log</code> per working tree the window covers. The summary block is overwritten every run; <code>--archive-cycle</code> is what makes a reading a <em>cycle</em>, and a retire condition is decided over archived cycles only. The metric is recurrence per class and rounds per run, never the raw findings count. Owner classes are a mechanical first cut for a human to read; every mechanism needs Denys's approval.</p>
 
   <section id="window"></section>
 
@@ -42,8 +42,12 @@
   <h2>Review rounds per run</h2>
   <div class="scroll"><table id="rounds"></table></div>
 
+  <h2>Cycle history</h2>
+  <p class="note">One row per archived cycle, oldest first. This is the only record a later cycle can read: the summary block above holds the latest run, archived or not. A field a cycle did not record shows &ldquo;not archived&rdquo; and decides nothing.</p>
+  <div class="scroll"><table id="cycles"></table></div>
+
   <h2>Mechanisms in force</h2>
-  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with a <em>measured</em> zero fires for two consecutive cycles meets its retire condition and is a prune candidate; a cycle whose hook log was never read shows &ldquo;not measured&rdquo; and counts as neither. The log is gitignored and written per working tree, so pass one <code>--hooks-log</code> per tree the window covers. Incident and retire text is maintained here by hand each cycle.</p>
+  <p class="note">Fires and blocks come from <code>.claude/hooks.log.jsonl</code> in the window. A mechanism with a <em>measured</em> zero fires for two consecutive cycles meets its retire condition and is a prune candidate; a cycle whose hook log was never read shows &ldquo;not measured&rdquo; and counts as neither. The log is gitignored and written per working tree, so pass one <code>--hooks-log</code> per tree the window covers. Incident and retire text is maintained here by hand each cycle; the <b>retire status</b> next to it is computed from the cycle history, never from the live window. A status of <em>not measurable</em> is a defect in the loop, not a quiet mechanism: the condition as phrased cannot be read from what the script emits, so that mechanism can never be pruned.</p>
   <div class="scroll"><table id="mechs"></table></div>
 
   <h2>Prunes</h2>
@@ -231,28 +235,137 @@ const BASELINE = {
   classes: { correctness: 63, scope: 26, docs: 25, style: 11, "missing-test": 10, perf: 5, "rule-violation": 4 },
   rebaseConflicts: 44
 };
+/* Cycle history: one condensed reading per archived cycle, oldest last. Pure JSON between the
+   sentinels so `attribution.py --archive-cycle` can extend it without a JS parser; `null` means the
+   cycle did not record that field and must decide nothing. Capped at the last 8 cycles. */
+/* cycles:begin */
+const CYCLES = [
+  {
+    "cycle": 1,
+    "date": "2026-12-01",
+    "findings_by_owner": {
+      "decomposition": 3,
+      "disposition": 9,
+      "gate_error": 6,
+      "harness_load": 0
+    },
+    "findings_total": 18,
+    "hooks": {
+      "corrupt_lines": 0,
+      "measured": true,
+      "per_hook": {
+        "PostToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "skip": 15,
+            "warn": 13
+          },
+          "fires": 28
+        },
+        "PreToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "allow": 28
+          },
+          "fires": 28
+        },
+        "Stop": {
+          "blocks": 203,
+          "decisions": {
+            "allow": 184,
+            "block": 203,
+            "skip": 240
+          },
+          "fires": 627
+        }
+      },
+      "sources": 6
+    },
+    "note": "first cycle, transcribed from the summary published on issue #1472: attribution.py --window 20 --repo-match finance-sentry, run against this repo's own no-mistakes history over 6 hook-log trees. Review rounds, recurrence per class and rebase conflicts were outside the published excerpt and are recorded as not archived; --archive-cycle writes them from cycle 2 on.",
+    "rebase_conflicts": null,
+    "recurrence_by_class": null,
+    "review_rounds": null,
+    "window": {
+      "requested": 20,
+      "runs": 20
+    }
+  }
+];
+/* cycles:end */
+
+/* A cycle's counts for one hook, or a sentence saying why that cycle cannot answer. An unread hook log
+   is never read back as zero fires: that difference is what keeps a quiet cycle from retiring a
+   mechanism that is in fact working. */
+const cycleHook = (c, name) => {
+  if (!c.hooks || c.hooks.measured !== true) return "cycle " + c.cycle + "'s hook log was not read";
+  return c.hooks.per_hook[name] || { fires: 0, blocks: 0, decisions: {} };
+};
+const decided = (h, key) => (h.decisions && h.decisions[key]) || 0;
+
 /* Mechanisms merged under the harness plan (locked 2026-11-17). hook = key in summary.hooks.per_hook. */
 const MECHANISMS = [
   { name: "PreToolUse block (migrations, lint and format configs, screen baselines)", pr: "#1475", hook: "PreToolUse",
     incident: "pattern 5: baselines regenerated over a data-loss diff or without explanation (8 findings)",
-    retire: "no block fires for two consecutive cycles" },
+    retire: "no block fires for two consecutive cycles",
+    quiet: (c) => { const h = cycleHook(c, "PreToolUse"); return typeof h === "string" ? h : h.blocks === 0; } },
   { name: "PostToolUse eslint --fix / dotnet format on the touched file", pr: "#1475", hook: "PostToolUse",
     incident: "style and file-organisation findings (style 11, rule-violation 4)",
-    retire: "no violations returned for two consecutive cycles" },
+    retire: "no violations returned for two consecutive cycles",
+    /* `violations` and `fixed-clean` are the only decisions in which the formatter actually ran. A cycle
+       of nothing but skip and warn:tool-missing returned no violations because it never looked, which is
+       an unexercised mechanism, not a quiet one. */
+    quiet: (c) => {
+      const h = cycleHook(c, "PostToolUse");
+      if (typeof h === "string") return h;
+      if (decided(h, "violations") > 0) return false;
+      if (decided(h, "fixed-clean") === 0)
+        return "cycle " + c.cycle + " never ran the formatter in " + h.fires + " fires (no fixed-clean, no violations)";
+      return true;
+    } },
   { name: "Stop hook: diff-scoped build and tests refuse the turn on red", pr: "#1476", hook: "Stop",
     incident: "rebase and gate failures reached the gate red (tests failed 15, lint red 5, CI red 13)",
-    retire: "no block:red for two consecutive cycles" },
+    retire: "no block:red for two consecutive cycles",
+    /* block:red is the only block decision stop_check.py logs, so the rollup is exact for this hook. */
+    quiet: (c) => { const h = cycleHook(c, "Stop"); return typeof h === "string" ? h : h.blocks === 0; } },
   { name: "AGENTS.md cut to a table of contents", pr: "#1473", hook: null,
     incident: "harness-load: prose loaded on every run, linked-only rules unread",
-    retire: "harness_load stays 0 for two cycles and rounds per run does not rise" },
+    retire: "harness_load stays 0 for two cycles and rounds per run does not rise",
+    quiet: (c, prev) => {
+      if ((c.findings_by_owner || {}).harness_load > 0) return false;
+      if (!c.review_rounds) return "cycle " + c.cycle + " did not archive its review rounds";
+      if (prev && prev.review_rounds && c.review_rounds.mean > prev.review_rounds.mean) return false;
+      return true;
+    } },
   { name: "Path-scoped .claude/rules files", pr: "#1474", hook: null,
     incident: "pattern 4: money and currency semantics (6 findings)",
-    retire: "money-class recurrence 0 for two cycles" },
-  { name: "Warnings-as-errors backend build", pr: "#1465 (open at the time of writing)", hook: null,
+    retire: "money-class recurrence 0 for two cycles",
+    quiet: () => "the 2026-11-16 taxonomy has no money defect class, so no summary can report its recurrence" },
+  { name: "Warnings-as-errors backend build", pr: "#1465, superseded by #1478", hook: null,
     incident: "analyzer warnings shipped to review as findings",
-    retire: "no warning-class finding for two cycles" }
+    retire: "no warning-class finding for two cycles",
+    quiet: () => "the 2026-11-16 taxonomy has no warning defect class, so no summary can report it" }
 ];
-const PRUNES = []; /* none yet: no mechanism has run for two cycles */
+const PRUNES = []; /* none yet: no mechanism has met its retire condition over two archived cycles */
+
+const QUIET_CYCLES = 2; /* every retire condition above reads "two consecutive cycles" */
+
+/* Retire status for one mechanism, over the archived cycles only. Three outcomes, in priority order:
+   a cycle that cannot answer makes the condition not measurable (never quiet by default), a cycle in
+   which the condition failed keeps the mechanism in force, and only QUIET_CYCLES clean cycles in a row
+   make it a prune candidate. The decision itself stays with a human reading this page. */
+function retireStatus(m) {
+  if (!CYCLES.length) return { v: "no cycle archived yet" };
+  const from = Math.max(0, CYCLES.length - QUIET_CYCLES);
+  const recent = CYCLES.slice(from);
+  const verdicts = recent.map((c, i) => m.quiet(c, CYCLES[from + i - 1] || null));
+  const unreadable = verdicts.filter((v) => typeof v === "string")[0];
+  if (unreadable !== undefined) return { v: "not measurable: " + unreadable };
+  const failed = verdicts.lastIndexOf(false);
+  if (failed !== -1) return { v: "in force: condition not met in cycle " + recent[failed].cycle };
+  if (recent.length < QUIET_CYCLES)
+    return { v: "quiet " + recent.length + " of " + QUIET_CYCLES + " cycles (cycle " + recent[recent.length - 1].cycle + ")" };
+  return { v: "prune candidate: quiet in cycles " + recent.map((c) => c.cycle).join(" and ") };
+}
 
 const S = JSON.parse(document.getElementById("summary").textContent || "{}");
 const $ = (id) => document.getElementById(id);
@@ -263,7 +376,33 @@ const row = (cells, head) => "<tr>" + cells.map((c, i) => {
 }).join("") + "</tr>";
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "-");
 
+/* The archived cycles do not come from the summary block, so they render even when it was wiped. */
+function renderCycles() {
+  const NOT_ARCHIVED = { v: "not archived" };
+  let h = row(["cycle", "date", "runs", "findings", "disposition", "gate error", "decomposition",
+               "harness load", "hook fires", "hook blocks", "rounds/run", "rebase conflicts", "note"], true);
+  if (!CYCLES.length) {
+    h += row([{ v: "no cycle archived yet \u2014 run the script with --archive-cycle" }, "", "", "", "", "",
+              "", "", "", "", "", "", ""]);
+  }
+  for (const c of CYCLES) {
+    const hooks = c.hooks || {};
+    const per = Object.values(hooks.per_hook || {});
+    const read = hooks.measured === true;
+    const owner = c.findings_by_owner || {};
+    h += row([c.cycle, { v: c.date || NOT_ARCHIVED.v }, (c.window || {}).runs, c.findings_total,
+               owner.disposition, owner.gate_error, owner.decomposition, owner.harness_load,
+               read ? per.reduce((a, x) => a + x.fires, 0) : { v: "log not read", n: true },
+               read ? per.reduce((a, x) => a + x.blocks, 0) : { v: "log not read", n: true },
+               c.review_rounds ? c.review_rounds.mean : NOT_ARCHIVED,
+               c.rebase_conflicts === null || c.rebase_conflicts === undefined ? NOT_ARCHIVED : c.rebase_conflicts,
+               { v: c.note || "" }]);
+  }
+  $("cycles").innerHTML = h;
+}
+
 function render() {
+  renderCycles();
   if (!S.window) { $("window").innerHTML = '<p class="warn">No summary embedded yet. Run the script with --embed-into.</p>'; return; }
   const w = S.window, hooks = S.hooks || { per_hook: {} };
   /* The hook log is gitignored and per working tree, so an omitted or absent log is the normal case.
@@ -304,8 +443,9 @@ function render() {
   for (const r of S.runs) h += row([r.run, r.branch, r.status, r.review_rounds, r.fix_rounds, r.findings, r.rebase_conflicts]);
   $("rounds").innerHTML = h;
 
-  h = row(["mechanism", "PR", "incident", "retire condition", "fires", "blocks"], true);
-  for (const m of MECHANISMS) h += row([m.name, m.pr, m.incident, m.retire].concat(hookCounts(m)));
+  h = row(["mechanism", "PR", "incident", "retire condition", "fires", "blocks", "retire status"], true);
+  for (const m of MECHANISMS)
+    h += row([m.name, m.pr, m.incident, m.retire].concat(hookCounts(m), [retireStatus(m)]));
   $("mechs").innerHTML = h;
 
   $("prunes").innerHTML = row(["mechanism", "removed in", "why"], true) +
