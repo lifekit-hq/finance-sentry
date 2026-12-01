@@ -81,4 +81,8 @@ instructions.
 
 ## Learned constraints
 
-CONSTRAINT: `tests/harness/test_hooks.py::StopHookTests::test_timeout_refuses_and_kills_the_whole_process_group` fails in the devclaw worktree sandbox (3 of 3 runs in isolation, "grandchild survived the timeout"; it passed inside a full-suite run) — the Stop hook's process-group kill does not reap a detached grandchild here, so treat that one red as environmental, not as your change.
+CONSTRAINT: `.devclaw/verify`'s Release build of `FinanceSentry.Tests.Integration` is OOM-killed in the
+devclaw worktree sandbox under the SDK's default server GC (`csc` exit 137 as MSB6006) whenever the host
+is loaded and swap is full — `-m:1` alone is not enough. Re-run it as
+`DOTNET_gcServer=0 DOTNET_GCConserveMemory=9 .devclaw/verify --skip-restore`; that project then compiles
+in ~20 s. The env prefix stays out of the script, which the test pass froze.

@@ -7,3 +7,4 @@ One durable fact per file under `memory/`. Open a fact when its hook bears on yo
 - [A module's repositories share one scoped DbContext](memory/shared-scoped-dbcontext-unit-of-work.md) — a bare SaveChangesAsync commits (and re-throws) other components' pending work.
 - [EDGAR fundamentals arrive as one fact per (period end, fiscal period)](memory/edgar-facts-one-per-period-end.md) — the year-to-date figure is collapsed away and income-statement facts carry no PeriodStart.
 - [The Claude Code hook log is gitignored and written per working tree](memory/hook-log-is-per-worktree.md) — hand the attribution script every log it should cover; "no fires" and "never measured" are different facts.
+- [PID 1 in the devclaw sandbox never reaps, so a killed orphan stays visible forever](memory/pid1-never-reaps-so-zombies-linger.md) — `os.kill(pid, 0)` says yes to a zombie; poll `/proc/<pid>/stat` and treat `Z` as dead.
