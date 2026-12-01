@@ -146,11 +146,37 @@ public sealed class SaveThesisBreachGuardTests
             .Which.InvalidationTriggers.Should().ContainSingle("the stored thesis is left as it was");
     }
 
+    [Fact]
+    public async Task Update_ThatMovesTheThesisToAnotherTicker_ChecksTheUnchangedTriggerAgainstTheNewSubject()
+    {
+        await using var fixture = await ThesisSqliteFixture.CreateAsync();
+        var stored = await SeedAsync(fixture, RevenueFalling, ticker: "NVDA");
+
+        var refusal = await RefusalOf(
+            fixture, new RecordingThesisEventRecorder(), Payload(stored.Id, [RevenueFalling]));
+
+        refusal.ErrorCode.Should().Be("THESIS_TRIGGER_ALREADY_BREACHED");
+        (await ReadBackAsync(fixture)).Should().BeEmpty("the refused move writes nothing under the new ticker");
+    }
+
+    [Fact]
+    public async Task Update_ThatMovesTheThesisToAnotherTicker_LeavesAProxiedTriggerUnchecked()
+    {
+        await using var fixture = await ThesisSqliteFixture.CreateAsync();
+        var proxied = RevenueFalling with { ProxyTicker = "SOXX" };
+        var stored = await SeedAsync(fixture, proxied, ticker: "NVDA");
+
+        await SaveAsync(fixture, new RecordingThesisEventRecorder(), Payload(stored.Id, [proxied]));
+
+        (await ReadBackAsync(fixture)).Should().ContainSingle();
+    }
+
     private static SaveThesisCommand Payload(
         Guid? id = null,
         IReadOnlyList<ThesisInvalidationTrigger>? triggers = null,
-        string text = "Memory pricing holds through the cycle.")
-        => new(UserId, id, Ticker, text, [], [], triggers ?? [], EntryPrice: 100m);
+        string text = "Memory pricing holds through the cycle.",
+        string? ticker = null)
+        => new(UserId, id, ticker ?? Ticker, text, [], [], triggers ?? [], EntryPrice: 100m);
 
     private static SaveThesisCommandHandler HandlerOver(
         ThesisSqliteFixture.ThesisOnlySqliteContext ctx,
@@ -184,12 +210,12 @@ public sealed class SaveThesisBreachGuardTests
 
     /// <summary>A thesis already carrying <paramref name="trigger"/>, written past the guard.</summary>
     private static async Task<InvestmentThesis> SeedAsync(
-        ThesisSqliteFixture fixture, ThesisInvalidationTrigger trigger)
+        ThesisSqliteFixture fixture, ThesisInvalidationTrigger trigger, string? ticker = null)
     {
         var thesis = new InvestmentThesis
         {
             UserId = UserId,
-            Ticker = Ticker,
+            Ticker = ticker ?? Ticker,
             ThesisText = "Memory pricing holds through the cycle.",
             InvalidationTriggers = [trigger],
         };
