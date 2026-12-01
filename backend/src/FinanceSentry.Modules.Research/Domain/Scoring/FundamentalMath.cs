@@ -87,8 +87,8 @@ public static class FundamentalMath
     // quarters (the share count moves), so a remainder would not be the fourth quarter's EPS.
     // Never guessed: a year missing one of its quarters, reported in another unit, or already carrying the
     // filer's own fourth quarter derives nothing.
-    private static List<FundamentalFact> DeriveFourthQuarter(
-        IReadOnlyList<FundamentalFact> facts, List<FundamentalFact> reportedQuarters, string concept)
+    private static IReadOnlyList<FundamentalFact> DeriveFourthQuarter(
+        IReadOnlyList<FundamentalFact> facts, IReadOnlyList<FundamentalFact> reportedQuarters, string concept)
     {
         var years = SelectReportedPeriods(facts, concept, ThesisPeriodType.Annual);
         if (years.Count == 0)
@@ -127,7 +127,11 @@ public static class FundamentalMath
             : reportedQuarters.Concat(derived).OrderByDescending(f => f.PeriodEnd).ToList();
     }
 
-    private static List<FundamentalFact> SelectReportedPeriods(
+    /// <summary>
+    /// <see cref="SelectPeriods"/> without any derived period: newest-first, one reported fact per period-end.
+    /// What the scorer, the scanner and the dossier read, so a 10-K landing cannot move their growth figures.
+    /// </summary>
+    public static IReadOnlyList<FundamentalFact> SelectReportedPeriods(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
         => facts
             .Where(f => string.Equals(f.Concept, concept, StringComparison.Ordinal) && MatchesPeriodType(f, periodType))
@@ -146,8 +150,8 @@ public static class FundamentalMath
     // own figure wins - and only the periods without one are derived, from the revenue fact of the same
     // period end and unit, carrying that revenue fact's provenance. Never zero-filled: a period missing
     // either side stays missing.
-    private static List<FundamentalFact> DeriveGrossProfit(
-        IReadOnlyList<FundamentalFact> facts, List<FundamentalFact> reported, ThesisPeriodType periodType)
+    private static IReadOnlyList<FundamentalFact> DeriveGrossProfit(
+        IReadOnlyList<FundamentalFact> facts, IReadOnlyList<FundamentalFact> reported, ThesisPeriodType periodType)
     {
         var costs = SelectReportedPeriods(facts, CostOfRevenueConcept, periodType)
             .ToDictionary(f => f.PeriodEnd);
@@ -218,9 +222,9 @@ public static class FundamentalMath
     public static decimal? LatestYoy(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType = ThesisPeriodType.Quarter)
     {
-        // Reported periods only, deliberately not SelectPeriods: the opportunity scanner's revenue growth keeps
-        // reading the latest REPORTED quarter against the one a year back (#1571 adds the derived fiscal Q4 to the
-        // thesis monitor only, so a 10-K landing must not move a candidate's score).
+        // Reported periods only, deliberately not SelectPeriods: the scorer's and the dossier's revenue growth keep
+        // reading the latest REPORTED quarter against the one a year back (#1571 adds the derived fiscal Q4 for the
+        // thesis monitor, so a 10-K landing must not move a candidate's score or a dossier check).
         var periods = SelectReportedPeriods(facts, concept, periodType);
         if (periods.Count == 0)
         {

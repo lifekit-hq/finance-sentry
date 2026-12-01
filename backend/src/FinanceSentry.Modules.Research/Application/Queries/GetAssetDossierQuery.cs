@@ -338,7 +338,7 @@ public sealed class GetAssetDossierQueryHandler(
     public static decimal? PositiveBaseYoy(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
     {
-        var periods = FundamentalMath.SelectPeriods(facts, concept, periodType);
+        var periods = FundamentalMath.SelectReportedPeriods(facts, concept, periodType);
         if (periods.Count == 0)
         {
             return null;
