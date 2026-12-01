@@ -86,6 +86,8 @@ finance-sentry run, so an N-run attribution window for the harness scorecard can
 runs `scripts/harness/attribution.py` on the real history must pass `--archive-cycle` so the reading lands in the
 page's cycle history; a reading pasted into an issue comment is not a record (cycle 1 arrived truncated).
 
-CONSTRAINT: `SshProblemReportRelayTests.A_hung_ssh_is_killed_at_the_timeout_and_fails` asserts a wall clock
-(1 s relay timeout, 15 s margin) and flakes in the full-solution Release run when the shared host is loaded
-(observed 17.8 s); it passes in 3 s on its own. Re-run that project alone before suspecting your diff.
+CONSTRAINT: a test that fails only inside the full-solution run and passes alone is not automatically host flake.
+`SshProblemReportRelayTests.A_hung_ssh_is_killed_at_the_timeout_and_fails` read that way and was a real
+unbounded-latency bug: `Process.Kill(entireProcessTree: true)` walks the whole process table per tree node, which
+costs seconds here (see `.devclaw/memory/pid1-never-reaps-so-zombies-linger.md`). Measure the suspect call before
+blaming the host.
