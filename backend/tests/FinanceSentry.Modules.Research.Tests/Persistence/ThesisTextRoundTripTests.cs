@@ -45,6 +45,7 @@ public sealed class ThesisTextRoundTripTests
                 new RecordingThesisEventRecorder(),
                 new ResearchWriteScope(writeCtx),
                 new ThesisOriginReader(new InMemoryThesisEventRepository()),
+                LiveThesisTriggerEvaluators.OverNoData(),
                 NullLogger<SaveThesisCommandHandler>.Instance);
 
             await handler.Handle(

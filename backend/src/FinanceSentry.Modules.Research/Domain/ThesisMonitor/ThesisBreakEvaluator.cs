@@ -80,6 +80,11 @@ public static class ThesisBreakEvaluator
         }
 
         var window = periods.Take(trigger.ConsecutivePeriods).ToList();
+        if (!AreAdjacent(window.Select(f => f.PeriodEnd), trigger.PeriodType))
+        {
+            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.InsufficientPeriods);
+        }
+
         var foreignCurrency = window
             .Select(f => CurrencyOf(f.Unit))
             .FirstOrDefault(c => !string.Equals(c, ThresholdCurrency, StringComparison.OrdinalIgnoreCase));
@@ -111,6 +116,7 @@ public static class ThesisBreakEvaluator
 
         var values = new List<decimal>();
         var labels = new List<string>();
+        var ends = new List<DateOnly>();
 
         foreach (var fact in numeratorPeriods)
         {
@@ -131,9 +137,10 @@ public static class ThesisBreakEvaluator
 
             values.Add(fact.Value / denominatorFact.Value);
             labels.Add(Label(fact));
+            ends.Add(fact.PeriodEnd);
         }
 
-        if (values.Count < trigger.ConsecutivePeriods)
+        if (values.Count < trigger.ConsecutivePeriods || !AreAdjacent(ends, trigger.PeriodType))
         {
             return new TriggerVerdict.NonEvaluable(NonEvaluableReason.InsufficientPeriods);
         }
@@ -152,6 +159,7 @@ public static class ThesisBreakEvaluator
 
         var values = new List<decimal>();
         var labels = new List<string>();
+        var ends = new List<DateOnly>();
 
         foreach (var fact in periods)
         {
@@ -175,9 +183,10 @@ public static class ThesisBreakEvaluator
 
             values.Add((fact.Value - prior.Value) / prior.Value);
             labels.Add(Label(fact));
+            ends.Add(fact.PeriodEnd);
         }
 
-        if (values.Count < trigger.ConsecutivePeriods)
+        if (values.Count < trigger.ConsecutivePeriods || !AreAdjacent(ends, trigger.PeriodType))
         {
             return new TriggerVerdict.NonEvaluable(NonEvaluableReason.InsufficientPeriods);
         }
@@ -205,7 +214,12 @@ public static class ThesisBreakEvaluator
         var readings = SamplePeriodReadings(closes, trigger.PeriodType);
         if (readings.Count < trigger.ConsecutivePeriods)
         {
-            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.InsufficientPeriods);
+            // #1571: the window is short because the thesis is young, not because data is missing — the price
+            // history behind it is complete. A breach needs the condition to hold over EVERY period of the
+            // window (BuildVerdict), so a window not yet full cannot breach: that is a verdict (held), not a
+            // blind spot. Reporting insufficient_periods here made every quarterly price trigger unmonitorable
+            // for its first quarters and raised a monitoring-blind alert on complete data.
+            return new TriggerVerdict.Held();
         }
 
         var trailing = readings.TakeLast(trigger.ConsecutivePeriods).ToList();
@@ -330,6 +344,32 @@ public static class ThesisBreakEvaluator
         ThesisTriggerDirection.GreaterThan => value > threshold,
         _ => false,
     };
+
+    // "Consecutive" means adjacent fiscal periods (#1569): a window whose readings skip a period — a quarter
+    // dropped because it has no prior-year pair or no denominator — is not evidence of a sustained condition,
+    // so it cannot be evaluated. Ends are newest-first; a 52/53-week year keeps every gap inside the bounds.
+    private const int MinQuarterGapDays = 80;
+    private const int MaxQuarterGapDays = 100;
+    private const int MinYearGapDays = 350;
+    private const int MaxYearGapDays = 380;
+
+    private static bool AreAdjacent(IEnumerable<DateOnly> endsNewestFirst, ThesisPeriodType periodType)
+    {
+        var (min, max) = periodType == ThesisPeriodType.Annual
+            ? (MinYearGapDays, MaxYearGapDays)
+            : (MinQuarterGapDays, MaxQuarterGapDays);
+        var ends = endsNewestFirst.ToList();
+        for (var i = 1; i < ends.Count; i++)
+        {
+            var gap = ends[i - 1].DayNumber - ends[i].DayNumber;
+            if (gap < min || gap > max)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static IReadOnlyList<FundamentalFact> SelectPeriods(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)

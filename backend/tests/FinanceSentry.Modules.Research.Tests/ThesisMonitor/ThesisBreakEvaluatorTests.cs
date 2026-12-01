@@ -114,6 +114,9 @@ public class ThesisBreakEvaluatorTests
     public void PriceDrawdown_ThreeConsecutiveDailyReadingsOverThreshold_DoesNotBreakAQuarterlyTrigger()
     {
         // #1517: three consecutive DAILY readings over threshold, all in one quarter, are one quarterly reading.
+        // #1571 (bugs 2+3): it holds — one quarter in, a three-quarter condition has not been sustained. The
+        // window is short because the thesis is young, not because data is missing, so the trigger reports a
+        // verdict and is re-evaluated on the next run instead of claiming the monitor is blind on it.
         var closes = new List<DailyClose>
         {
             new(new DateOnly(2026, 11, 2), 100m),
@@ -126,7 +129,72 @@ public class ThesisBreakEvaluatorTests
 
         var verdict = ThesisBreakEvaluator.Evaluate(trigger, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), [], closes);
 
-        verdict.Should().BeOfType<TriggerVerdict.NonEvaluable>().Which.Reason.Should().Be(NonEvaluableReason.InsufficientPeriods);
+        verdict.Should().BeOfType<TriggerVerdict.Held>();
+    }
+
+    [Fact]
+    public void PriceDrawdown_FewerQuartersElapsedThanTheWindow_IsNeverBlanketInsufficientPeriods()
+    {
+        // #1571 (bug 3): the DRAM shape — price_drawdown greaterThan 0.30 over 3 quarters on a thesis two
+        // quarters old. Every run returned insufficient_periods, so the trigger was reported as a blind spot
+        // and could never be re-evaluated; the price history behind it is complete.
+        var closes = new List<DailyClose>
+        {
+            new(new DateOnly(2026, 7, 1), 100m),
+            new(new DateOnly(2026, 9, 30), 55m),
+            new(new DateOnly(2026, 12, 1), 50m),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.PriceDrawdown, "greaterThan", 0.30m, ConsecutivePeriods: 3, PeriodType: ThesisPeriodType.Quarter);
+
+        var verdict = ThesisBreakEvaluator.Evaluate(
+            trigger, new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero), [], closes, entryPrice: 100m);
+
+        verdict.Should().BeOfType<TriggerVerdict.Held>();
+    }
+
+    [Fact]
+    public void PriceDrawdown_AnnualTriggerInItsFirstYear_Holds()
+    {
+        var closes = new List<DailyClose>
+        {
+            new(new DateOnly(2026, 2, 2), 100m),
+            new(new DateOnly(2026, 11, 30), 40m),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.PriceDrawdown, "greaterThan", 0.30m, ConsecutivePeriods: 2, PeriodType: ThesisPeriodType.Annual);
+
+        ThesisBreakEvaluator.Evaluate(trigger, new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), [], closes, 100m)
+            .Should().BeOfType<TriggerVerdict.Held>();
+    }
+
+    [Fact]
+    public void PriceReturn_FewerPeriodsElapsedThanTheWindow_Holds()
+    {
+        var closes = new List<DailyClose>
+        {
+            new(new DateOnly(2026, 11, 2), 100m),
+            new(new DateOnly(2026, 11, 20), 60m),
+        };
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.PriceReturn, "lessThan", -0.10m, ConsecutivePeriods: 3, PeriodType: ThesisPeriodType.Quarter);
+
+        ThesisBreakEvaluator.Evaluate(trigger, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), [], closes)
+            .Should().BeOfType<TriggerVerdict.Held>();
+    }
+
+    [Fact]
+    public void PriceDrawdown_NoCloseSinceThesisCreation_StaysNonEvaluable()
+    {
+        // The honest blind spot: no price history at all is missing data, not a short window.
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.PriceDrawdown, "greaterThan", 0.30m, ConsecutivePeriods: 3, PeriodType: ThesisPeriodType.Quarter);
+
+        var verdict = ThesisBreakEvaluator.Evaluate(
+            trigger, CreatedAt, [], [new DailyClose(new DateOnly(2025, 6, 30), 100m)], entryPrice: 100m);
+
+        verdict.Should().BeOfType<TriggerVerdict.NonEvaluable>()
+            .Which.Reason.Should().Be(NonEvaluableReason.NoPriceHistory);
     }
 
     [Fact]

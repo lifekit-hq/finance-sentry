@@ -39,6 +39,7 @@ public sealed class NarrativeFalsifiersTests
             await using var ctx = fixture.CreateContext(UserId);
             var handler = new SaveThesisCommandHandler(
                 new ThesisRepository(ctx), Recorder(), new ResearchWriteScope(ctx), new ThesisOriginReader(Journal),
+                LiveThesisTriggerEvaluators.OverNoData(),
                 NullLogger<SaveThesisCommandHandler>.Instance);
             return await handler.Handle(
                 new SaveThesisCommand(
@@ -50,7 +51,8 @@ public sealed class NarrativeFalsifiersTests
         public async Task<RevertThesisRevisionResult> RevertAsync(Guid eventId, ThesisEventOrigin origin)
         {
             await using var ctx = fixture.CreateContext(UserId);
-            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx));
+            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx),
+                LiveThesisTriggerEvaluators.OverNoData(), NullLogger<RevertThesisRevisionCommandHandler>.Instance);
             return await handler.Handle(new RevertThesisRevisionCommand(UserId, eventId, null, origin), CancellationToken.None);
         }
 

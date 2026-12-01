@@ -3,14 +3,17 @@ namespace FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
+using FinanceSentry.Modules.Research.Application.Validation;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Restores the prior version a <see cref="ThesisEventType.Revised"/> (or <see cref="ThesisEventType.Reverted"/>) journal
 /// event recorded, and journals the reversal itself (event type <see cref="ThesisEventType.Reverted"/>, the replaced
 /// version as its prior, <see cref="ThesisAudit.RevertsEventId"/> pointing back). Open to the owner's session and to
-/// Ledger, each stamped with its own origin.
+/// Ledger, each stamped with its own origin. The restored triggers pass the same already-in-breach gate a save does
+/// (<see cref="ThesisTriggerBreachCheck"/>); a refused revert changes nothing.
 /// </summary>
 public record RevertThesisRevisionCommand(
     Guid UserId,
@@ -37,7 +40,9 @@ public sealed class RevertThesisRevisionCommandHandler(
     IThesisRepository thesisRepo,
     IThesisEventRepository eventRepo,
     IThesisEventRecorder eventRecorder,
-    IResearchWriteScope writeScope)
+    IResearchWriteScope writeScope,
+    LiveThesisTriggerEvaluator triggerEvaluator,
+    ILogger<RevertThesisRevisionCommandHandler> logger)
     : ICommandHandler<RevertThesisRevisionCommand, RevertThesisRevisionResult>
 {
     public async Task<RevertThesisRevisionResult> Handle(RevertThesisRevisionCommand cmd, CancellationToken ct)
@@ -66,6 +71,9 @@ public sealed class RevertThesisRevisionCommandHandler(
         {
             return new RevertThesisRevisionResult(RevertOutcome.ThesisChangedSince, null);
         }
+
+        await ThesisTriggerBreachCheck.RefuseAlreadyBreachedAsync(
+            triggerEvaluator, logger, thesis, prior.Ticker, prior.InvalidationTriggers, prior.EntryPrice, ct);
 
         prior.ApplyTo(thesis);
         var rationale = string.IsNullOrWhiteSpace(cmd.Rationale) ? null : cmd.Rationale.Trim();

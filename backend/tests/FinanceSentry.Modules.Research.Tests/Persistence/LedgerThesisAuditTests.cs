@@ -41,6 +41,7 @@ public sealed class LedgerThesisAuditTests
             await using var ctx = fixture.CreateContext(UserId);
             var handler = new SaveThesisCommandHandler(
                 new ThesisRepository(ctx), Recorder(), new ResearchWriteScope(ctx), new ThesisOriginReader(Journal),
+                LiveThesisTriggerEvaluators.OverNoData(),
                 NullLogger<SaveThesisCommandHandler>.Instance);
             return await handler.Handle(
                 new SaveThesisCommand(
@@ -52,7 +53,8 @@ public sealed class LedgerThesisAuditTests
         public async Task<RevertThesisRevisionResult> RevertAsync(Guid eventId, ThesisEventOrigin origin, string? rationale = null)
         {
             await using var ctx = fixture.CreateContext(UserId);
-            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx));
+            var handler = new RevertThesisRevisionCommandHandler(new ThesisRepository(ctx), Journal, Recorder(), new ResearchWriteScope(ctx),
+                LiveThesisTriggerEvaluators.OverNoData(), NullLogger<RevertThesisRevisionCommandHandler>.Instance);
             return await handler.Handle(
                 new RevertThesisRevisionCommand(UserId, eventId, rationale, origin), CancellationToken.None);
         }
@@ -259,6 +261,7 @@ public sealed class LedgerThesisAuditTests
             new RecordingThesisEventRecorder { FailWith = new InvalidOperationException("journal down") },
             new ResearchWriteScope(ctx),
             new ThesisOriginReader(new InMemoryThesisEventRepository()),
+            LiveThesisTriggerEvaluators.OverNoData(),
             NullLogger<SaveThesisCommandHandler>.Instance);
         return await handler.Handle(
             new SaveThesisCommand(UserId, id, Ticker, text, [], [], [Drawdown45], Origin: origin),

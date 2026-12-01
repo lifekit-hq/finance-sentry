@@ -62,6 +62,12 @@ Gates that are not yours to edit: `.github/workflows/**`, `AGENTS.md`,
   need a companion PR to `lifekit-dashboard/backend/infra.json`.
 - No new markdown files at the repo root — only `README.md` and `CLAUDE.md`.
 
+## Learned constraints
+
+CONSTRAINT: `.devclaw/verify`'s test phase boots the API host, which logs an `Error` line per
+DbContext it cannot reach, so grepping its output for `error` says nothing — read the run's result off
+xUnit's own lines (`^  Failed `, `Total tests:`, `Test Run Failed.`) instead.
+
 ## Traps
 
 Durable repo gotchas live in `.devclaw/memory/`, indexed in `.devclaw/MEMORY.md`.

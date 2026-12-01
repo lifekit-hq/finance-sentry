@@ -31,6 +31,7 @@ public class SaveThesisCommandHandler(
     IThesisEventRecorder eventRecorder,
     IResearchWriteScope writeScope,
     ThesisOriginReader originReader,
+    LiveThesisTriggerEvaluator triggerEvaluator,
     ILogger<SaveThesisCommandHandler> logger)
     : ICommandHandler<SaveThesisCommand, ThesisDto>
 {
@@ -56,6 +57,10 @@ public class SaveThesisCommandHandler(
         {
             thesis = new InvestmentThesis { UserId = cmd.UserId };
         }
+
+        await ThesisTriggerBreachCheck.RefuseAlreadyBreachedAsync(
+            triggerEvaluator, logger, thesis, cmd.Ticker.Trim().ToUpperInvariant(),
+            cmd.InvalidationTriggers, cmd.EntryPrice, ct);
 
         thesis.Ticker = cmd.Ticker.Trim().ToUpperInvariant();
         thesis.ThesisText = cmd.ThesisText.Trim();

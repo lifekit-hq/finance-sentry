@@ -1,5 +1,7 @@
 namespace FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 
+using System.Globalization;
+
 /// <summary>
 /// Outcome of evaluating a single <see cref="ThesisInvalidationTrigger"/> against fundamentals
 /// and/or price history. Modeled as a closed abstract record hierarchy so consumers can pattern-match
@@ -12,7 +14,25 @@ public abstract record TriggerVerdict
         decimal[] ObservedValues,
         string[] Periods,
         decimal Threshold,
-        string Direction) : TriggerVerdict;
+        string Direction) : TriggerVerdict
+    {
+        private const string NumberFormat = "0.####";
+
+        /// <summary>What the data showed, and over which periods — the evidence half of a breach.</summary>
+        public string DescribeObservation()
+            => $"observed [{string.Join(", ", ObservedValues.Select(Number))}] over [{string.Join(", ", Periods)}]";
+
+        /// <summary>
+        /// The breach as one sentence: what the trigger asked, and what the data showed. The monitor stores it
+        /// as <see cref="Domain.InvestmentThesis.BrokenReason"/> and the save-time guard (#1571) names the
+        /// refused trigger with it, so both read identically.
+        /// </summary>
+        public string Describe() => $"{Metric} {Direction} {Number(Threshold)} — {DescribeObservation()}";
+
+        // Invariant throughout: the text is read back by the unbreak check and asserted by tests, so a
+        // comma-decimal locale must not change it.
+        private static string Number(decimal value) => value.ToString(NumberFormat, CultureInfo.InvariantCulture);
+    }
 
     public sealed record Held : TriggerVerdict;
 

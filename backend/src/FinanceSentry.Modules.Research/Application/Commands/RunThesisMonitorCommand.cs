@@ -30,15 +30,8 @@ public class RunThesisMonitorCommandHandler(
     ILogger<RunThesisMonitorCommandHandler> logger)
     : ICommandHandler<RunThesisMonitorCommand, ThesisMonitorRunSummary>
 {
-    private const int MaxFundamentalsPerConcept = 8;
-
     // Alert.Message holds 1000 characters; the alert text wraps the summary in a sentence.
     private const int MaxAlertSummaryLength = 800;
-
-    // Calendar-day padding over a trading-day count so weekends/holidays don't starve the window
-    // (same 1.5x heuristic Radar's StructureQueryService.LookbackSince uses).
-    private const decimal RelativeReturnLookbackPaddingFactor = 1.5m;
-    private const int RelativeReturnLookbackPaddingDays = 10;
 
     public async Task<ThesisMonitorRunSummary> Handle(RunThesisMonitorCommand cmd, CancellationToken ct)
     {
@@ -54,8 +47,8 @@ public class RunThesisMonitorCommandHandler(
         var degraded = new List<CoverageDegradation>();
         var runAt = DateTimeOffset.UtcNow;
 
-        var fundamentalsCache = new Dictionary<string, FundamentalsResult>(StringComparer.OrdinalIgnoreCase);
-        var closesCache = new Dictionary<string, IReadOnlyList<DailyClose>>(StringComparer.OrdinalIgnoreCase);
+        // One per run: every thesis sharing a subject ticker shares its fundamentals and price reads.
+        var evaluator = new LiveThesisTriggerEvaluator(fundamentals, marketData);
 
         foreach (var thesis in theses)
         {
@@ -90,11 +83,10 @@ public class RunThesisMonitorCommandHandler(
                 foreach (var trigger in thesis.InvalidationTriggers)
                 {
                     triggersEvaluated++;
-                    evaluations.Add((trigger, await EvaluateTriggerAsync(
-                        trigger, thesis, fundamentalsCache, closesCache, ct)));
+                    evaluations.Add((trigger, await evaluator.EvaluateAsync(trigger, thesis, ct)));
                 }
 
-                var blind = DescribeUnmonitorable(thesis, evaluations, fundamentalsCache);
+                var blind = DescribeUnmonitorable(thesis, evaluations, evaluator.FundamentalsRead);
                 if (blind is not null)
                 {
                     unmonitorable.Add(blind);
@@ -119,7 +111,7 @@ public class RunThesisMonitorCommandHandler(
                 if (firstBreach is not null && !alreadyBroken)
                 {
                     thesis.BrokenAt = DateTimeOffset.UtcNow;
-                    thesis.BrokenReason = ComposeReason(firstBreach);
+                    thesis.BrokenReason = firstBreach.Describe();
                     await thesisRepo.UpsertAsync(thesis, ct);
                     await alertGenerator.GenerateThesisBreakAlertAsync(
                         thesis.UserId, thesis.Id, thesis.Ticker, thesis.BrokenReason, ct);
@@ -299,7 +291,7 @@ public class RunThesisMonitorCommandHandler(
                     ReviewSubjectKind.Thesis, thesis.Id, thesis.Ticker, ReviewDueSource.PriceBreach,
                     string.Create(CultureInfo.InvariantCulture, $"{breach.Metric}:{breach.Direction}:{breach.Threshold:0.####}"),
                     [$"thesis:{thesis.Id}", $"trigger:{breach.Metric}"],
-                    Truncate($"{thesis.Ticker}: re-check the thesis - {ComposeReason(breach)}", MaxAlertSummaryLength),
+                    Truncate($"{thesis.Ticker}: re-check the thesis - {breach.Describe()}", MaxAlertSummaryLength),
                     thesis.NarrativeFalsifiers),
                 ct),
             thesis.UserId, $"review-due-{ReviewDueSource.PriceBreach}", ct);
@@ -334,65 +326,6 @@ public class RunThesisMonitorCommandHandler(
             trigger.ConsecutivePeriods,
             trigger.BenchmarkTicker,
             trigger.WindowDays);
-
-    private async Task<TriggerVerdict> EvaluateTriggerAsync(
-        ThesisInvalidationTrigger trigger,
-        InvestmentThesis thesis,
-        Dictionary<string, FundamentalsResult> fundamentalsCache,
-        Dictionary<string, IReadOnlyList<DailyClose>> closesCache,
-        CancellationToken ct)
-    {
-        var targetTicker = trigger.ProxyTicker ?? thesis.Ticker;
-
-        if (ThesisMetric.IsRelativeMetric(trigger.Metric))
-        {
-            // Needs windowDays + consecutivePeriods of trailing trading-day history, which can
-            // reach further back than the thesis itself — unlike price_return/drawdown, this isn't
-            // measured "since entry".
-            var since = RelativeReturnLookbackSince(trigger);
-            var subjectCloses = await GetClosesAsync(
-                targetTicker, since, closesCache, ct, cacheKey: $"{targetTicker}::relative_return");
-
-            var benchmarkTicker = trigger.BenchmarkTicker!;
-            var benchmarkCloses = await GetClosesAsync(
-                benchmarkTicker, since, closesCache, ct, cacheKey: $"{benchmarkTicker}::relative_return");
-
-            return ThesisBreakEvaluator.Evaluate(
-                trigger, thesis.CreatedAt, [], subjectCloses, thesis.EntryPrice, benchmarkCloses);
-        }
-
-        if (ThesisMetric.IsPriceMetric(trigger.Metric))
-        {
-            var closes = await GetClosesAsync(targetTicker, thesis.CreatedAt, closesCache, ct);
-            return ThesisBreakEvaluator.Evaluate(trigger, thesis.CreatedAt, [], closes, thesis.EntryPrice);
-        }
-
-        var fundamentalsResult = await GetFundamentalsAsync(targetTicker, fundamentalsCache, ct);
-        return ThesisBreakEvaluator.Evaluate(trigger, thesis.CreatedAt, fundamentalsResult.Facts, []);
-    }
-
-    private static DateTimeOffset RelativeReturnLookbackSince(ThesisInvalidationTrigger trigger)
-    {
-        var tradingDays = trigger.WindowDays!.Value + trigger.ConsecutivePeriods;
-        var calendarDays = (int)Math.Ceiling(tradingDays * RelativeReturnLookbackPaddingFactor)
-            + RelativeReturnLookbackPaddingDays;
-        return DateTimeOffset.UtcNow.AddDays(-calendarDays);
-    }
-
-    private async Task<FundamentalsResult> GetFundamentalsAsync(
-        string ticker,
-        Dictionary<string, FundamentalsResult> cache,
-        CancellationToken ct)
-    {
-        if (cache.TryGetValue(ticker, out var cached))
-        {
-            return cached;
-        }
-
-        var result = await fundamentals.GetFundamentalsAsync(ticker, MaxFundamentalsPerConcept, ct);
-        cache[ticker] = result;
-        return result;
-    }
 
     /// <summary>
     /// The thesis's blind spots this run, or null when every trigger was evaluated. A fundamentals
@@ -442,25 +375,6 @@ public class RunThesisMonitorCommandHandler(
         ? FundamentalsBasis.Annual
         : FundamentalsBasis.Quarterly;
 
-    private async Task<IReadOnlyList<DailyClose>> GetClosesAsync(
-        string ticker,
-        DateTimeOffset since,
-        Dictionary<string, IReadOnlyList<DailyClose>> cache,
-        CancellationToken ct,
-        string? cacheKey = null)
-    {
-        var key = cacheKey ?? ticker;
-        if (cache.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        var closes = await marketData.GetDailyClosesAsync(
-            ticker, DateOnly.FromDateTime(since.UtcDateTime), ct);
-        cache[key] = closes;
-        return closes;
-    }
-
     /// <summary>
     /// Records a Broken/Unbroken lifecycle event (020 track-record hook). Never allowed to fail or
     /// abort the monitor run — a recorder/quote failure is caught and logged, matching the
@@ -502,13 +416,5 @@ public class RunThesisMonitorCommandHandler(
             .ToList();
 
         return matching.Count == 0 || matching.All(e => e.Verdict is TriggerVerdict.Held);
-    }
-
-    private static string ComposeReason(TriggerVerdict.Breached breach)
-    {
-        var observed = string.Join(", ", breach.ObservedValues.Select(v => v.ToString("0.####")));
-        var periods = string.Join(", ", breach.Periods);
-        return $"{breach.Metric} {breach.Direction} {breach.Threshold:0.####} " +
-               $"— observed [{observed}] over [{periods}]";
     }
 }

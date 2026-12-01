@@ -42,6 +42,7 @@ public sealed class SaveThesisWritePathTests
         ThesisSqliteFixture.ThesisOnlySqliteContext ctx, RecordingThesisEventRecorder recorder) =>
         new(
             new ThesisRepository(ctx), recorder, new ResearchWriteScope(ctx), new ThesisOriginReader(new InMemoryThesisEventRepository()),
+            LiveThesisTriggerEvaluators.OverNoData(),
             NullLogger<SaveThesisCommandHandler>.Instance);
 
     private static async Task<IReadOnlyList<InvestmentThesis>> ReadBackAsync(ThesisSqliteFixture fixture)
