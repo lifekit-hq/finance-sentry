@@ -16,8 +16,10 @@ Consequences when you touch this:
 
 - A reading only becomes a cycle if the runner passes `--archive-cycle`. A cycle run without it is
   lost the moment the next run embeds, which is how cycle 1's review rounds and recurrence were lost
-  (they existed only in a truncated issue comment). See [[hook-log-is-per-worktree]] for the related
-  trap one level down: an unread hook log is not a quiet one.
+  (they existed only in a truncated issue comment). An `--embed-into` run without `--archive-cycle`
+  now warns on stderr that it recorded nothing, so do not read a silent re-run as an archived one.
+  See [[hook-log-is-per-worktree]] for the related trap one level down: an unread hook log is not a
+  quiet one.
 - `null` in a cycle record means "this cycle did not record that field" and must decide nothing.
   Rendering it as `0` would retire a working mechanism.
 - A retire condition phrased against something the summary does not emit (the 2026-11-16 taxonomy has

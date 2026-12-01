@@ -82,9 +82,11 @@ is loaded and swap is full — `-m:1` alone is not enough. Re-run it as
 in ~20 s. The env prefix stays out of the script, which the test pass froze.
 
 CONSTRAINT: the devclaw sandbox's no-mistakes state (`/var/lib/devclaw/no-mistakes/state.sqlite`) holds a single
-finance-sentry run, so an N-run attribution window for the harness scorecard cannot be produced here — whoever
-runs `scripts/harness/attribution.py` on the real history must pass `--archive-cycle` so the reading lands in the
-page's cycle history; a reading pasted into an issue comment is not a record (cycle 1 arrived truncated).
+finance-sentry run, so an N-run attribution window for the harness scorecard cannot be produced here — it has to be
+read on the machine that holds the history, and `scripts/harness/attribution.py` must be given `--archive-cycle`
+there so the reading lands in the page's cycle history. A reading pasted into an issue comment is not a record:
+cycle 1 arrived truncated and lost its review rounds and recurrence. The script now warns when `--embed-into` runs
+without `--archive-cycle` (`tests/harness/test_attribution_archive_guard.py`).
 
 CONSTRAINT: a test that fails only inside the full-solution run and passes alone is not automatically host flake.
 `SshProblemReportRelayTests.A_hung_ssh_is_killed_at_the_timeout_and_fails` read that way and was a real
