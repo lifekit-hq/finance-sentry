@@ -13,7 +13,7 @@ import {
 import {BookPerformanceStore} from '../../store/book-performance/book-performance.store';
 import {BookVsSpyComponent} from './book-vs-spy.component';
 
-const COMPARISON: BookVsSpy = {
+const ONE_YEAR: BookVsSpy = {
   from: '2025-10-19',
   bookReturn: '+12.0%',
   benchmarkReturn: '+10.0%',
@@ -25,8 +25,11 @@ describe('BookVsSpyComponent', () => {
   let store: {
     status: ReturnType<typeof signal<AsyncStatus>>;
     errorMessage: ReturnType<typeof signal<string>>;
-    comparison: ReturnType<typeof signal<Nullable<BookVsSpy>>>;
-    shortComparison: ReturnType<typeof signal<Nullable<BookVsSpyShort>>>;
+    oneYear: ReturnType<typeof signal<Nullable<BookVsSpy>>>;
+    sinceInception: ReturnType<typeof signal<Nullable<BookVsSpy>>>;
+    sinceInceptionServed: ReturnType<typeof signal<boolean>>;
+    threeMonths: ReturnType<typeof signal<Nullable<BookVsSpyShort>>>;
+    hasFigures: () => boolean;
     sustained: ReturnType<typeof signal<Nullable<SustainedUnderperformance>>>;
     load: ReturnType<typeof vi.fn>;
   };
@@ -53,11 +56,14 @@ describe('BookVsSpyComponent', () => {
     store = {
       status: signal<AsyncStatus>('success'),
       errorMessage: signal(''),
-      comparison: signal<Nullable<BookVsSpy>>(COMPARISON),
-      shortComparison: signal<Nullable<BookVsSpyShort>>({
+      oneYear: signal<Nullable<BookVsSpy>>(ONE_YEAR),
+      sinceInception: signal<Nullable<BookVsSpy>>(null),
+      sinceInceptionServed: signal(false),
+      threeMonths: signal<Nullable<BookVsSpyShort>>({
         bookReturn: '-16.4%',
         benchmarkReturn: '-2.3%',
       }),
+      hasFigures: () => !!(store.oneYear() ?? store.sinceInception() ?? store.threeMonths()),
       sustained: signal<Nullable<SustainedUnderperformance>>(null),
       load: vi.fn(),
     };
@@ -68,33 +74,36 @@ describe('BookVsSpyComponent', () => {
       .compileComponents();
   });
 
-  it('puts the book and SPY returns on one line from the common start date', () => {
+  const text = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+
+  const noFigures = () => {
+    store.oneYear.set(null);
+    store.sinceInception.set(null);
+    store.threeMonths.set(null);
+  };
+
+  it('puts the 12 month book and SPY returns on one line from the common start date', () => {
     const el = render();
 
-    expect(el.querySelector('[data-testid="book-vs-spy"]')?.textContent).toContain(
-      'since 19 Oct 2025'
-    );
-    expect(el.querySelector('[data-testid="book-vs-spy-returns"]')?.textContent?.trim()).toBe(
-      '+12.0% vs +10.0%'
-    );
+    expect(text(el, 'book-vs-spy-1y')).toContain('12 months, since 19 Oct 2025');
+    expect(text(el, 'book-vs-spy-1y-returns')).toBe('+12.0% vs +10.0%');
   });
 
   it('adds QQQ over the same dates when it was measured', () => {
-    expect(render().querySelector('[data-testid="book-vs-qqq-returns"]')?.textContent?.trim()).toBe(
-      'QQQ +14.0%'
-    );
+    expect(text(render(), 'book-vs-spy-1y-qqq')).toBe('QQQ +14.0%');
   });
 
   it('leaves QQQ out when it was not measured over the book window', () => {
-    store.comparison.set({...COMPARISON, qqqReturn: null});
+    store.oneYear.set({...ONE_YEAR, qqqReturn: null});
 
-    expect(render().querySelector('[data-testid="book-vs-qqq-returns"]')).toBeNull();
+    expect(render().querySelector('[data-testid="book-vs-spy-1y-qqq"]')).toBeNull();
   });
 
   it('renders nothing when no window was measured for both', () => {
-    store.comparison.set(null);
+    noFigures();
 
-    expect(render().querySelector('[data-testid="book-vs-spy"]')).toBeNull();
+    expect(render().querySelector('[data-testid="book-vs-spy-1y"]')).toBeNull();
   });
 
   it('shows a placeholder while loading', () => {
@@ -103,18 +112,18 @@ describe('BookVsSpyComponent', () => {
     const el = renderAfterShowDelay();
 
     expect(el.querySelector('cmn-skeleton')).not.toBeNull();
-    expect(el.querySelector('[data-testid="book-vs-spy"]')).toBeNull();
+    expect(el.querySelector('[data-testid="book-vs-spy-1y"]')).toBeNull();
   });
 
   it('says the request failed and retries it, instead of reading as no window measured', () => {
     store.status.set('error');
     store.errorMessage.set('Failed to load the book against SPY.');
-    store.comparison.set(null);
+    noFigures();
 
     const el = render();
 
     expect(el.textContent).toContain('Failed to load the book against SPY.');
-    expect(el.querySelector('[data-testid="book-vs-spy"]')).toBeNull();
+    expect(el.querySelector('[data-testid="book-vs-spy-1y"]')).toBeNull();
     const retry = Array.from(el.querySelectorAll('button')).find(b =>
       b.textContent?.includes('Retry')
     );
@@ -122,15 +131,57 @@ describe('BookVsSpyComponent', () => {
     expect(store.load).toHaveBeenCalledTimes(1);
   });
 
-  describe('Home figures and their basis', () => {
-    const text = (el: HTMLElement, id: string) =>
-      el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+  describe('short brokerage history (1Y unmeasured, only 3M measured)', () => {
+    beforeEach(() => {
+      store.oneYear.set(null);
+    });
 
+    it('says the 12 months are not measured yet instead of a "since" row', () => {
+      const el = render();
+
+      expect(text(el, 'book-vs-spy-1y')).toContain('12 months');
+      expect(text(el, 'book-vs-spy-1y-unmeasured')).toBe('Not measured yet');
+      expect(el.querySelector('[data-testid="book-vs-spy-1y-returns"]')).toBeNull();
+      expect(el.textContent).not.toContain('since');
+    });
+
+    it('shows the 3M pair once, as the labelled context row', () => {
+      const el = render();
+
+      expect(text(el, 'book-vs-spy-3m')).toContain('3 months (context)');
+      expect(text(el, 'book-vs-spy-3m-returns')).toBe('-16.4% vs -2.3%');
+      expect(el.textContent?.match(/-16\.4% vs -2\.3%/g)).toHaveLength(1);
+    });
+  });
+
+  describe('since inception (issue 1575)', () => {
+    it('leaves the row out while the server serves no since-inception period', () => {
+      expect(render().querySelector('[data-testid="book-vs-spy-inception"]')).toBeNull();
+    });
+
+    it('shows its own window when measured', () => {
+      store.sinceInceptionServed.set(true);
+      store.sinceInception.set({...ONE_YEAR, from: '2026-07-01', bookReturn: '+20.0%'});
+
+      const el = render();
+
+      expect(text(el, 'book-vs-spy-inception')).toContain('since inception, 1 Jul 2026');
+      expect(text(el, 'book-vs-spy-inception-returns')).toBe('+20.0% vs +10.0%');
+    });
+
+    it('says it is not measured yet when served without a measured window', () => {
+      store.sinceInceptionServed.set(true);
+
+      expect(text(render(), 'book-vs-spy-inception-unmeasured')).toBe('Not measured yet');
+    });
+  });
+
+  describe('Home figures and their basis', () => {
     // Blocked case: a return figure without its basis note must fail this test. Allowed case: with it, it passes.
     it('names the basis under the returns, so no figure renders without it', () => {
       const el = render();
 
-      expect(el.querySelector('[data-testid="book-vs-spy-returns"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="book-vs-spy-1y-returns"]')).not.toBeNull();
       expect(text(el, 'book-vs-spy-basis')).toBe(BOOK_VS_SPY_BASIS_NOTE);
       expect(text(el, 'book-vs-spy-basis')).toContain('cash-inclusive time-weighted return');
       expect(text(el, 'book-vs-spy-basis')).toContain('SPY');
@@ -148,15 +199,15 @@ describe('BookVsSpyComponent', () => {
       ).toBe(true);
     });
 
-    it('shows the since-start and 3 month returns together', () => {
+    it('shows the 12 month and 3 month context returns together', () => {
       const el = render();
 
-      expect(text(el, 'book-vs-spy-returns')).toBe('+12.0% vs +10.0%');
+      expect(text(el, 'book-vs-spy-1y-returns')).toBe('+12.0% vs +10.0%');
       expect(text(el, 'book-vs-spy-3m-returns')).toBe('-16.4% vs -2.3%');
     });
 
     it('leaves the 3 month row out when it was not measured, keeping the basis note', () => {
-      store.shortComparison.set(null);
+      store.threeMonths.set(null);
       const el = render();
 
       expect(el.querySelector('[data-testid="book-vs-spy-3m"]')).toBeNull();
@@ -171,7 +222,7 @@ describe('BookVsSpyComponent', () => {
     });
 
     it('renders no figure and no basis note when no window was measured', () => {
-      store.comparison.set(null);
+      noFigures();
       const el = render();
 
       expect(el.querySelector('[data-testid="book-vs-spy-basis"]')).toBeNull();

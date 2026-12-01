@@ -13,11 +13,13 @@ import {BOOK_VS_SPY_BASIS_NOTE} from '../../constants/book-performance/book-perf
 import {BookPerformanceStore} from '../../store/book-performance/book-performance.store';
 
 /**
- * The brokerage book against SPY (and QQQ over the same dates, when measured) as one row (finance-framework P2): the book's time-weighted return (M3)
- * and the benchmark's (M9) from the first day of the longest window both were measured over, so deposits and
- * withdrawals move neither. Renders nothing while no window was measured for both, and a retryable error when
- * the request fails. Beside the since-start window it shows the 3M window, the sleeve's stored
- * sustained-underperformance flag when set, and one basis line (money-semantics §10) under the figures.
+ * The brokerage book against SPY (and QQQ over the same dates, when measured) over the model's two headline
+ * windows (finance-framework P2): the rolling 12 months and since inception, each the book's time-weighted return
+ * (M3) against the benchmark's (M9) over the same dates, so deposits and withdrawals move neither. A headline
+ * window not measured yet says so instead of borrowing a shorter one; the since-inception row shows once the
+ * server serves that period (issue 1575). The 3M period follows as a labelled context row, then the sleeve's
+ * stored sustained-underperformance flag when set, and one basis line (money-semantics §10) under the figures.
+ * Renders nothing while none of those windows was measured for both, and a retryable error when the request fails.
  */
 @Component({
   selector: 'fns-book-vs-spy',

@@ -9,7 +9,7 @@ contract, the valuation rule for a new economy) live in [finance-framework.md](f
 This document records what each existing number means today; a PR that changes money math updates
 both, or says in its description why the framework doc is untouched.
 
-Last verified: 2026-11-05 (§16 goal progress, §15 cashflow profile, §14 exchange-rate insight); 2026-10-19 (§11 projections, one engine for the twelve-month figure and FIRE); §10 Book vs SPY relabelled 2026-10-15, holdings-based return added
+Last verified: 2026-12-01 (§10 Book vs SPY rows are the headline windows 1Y and since inception, 3M as context); 2026-11-05 (§16 goal progress, §15 cashflow profile, §14 exchange-rate insight); 2026-10-19 (§11 projections, one engine for the twelve-month figure and FIRE); §10 Book vs SPY relabelled 2026-10-15, holdings-based return added
 2026-10-15; headline records (§8, §10) added 2026-10-15; §8 contributions vs growth and the §10 TWR
 2026-10-15.
 
@@ -1605,19 +1605,28 @@ return percentages, not money, but they sit next to cost basis, so their rules a
 
 ### Book vs SPY (weekly brief "Book vs SPY", MCP `get_book_performance`)
 
-- **Surfaces.** The same `BookPerformance` is served at `GET /api/v1/radar/book-performance` (every period),
-  which the Accounts brokerage Performance panel reads for its one "Book vs SPY" row (finance-framework P2): the
-  longest period with both TWRs and the window measured, shown from `bookTwrFrom` as the two signed percentages
-  `bookTwr` vs `spyTwr` (the TWR is computed on USD values; the line shows no money amount, so nothing is
-  converted to the base currency). Each period carries `bookTwrQuality`, the worst quality its `bookTwrReasons`
-  imply (`HeadlineQualityMapper`), so the line's badge reads the same reasons the brief's "(est.)" does.
-  The Home dashboard shows the same component as a "Book vs S&P 500" card: the since-inception row above, a
-  second row for the `3M` period (only when it has both TWRs, `delta` and `bookTwrFrom`, so both returns cover the
-  same dates), and a one-line basis note naming the cash-inclusive time-weighted return against SPY's adjusted-close
-  return over the same dates. The card also flags a book or sleeve row of the track-record rule window
-  (`GET /api/v1/research/theses/track-record`) whose stored `sustainedUnderperformance` is set; the flag is read as
-  stored, never recomputed, and is left off if the record cannot be read. No new calculation: every figure is the
-  one above.
+- **Surfaces.** The same `BookPerformance` is served at `GET /api/v1/radar/book-performance` (every period).
+  The Home dashboard's "Book vs S&P 500" card and the Accounts brokerage Performance panel show the same
+  component (finance-framework P2), with rows for the model's two headline windows (finance model, ruled
+  2026-11-15) and then one context row. Every row shows the two signed percentages `bookTwr` vs `spyTwr`. The
+  TWR is computed on USD values, and a row shows no money amount, so nothing is converted to the base currency.
+  A period counts as measured only when it has both TWRs, `delta`, `bookTwrFrom` and `bookTwrTo`, so both
+  returns cover the same dates. No row ever stands in for another row's window.
+  - **12 months** (the `1Y` period, rolling 12 months). It is shown from `bookTwrFrom`, with QQQ over the same
+    dates when measured. While 1Y is not measured, the row reads "Not measured yet". For example, the
+    brokerage history may be shorter than a year: `ComputeBookTwr` needs a close within 7 days of the period
+    start. The row never falls back to a shorter period.
+  - **Since inception.** It is read from its own period. The server does not serve that period yet (issue
+    1575). The client expects it as `BookPerformancePeriod` value 4. The row is left out while the period is
+    absent, and reads "Not measured yet" when the period is served without a measured window.
+  - **3 months (context).** The `3M` period appears only when measured. It is context, not a headline window.
+  Each headline row's badge is `bookTwrQuality`, the worst quality its `bookTwrReasons` imply
+  (`HeadlineQualityMapper`), so the badge reads the same reasons the brief's "(est.)" does. A one-line basis
+  note under the figures names the cash-inclusive time-weighted return against SPY's adjusted-close return over
+  the same dates. The card renders nothing while none of the three windows is measured. The card also flags a
+  book or sleeve row of the track-record rule window (`GET /api/v1/research/theses/track-record`) whose stored
+  `sustainedUnderperformance` is set. The flag is read as stored, never recomputed, and is left off if the
+  record cannot be read. No new calculation: every figure is the one above.
 
 - **Income received (issue 1532).** `GET /api/v1/radar/book-performance/income` and the `income` field of
   `get_book_performance` read the brokerage book's income from rows already collected, as a view with no new

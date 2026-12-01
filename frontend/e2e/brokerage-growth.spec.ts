@@ -1,6 +1,11 @@
 import {expect, test} from '@playwright/test';
 
-import {BROKERAGE_GROWTH, BROKERAGE_PNL, openGrowth} from './support/accounts-mocks';
+import {
+  BOOK_PERFORMANCE,
+  BROKERAGE_GROWTH,
+  BROKERAGE_PNL,
+  openGrowth,
+} from './support/accounts-mocks';
 import {mockHome} from './support/home-mocks';
 import {mockGet} from './support/visual-baseline';
 
@@ -70,15 +75,39 @@ test.describe('Accounts brokerage and crypto sections: one performance card each
     await expect(page.getByTestId('crypto-growth-timing-gap')).toHaveCount(0);
   });
 
-  test('puts the book against SPY on one line inside the brokerage card', async ({page}) => {
+  test('puts the book against SPY over the rolling 12 months inside the brokerage card, 3M as context', async ({
+    page,
+  }) => {
     await mockHome(page);
     await mockGet(page, 'wealth/brokerage/growth', BROKERAGE_GROWTH);
     await page.goto('/accounts/list');
     await openGrowth(page, 'brokerage');
 
-    const line = page.getByTestId('brokerage-growth').getByTestId('book-vs-spy');
-    await expect(line).toContainText(/since 14 Sept? 2025/);
-    await expect(page.getByTestId('book-vs-spy-returns')).toHaveText('+12.5% vs +15.3%');
+    const line = page.getByTestId('brokerage-growth').getByTestId('book-vs-spy-1y');
+    await expect(line).toContainText(/12 months, since 14 Sept? 2025/);
+    await expect(page.getByTestId('book-vs-spy-1y-returns')).toHaveText('+12.5% vs +15.3%');
+    await expect(page.getByTestId('book-vs-spy-3m')).toContainText('3 months (context)');
+  });
+
+  test('says the 12 months are not measured yet on a short history, keeping 3M as one context row', async ({
+    page,
+  }) => {
+    await mockHome(page);
+    const [threeMonths] = BOOK_PERFORMANCE.periods;
+    await mockGet(page, 'radar/book-performance', {
+      ...BOOK_PERFORMANCE,
+      periods: [
+        threeMonths,
+        {period: 3, bookTwr: null, spyTwr: 0.1532, delta: null, bookTwrFrom: null, bookTwrTo: null},
+      ],
+    });
+    await page.goto('/accounts/list');
+    await openGrowth(page, 'brokerage');
+
+    await expect(page.getByTestId('book-vs-spy-1y-unmeasured')).toHaveText('Not measured yet');
+    await expect(page.getByTestId('book-vs-spy-1y')).not.toContainText('since');
+    await expect(page.getByTestId('book-vs-spy-3m-returns')).toHaveText('+3.1% vs +2.4%');
+    await expect(page.getByText('+3.1% vs +2.4%')).toHaveCount(1);
   });
 
   test('adds QQQ over the same dates to the book against SPY line', async ({page}) => {
@@ -86,7 +115,7 @@ test.describe('Accounts brokerage and crypto sections: one performance card each
     await page.goto('/accounts/list');
     await openGrowth(page, 'brokerage');
 
-    await expect(page.getByTestId('book-vs-qqq-returns')).toHaveText('QQQ +18.7%');
+    await expect(page.getByTestId('book-vs-spy-1y-qqq')).toHaveText('QQQ +18.7%');
   });
 
   test('puts realized and unrealized P&L on the capital in the window, with the honest label for a partial basis', async ({
