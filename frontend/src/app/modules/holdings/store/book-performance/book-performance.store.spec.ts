@@ -165,7 +165,12 @@ describe('BookPerformanceStore', () => {
   });
 
   it('has no 3M figure when that window was not measured for both', () => {
-    const store = create(performance([period({period: 2, spyTwr: null}), period({period: 3})]));
+    const store = create(
+      performance([
+        period({period: 2, spyTwr: null, bookTwrFrom: '2026-07-19', bookTwrTo: '2026-10-19'}),
+        period({period: 3}),
+      ])
+    );
 
     expect(store.threeMonths()).toBeNull();
   });
@@ -173,7 +178,14 @@ describe('BookPerformanceStore', () => {
   it('has no 3M figure when SPY was not measured over the same dates as the book', () => {
     const store = create(
       performance([
-        period({period: 2, bookTwr: -0.164, spyTwr: -0.023, delta: null}),
+        period({
+          period: 2,
+          bookTwr: -0.164,
+          spyTwr: -0.023,
+          delta: null,
+          bookTwrFrom: '2026-07-19',
+          bookTwrTo: '2026-10-19',
+        }),
         period({period: 3}),
       ])
     );
