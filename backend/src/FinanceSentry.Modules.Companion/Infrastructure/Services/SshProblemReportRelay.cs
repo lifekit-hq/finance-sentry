@@ -22,6 +22,11 @@ public sealed class SshProblemReportRelay(
 
     private const int MaxDetailLength = 200;
 
+    // How long to wait for the killed client to be reaped. The overload with a timeout is deliberate:
+    // the parameterless WaitForExit() also waits for the redirected pipes to reach EOF, which a
+    // descendant holding them open would stretch past the timeout we are already reacting to.
+    private const int KillGraceMs = 2_000;
+
     private readonly ProblemReportOptions _options = options.Value;
 
     public bool IsConfigured =>
@@ -75,7 +80,7 @@ public sealed class SshProblemReportRelay(
             }
             catch (OperationCanceledException)
             {
-                process.Kill(entireProcessTree: true);
+                KillHungClient(process);
                 throw;
             }
 
@@ -97,6 +102,28 @@ public sealed class SshProblemReportRelay(
         {
             logger.LogWarning(ex, "Problem report relay could not run ssh for {RequestId}", requestId);
             return new RelayResult(RelayStatus.Failed, "ssh could not be started");
+        }
+    }
+
+    /// <summary>
+    /// Stops a client that outlived <see cref="ProblemReportOptions.ForwardTimeoutSeconds"/> and reaps it, so the
+    /// timeout bounds the call. Deliberately not <c>Kill(entireProcessTree: true)</c>: the tree walk enumerates the
+    /// whole process table once per node, measured at 1.5-2.4s on a host whose <c>/proc</c> carries thousands of
+    /// unreaped entries and an order of magnitude worse when the cores are busy, so it would run unbounded work on
+    /// the request path to honour a timeout. A forced-command ssh client spawns no local descendants, and anything
+    /// it did spawn sees EOF on its pipes once the client is gone.
+    /// </summary>
+    private static void KillHungClient(Process process)
+    {
+        try
+        {
+            process.Kill();
+            process.WaitForExit(KillGraceMs);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // It exited between the timeout firing and the kill, or the kill raced its reaping. Either way it
+            // is gone, and the caller is already on the timed-out path.
         }
     }
 
