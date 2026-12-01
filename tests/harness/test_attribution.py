@@ -13,6 +13,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -23,7 +24,8 @@ spec.loader.exec_module(attribution)
 
 SCHEMA = """
 CREATE TABLE repos (id TEXT PRIMARY KEY, working_path TEXT, upstream_url TEXT);
-CREATE TABLE runs (id TEXT PRIMARY KEY, repo_id TEXT, branch TEXT, status TEXT, created_at INTEGER);
+CREATE TABLE runs (id TEXT PRIMARY KEY, repo_id TEXT, branch TEXT, status TEXT, created_at INTEGER,
+                   updated_at INTEGER);
 CREATE TABLE step_results (id TEXT PRIMARY KEY, run_id TEXT, step_name TEXT);
 CREATE TABLE step_rounds (id TEXT PRIMARY KEY, step_result_id TEXT, round INTEGER, findings_json TEXT,
                           selected_finding_ids TEXT);
@@ -32,6 +34,11 @@ CREATE TABLE step_rounds (id TEXT PRIMARY KEY, step_result_id TEXT, round INTEGE
 
 def finding(fid, action, desc, severity="warning", file="a.cs"):
     return {"id": fid, "severity": severity, "file": file, "action": action, "description": desc}
+
+
+def hook_line(epoch, hook, decision, file, **extra):
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+    return json.dumps(dict(ts=ts, hook=hook, file=file, decision=decision, **extra)) + "\n"
 
 
 class Fixture(unittest.TestCase):
@@ -63,15 +70,18 @@ class Fixture(unittest.TestCase):
         self.add_run("X", 400, [(1, [finding("x1", "auto-fix", "Other repo bug")], ["x1"])], repo="r2")
         self.hooks = os.path.join(self.tmp.name, "hooks.log.jsonl")
         with open(self.hooks, "w") as fh:
-            fh.write('{"ts":"t","hook":"PreToolUse","file":"m","decision":"block:migrations"}\n')
-            fh.write('{"ts":"t","hook":"PreToolUse","file":"x","decision":"allow"}\n')
+            fh.write(hook_line(100, "PreToolUse", "block:migrations", "m"))
+            fh.write(hook_line(350, "PreToolUse", "allow", "x"))
             fh.write("{this is not json\n")
-            fh.write('{"ts":"t","hook":"Stop","file":"frontend","decision":"block:red","seconds":9.5}\n')
-            fh.write('{"ts":"t","hook":"Stop","file":"-","decision":"skip:stop-hook-active"}\n')
+            fh.write(hook_line(200, "Stop", "block:red", "frontend", seconds=9.5))
+            fh.write(hook_line(250, "Stop", "skip:stop-hook-active", "-"))
+            # stamped before the first run and after the last run ended: not this window's fires
+            fh.write(hook_line(99, "Stop", "block:red", "frontend"))
+            fh.write(hook_line(351, "PreToolUse", "block:migrations", "m"))
 
     def add_run(self, rid, ts, rounds, repo="r1", rebase="", push="", review=""):
         c = sqlite3.connect(self.db)
-        c.execute("INSERT INTO runs VALUES (?,?,?,?,?)", (rid, repo, "fm/" + rid, "completed", ts))
+        c.execute("INSERT INTO runs VALUES (?,?,?,?,?,?)", (rid, repo, "fm/" + rid, "completed", ts, ts + 50))
         c.execute("INSERT INTO step_results VALUES (?,?,?)", ("sr" + rid, rid, "review"))
         for rnd, findings, selected in rounds:
             c.execute("INSERT INTO step_rounds VALUES (?,?,?,?,?)",
@@ -207,7 +217,7 @@ class HookLogMeasurement(Fixture):
     def test_a_log_that_was_read_is_measured_and_names_its_source(self):
         hooks = self.summary()["hooks"]
         self.assertIs(True, hooks.get("measured"))
-        self.assertEqual([{"path": self.hooks, "present": True, "lines": 5}], hooks.get("sources"))
+        self.assertEqual([{"path": self.hooks, "present": True, "lines": 7}], hooks.get("sources"))
 
     def test_an_absent_log_is_reported_unmeasured_not_zero(self):
         absent = os.path.join(self.tmp.name, "absent.jsonl")
