@@ -28,9 +28,9 @@ export const HISTORY_RANGE_CODEC: UrlParamCodec<HistoryRange> = {
  * One selected range drives every dashboard widget — the net-worth chart via from/to
  * dates, the month-bucketed statistics (income vs spending, savings rate, top
  * categories) via this month count. 'ytd' is calendar-dependent, so it resolves through
- * `DashboardRangeUtils`, and so do the day-resolution ranges (1W, MTD, 1M), which start on a
- * calendar day: for those the number here is only how many complete months of history to load
- * (the previous month, which covers each of their start days). 'all' maps to the backend's
+ * `DashboardRangeUtils`, and so do the day-resolution ranges (1W, MTD, 1M, 3M, 1Y), which start
+ * on a calendar day: for those the number here is only how many complete months of history to
+ * load (enough to cover each of their start days). 'all' maps to the backend's
  * maximum window.
  */
 export const HISTORY_RANGE_MONTHS: Record<Exclude<HistoryRange, 'ytd'>, number> = {

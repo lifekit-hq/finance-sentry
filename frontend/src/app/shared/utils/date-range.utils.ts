@@ -6,12 +6,14 @@ export interface DateRange {
 }
 
 /** Windows measured in days: they start on a UTC calendar day rather than on a month boundary. */
-export type DayWindowRange = '1w' | 'mtd' | '1m';
+export type DayWindowRange = '1w' | 'mtd' | '1m' | '3m' | '1y';
 
-export type RelativeRange = DayWindowRange | '3m' | 'ytd' | '1y' | 'all';
+export type RelativeRange = DayWindowRange | 'ytd' | 'all';
 
-const MONTHS_3 = 3;
 const DAYS_IN_WEEK = 7;
+
+/** How many months back a rolling window starts. */
+const ROLLING_MONTHS: Record<'1m' | '3m' | '1y', number> = {'1m': 1, '3m': 3, '1y': 12};
 
 export class DateRangeUtils {
   /**
@@ -19,7 +21,8 @@ export class DateRangeUtils {
    * rest of the dashboard it is anchored in UTC, not the viewer's zone.
    * - `1w`: the last seven days, today included.
    * - `mtd`: the first of the current month.
-   * - `1m`: the same day one month ago, held to that month's last day (Mar 31 → Feb 28).
+   * - `1m`, `3m`, `1y`: the same day one, three or twelve months ago, held to that month's
+   *   last day (Mar 31 → Feb 28 for 1m, May 31 → Feb 28 for 3m).
    */
   public static dayWindowStart(range: DayWindowRange, now = new Date()): Date {
     const year = now.getUTCFullYear();
@@ -32,30 +35,21 @@ export class DateRangeUtils {
     if (range === 'mtd') {
       return new Date(Date.UTC(year, month, 1));
     }
-    const lastDayOfPreviousMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    return new Date(Date.UTC(year, month - 1, Math.min(day, lastDayOfPreviousMonth)));
+    const back = ROLLING_MONTHS[range];
+    const lastDayOfStartMonth = new Date(Date.UTC(year, month - back + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month - back, Math.min(day, lastDayOfStartMonth)));
   }
 
   public static fromRelativeRange(range: RelativeRange, now = new Date()): DateRange {
     const to = DateUtils.isoDateUtc(now);
 
-    if (range === '1w' || range === 'mtd' || range === '1m') {
-      return {from: DateUtils.isoDateUtc(DateRangeUtils.dayWindowStart(range, now)), to};
-    }
     if (range === 'ytd') {
       return {from: `${now.getUTCFullYear()}-01-01`, to};
     }
-
-    const d = new Date(now);
-    if (range === '3m') {
-      d.setMonth(d.getMonth() - MONTHS_3);
-    } else if (range === '1y') {
-      d.setFullYear(d.getFullYear() - 1);
-    } else {
+    if (range === 'all') {
       return {from: null, to};
     }
-
-    return {from: DateUtils.isoDateUtc(d), to};
+    return {from: DateUtils.isoDateUtc(DateRangeUtils.dayWindowStart(range, now)), to};
   }
 
   public static toHttpParams(range: DateRange): Record<string, string> {

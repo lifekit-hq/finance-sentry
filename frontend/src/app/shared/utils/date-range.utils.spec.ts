@@ -38,6 +38,36 @@ describe('DateRangeUtils.fromRelativeRange', () => {
     );
   });
 
+  it('reaches three months back for 3m on the same UTC day (#1573)', () => {
+    expect(DateRangeUtils.fromRelativeRange('3m', new Date('2026-12-01T09:00:00.000Z'))).toEqual({
+      from: '2026-09-01',
+      to: '2026-12-01',
+    });
+  });
+
+  it('holds 3m to the start month last day instead of overflowing', () => {
+    expect(DateRangeUtils.fromRelativeRange('3m', new Date('2026-05-31T00:00:00.000Z')).from).toBe(
+      '2026-02-28'
+    );
+  });
+
+  it('reaches one year back for 1y, holding Feb 29 to Feb 28', () => {
+    expect(DateRangeUtils.fromRelativeRange('1y', new Date('2026-12-01T09:00:00.000Z')).from).toBe(
+      '2025-12-01'
+    );
+    expect(DateRangeUtils.fromRelativeRange('1y', new Date('2028-02-29T00:00:00.000Z')).from).toBe(
+      '2027-02-28'
+    );
+  });
+
+  it('anchors 3m in UTC, not the local zone', () => {
+    // 23:30 UTC on 31 July is already 1 August in Europe/Dublin; UTC still says the 31st.
+    expect(DateRangeUtils.fromRelativeRange('3m', new Date('2026-07-31T23:30:00.000Z'))).toEqual({
+      from: '2026-04-30',
+      to: '2026-07-31',
+    });
+  });
+
   it('starts at January 1st for ytd', () => {
     expect(DateRangeUtils.fromRelativeRange('ytd', now)).toEqual({
       from: '2026-01-01',

@@ -109,8 +109,8 @@ export class BankSyncService extends ApiService {
   }
 
   /**
-   * `windowFrom` (`YYYY-MM-DD`, UTC) is the day-resolution window start (1W, MTD, 1M); the
-   * backend then also returns `windowFlow` and scopes the top categories from that day.
+   * `windowFrom` (`YYYY-MM-DD`, UTC) is the day-resolution window start (1W, MTD, 1M, 3M,
+   * 1Y); the backend then also returns `windowFlow` and scopes the top categories from that day.
    */
   public getDashboardData(
     months?: number,

@@ -552,23 +552,25 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
 - **Fetch window**: month-aligned — `MonthWindow.StartOfMonthsAgo(months)`, i.e. UTC
   midnight on the first of the month N back. `months` comes from the dashboard's selected
   range (`DashboardRangeUtils.months`: 1W/MTD/1M=1, 3M=3, 1Y=12, All=120; YTD = the closed
-  months since January, at least 1). So "3M" spans **three complete calendar months plus the
-  one in progress** — the backend always returns N closed months and the current one, so a
-  range's *tile totals* (§7) are cut back to the exact window client-side by month key — and
-  no bucket is ever a fragment of a month. (It used to be a raw
+  months since January, at least 1). So "3M" loads **three complete calendar months plus the
+  one in progress** — the backend always returns N closed months and the current one, which
+  covers each range's window (§7: the tiles total `windowFlow`, below, or for YTD and ALL the
+  month buckets cut back client-side by month key) — and no bucket is ever a fragment of a
+  month. (It used to be a raw
   `UtcNow.AddMonths(-n)`, which started mid-month and left the oldest bucket holding a
   handful of days — it charted as a collapsed bar and yielded a savings rate computed
   from a single day.)
-- **Day-level windows (1W, MTD, 1M)**: the presets follow IBKR's set (1W, MTD, 1M, 3M, YTD,
-  1Y, ALL). The day-level ones start mid-month, so `GET /dashboard/aggregated` takes an
+- **Day-level windows (1W, MTD, 1M, 3M, 1Y)**: the presets follow IBKR's set (1W, MTD, 1M, 3M,
+  YTD, 1Y, ALL). The day-level ones start on a day, often mid-month, so `GET /dashboard/aggregated` takes an
   optional `windowFrom` (a `yyyy-MM-dd` UTC day, clamped to `[history start, today]`) beside
   `windowMonths`; with it the response also carries `windowFlow` — the same monthly buckets
   with only the movements on/after that day (`GetWindowFlowAsync`) — which the tiles total, and
   the top categories and counterparty movements are cut at the same day. `monthlyFlow` stays
   whole-month so the charts never plot a fragment. Every window is anchored on **UTC calendar
   days**, like the rest of the dashboard: 1W = today and the 6 days before it, MTD = the 1st of
-  the UTC month, **1M = rolling** (the same day last month, clamped to that month's last day —
-  so it differs from MTD), YTD = 1 January UTC (month-level, via `windowMonths`). The
+  the UTC month, **1M, 3M and 1Y = rolling** (the same day one, three or twelve months back,
+  clamped to that month's last day — so 1M differs from MTD), YTD = 1 January UTC (month-level,
+  via `windowMonths`). The
   Savings drill-down (`GET /dashboard/flow-breakdown?from=&to=`) takes the same days
   (inclusive; `to` defaults to today) instead of a month. The Transactions ledger's summary
   line (`GET /dashboard/spending-summary?accountId=&from=&to=`, all optional, open ends reach
@@ -908,26 +910,50 @@ stray small credits.
 **The Income / Spending / Savings card totals the selected range, in-progress month
 included** — one range, one story across the hero, tiles, charts and top categories. The
 heading names the window (`HISTORY_RANGE_TILE_HEADINGS`: "Last 7 days", "Month to date",
-"Past month", "Last 3 months", "Year to date", … "All time"). For the month-based presets (3M, YTD, 1Y, ALL) the window is
-`DashboardRangeUtils.windowMonths` calendar months ending with the current one (YTD = months
-since January), and the tiles sum only the `monthlyFlow` buckets from `windowStartKey` on. For
-the day-level presets (1W, MTD, 1M — §5) they sum the response's `windowFlow` instead, the
-movements from the exact start day.
+"Past month", "Last 3 months", "Year to date", … "All time").
 
-- *Income* / *Spending*: the summed USD inflow / outflow over the window, with no pace
-  comparison against earlier months.
+**Which days a range covers (the one rule).** Every Home figure for a range — the net worth
+Change line, the chart, "Why it moved", Spent, Income and Saved % — covers the same days, in
+UTC, through today:
+
+| Range | First day |
+|---|---|
+| 1W | today and the 6 days before it |
+| MTD | the 1st of the current month |
+| 1M / 3M / 1Y | the same day 1 / 3 / 12 months back, held to that month's last day (31 May → 28 Feb for 3M) |
+| YTD | 1 January |
+| ALL | no start (the net worth series opens at its first snapshot; the tiles total every loaded month) |
+
+`DateRangeUtils.dayWindowStart` computes the first day; the net worth history, the bridge
+(`fromRelativeRange`) and the tiles (`DashboardRangeUtils.windowFrom` / `windowDates`) all read
+it. On 1 December 2026, 3M is 1 September through 1 December for every figure. (Until #1573
+the tiles of 3M and 1Y started on the 1st of the month `windowMonths - 1` back, one month
+later than the Change line under the same heading.) For the day-level ranges the tiles sum the
+response's `windowFlow` (§5), the movements from that exact day; for YTD and ALL they sum the
+`monthlyFlow` buckets from `windowStartKey` on.
+
+- *Income* / *Spending*: the summed USD inflow / outflow over the window.
+- *Spending against your normal* ("€X above/below your normal" under Spent): the window's
+  spending against what the same number of days cost at the usual pace. The usual pace is the
+  spending per day of the **closed months that end before the window starts**, among the
+  months the response loaded; a month the window reaches into is never part of it, or the
+  window would be compared with itself. When no such month is loaded the label is withheld,
+  not computed. With the history the dashboard loads (§5 `months`), only MTD and a 1W inside
+  the current month have one (the previous month); a 1W reaching into the previous month, 1M,
+  3M, 1Y, YTD and ALL load no closed month before their window and show no label.
 - *Savings*: `(inflow − outflow) / inflow` over the window, `—` when the window has no
-  inflow. On the **day-level** ranges (1W / MTD / 1M) only, it is also withheld until inflow reaches
-  `INCOME_LANDED_FRACTION` (50%) of outflow: salary posts once, often on the last day, so
-  early in the month the raw rate is technically correct and completely misleading. Longer
-  windows hold whole months of income and need no gate.
+  inflow. On the ranges of a month or less (1W / MTD / 1M) only, it is also withheld until
+  inflow reaches `INCOME_LANDED_FRACTION` (50%) of outflow: salary posts once, often on the
+  last day, so early in the month the raw rate is technically correct and completely
+  misleading. Longer windows hold whole months of income and need no gate.
 
 **Drill-downs carry the window.** Clicking the Income / Spending tile or a top-category row
 opens Transactions with `type` / `category` (a top-category row sends `type=debit` too, since
 it totals debits only) plus `from` / `to` (`DashboardRangeUtils.windowDates`):
-inclusive `YYYY-MM-DD` bounds — the exact start day for the day-level presets, else the first
-day of the window's first month (`windowStartKey`) — through today for day-level windows
-and the last day of the current month otherwise, so the list covers what the tile totals.
+inclusive `YYYY-MM-DD` bounds — the range's first day from the table above — through today
+for the day-level ranges and the last day of the current month for YTD, so the list covers
+what the tile totals. The ledger's 3M period chip is the same window, so a 3M drill-down
+lands on it.
 `All` is unbounded and sends no bounds. The Savings tile and the "Breakdown →" link open
 the breakdown page on the same window (`DashboardRangeUtils.breakdownParams`: `from` / `to`
 through today, plus the `months` of history the dashboard loaded so transfer pairs resolve the

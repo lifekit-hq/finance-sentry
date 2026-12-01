@@ -102,8 +102,8 @@ export interface DashboardData {
   accountsByType: Record<string, number>;
   monthlyFlow: MonthlyFlow[];
   /**
-   * Flow for exactly the days of a day-resolution window (1W, MTD, 1M), still keyed by month
-   * (so the first bucket is partial). Present only when the request carried `windowFrom`;
+   * Flow for exactly the days of a day-resolution window (1W, MTD, 1M, 3M, 1Y), still keyed by
+   * month (so the first bucket is partial). Present only when the request carried `windowFrom`;
    * `monthlyFlow` stays the whole-month history the charts plot.
    */
   windowFlow?: MonthlyFlow[];

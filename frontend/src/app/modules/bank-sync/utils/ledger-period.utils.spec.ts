@@ -53,14 +53,14 @@ describe('LedgerPeriodUtils', () => {
       });
     });
 
-    it('3M is the dashboard 3M window: two months back through this month end', () => {
-      expect(LedgerPeriodUtils.dates('3m', now)).toEqual({from: '2026-06-01', to: '2026-08-31'});
+    it('3M is the dashboard 3M window: the same day three months back through today', () => {
+      expect(LedgerPeriodUtils.dates('3m', now)).toEqual({from: '2026-05-12', to: '2026-08-12'});
     });
 
     it('3M spans the year boundary', () => {
       expect(LedgerPeriodUtils.dates('3m', new Date('2027-01-15T00:00:00.000Z'))).toEqual({
-        from: '2026-11-01',
-        to: '2027-01-31',
+        from: '2026-10-15',
+        to: '2027-01-15',
       });
     });
   });
@@ -69,7 +69,7 @@ describe('LedgerPeriodUtils', () => {
     it('finds the period whose bounds equal the filter', () => {
       expect(LedgerPeriodUtils.match('2026-08-01', '2026-08-12', now)).toBe('this-month');
       expect(LedgerPeriodUtils.match('2026-07-01', '2026-07-31', now)).toBe('last-month');
-      expect(LedgerPeriodUtils.match('2026-06-01', '2026-08-31', now)).toBe('3m');
+      expect(LedgerPeriodUtils.match('2026-05-12', '2026-08-12', now)).toBe('3m');
     });
 
     it('is null for a custom or partial range and for no range', () => {

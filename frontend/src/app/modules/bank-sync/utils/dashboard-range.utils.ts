@@ -7,14 +7,16 @@ const MONTHS_PER_YEAR = 12;
 
 export class DashboardRangeUtils {
   /**
-   * Ranges measured in days (1W, MTD, 1M): their window starts on a UTC calendar day, which
-   * the backend takes as `windowFrom`, instead of on a month boundary.
+   * Ranges measured in days (1W, MTD, 1M, 3M, 1Y): their window starts on a UTC calendar day,
+   * which the backend takes as `windowFrom`, instead of on a month boundary. It is the same day
+   * the net worth change, chart and bridge start on (`DateRangeUtils.fromRelativeRange`), so
+   * every Home figure for the range covers the same days.
    */
   public static isDayWindow(range: HistoryRange): range is DayWindowRange {
-    return range === '1w' || range === 'mtd' || range === '1m';
+    return range === '1w' || range === 'mtd' || range === '1m' || range === '3m' || range === '1y';
   }
 
-  /** `YYYY-MM-DD` the day-resolution range starts on (UTC); `undefined` for month-based ranges. */
+  /** `YYYY-MM-DD` the day-resolution range starts on (UTC); `undefined` for YTD and ALL. */
   public static windowFrom(range: HistoryRange, now = new Date()): string | undefined {
     return DashboardRangeUtils.isDayWindow(range)
       ? DateUtils.isoDateUtc(DateRangeUtils.dayWindowStart(range, now))
@@ -24,7 +26,7 @@ export class DashboardRangeUtils {
   /**
    * Calendar months a range spans, the in-progress month included. Year-to-date reaches back
    * to January (August → 8); a day-resolution range spans the month it starts in through the
-   * current one (1 or 2).
+   * current one (1 or 2 for 1W, MTD and 1M; 4 for 3M and 13 for 1Y unless today is the 1st).
    */
   public static windowMonths(range: HistoryRange, now = new Date()): number {
     if (DashboardRangeUtils.isDayWindow(range)) {
@@ -61,9 +63,9 @@ export class DashboardRangeUtils {
 
   /**
    * Inclusive `YYYY-MM-DD` bounds of the range's window, matching what the dashboard tiles
-   * total: for the month-based ranges, the first day of the window's first month through the
-   * last day of the current month; for a day-resolution range, its start day through today
-   * (UTC). `all` is unbounded, so it yields no bounds.
+   * total: for year-to-date, 1 January through the last day of the current month; for a
+   * day-resolution range, its start day through today (UTC). `all` is unbounded, so it yields
+   * no bounds.
    */
   public static windowDates(range: HistoryRange, now = new Date()): {from?: string; to?: string} {
     if (range === 'all') {

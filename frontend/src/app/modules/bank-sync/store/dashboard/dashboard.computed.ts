@@ -92,8 +92,9 @@ const OTHER_SOURCES_LABEL = 'Other sources';
 // of spending against stray small credits and the rate reads in the hundreds of percent
 // negative. Below this fraction of the window's spending we show nothing rather than a number
 // that is technically correct and completely misleading. Longer windows dilute the partial
-// month, so only the day-resolution windows (1W, MTD, 1M) are gated.
+// month, so only the windows of a month or less (1W, MTD, 1M) are gated.
 const INCOME_LANDED_FRACTION = 0.5;
+const SAVINGS_GATED_RANGES: ReadonlySet<HistoryRange> = new Set(['1w', 'mtd', '1m']);
 
 // Need at least a start and end snapshot to state a change over the window.
 const MIN_POINTS_FOR_DELTA = 2;
@@ -188,12 +189,13 @@ export function dashboardComputed(store: StateSignals) {
     )
   );
 
-  // The tiles total every month in the selected window, in-progress month included: one
-  // range, one story across the whole dashboard. (The charts still plot closed months only.)
-  // The backend always returns the month before the window's first one too (its `months` clamps
-  // to at least 1), so earlier buckets are cut here by month key. A day-resolution window
-  // (1W, MTD, 1M) starts mid-month, so the backend totals exactly its days into `windowFlow`
-  // and the tiles read that instead of whole-month buckets.
+  // The tiles total the selected window, in-progress month included: one range, one story across
+  // the whole dashboard. (The charts still plot closed months only.) A day-resolution window
+  // (1W, MTD, 1M, 3M, 1Y) starts on the same day as the net worth change and bridge, often
+  // mid-month, so the backend totals exactly its days into `windowFlow` and the tiles read that
+  // instead of whole-month buckets. YTD and ALL sum the month buckets from the window's first
+  // month; the backend also returns the month before it (its `months` clamps to at least 1), so
+  // earlier buckets are cut here by month key.
   const windowTotals = computed(() => {
     const data = store.data();
     if (DashboardRangeUtils.isDayWindow(store.historyRange()) && data?.windowFlow) {
@@ -208,7 +210,7 @@ export function dashboardComputed(store: StateSignals) {
     if (!totals || totals.inflow <= 0) {
       return null;
     }
-    const gated = DashboardRangeUtils.isDayWindow(store.historyRange());
+    const gated = SAVINGS_GATED_RANGES.has(store.historyRange());
     return gated && totals.inflow < totals.outflow * INCOME_LANDED_FRACTION
       ? null
       : savingsRateOf(totals);
@@ -441,13 +443,19 @@ export function dashboardComputed(store: StateSignals) {
       .map(row => ({...row, route: NET_WORTH_SERIES_ROUTES.get(row.label) ?? null}));
   });
 
-  // Spending over the window so far at the pace of the closed months loaded (their spending per
-  // day, times the window's days to today): what the window would have cost in a usual stretch.
-  // Null over ALL, which has no start, and before any month has closed.
+  // Spending over the window so far at the pace of the closed months loaded that end before the
+  // window starts (their spending per day, times the window's days to today): what the window
+  // would have cost in a usual stretch. A month overlapping the window is never the baseline, or
+  // the window would be compared with itself. Null over ALL, which has no start, and when no
+  // loaded closed month ends before the window's first day.
   const usualWindowSpending = computed((): Nullable<number> => {
     const {from} = DashboardRangeUtils.windowDates(store.historyRange());
-    const closed = completeMonths();
-    if (!from || closed.length === 0) {
+    if (!from) {
+      return null;
+    }
+    const windowStartMonth = DateUtils.monthKeyUtc(new Date(from));
+    const closed = completeMonths().filter(([key]) => key < windowStartMonth);
+    if (closed.length === 0) {
       return null;
     }
     const closedDays = closed.reduce((sum, [key]) => sum + daysInMonth(key), 0);
