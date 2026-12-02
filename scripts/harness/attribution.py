@@ -25,6 +25,7 @@ A retire condition is phrased over two consecutive cycles, so one reading cannot
 --archive-cycle appends the condensed reading of this run to the scorecard's cycle history, which is
 the only record a later cycle can compare against; the live summary block is overwritten every run, so
 an --embed-into run without --archive-cycle warns that it recorded nothing.
+A window with fewer runs than --window is refused by --archive-cycle: a short cycle must not read as quiet.
 
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
