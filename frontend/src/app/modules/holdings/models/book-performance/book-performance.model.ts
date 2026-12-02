@@ -12,7 +12,7 @@ import {
  * USD fractions; dates are ISO.
  */
 export interface BookPerformancePeriod {
-  /** The server's `BookPerformancePeriod` enum: 0 = 1W, 1 = 1M, 2 = 3M, 3 = 1Y. */
+  /** The server's `BookPerformancePeriod` enum: 0 = 1W, 1 = 1M, 2 = 3M, 3 = 1Y, 4 = since inception (issue 1575). */
   period?: number;
   bookTwr: Nullable<number>;
   spyTwr: Nullable<number>;
@@ -28,12 +28,15 @@ export interface BookPerformancePeriod {
 }
 
 export interface BookPerformance {
-  /** In the order 1W, 1M, 3M, 1Y; a window without enough history is left out. */
+  /**
+   * In the order 1W, 1M, 3M, 1Y (then since inception once served); a period with no figure at all is left out,
+   * and one whose book window was not measured carries a null `bookTwr`.
+   */
   periods: BookPerformancePeriod[];
   asOf: string;
 }
 
-/** The book against SPY since the first day of the longest window both were measured over (P2). */
+/** The book against SPY over one window both were measured over, from its first common day (P2). */
 export interface BookVsSpy {
   from: string;
   bookReturn: string;
@@ -44,7 +47,7 @@ export interface BookVsSpy {
   headline: Nullable<Headline>;
 }
 
-/** The book against SPY over the 3M period (P2), read on the same basis as `BookVsSpy`. */
+/** The book against SPY over the 3M period (P2), the card's context row, read on the same basis as `BookVsSpy`. */
 export interface BookVsSpyShort {
   bookReturn: string;
   benchmarkReturn: string;

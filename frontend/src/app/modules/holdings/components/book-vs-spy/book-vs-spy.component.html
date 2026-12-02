@@ -9,48 +9,68 @@
 >
   <cmn-skeleton skeleton class="block px-cmn-4 py-cmn-3" height="1rem" width="70%" />
 
-  @if (store.comparison(); as comparison) {
+  @if (store.hasFigures()) {
     @if (card()) {
       <cmn-card data-testid="book-vs-spy-card">
         <h2 class="font-headline text-cmn-md font-semibold text-text-primary">
           Book vs S&amp;P 500
         </h2>
-        <ng-container *ngTemplateOutlet="figures; context: {$implicit: comparison}" />
+        <ng-container *ngTemplateOutlet="figures" />
       </cmn-card>
     } @else {
-      <ng-container *ngTemplateOutlet="figures; context: {$implicit: comparison}" />
+      <ng-container *ngTemplateOutlet="figures" />
     }
   }
 </cmn-async-state>
 
-<ng-template #figures let-comparison>
-  <cmn-list-item-row
-    [label]="'Book vs SPY'"
-    [sublabel]="'since ' + (comparison.from | date: 'd MMM y')"
-    data-testid="book-vs-spy"
-  >
-    <span amount class="flex items-baseline gap-cmn-2 text-cmn-sm">
-      @if (comparison.headline; as headline) {
-        <fns-headline-badge [headline]="headline" label="Book return" />
-      }
-      <span class="tabular-nums text-text-primary" data-testid="book-vs-spy-returns">
-        {{ comparison.bookReturn }} vs {{ comparison.benchmarkReturn }}
-      </span>
-      @if (comparison.qqqReturn; as qqqReturn) {
-        <span class="tabular-nums text-text-secondary" data-testid="book-vs-qqq-returns">
-          QQQ {{ qqqReturn }}
-        </span>
-      }
-    </span>
-  </cmn-list-item-row>
-  @if (store.shortComparison(); as short) {
-    <cmn-list-item-row [label]="'Book vs SPY'" [sublabel]="'3 months'" data-testid="book-vs-spy-3m">
+<ng-template #figures>
+  @if (store.oneYear(); as oneYear) {
+    <ng-container
+      *ngTemplateOutlet="
+        headlineRow;
+        context: {
+          $implicit: oneYear,
+          sublabel: '12 months, since ' + (oneYear.from | date: 'd MMM y'),
+          id: 'book-vs-spy-1y',
+        }
+      "
+    />
+  } @else if (store.oneYearUnmeasured()) {
+    <ng-container
+      *ngTemplateOutlet="unmeasuredRow; context: {sublabel: '12 months', id: 'book-vs-spy-1y'}"
+    />
+  }
+  @if (store.sinceInception(); as sinceInception) {
+    <ng-container
+      *ngTemplateOutlet="
+        headlineRow;
+        context: {
+          $implicit: sinceInception,
+          sublabel: 'since inception, ' + (sinceInception.from | date: 'd MMM y'),
+          id: 'book-vs-spy-inception',
+        }
+      "
+    />
+  } @else if (store.sinceInceptionServed()) {
+    <ng-container
+      *ngTemplateOutlet="
+        unmeasuredRow;
+        context: {sublabel: 'since inception', id: 'book-vs-spy-inception'}
+      "
+    />
+  }
+  @if (store.threeMonths(); as threeMonths) {
+    <cmn-list-item-row
+      [label]="'Book vs SPY'"
+      [sublabel]="'3 months (context)'"
+      data-testid="book-vs-spy-3m"
+    >
       <span
         amount
-        class="tabular-nums text-cmn-sm text-text-primary"
+        class="tabular-nums text-cmn-sm text-text-secondary"
         data-testid="book-vs-spy-3m-returns"
       >
-        {{ short.bookReturn }} vs {{ short.benchmarkReturn }}
+        {{ threeMonths.bookReturn }} vs {{ threeMonths.benchmarkReturn }}
       </span>
     </cmn-list-item-row>
   }
@@ -66,4 +86,30 @@
   <p class="px-cmn-4 py-cmn-2 text-cmn-xs text-text-secondary" data-testid="book-vs-spy-basis">
     {{ basisNote }}
   </p>
+</ng-template>
+
+<ng-template #headlineRow let-window let-sublabel="sublabel" let-id="id">
+  <cmn-list-item-row [label]="'Book vs SPY'" [sublabel]="sublabel" [attr.data-testid]="id">
+    <span amount class="flex items-baseline gap-cmn-2 text-cmn-sm">
+      @if (window.headline; as headline) {
+        <fns-headline-badge [headline]="headline" label="Book return" />
+      }
+      <span [attr.data-testid]="id + '-returns'" class="tabular-nums text-text-primary">
+        {{ window.bookReturn }} vs {{ window.benchmarkReturn }}
+      </span>
+      @if (window.qqqReturn; as qqqReturn) {
+        <span [attr.data-testid]="id + '-qqq'" class="tabular-nums text-text-secondary">
+          QQQ {{ qqqReturn }}
+        </span>
+      }
+    </span>
+  </cmn-list-item-row>
+</ng-template>
+
+<ng-template #unmeasuredRow let-sublabel="sublabel" let-id="id">
+  <cmn-list-item-row [label]="'Book vs SPY'" [sublabel]="sublabel" [attr.data-testid]="id">
+    <span [attr.data-testid]="id + '-unmeasured'" amount class="text-cmn-sm text-text-secondary">
+      Not measured yet
+    </span>
+  </cmn-list-item-row>
 </ng-template>
