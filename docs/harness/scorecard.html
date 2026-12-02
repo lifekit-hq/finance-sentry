@@ -684,8 +684,9 @@ const QUIET_CYCLES = 2; /* every retire condition above reads "two consecutive c
    which the condition failed keeps the mechanism in force, and only QUIET_CYCLES clean cycles in a row
    make it a prune candidate. The decision itself stays with a human reading this page. */
 function retireStatus(m) {
-  /* A superseded cycle is the same window read again by a later record, so it counts once, as that later one. */
-  const live = CYCLES.filter((c) => !c.superseded_by);
+  /* A superseded cycle is the same window read again by a later record, so it counts once, as that later one.
+     A cycle that covered fewer runs than it requested observed nothing it can call quiet, so it never counts. */
+  const live = CYCLES.filter((c) => !c.superseded_by && c.window && c.window.runs >= c.window.requested);
   if (!live.length) return { v: "no cycle archived yet" };
   const from = Math.max(0, live.length - QUIET_CYCLES);
   const recent = live.slice(from);

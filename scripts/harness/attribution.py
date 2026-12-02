@@ -334,6 +334,12 @@ def main(argv=None):
     if args.hooks_log is None:
         args.hooks_log = [DEFAULT_HOOKS_LOG]
     summary = build(args)
+    window = summary["window"]
+    if args.archive_cycle and window["runs"] < window["requested"]:
+        print("refusing to archive an incomplete window: %d of %d runs exist, and a short cycle read back "
+              "as quiet would retire a mechanism on silence" % (window["runs"], window["requested"]),
+              file=sys.stderr)
+        return 2
     text = json.dumps(summary, indent=2, sort_keys=True)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:

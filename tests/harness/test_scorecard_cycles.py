@@ -132,6 +132,18 @@ class ArchiveCycle(Fixture):
         hooks = cycles_in(self.read(path))[0]["hooks"]
         self.assertEqual((1, 5), (hooks["sources"], hooks["sources_absent"]))
 
+    def test_a_window_short_of_its_requested_runs_is_refused_and_archives_nothing(self):
+        """5 requested, 3 exist: exit 2 with the reason on stderr, page byte-identical."""
+        path = self.page()
+        before = self.read(path)
+        script = os.path.join(os.path.dirname(os.path.abspath(attribution.__file__)), "attribution.py")
+        proc = subprocess.run(["python3", script, "--window", "5", "--state-dir", self.state,
+                               "--hooks-log", self.hooks, "--embed-into", path, "--archive-cycle"],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(2, proc.returncode, proc.stdout)
+        self.assertIn("incomplete window: 3 of 5 runs", proc.stderr)
+        self.assertEqual(before, self.read(path), "a refused cycle must not touch the page")
+
     def test_the_next_archive_is_the_next_cycle_and_keeps_the_first(self):
         path = self.page()
         self.archive(path)
@@ -250,6 +262,12 @@ class RetireStatus(NodeRender):
         del old["hooks"]["sources_absent"]
         for name, value in self.hook_backed(self.status(cycle(1), old)).items():
             self.assertEqual("not measurable: cycle 2 did not archive how many hook logs were absent", value, name)
+
+    def test_a_cycle_short_of_its_requested_runs_never_counts_as_quiet(self):
+        """Cycle 2 saw 2 of 20 runs: its zero blocks is silence, so cycle 1 stands alone, not a prune candidate."""
+        short = cycle(2, window={"runs": 2, "requested": 20})
+        for name, value in self.hook_backed(self.status(cycle(1), short)).items():
+            self.assertEqual("quiet 1 of 2 cycles (cycle 1)", value, name)
 
     def test_a_superseded_cycle_does_not_count_as_a_second_quiet_cycle(self):
         status = self.status(cycle(1, superseded_by=2), cycle(2))
