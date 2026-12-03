@@ -4,7 +4,14 @@
 Reads, never writes (the only write is the optional --out / --embed-into target):
   <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro)
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
-  .claude/hooks.log.jsonl           one or more files via --hooks-log
+  .claude/hooks.log.jsonl           this repo's log by default, more via --hooks-log (repeatable)
+
+The hook log is gitignored and written per working tree (see .devclaw/memory/hook-log-is-per-worktree.md),
+so an absent log is the normal case. "No fires" and "never measured" are different facts and every retire
+condition on the scorecard is phrased as no fires for two consecutive cycles, so hooks.measured says
+whether any log was read at all and hooks.sources names each path with its line count. Only records
+stamped between the first run's creation and the last run's end are counted: the logs keep growing, so
+an unbounded read would re-count one cycle's fires in the next.
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
 this script; finding text is used for classification and is not emitted.
@@ -14,25 +21,43 @@ The assignment is mechanical, by the rules in classify_owner(); it is a first cu
 read, not a verdict. Metric of record is recurrence per defect class and rounds per run, never the
 raw findings count.
 
+A retire condition is phrased over two consecutive cycles, so one reading cannot decide one.
+--archive-cycle appends the condensed reading of this run to the scorecard's cycle history, which is
+the only record a later cycle can compare against; the live summary block is overwritten every run, so
+an --embed-into run without --archive-cycle warns that it recorded nothing.
+A window with fewer runs than --window is refused by --archive-cycle: a short cycle must not read as quiet.
+
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
-                 [--state-dir ~/.no-mistakes] [--hooks-log PATH ...]
+                 [--state-dir ~/.no-mistakes] [--hooks-log PATH ...  default: <repo>/.claude/hooks.log.jsonl]
                  [--out summary.json] [--embed-into docs/harness/scorecard.html]
+                 [--archive-cycle [--cycle-note TEXT]]
 """
 import argparse
+import calendar
+import datetime
 import json
 import os
 import re
 import sqlite3
 import sys
+import time
 from collections import Counter, defaultdict
 
 SCHEMA_VERSION = 1
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_HOOKS_LOG = os.path.join(REPO_ROOT, ".claude", "hooks.log.jsonl")
 OWNERS = ("disposition", "gate_error", "decomposition", "harness_load")
 CLASSES = ("correctness", "scope", "docs", "style", "missing-test", "perf", "rule-violation")
 LINKED_ONLY_DOCS = ("money-semantics", "finance-framework", "app-state.md", "qa.md", "ai-pipeline")
 EMBED_RE = re.compile(
     r'(<script type="application/json" id="summary">).*?(</script>)', re.S)
+# The cycle history is JS source, not a JSON block: the scorecard is one self-contained file and the
+# test render harness only wires textContent for the summary block, so history has to be executable.
+# It stays pure JSON between the sentinels so this script can extend it without a JS parser.
+CYCLES_RE = re.compile(
+    r"(/\* cycles:begin.*?\*/\s*const CYCLES = )(\[.*?\])(;\s*/\* cycles:end \*/)", re.S)
+MAX_CYCLES = 8  # a retire condition reads two; keep a few more for trend, drop the rest
 
 CLASS_RULES = (  # first match wins; order matters
     ("rule-violation", re.compile(r"file organi[sz]ation|AGENTS\.md|constitution|\brule\b.*\bviolat", re.I)),
@@ -86,8 +111,23 @@ def read_lines(path, warnings, label):
         return []
 
 
+def read_hook_source(path, warnings):
+    """(present, lines) for one hook log. A log that cannot be read is reported missing, never counted
+    as zero fires: that difference is what keeps a quiet cycle from retiring a working mechanism."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return True, fh.read().splitlines()
+    except FileNotFoundError:
+        warnings.append({"source": "hooks-log", "problem": "missing", "path": path})
+        return False, []
+    except OSError as exc:
+        warnings.append({"source": "hooks-log", "problem": "unreadable: %s" % exc.__class__.__name__,
+                         "path": path})
+        return False, []
+
+
 def pick_runs(conn, repo_match, window, since_ts):
-    sql = ("SELECT r.id, r.branch, r.status, r.created_at FROM runs r JOIN repos p ON p.id = r.repo_id "
+    sql = ("SELECT r.id, r.branch, r.status, r.created_at, r.updated_at FROM runs r JOIN repos p ON p.id = r.repo_id "
            "WHERE (p.upstream_url LIKE ? OR p.working_path LIKE ?)")
     args = ["%" + repo_match + "%"] * 2
     if since_ts is not None:
@@ -131,20 +171,37 @@ def run_findings(conn, run_id, warnings):
     return out, rounds["review"]
 
 
-def summarize_hooks(paths, warnings):
+def hook_ts(rec):
+    return calendar.timegm(time.strptime(rec["ts"], "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def summarize_hooks(paths, warnings, window):
+    """Counts only records stamped inside window = (first run created_at, last run end), epoch seconds:
+    the logs outlive the window and a later cycle re-reads them, so an unbounded read would archive the
+    same fires under every cycle. A record whose ts cannot be placed in the window is a corrupt line."""
+    lo, hi = window
     fires, blocks, bad = Counter(), Counter(), 0
     decisions = defaultdict(Counter)
+    sources = []
+    if not paths:
+        warnings.append({"source": "hooks-log", "problem": "not requested",
+                         "detail": "no hook log was read, so fires are unmeasured rather than zero"})
     for p in paths:
-        for n, line in enumerate(read_lines(p, warnings, "hooks-log"), 1):
+        present, lines = read_hook_source(p, warnings)
+        sources.append({"path": p, "present": present, "lines": len(lines)})
+        for n, line in enumerate(lines, 1):
             if not line.strip():
                 continue
             try:
                 rec = json.loads(line)
                 hook, decision = rec["hook"], str(rec["decision"])
+                stamp = hook_ts(rec)
             except (ValueError, KeyError, TypeError):
                 bad += 1
                 warnings.append({"source": "hooks-log", "file": os.path.basename(p), "line": n,
                                  "problem": "corrupt line skipped"})
+                continue
+            if not lo <= stamp <= hi:
                 continue
             fires[hook] += 1
             decisions[hook][decision.split(":")[0]] += 1
@@ -152,7 +209,7 @@ def summarize_hooks(paths, warnings):
                 blocks[hook] += 1
     hooks = {h: {"fires": fires[h], "blocks": blocks[h], "decisions": dict(decisions[h])} for h in sorted(fires)}
     return {"per_hook": hooks, "total_fires": sum(fires.values()), "total_blocks": sum(blocks.values()),
-            "corrupt_lines": bad}
+            "corrupt_lines": bad, "measured": any(src["present"] for src in sources), "sources": sources}
 
 
 def build(args):
@@ -164,7 +221,7 @@ def build(args):
         class_runs = defaultdict(set)
         owner_class = defaultdict(Counter)
         conflicts = pushes = 0
-        for run_id, branch, status, created in runs:
+        for run_id, branch, status, created, updated in runs:
             findings, review_rounds = run_findings(conn, run_id, warnings)
             logdir = os.path.join(args.state_dir, "logs", run_id)
             rebase = read_lines(os.path.join(logdir, "rebase.log"), warnings, "rebase.log")
@@ -182,7 +239,7 @@ def build(args):
                 owner_class[o][c] += 1
                 class_runs[c].add(run_id)
             per_run.append({"run": run_id, "branch": branch, "status": status, "created_at": created,
-                            "review_rounds": review_rounds, "fix_rounds": fix_rounds,
+                            "ended_at": updated, "review_rounds": review_rounds, "fix_rounds": fix_rounds,
                             "findings": len(findings), "rebase_conflicts": run_conflicts, "pushes": run_pushes})
     finally:
         conn.close()
@@ -202,11 +259,57 @@ def build(args):
                           "mean": round(sum(rounds) / n, 2) if n else 0, "max": max(rounds) if rounds else 0},
         "rebase_conflicts": conflicts,
         "pushes": pushes,
-        "hooks": summarize_hooks(args.hooks_log, warnings),
+        "hooks": summarize_hooks(
+            args.hooks_log, warnings,
+            (min(r["created_at"] for r in per_run), max(r["ended_at"] for r in per_run)) if per_run else (0, -1)),
         "runs": per_run,
         "warnings": warnings,
     }
     return summary
+
+
+def condense(summary, cycle, note):
+    """The reading a later cycle needs to decide a retire condition, and nothing else.
+
+    Only the fields a retire condition is phrased against survive: a full summary per cycle would grow
+    the page without end, and per-run detail is already in the run logs. `hooks.measured` rides along
+    because an unread hook log, or one read from only some of its trees, must never be read back as a quiet cycle.
+    """
+    last = summary["runs"][-1] if summary["runs"] else None
+    hooks = summary["hooks"]
+    return {
+        "cycle": cycle,
+        "date": (datetime.datetime.fromtimestamp(last["created_at"], datetime.timezone.utc).date().isoformat()
+                 if last and last.get("created_at") else None),
+        "window": {"runs": summary["window"]["runs"], "requested": summary["window"]["requested"]},
+        "note": note,
+        "findings_total": summary["findings_total"],
+        "findings_by_owner": dict(summary["findings_by_owner"]),
+        "recurrence_by_class": {c: v["findings"] for c, v in summary["recurrence_by_class"].items()},
+        "review_rounds": {"mean": summary["review_rounds"]["mean"], "max": summary["review_rounds"]["max"]},
+        "rebase_conflicts": summary["rebase_conflicts"],
+        "hooks": {"measured": hooks["measured"], "corrupt_lines": hooks["corrupt_lines"],
+                  "sources": len([src for src in hooks["sources"] if src["present"]]),
+                  "sources_absent": len([src for src in hooks["sources"] if not src["present"]]),
+                  "per_hook": {h: {"fires": v["fires"], "blocks": v["blocks"], "decisions": dict(v["decisions"])}
+                               for h, v in hooks["per_hook"].items()}},
+    }
+
+
+def archive_cycle(page, summary, note):
+    """Append this reading to the page's cycle history. Returns the new page text, or None if the
+    sentinels are missing — the same loud failure as an embed target without a summary block."""
+    m = CYCLES_RE.search(page)
+    if not m:
+        return None
+    try:
+        history = json.loads(m.group(2))
+    except ValueError:
+        return None
+    cycle = max([c.get("cycle") or 0 for c in history], default=0) + 1
+    history = (history + [condense(summary, cycle, note)])[-MAX_CYCLES:]
+    text = json.dumps(history, indent=2, sort_keys=True).replace("</", "<\\/")
+    return page[:m.start(2)] + text + page[m.end(2):]
 
 
 def main(argv=None):
@@ -215,11 +318,29 @@ def main(argv=None):
     ap.add_argument("--since-ts", type=int, default=None, help="epoch; take the first N runs created at or after it")
     ap.add_argument("--repo-match", default="finance-sentry")
     ap.add_argument("--state-dir", default=os.path.expanduser("~/.no-mistakes"))
-    ap.add_argument("--hooks-log", action="append", default=[])
+    # Repeatable; one path is one working tree, not one project. Defaulting to this repo's log keeps a
+    # cycle from silently omitting the input acceptance 1 names.
+    ap.add_argument("--hooks-log", action="append", default=None, metavar="PATH",
+                    help="hook log to read (default: %s)" % DEFAULT_HOOKS_LOG)
     ap.add_argument("--out")
     ap.add_argument("--embed-into", help="scorecard HTML whose summary block is replaced")
+    ap.add_argument("--archive-cycle", action="store_true",
+                    help="also append this reading to the --embed-into page's cycle history")
+    ap.add_argument("--cycle-note", default=None, help="provenance for the archived cycle record")
     args = ap.parse_args(argv)
+    # Rejected before reading anything: the same print-and-return-2 shape as a malformed embed target.
+    if args.archive_cycle and not args.embed_into:
+        print("--archive-cycle needs --embed-into: the cycle history lives in the scorecard", file=sys.stderr)
+        return 2
+    if args.hooks_log is None:
+        args.hooks_log = [DEFAULT_HOOKS_LOG]
     summary = build(args)
+    window = summary["window"]
+    if args.archive_cycle and window["runs"] < window["requested"]:
+        print("refusing to archive an incomplete window: %d of %d runs exist, and a short cycle read back "
+              "as quiet would retire a mechanism on silence" % (window["runs"], window["requested"]),
+              file=sys.stderr)
+        return 2
     text = json.dumps(summary, indent=2, sort_keys=True)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
@@ -232,8 +353,21 @@ def main(argv=None):
             return 2
         safe = text.replace("</", "<\\/")
         page = EMBED_RE.sub(lambda m: m.group(1) + "\n" + safe + "\n" + m.group(2), page, count=1)
+        if args.archive_cycle:
+            archived = archive_cycle(page, summary, args.cycle_note)
+            if archived is None:
+                print("no readable cycle history block in %s" % args.embed_into, file=sys.stderr)
+                return 2
+            page = archived
         with open(args.embed_into, "w", encoding="utf-8") as fh:
             fh.write(page)
+        if not args.archive_cycle:
+            # Cycle 1 of this scorecard was embedded without --archive-cycle and had to be
+            # hand-transcribed from an issue comment that truncated its review rounds and
+            # recurrence away. Losing a reading is silent otherwise: the page looks refreshed.
+            print("warning: %s now holds this reading, but it is not a cycle. The next --embed-into "
+                  "run overwrites it and no retire condition can read it; re-run with --archive-cycle "
+                  "to record it." % args.embed_into, file=sys.stderr)
     if not args.out:
         print(text)
     return 0
