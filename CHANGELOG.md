@@ -5,6 +5,26 @@ All notable changes to Finance Sentry are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Entries from v0.12.0 onward are
 generated automatically by [release-please](https://github.com/googleapis/release-please).
 
+## [1.24.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.23.0...v1.24.0) (2026-12-03)
+
+
+### Features
+
+* **harness:** add attribution script and scorecard cycle history for the outer loop ([#1570](https://github.com/lifekit-hq/finance-sentry/issues/1570)) ([89167e9](https://github.com/lifekit-hq/finance-sentry/commit/89167e9c25a34ff2680aa7e91661d90f77c48ced))
+
+
+### Bug Fixes
+
+* **dashboard:** one set of days per Home range, and a "normal" baseline from before the window ([#1580](https://github.com/lifekit-hq/finance-sentry/issues/1580)) ([8649a77](https://github.com/lifekit-hq/finance-sentry/commit/8649a77934089d157e9931b85bbdf9206ae7beb5))
+* **docker:** run the api on workstation GC with a 50% heap hard limit to stop it pinning its 1 GiB cap ([#1566](https://github.com/lifekit-hq/finance-sentry/issues/1566)) ([c61ae1a](https://github.com/lifekit-hq/finance-sentry/commit/c61ae1a36abf10dc3a444f5d5045f9267d1d83a3))
+* **holdings:** show Book vs S&P 500 over 1Y and since inception, 3M as context ([#1582](https://github.com/lifekit-hq/finance-sentry/issues/1582)) ([303bd63](https://github.com/lifekit-hq/finance-sentry/commit/303bd639fb9aab7d2f2603cb770102b98e2df1e1))
+* **research:** fix thesis monitor derived Q4 revenue, price_drawdown periods, and breached-on-save triggers ([#1572](https://github.com/lifekit-hq/finance-sentry/issues/1572)) ([13be8b8](https://github.com/lifekit-hq/finance-sentry/commit/13be8b8d14200311afa21a30ccb20b1b51663f54))
+
+
+### Documentation
+
+* **audit:** trace every Home dashboard number to its formula, inputs and model statement ([#1579](https://github.com/lifekit-hq/finance-sentry/issues/1579)) ([c769969](https://github.com/lifekit-hq/finance-sentry/commit/c7699697d39e8d5803dc37e620c7d794cf644892))
+
 ## [1.23.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.22.0...v1.23.0) (2026-11-27)
 
 
