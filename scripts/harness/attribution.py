@@ -14,7 +14,10 @@ stamped between the first run's creation and the last run's end are counted: the
 an unbounded read would re-count one cycle's fires in the next.
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
-this script; finding text is used for classification and is not emitted.
+the summary; finding text is used for classification and is not emitted into it, nor into the page.
+The one exception is --retro-out, a local file for the judgement half of the loop: the findings of
+the window grouped by defect class, which the `retro` skill reads to propose one mechanism per class
+(docs/harness/retro-cycle.md). It is never embedded and never committed.
 
 Owner classes are the 2026-11-16 taxonomy (disposition, gate_error, decomposition, harness_load).
 The assignment is mechanical, by the rules in classify_owner(); it is a first cut for a human to
@@ -31,7 +34,7 @@ Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match finance-sentry]
                  [--state-dir ~/.no-mistakes] [--hooks-log PATH ...  default: <repo>/.claude/hooks.log.jsonl]
                  [--out summary.json] [--embed-into docs/harness/scorecard.html]
-                 [--archive-cycle [--cycle-note TEXT]]
+                 [--archive-cycle [--cycle-note TEXT]] [--retro-out retro-packet.md]
 """
 import argparse
 import calendar
@@ -212,7 +215,9 @@ def summarize_hooks(paths, warnings, window):
             "corrupt_lines": bad, "measured": any(src["present"] for src in sources), "sources": sources}
 
 
-def build(args):
+def build(args, detail=None):
+    """The summary. `detail`, when a list, also receives one record per finding (with its text) for the
+    retro packet; the summary itself never carries finding text."""
     warnings = []
     conn = open_ro(args.state_dir)
     try:
@@ -234,6 +239,11 @@ def build(args):
             pushes += run_pushes
             for f in findings:
                 o, c = classify_owner(f, f["_selected"]), classify_class(f)
+                if detail is not None:
+                    detail.append({"run": run_id, "branch": branch, "step": f["_step"], "id": f.get("id"),
+                                   "file": f.get("file"), "severity": f.get("severity"), "action": f.get("action"),
+                                   "selected": f["_selected"], "owner": o, "class": c,
+                                   "description": f.get("description") or ""})
                 owners[o] += 1
                 classes[c] += 1
                 owner_class[o][c] += 1
@@ -266,6 +276,56 @@ def build(args):
         "warnings": warnings,
     }
     return summary
+
+RETRO_TEXT_MAX = 400  # one finding's description in the packet; a review paragraph is not a defect class
+
+
+def one_line(text, limit=RETRO_TEXT_MAX):
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[:limit - 1] + "\u2026"
+
+
+def retro_packet(summary, detail):
+    """Markdown the `retro` skill reads: this window's findings grouped by defect class, most-recurring
+    first, with the owner split and the hook counts. Deterministic and local; the judgement stays with retro.
+
+    The page's recurrence rule reads here too: a class seen in two or more runs is a mechanism candidate,
+    a class seen in one run is only watched. This file carries finding text, so it is written where the
+    caller asks and is never embedded in the scorecard.
+    """
+    w, hooks = summary["window"], summary["hooks"]
+    out = ["# Retro packet: %d no-mistakes runs, %s to %s" % (w["runs"], w["first_run"], w["last_run"]), "",
+           "Findings: %d. By owner: %s. Review rounds per run: mean %s, max %s. Rebase conflicts: %d." % (
+               summary["findings_total"],
+               ", ".join("%s %d" % (o, summary["findings_by_owner"][o]) for o in OWNERS),
+               summary["review_rounds"]["mean"], summary["review_rounds"]["max"], summary["rebase_conflicts"]),
+           ("Hooks: %s." % ", ".join("%s %d fires, %d blocks" % (h, v["fires"], v["blocks"])
+                                     for h, v in hooks["per_hook"].items())
+            if hooks["measured"] and hooks["per_hook"] else
+            "Hooks: not measured, so no hook count below is a zero."), "",
+           "Run the `retro` skill over this and write the output as docs/harness/retro-cycle.md says: one "
+           "mechanism per class seen in two or more runs, a mechanical class gets a deterministic check, a "
+           "judgement class a standard or an AGENTS.md pointer, anything fleet-wide goes to the owner.", ""]
+    by_class = defaultdict(list)
+    for rec in detail:
+        by_class[rec["class"]].append(rec)
+    order = sorted(by_class, key=lambda c: (-len({r["run"] for r in by_class[c]}), -len(by_class[c]), c))
+    for cls in order:
+        recs = by_class[cls]
+        runs = {r["run"] for r in recs}
+        owner_split = Counter(r["owner"] for r in recs)
+        out.append("## %s: %d findings in %d of %d runs (%s)" % (
+            cls, len(recs), len(runs), w["runs"], "recurring" if len(runs) >= 2 else "seen once, watch"))
+        out.append("Owner: " + ", ".join("%s %d" % (o, owner_split[o]) for o in OWNERS if owner_split[o]))
+        out.append("")
+        for r in recs:
+            out.append("- run %s, %s: %s, %s, %s, %s, %s: %s" % (
+                r["run"], r["id"], r["owner"], r["step"], r["action"],
+                "selected" if r["selected"] else "not selected", r["file"] or "-", one_line(r["description"])))
+        out.append("")
+    quiet = [c for c in CLASSES if c not in by_class]
+    out.append("No findings in: %s." % (", ".join(quiet) if quiet else "no class"))
+    return "\n".join(out) + "\n"
 
 
 def condense(summary, cycle, note):
@@ -327,14 +387,22 @@ def main(argv=None):
     ap.add_argument("--archive-cycle", action="store_true",
                     help="also append this reading to the --embed-into page's cycle history")
     ap.add_argument("--cycle-note", default=None, help="provenance for the archived cycle record")
+    ap.add_argument("--retro-out", metavar="PATH",
+                    help="write this window's findings, grouped by defect class, for the retro skill "
+                         "(carries finding text: keep it out of the repo)")
     args = ap.parse_args(argv)
     # Rejected before reading anything: the same print-and-return-2 shape as a malformed embed target.
     if args.archive_cycle and not args.embed_into:
         print("--archive-cycle needs --embed-into: the cycle history lives in the scorecard", file=sys.stderr)
         return 2
+    if args.retro_out and os.path.realpath(args.retro_out).startswith(REPO_ROOT + os.sep):
+        print("--retro-out carries finding text and must not be written inside the repo: %s" % args.retro_out,
+              file=sys.stderr)
+        return 2
     if args.hooks_log is None:
         args.hooks_log = [DEFAULT_HOOKS_LOG]
-    summary = build(args)
+    detail = [] if args.retro_out else None
+    summary = build(args, detail)
     window = summary["window"]
     if args.archive_cycle and window["runs"] < window["requested"]:
         print("refusing to archive an incomplete window: %d of %d runs exist, and a short cycle read back "
@@ -345,6 +413,9 @@ def main(argv=None):
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text + "\n")
+    if args.retro_out:
+        with open(args.retro_out, "w", encoding="utf-8") as fh:
+            fh.write(retro_packet(summary, detail))
     if args.embed_into:
         with open(args.embed_into, "r", encoding="utf-8") as fh:
             page = fh.read()
