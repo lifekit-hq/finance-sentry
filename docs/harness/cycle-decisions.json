@@ -1,3 +1,92 @@
 {
-  "cycles": {}
+  "cycles": {
+    "3": {
+      "classes": {
+        "docs": [
+          {
+            "outcome": "mechanism",
+            "kind": "check",
+            "mechanical": true,
+            "issue": "#1595",
+            "decide": "fs-cycle3-d1",
+            "rows": [
+              "M7",
+              "M10"
+            ]
+          },
+          {
+            "outcome": "mechanism",
+            "kind": "check",
+            "mechanical": true,
+            "issue": "#1596",
+            "decide": "fs-cycle3-d2a",
+            "rows": [
+              "M7",
+              "M10"
+            ]
+          },
+          {
+            "outcome": "mechanism",
+            "kind": "standard",
+            "mechanical": false,
+            "issue": "#1597",
+            "decide": "fs-cycle3-d2b",
+            "rows": [
+              "M7",
+              "M10"
+            ]
+          },
+          {
+            "outcome": "mechanism",
+            "kind": "check",
+            "mechanical": true,
+            "issue": "#1594",
+            "decide": "fs-cycle3-a1",
+            "rows": [
+              "M7",
+              "M10"
+            ]
+          }
+        ],
+        "correctness": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1598",
+          "decide": "fs-cycle3-c1",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "missing-test": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1599",
+          "decide": "fs-cycle3-t1",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "scope": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1598",
+          "decide": "fs-cycle3-c1",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "perf": {
+          "outcome": "watch",
+          "runs": 1,
+          "why": "one real finding (an Unspecified-kind DateTime against timestamptz); the scorecard counts 2 runs because attribution matched `performance` inside a spec path, a misclassification #1594 records and fixes, so the class was seen in 1 run"
+        }
+      }
+    }
+  }
 }

@@ -61,11 +61,11 @@
 {
   "findings_by_owner": {
     "decomposition": 4,
-    "disposition": 10,
+    "disposition": 17,
     "gate_error": 9,
-    "harness_load": 0
+    "harness_load": 3
   },
-  "findings_total": 23,
+  "findings_total": 33,
   "hooks": {
     "corrupt_lines": 0,
     "measured": true,
@@ -73,114 +73,103 @@
       "PostToolUse": {
         "blocks": 0,
         "decisions": {
-          "skip": 5,
-          "warn": 1
+          "skip": 1,
+          "warn": 8
         },
-        "fires": 6
+        "fires": 9
       },
       "PreToolUse": {
         "blocks": 0,
         "decisions": {
-          "allow": 6
+          "allow": 9
         },
-        "fires": 6
+        "fires": 9
       },
       "Stop": {
-        "blocks": 92,
+        "blocks": 66,
         "decisions": {
-          "allow": 94,
-          "block": 92,
-          "skip": 101
+          "allow": 77,
+          "block": 66,
+          "skip": 91
         },
-        "fires": 287
+        "fires": 234
       }
     },
     "sources": [
       {
-        "lines": 0,
-        "path": "/home/denys/.treehouse/finance-sentry-fdab77/29/finance-sentry/.claude/hooks.log.jsonl",
-        "present": false
-      },
-      {
-        "lines": 649,
+        "lines": 660,
         "path": "/home/denys/.treehouse/finance-sentry-fdab77/30/finance-sentry/.claude/hooks.log.jsonl",
         "present": true
       },
       {
-        "lines": 0,
-        "path": "/home/denys/.treehouse/finance-sentry-fdab77/31/finance-sentry/.claude/hooks.log.jsonl",
-        "present": false
-      },
-      {
-        "lines": 77,
+        "lines": 82,
         "path": "/home/denys/.treehouse/finance-sentry-fdab77/32/finance-sentry/.claude/hooks.log.jsonl",
         "present": true
       },
       {
-        "lines": 27,
+        "lines": 48,
         "path": "/home/denys/.treehouse/finance-sentry-fdab77/33/finance-sentry/.claude/hooks.log.jsonl",
         "present": true
-      },
-      {
-        "lines": 0,
-        "path": "/home/denys/.treehouse/finance-sentry-fdab77/34/finance-sentry/.claude/hooks.log.jsonl",
-        "present": false
       }
     ],
-    "total_blocks": 92,
-    "total_fires": 299
+    "total_blocks": 66,
+    "total_fires": 252
   },
   "owner_by_class": {
     "decomposition": {
-      "docs": 1,
-      "missing-test": 2,
+      "docs": 2,
+      "missing-test": 1,
       "scope": 1
     },
     "disposition": {
-      "correctness": 4,
-      "docs": 2,
-      "missing-test": 1,
-      "rule-violation": 3
+      "correctness": 5,
+      "docs": 6,
+      "missing-test": 4,
+      "perf": 1,
+      "scope": 1
     },
     "gate_error": {
-      "correctness": 2,
+      "correctness": 1,
       "docs": 6,
-      "rule-violation": 1
+      "missing-test": 1,
+      "perf": 1
     },
-    "harness_load": {}
+    "harness_load": {
+      "docs": 3
+    }
   },
-  "pushes": 3,
+  "pushes": 0,
   "rebase_conflicts": 0,
   "recurrence_by_class": {
     "correctness": {
       "findings": 6,
       "recurring": true,
-      "runs": 4
+      "runs": 5
     },
     "docs": {
-      "findings": 9,
+      "findings": 17,
       "recurring": true,
-      "runs": 9
+      "runs": 12
     },
     "missing-test": {
-      "findings": 3,
+      "findings": 6,
       "recurring": true,
-      "runs": 3
+      "runs": 5
     },
     "perf": {
+      "findings": 2,
+      "recurring": true,
+      "runs": 2
+    },
+    "rule-violation": {
       "findings": 0,
       "recurring": false,
       "runs": 0
     },
-    "rule-violation": {
-      "findings": 4,
-      "recurring": true,
-      "runs": 3
-    },
     "scope": {
-      "findings": 1,
-      "recurring": false,
-      "runs": 1
+      "findings": 2,
+      "recurring": true,
+      "runs": 2
     },
     "style": {
       "findings": 0,
@@ -189,297 +178,281 @@
     }
   },
   "review_rounds": {
-    "max": 2,
-    "mean": 1.5,
+    "max": 4,
+    "mean": 1.6,
     "per_run": {
-      "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ": 2,
-      "01M7Q85P7PRTZANDR5TZ6XB3Z6": 1,
-      "01M7QDMDVKYZTENK6TT8KTMVEP": 1,
-      "01M7QJN9Q8GWBM3GRBB2P2V8GC": 1,
-      "01M7QSXBKV0NMJWNSB9W0EYBYX": 1,
-      "01M7R04NKHK8KXJCCYJ4G9MW6H": 1,
-      "01M7R4K520HG8N2TFJQ7DJVPWS": 2,
-      "01M7RK5BKN9GPK52X03MV8V0R7": 2,
-      "01M7RNGGFK8Q7F96JCX86RD30P": 1,
-      "01M7TH2D6N2NEF8R55NPKEF24X": 2,
-      "01M7TSE4ZMYMTS91PPX2B44JCN": 2,
-      "01M7TZ48P5Z7P53GEHNJ5Q5KDV": 2,
-      "01M7V49BWS98K0CPXNV4BVP4DS": 2,
-      "01M7V8A2XTV85Z6YHX4JK28X8B": 2,
-      "01M7VHJYZ4CSQ2HWQ5WJ9SQXHY": 2,
-      "01M80FWVX2K84Q4B7ZZ2CEZC0Z": 2,
-      "01M80Q28G3PWE3PF6PX8REPA74": 1,
-      "01M813K6SAX3G1JX3JRPFFHJMJ": 1,
-      "01M817DH4Z0DSBYEJPDDTGT701": 1,
-      "01M818FHRHVHMK42E4A87J8GJS": 1
+      "01M85QMMZ9XPQKPC7R3K1ZG7YQ": 2,
+      "01M85ZSB1N40XBFWH4V333Y8QD": 1,
+      "01M862C0NSH222ZEW91VF7ANMM": 2,
+      "01M865WJQW3GH99XJW3YTTSYH0": 1,
+      "01M86CD55N56MARRYAG8301VZZ": 4,
+      "01M86QXRSZ10QKF7YNZ81VQA2S": 3,
+      "01M86Z89YYYF4B3W3PEPWSFKEM": 1,
+      "01M871XXDKW5FW30PE4FY0MNBB": 3,
+      "01M87K3898R4TXR4MN2S2YA012": 1,
+      "01M87QHS94JE8R4JWBMD0QQP5D": 1,
+      "01M87RJ0X57QCG7BARV2DRNEA1": 1,
+      "01M87TXBYMP2PZ4D3T7M708JFZ": 2,
+      "01M8811Q5C432E1KMDE1CW7G4G": 1,
+      "01M884CWHJWAYKADPJ5WMS68KV": 1,
+      "01M884D8VS48AJ9CGY1EE5GHKR": 1,
+      "01M8A6EWBKGAN002VB2082AYQ4": 2,
+      "01M8A9FRMCQ3NAC27KWXW253H1": 1,
+      "01M8BXDPFMGXG61PMNKQ89T4FH": 1,
+      "01M8C5AZ2T8SX63K29G2Z8P6D0": 1,
+      "01M8DWX2F97CEMSQT9AE8RHQ30": 2
     }
   },
   "runs": [
     {
-      "branch": "fm/iss-fs-h1470-impl",
-      "created_at": 1794999305,
-      "ended_at": 1795002255,
-      "findings": 2,
+      "branch": "fm/iss-fs-1529",
+      "created_at": 1795488895,
+      "ended_at": 1795496431,
+      "findings": 4,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 2,
-      "run": "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ",
+      "run": "01M85QMMZ9XPQKPC7R3K1ZG7YQ",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1479",
-      "created_at": 1795002915,
-      "ended_at": 1795007238,
+      "branch": "fm/iss-fs-1521",
+      "created_at": 1795497438,
+      "ended_at": 1795499507,
       "findings": 0,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 1,
-      "run": "01M7Q85P7PRTZANDR5TZ6XB3Z6",
+      "run": "01M85ZSB1N40XBFWH4V333Y8QD",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1480",
-      "created_at": 1795008640,
-      "ended_at": 1795013135,
-      "findings": 0,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M7QDMDVKYZTENK6TT8KTMVEP",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1481",
-      "created_at": 1795013912,
-      "ended_at": 1795020227,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M7QJN9Q8GWBM3GRBB2P2V8GC",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1482",
-      "created_at": 1795021516,
-      "ended_at": 1795027120,
-      "findings": 0,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M7QSXBKV0NMJWNSB9W0EYBYX",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1483",
-      "created_at": 1795028047,
-      "ended_at": 1795032078,
-      "findings": 2,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M7R04NKHK8KXJCCYJ4G9MW6H",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1484",
-      "created_at": 1795032716,
-      "ended_at": 1795037207,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7R4K520HG8N2TFJQ7DJVPWS",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1485",
-      "created_at": 1795047992,
-      "ended_at": 1795049857,
-      "findings": 2,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7RK5BKN9GPK52X03MV8V0R7",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1486",
-      "created_at": 1795050455,
-      "ended_at": 1795054594,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M7RNGGFK8Q7F96JCX86RD30P",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1487",
-      "created_at": 1795112907,
-      "ended_at": 1795120212,
+      "branch": "fm/iss-fs-1530",
+      "created_at": 1795500147,
+      "ended_at": 1795502305,
       "findings": 3,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 2,
-      "run": "01M7TH2D6N2NEF8R55NPKEF24X",
+      "run": "01M862C0NSH222ZEW91VF7ANMM",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1490",
-      "created_at": 1795121681,
-      "ended_at": 1795125766,
+      "branch": "fm/iss-fs-1531",
+      "created_at": 1795503835,
+      "ended_at": 1795506856,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M865WJQW3GH99XJW3YTTSYH0",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1532",
+      "created_at": 1795510670,
+      "ended_at": 1795521127,
       "findings": 3,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7TSE4ZMYMTS91PPX2B44JCN",
+      "review_rounds": 4,
+      "run": "01M86CD55N56MARRYAG8301VZZ",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1491",
-      "created_at": 1795127648,
-      "ended_at": 1795132072,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7TZ48P5Z7P53GEHNJ5Q5KDV",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1492",
-      "created_at": 1795133058,
-      "ended_at": 1795135924,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7V49BWS98K0CPXNV4BVP4DS",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1493",
-      "created_at": 1795137276,
-      "ended_at": 1795143573,
+      "branch": "fm/iss-fs-1533",
+      "created_at": 1795522749,
+      "ended_at": 1795528006,
       "findings": 2,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7V8A2XTV85Z6YHX4JK28X8B",
+      "review_rounds": 3,
+      "run": "01M86QXRSZ10QKF7YNZ81VQA2S",
       "status": "completed"
     },
     {
-      "branch": "fm/iss-fs-h1494",
-      "created_at": 1795147004,
-      "ended_at": 1795151508,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M7VHJYZ4CSQ2HWQ5WJ9SQXHY",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1495",
-      "created_at": 1795313004,
-      "ended_at": 1795316756,
-      "findings": 2,
-      "fix_rounds": 0,
-      "pushes": 0,
-      "rebase_conflicts": 0,
-      "review_rounds": 2,
-      "run": "01M80FWVX2K84Q4B7ZZ2CEZC0Z",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-h1508",
-      "created_at": 1795320521,
-      "ended_at": 1795347694,
-      "findings": 0,
-      "fix_rounds": 0,
-      "pushes": 1,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M80Q28G3PWE3PF6PX8REPA74",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-1505",
-      "created_at": 1795333659,
-      "ended_at": 1795339763,
-      "findings": 1,
-      "fix_rounds": 0,
-      "pushes": 1,
-      "rebase_conflicts": 0,
-      "review_rounds": 1,
-      "run": "01M813K6SAX3G1JX3JRPFFHJMJ",
-      "status": "completed"
-    },
-    {
-      "branch": "fm/iss-fs-1522",
-      "created_at": 1795337667,
-      "ended_at": 1795338755,
-      "findings": 0,
+      "branch": "fm/iss-fs-1534",
+      "created_at": 1795530434,
+      "ended_at": 1795533216,
+      "findings": 3,
       "fix_rounds": 0,
       "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 1,
-      "run": "01M817DH4Z0DSBYEJPDDTGT701",
+      "run": "01M86Z89YYYF4B3W3PEPWSFKEM",
       "status": "failed"
     },
     {
-      "branch": "fm/iss-fs-1522",
-      "created_at": 1795338782,
-      "ended_at": 1795344567,
-      "findings": 0,
+      "branch": "fm/iss-fs-1534",
+      "created_at": 1795533239,
+      "ended_at": 1795541832,
+      "findings": 4,
       "fix_rounds": 0,
-      "pushes": 1,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 3,
+      "run": "01M871XXDKW5FW30PE4FY0MNBB",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-gloss-finance-sentry",
+      "created_at": 1795551240,
+      "ended_at": 1795554212,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
       "rebase_conflicts": 0,
       "review_rounds": 1,
-      "run": "01M818FHRHVHMK42E4A87J8GJS",
+      "run": "01M87K3898R4TXR4MN2S2YA012",
       "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1506",
+      "created_at": 1795555910,
+      "ended_at": 1795565289,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M87QHS94JE8R4JWBMD0QQP5D",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1546",
+      "created_at": 1795556967,
+      "ended_at": 1795559412,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M87RJ0X57QCG7BARV2DRNEA1",
+      "status": "failed"
+    },
+    {
+      "branch": "fm/iss-fs-1546",
+      "created_at": 1795559436,
+      "ended_at": 1795563208,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M87TXBYMP2PZ4D3T7M708JFZ",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1507",
+      "created_at": 1795565870,
+      "ended_at": 1795569160,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8811Q5C432E1KMDE1CW7G4G",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1544",
+      "created_at": 1795569381,
+      "ended_at": 1795571794,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M884CWHJWAYKADPJ5WMS68KV",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1488",
+      "created_at": 1795569394,
+      "ended_at": 1795571727,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M884D8VS48AJ9CGY1EE5GHKR",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1517",
+      "created_at": 1795638653,
+      "ended_at": 1795641599,
+      "findings": 3,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8A6EWBKGAN002VB2082AYQ4",
+      "status": "cancelled"
+    },
+    {
+      "branch": "fm/iss-fs-1517",
+      "created_at": 1795641827,
+      "ended_at": 1795645228,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8A9FRMCQ3NAC27KWXW253H1",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1518",
+      "created_at": 1795696286,
+      "ended_at": 1795699996,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8BXDPFMGXG61PMNKQ89T4FH",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1554",
+      "created_at": 1795704585,
+      "ended_at": 1795709487,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8C5AZ2T8SX63K29G2Z8P6D0",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/iss-fs-1556",
+      "created_at": 1795762850,
+      "ended_at": 1795765351,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8DWX2F97CEMSQT9AE8RHQ30",
+      "status": "failed"
     }
   ],
   "schema": 1,
-  "warnings": [
-    {
-      "path": "/home/denys/.treehouse/finance-sentry-fdab77/29/finance-sentry/.claude/hooks.log.jsonl",
-      "problem": "missing",
-      "source": "hooks-log"
-    },
-    {
-      "path": "/home/denys/.treehouse/finance-sentry-fdab77/31/finance-sentry/.claude/hooks.log.jsonl",
-      "problem": "missing",
-      "source": "hooks-log"
-    },
-    {
-      "path": "/home/denys/.treehouse/finance-sentry-fdab77/34/finance-sentry/.claude/hooks.log.jsonl",
-      "problem": "missing",
-      "source": "hooks-log"
-    }
-  ],
+  "warnings": [],
   "window": {
-    "first_run": "01M7Q4QGV9ZCRZ4RXZ4JRJ6XHJ",
-    "last_run": "01M818FHRHVHMK42E4A87J8GJS",
+    "first_run": "01M85QMMZ9XPQKPC7R3K1ZG7YQ",
+    "last_run": "01M8DWX2F97CEMSQT9AE8RHQ30",
     "requested": 20,
     "runs": 20,
-    "since_ts": 1794994941
+    "since_ts": 1795488895
   }
 }
 </script>
@@ -605,6 +578,68 @@ const CYCLES = [
     "review_rounds": {
       "max": 2,
       "mean": 1.5
+    },
+    "window": {
+      "requested": 20,
+      "runs": 20
+    }
+  },
+  {
+    "cycle": 3,
+    "date": "2026-11-27",
+    "findings_by_owner": {
+      "decomposition": 4,
+      "disposition": 17,
+      "gate_error": 9,
+      "harness_load": 3
+    },
+    "findings_total": 33,
+    "hooks": {
+      "corrupt_lines": 0,
+      "measured": true,
+      "per_hook": {
+        "PostToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "skip": 1,
+            "warn": 8
+          },
+          "fires": 9
+        },
+        "PreToolUse": {
+          "blocks": 0,
+          "decisions": {
+            "allow": 9
+          },
+          "fires": 9
+        },
+        "Stop": {
+          "blocks": 66,
+          "decisions": {
+            "allow": 77,
+            "block": 66,
+            "skip": 91
+          },
+          "fires": 234
+        }
+      },
+      "sources": 3,
+      "sources_absent": 0
+    },
+    "note": null,
+    "rebase_conflicts": 0,
+    "recurrence_by_class": {
+      "correctness": 6,
+      "docs": 17,
+      "missing-test": 6,
+      "perf": 2,
+      "rule-violation": 0,
+      "scope": 2,
+      "style": 0
+    },
+    "review_rounds": {
+      "max": 4,
+      "mean": 1.6
     },
     "window": {
       "requested": 20,
