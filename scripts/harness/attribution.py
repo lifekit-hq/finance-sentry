@@ -395,7 +395,7 @@ def main(argv=None):
     if args.archive_cycle and not args.embed_into:
         print("--archive-cycle needs --embed-into: the cycle history lives in the scorecard", file=sys.stderr)
         return 2
-    if args.retro_out and os.path.realpath(args.retro_out).startswith(REPO_ROOT + os.sep):
+    if args.retro_out and os.path.realpath(args.retro_out).startswith(os.path.realpath(REPO_ROOT) + os.sep):
         print("--retro-out carries finding text and must not be written inside the repo: %s" % args.retro_out,
               file=sys.stderr)
         return 2

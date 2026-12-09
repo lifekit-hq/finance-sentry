@@ -68,6 +68,20 @@ class RetroPacket(Fixture):
         self.assertFalse(os.path.exists(inside))
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "o.json")))
 
+    def test_retro_out_is_refused_when_the_repo_is_reached_through_a_symlink(self):
+        link = os.path.join(self.tmp.name, "repo-link")
+        os.symlink(REPO, link)
+        inside = os.path.join(REPO, "retro-packet-symlink-test.md")
+        saved = attribution.REPO_ROOT
+        attribution.REPO_ROOT = link
+        try:
+            rc = attribution.main(["--window", "3", "--state-dir", self.state, "--hooks-log", self.hooks,
+                                   "--out", os.path.join(self.tmp.name, "o.json"), "--retro-out", inside])
+        finally:
+            attribution.REPO_ROOT = saved
+        self.assertEqual(2, rc)
+        self.assertFalse(os.path.exists(inside))
+
 
 def cycle(n=3, **over):
     record = {"cycle": n, "window": {"runs": 20, "requested": 20},
