@@ -5,6 +5,18 @@ All notable changes to Finance Sentry are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Entries from v0.12.0 onward are
 generated automatically by [release-please](https://github.com/googleapis/release-please).
 
+## [1.25.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.24.0...v1.25.0) (2026-12-10)
+
+
+### Features
+
+* **harness:** add retro packet and cycle-decision check for the outer loop ([#1592](https://github.com/lifekit-hq/finance-sentry/issues/1592)) ([f513a34](https://github.com/lifekit-hq/finance-sentry/commit/f513a34dde1a1c2dfee3642b03c22543568b0b50))
+
+
+### Bug Fixes
+
+* **deps:** pin Microsoft.Bcl.Cryptography 10.0.16 for GHSA-jhxf-6qff-p2jg ([#1603](https://github.com/lifekit-hq/finance-sentry/issues/1603)) ([68723ee](https://github.com/lifekit-hq/finance-sentry/commit/68723ee9a6a6995a2cb95e09c0b3e87d7319e538)), closes [#1602](https://github.com/lifekit-hq/finance-sentry/issues/1602)
+
 ## [1.24.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.23.0...v1.24.0) (2026-12-03)
 
 
