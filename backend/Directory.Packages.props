@@ -34,6 +34,9 @@
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.15" />
     <!-- transitive pin: lifts the 10.0.12 Pkcs flagged by GHSA-846f-f764-76mx -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- transitive pin: lifts the 10.0.2 pulled in by Microsoft.IdentityModel.Tokens, flagged by
+         GHSA-jhxf-6qff-p2jg -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- transitive pin: EF Core's SQLite provider still resolves the 2.1.11 native SQLite build,
          which carries GHSA-2m69-gcr7-jv3q -->
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
