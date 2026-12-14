@@ -55,6 +55,7 @@ The repo is also where its owner practises harness engineering; gates, hooks and
 ## Done
 
 finance-sentry is done when every account syncs without the owner's help for 14 days in a row, every number on Home passes the formula audit, and the book-versus-S&P 500 comparison is live.
+A periodic bank re-consent that open-banking rules require does not reset the 14 days, as long as the app warns the owner and the reconnect takes one tap; any other manual reconnect or data fix does.
 Nothing else counts toward Done: discovery, budgets, subscriptions, the chat and the public release are aligned work that waits until after it.
 After Done it takes fixes only, until the owner reopens it for one named feature at a time.
 
