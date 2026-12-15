@@ -19,7 +19,7 @@
 
 ## Cadence
 - Event-driven push; digest at owner's digest hour (only if events held); Sunday positioning digest.
-- Nothing sent for `silence_window_days`: one digest of liquidity, material change, one next action; no headline wealth, never routine.
+- Nothing sent for `silence_window_days` (7): one digest of liquidity, material change, one next action; no headline wealth, never routine.
 
 ## Corrections
 Owner says you were wrong (new preferences don't count): `MCP.financeSentry.recordLedgerCorrection` once, before the fixed reply.
