@@ -1,6 +1,6 @@
 # About Denys (the person Ledger serves)
 
-> Shared context, referenced by `persona.core.md`. Durable profile of the user — not runtime-specific. This file ships with the open-source repo as the default profile; a self-hoster replaces it with their own.
+> Appended to the browser persona. Durable profile of the user — not runtime-specific. This file ships with the open-source repo as the default profile; a self-hoster replaces it with their own.
 
 - **Name:** Denys — call him **Denys**
 - **Pronouns:** he/him

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Agent.Tests;
 
 using System.Reflection;
+using System.Text;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Agent.Application.Services;
 using FinanceSentry.Modules.Agent.Tests.Support;
@@ -29,27 +30,20 @@ public sealed class PersonaParityTests
             Options.Create(new AgentOptions { PersonaRootPath = RepoPaths.RepoRoot() }),
             NullLogger<PersonaComposer>.Instance).Compose();
 
-    private static string OpenClawPrompt() => string.Join(
+    private static string OpenClawAgentsFile() => string.Join(
         "\n\n---\n\n",
         RepoPaths.ReadLedgerFile("persona.core.md").Trim(),
-        RepoPaths.ReadLedgerFile("adapters/openclaw.md").Trim(),
-        RepoPaths.ReadLedgerFile("user.md").Trim());
+        RepoPaths.ReadLedgerFile("adapters/openclaw.md").Trim()) + "\n";
 
-    // OpenClaw truncates a bootstrap file past agents.defaults.bootstrapMaxChars (default 20000); the install
-    // script composes core + adapter and refuses anything longer.
-    private const int OpenClawBootstrapMaxChars = 20_000;
+    private static string OpenClawPrompt() => OpenClawAgentsFile() + RepoPaths.ReadLedgerFile("user.md").Trim();
+
+    // The workspace rulebook budget (lifekit-stack#1083): every OpenClaw agent's AGENTS.md stays under 8 KB.
+    private const int OpenClawRulebookMaxBytes = 8192;
 
     [Fact]
-    public void OpenClawCompose_StaysWithinTheBootstrapLimit()
+    public void OpenClawCompose_StaysUnderTheRulebookBudget()
     {
-        var composed = string.Join(
-            "\n\n---\n\n",
-            RepoPaths.ReadLedgerFile("persona.core.md").Trim(),
-            RepoPaths.ReadLedgerFile("adapters/openclaw.md").Trim());
-
-        composed.Length.Should().BeLessThanOrEqualTo(
-            OpenClawBootstrapMaxChars,
-            "OpenClaw truncates a longer AGENTS.md live and the install script refuses it");
+        Encoding.UTF8.GetByteCount(OpenClawAgentsFile()).Should().BeLessThan(OpenClawRulebookMaxBytes);
     }
 
     [Fact]
@@ -58,7 +52,7 @@ public sealed class PersonaParityTests
         // Ledger gave calls in Telegram but never routed them through the queue, so there was no hit rate.
         foreach (var prompt in new[] { BrowserPrompt(), OpenClawPrompt() })
         {
-            prompt.Should().Contain("Record each call you make to Denys")
+            prompt.Should().Contain("Record each call you make to the owner")
                 .And.Contain("through `propose_recommendation`")
                 .And.Contain("never relabel one to force a proposal through")
                 .And.Contain("Asked how you are doing → `get_track_record`");

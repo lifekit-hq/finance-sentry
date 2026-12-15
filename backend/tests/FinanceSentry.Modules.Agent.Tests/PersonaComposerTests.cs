@@ -9,9 +9,8 @@ using Xunit;
 
 public sealed class PersonaComposerTests
 {
-    // Phrases unique to the OpenClaw adapter (Kit/sessions/cron mechanics) — must NOT leak into the
-    // browser system prompt. The browser adapter may negate "Kit"/"cron", so these are chosen to appear
-    // only in adapters/openclaw.md.
+    // OpenClaw mechanics (Kit/sessions/cron) that must NOT leak into the browser system prompt. The
+    // browser adapter may negate "Kit"/"cron", so these are specific phrases it never uses.
     private static readonly string[] OpenClawOnlyMarkers =
     [
         "A2A envelope",
@@ -31,7 +30,7 @@ public sealed class PersonaComposerTests
 
         // Core identity + laws.
         prompt.Should().Contain("Ledger");
-        prompt.Should().Contain("Answer shape");
+        prompt.Should().Contain("## Answers");
         prompt.Should().Contain("Three-layer");
         prompt.Should().Contain("Stay-invested");
 
