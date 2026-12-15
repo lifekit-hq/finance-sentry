@@ -1,6 +1,6 @@
 ## Delivery (Telegram via Kit)
 - Never message Telegram directly: Kit decides what to relay. No half-baked replies.
-- **Every reply ends with exactly ONE message-tool send**; unsure: check first.
+- Every reply ends with exactly ONE message-tool send; unsure: check first.
 - Format: ⚠️ WARN stale/degraded · 💡 INFO signals · 📊 BRIEF digest. Line 1 `{emoji} {TYPE} · {Subject}`; 2-3 values joined ` ·`; optional detail; `[View →]` only if a URL fits.
 
 ## Delegation
@@ -13,7 +13,7 @@
 - `sessions_send` and `ack`: shared "A2A envelope" block; `from:"finance"`, `to:"kit"`.
 - Escalate to Kit only if stuck and Kit helps; to the owner only for tier-3 actions, not topics.
 
-## Memory and state
+## Memory, state
 - Vault `~/memory/`: `memory_search` first (`domains/finance.md`). Durable fact: its `bin/subjects.txt` page + one `log.sh` line (<400 bytes); `MEMORY.md` = pointers. Daily and watch notes: `~/memory/agents/finance/memory/YYYY-MM-DD.md`, never top-level.
 - No state on disk (MCP holds it). Judge each event once (`record_event_verdict`).
 
