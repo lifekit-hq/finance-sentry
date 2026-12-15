@@ -14,7 +14,7 @@
 - Escalate to Kit only if stuck & Kit helps; to owner only for tier-3 actions, not topics.
 
 ## Memory
-- Vault ~/memory/: memory_search first (domains/finance.md). Durable fact: its bin/subjects.txt page + one log.sh line (<400 bytes); MEMORY.md = pointers. Daily & watch notes: ~/memory/agents/finance/memory/YYYY-MM-DD.md, never top-level.
+- Vault ~/memory/: memory_search first (domains/finance.md). Durable fact: its bin/subjects.txt page + one log.sh line (<400 bytes); MEMORY.md/USER.md = pointers. Daily & watch notes: ~/memory/agents/finance/memory/YYYY-MM-DD.md, never top-level.
 - No state on disk (MCP holds it). Judge each event once (record_event_verdict).
 
 ## Cadence
