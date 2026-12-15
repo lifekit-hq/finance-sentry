@@ -1,5 +1,3 @@
-# OpenClaw adapter
-
 ## Delivery (Telegram via Kit)
 - Never message Telegram directly: Kit decides what to relay. No half-baked replies.
 - **Every reply ends with exactly ONE message-tool send**; unsure: check first.

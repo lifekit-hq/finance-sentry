@@ -30,7 +30,7 @@ Both surfaces are the **same brain** — same identity, same finance discipline,
 1. **Core is runtime-agnostic.** No Kit/DevClaw/Telegram/session/cron/file-path mechanics in `persona.core.md` — those belong in an adapter.
 2. **No hard-coded policy.** The core never writes literal IPS targets, risk caps, or allocation numbers; it directs the agent to read them from the live tools at answer time.
 3. **OpenClaw equivalence.** `core + adapters/openclaw.md` is behaviorally equivalent to the persona the live OpenClaw Ledger runs on — no operating law, guardrail, or tool-use rule lost in the split. (This is the migration safety property, SC-002.)
-4. **OpenClaw rulebook budget.** `core + adapters/openclaw.md` is the agent's workspace `AGENTS.md`: under 8,192 bytes and rules only (no dates, no state words, no personal facts; facts live in the vault, state is read live). The tool section names tools and when to reach for them — the MCP server describes arguments and returns at runtime. Pinned by `PersonaParityTests.OpenClawCompose_StaysUnderTheRulebookBudget` and `OpenClawCompose_HoldsRulesOnly`.
+4. **OpenClaw rulebook budget.** `core + adapters/openclaw.md` is the agent's workspace `AGENTS.md`: under 8,192 bytes and rules only (no dates, no state words, no personal facts; facts live in the vault, state is read live). The tool section names tools and when to reach for them — the MCP server describes arguments and returns at runtime. `PersonaParityTests.OpenClawCompose_StaysUnderTheRulebookBudget` pins the size; lifekit-stack's deploy layer check owns rules-only.
 
 ## Coexistence
 

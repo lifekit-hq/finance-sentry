@@ -47,15 +47,6 @@ public sealed class PersonaParityTests
     }
 
     [Fact]
-    public void OpenClawCompose_HoldsRulesOnly()
-    {
-        OpenClawAgentsFile().Should()
-            .NotMatchRegex(@"(19|20)\d\d-\d\d", "dates belong in the vault")
-            .And.NotContainAny("Denys", "Dublin", "Ireland")
-            .And.NotContainAny("currently", "temporarily", "as of", "for now", "no longer");
-    }
-
-    [Fact]
     public void BothComposes_InstructRecordingEveryCallAndReadingTheTrackRecord()
     {
         // Ledger gave calls in Telegram but never routed them through the queue, so there was no hit rate.
