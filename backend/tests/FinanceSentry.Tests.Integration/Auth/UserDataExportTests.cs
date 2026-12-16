@@ -2,8 +2,10 @@ namespace FinanceSentry.Tests.Integration.Auth;
 
 using System.Net;
 using System.Text.Json;
+using FinanceSentry.Modules.Research.Infrastructure.Jobs;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -71,6 +73,11 @@ public sealed class UserDataExportTests : IAsyncLifetime
             "UPDATE auth.\"AspNetUserClaims\" SET \"ClaimType\" = 'seed', \"ClaimValue\" = 'seed' WHERE \"ClaimType\" IS NULL", conn))
             await claims.ExecuteNonQueryAsync();
 
+        // Issue #1581: at :15 and :45 Hangfire enqueues this job, which copies each person's source content into
+        // research_documents. It falls due here, between the seed and the row counts, and must not run.
+        var dueJob = factory.Services.GetRequiredService<IBackgroundJobClient>()
+            .Enqueue<ResearchIndexingJob>(job => job.ExecuteAsync(CancellationToken.None));
+
         using var client = await factory.ClientForAsync(personA);
         var response = await client.GetAsync("/api/v1/account/export");
 
@@ -115,6 +122,9 @@ public sealed class UserDataExportTests : IAsyncLifetime
         foreach (var name in NotExported.Keys)
             exported.Should().NotContainKey(name);
         exported.Should().ContainKey("users").WhoseValue.Should().Be(1);
+
+        using var jobs = factory.Services.GetRequiredService<JobStorage>().GetConnection();
+        jobs.GetStateData(dueJob).Name.Should().Be("Enqueued", "the Testing host has no job server to run it");
     }
 
     [DockerRequiredFact]
