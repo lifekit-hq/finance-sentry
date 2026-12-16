@@ -19,7 +19,7 @@ public sealed class RecordEventVerdictCommandTests
     private readonly Mock<IEventDeliveryReader> _delivery = new();
     private readonly Mock<IEventVerdictRepository> _verdicts = new();
 
-    private RecordEventVerdictCommandHandler Handler() => new(_delivery.Object, _verdicts.Object);
+    private RecordEventVerdictCommandHandler Handler() => new(_delivery.Object, Mock.Of<IEventDeliveryAcknowledger>(), _verdicts.Object);
 
     private void EventExists() => _delivery
         .Setup(d => d.FindAsync(UserId, EventId, It.IsAny<CancellationToken>()))

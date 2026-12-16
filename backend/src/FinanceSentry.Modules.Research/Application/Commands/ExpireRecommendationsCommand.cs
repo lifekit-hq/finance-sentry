@@ -13,11 +13,15 @@ public sealed class ExpireRecommendationsCommandHandler(IRecommendationRepositor
     public async Task<int> Handle(ExpireRecommendationsCommand command, CancellationToken ct)
     {
         var expired = await repo.ListExpiredUnscopedAsync(command.AsOf, ct);
+        var count = 0;
         foreach (var recommendation in expired)
         {
-            await RecommendationExpiry.ExpireAsync(repo, recorder, recommendation, ct);
+            if (await RecommendationExpiry.ExpireAsync(repo, recorder, recommendation, ct))
+            {
+                count++;
+            }
         }
 
-        return expired.Count;
+        return count;
     }
 }

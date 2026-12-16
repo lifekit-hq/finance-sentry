@@ -27,15 +27,16 @@ public sealed class SyncFailureReconciler(
             [.. syncFailures.Select(e => policy.AlertIdFromDedupKey(e.DedupKey)!.Value).Distinct()], ct);
 
         var now = DateTimeOffset.UtcNow;
-        var expired = new HashSet<Guid>();
+        var dropped = new HashSet<Guid>();
         foreach (var evt in syncFailures)
         {
             if (!open.Contains(policy.AlertIdFromDedupKey(evt.DedupKey)!.Value))
             {
+                var read = evt.Disposition;
                 evt.Disposition = EventDisposition.Expired;
                 evt.LastError = "alert no longer open before delivery";
-                await events.UpdateAsync(evt, ct);
-                expired.Add(evt.Id);
+                await events.TryUpdateUnscopedAsync(evt, read, ct);
+                dropped.Add(evt.Id);
             }
             else if (evt.Disposition == EventDisposition.HeldForDigest)
             {
@@ -45,11 +46,14 @@ public sealed class SyncFailureReconciler(
                 if (policy.DispositionFor(mode, evt.Kind, now - evt.OccurredAt) == EventDisposition.Pending)
                 {
                     evt.Disposition = EventDisposition.Pending;
-                    await events.UpdateAsync(evt, ct);
+                    if (!await events.TryUpdateUnscopedAsync(evt, EventDisposition.HeldForDigest, ct))
+                    {
+                        dropped.Add(evt.Id);
+                    }
                 }
             }
         }
 
-        return [.. candidates.Where(e => !expired.Contains(e.Id))];
+        return [.. candidates.Where(e => !dropped.Contains(e.Id))];
     }
 }

@@ -41,11 +41,26 @@ public interface IRecommendationRepository
 
     /// <summary>
     /// Inserts a pending proposal. Throws <see cref="Exceptions.RecommendationConflictException"/> when another pending
-    /// proposal on the ticker landed first (the partial unique index). <paramref name="supersedes"/>, an already-changed
-    /// tracked row, is saved in the same transaction so a failed insert leaves it as it was.
+    /// proposal on the ticker landed first (the partial unique index), or when <paramref name="supersedes"/> is no longer
+    /// pending. <paramref name="supersedes"/>, an already-changed row, is settled with a conditional update in the same
+    /// transaction, so a decision that landed first is kept and a failed insert leaves the row as it was.
     /// </summary>
     Task AddPendingAsync(Recommendation recommendation, Recommendation? supersedes = null, CancellationToken ct = default);
 
-    /// <summary>Saves a changed row. Jobs write with no person in scope; SaveChanges is not filtered.</summary>
+    /// <summary>
+    /// Records the owner's decision with one conditional write, only while the row is Pending and not past its expiry.
+    /// Returns false when a second decision, the expiry or a newer proposal got there first; nothing is written then.
+    /// </summary>
+    Task<bool> TryClaimAsync(
+        Guid userId, Guid id, RecommendationStatus status, string? note, DateTimeOffset decidedAt,
+        RecommendationExecution execution, CancellationToken ct = default);
+
+    /// <summary>
+    /// Expires the row with one conditional write, only while it is Pending. Returns false when a decision, a newer
+    /// proposal or another expiry got there first. Opts out of the Owner query filter; the caller passes the owner.
+    /// </summary>
+    Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default);
+
+    /// <summary>Saves a changed row that has already left Pending (the outcome job). Jobs write with no person in scope; SaveChanges is not filtered.</summary>
     Task UpdateAsync(Recommendation recommendation, CancellationToken ct = default);
 }

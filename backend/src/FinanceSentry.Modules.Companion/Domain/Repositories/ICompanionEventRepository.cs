@@ -27,7 +27,21 @@ public interface ICompanionEventRepository
 
     Task<CompanionEvent?> GetAsync(Guid id, CancellationToken ct = default);
 
-    Task UpdateAsync(CompanionEvent evt, CancellationToken ct = default);
+    /// <summary>Whether the event is still in <paramref name="disposition"/>. Opts out of the Owner query filter.</summary>
+    Task<bool> IsInDispositionUnscopedAsync(Guid id, EventDisposition disposition, CancellationToken ct = default);
+
+    /// <summary>
+    /// Writes the event's disposition, dispatch time, attempts and last error in one conditional update, only while
+    /// the row is still in <paramref name="expected"/>, the disposition the caller read it in. Returns false when
+    /// another writer (an ack, another job) moved it first; nothing is written then. There is deliberately no
+    /// unconditional row update: it would reset an ack that landed after the read and deliver the event again.
+    /// Opts out of the Owner query filter.
+    /// </summary>
+    Task<bool> TryUpdateUnscopedAsync(CompanionEvent evt, EventDisposition expected, CancellationToken ct = default);
+
+    /// <summary>Records that a wake was sent for the event, leaving its disposition alone. For a wake whose event was
+    /// acknowledged before the dispatch write, which the hourly cap must still count. Opts out of the Owner query filter.</summary>
+    Task StampDispatchedAtUnscopedAsync(Guid id, DateTimeOffset at, CancellationToken ct = default);
 
     /// <summary>Mark the given events for a user as <see cref="EventDisposition.Delivered"/>.</summary>
     Task<int> MarkDeliveredAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct = default);

@@ -41,5 +41,20 @@ public sealed class RecordEventVerdictToolTests
         captured.EventId.Should().Be(eventId);
         captured.Verdict.Should().Be("Priced in; no action.");
         captured.Notified.Should().BeFalse();
+        captured.Acknowledge.Should().BeFalse();
+    }
+
+    // Issue #1561: the agent reaches the one-transaction ack plus verdict through this argument.
+    [Fact]
+    public async Task ExecuteAsync_PassesAcknowledge_ToTheCommand()
+    {
+        RecordEventVerdictCommand? captured = null;
+        _handler.Setup(h => h.Handle(It.IsAny<RecordEventVerdictCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<RecordEventVerdictCommand, CancellationToken>((c, _) => captured = c)
+            .ReturnsAsync(true);
+
+        await CreateTool(UserId).ExecuteAsync(Guid.NewGuid(), "Told the owner.", notified: true, acknowledge: true);
+
+        captured!.Acknowledge.Should().BeTrue();
     }
 }

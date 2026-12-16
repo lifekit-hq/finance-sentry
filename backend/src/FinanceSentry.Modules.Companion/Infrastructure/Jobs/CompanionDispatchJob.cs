@@ -69,6 +69,13 @@ public sealed class CompanionDispatchJob(
                 continue;
             }
 
+            // The batch was read before the earlier events' wakes, which can take minutes; an event acked since is not woken.
+            var read = evt.Disposition;
+            if (!await events.IsInDispositionUnscopedAsync(evt.Id, read, ct))
+            {
+                continue;
+            }
+
             var result = await dispatcher.WakeAsync(evt, ct);
             switch (result)
             {
@@ -78,7 +85,11 @@ public sealed class CompanionDispatchJob(
                 case WakeResult.Sent:
                     evt.Disposition = EventDisposition.Dispatched;
                     evt.DispatchedAt = DateTimeOffset.UtcNow;
-                    await events.UpdateAsync(evt, ct);
+                    if (!await events.TryUpdateUnscopedAsync(evt, read, ct))
+                    {
+                        await events.StampDispatchedAtUnscopedAsync(evt.Id, evt.DispatchedAt.Value, ct);
+                    }
+
                     break;
                 case WakeResult.Failed:
                     evt.Attempts++;
@@ -86,10 +97,13 @@ public sealed class CompanionDispatchJob(
                     if (evt.Attempts >= _options.MaxDispatchAttempts)
                     {
                         evt.Disposition = EventDisposition.Failed;
+                    }
+
+                    if (await events.TryUpdateUnscopedAsync(evt, read, ct) && evt.Disposition == EventDisposition.Failed)
+                    {
                         logger.LogError("Companion event {EventId} failed after {Attempts} attempts", evt.Id, evt.Attempts);
                     }
 
-                    await events.UpdateAsync(evt, ct);
                     break;
             }
         }
@@ -102,7 +116,8 @@ public sealed class CompanionDispatchJob(
             return;
         }
 
+        var read = evt.Disposition;
         evt.Disposition = disposition;
-        await events.UpdateAsync(evt, ct);
+        await events.TryUpdateUnscopedAsync(evt, read, ct);
     }
 }

@@ -30,6 +30,7 @@ public static class CrossModulePortRegistration
         services.AddScoped<IPeriodicFilingReader, EventsPeriodicFilingAdapter>();
         services.AddScoped<IFiredAlertReader, EventsFiredAlertAdapter>();
         services.AddScoped<IEventDeliveryReader, EventsDeliveryAdapter>();
+        services.AddScoped<IEventDeliveryAcknowledger, EventsDeliveryAcknowledgerAdapter>();
 
         // 412: portfolio value source for book-vs-benchmark change in invested value; bridges Wealth snapshots → Radar.
         services.AddScoped<IPortfolioValueSource, RadarPortfolioValueSource>();

@@ -11,16 +11,19 @@ using FinanceSentry.Modules.Events.Domain.Repositories;
 /// - a fresh session cannot dedupe on its own memory, only a recorded verdict does. Returns true when
 /// written. A foreign or unknown event id, or a blank / over-long verdict writes nothing and returns
 /// false - the reader is told, never thrown at. The alert id, when the event has one, is persisted
-/// alongside so the verdict outlives the companion row.
+/// alongside so the verdict outlives the companion row. With <c>Acknowledge</c> the event is also marked
+/// delivered, in the same transaction as the verdict.
 /// </summary>
 public sealed record RecordEventVerdictCommand(
     Guid UserId,
     Guid EventId,
     string Verdict,
-    bool Notified) : ICommand<bool>;
+    bool Notified,
+    bool Acknowledge = false) : ICommand<bool>;
 
 public sealed class RecordEventVerdictCommandHandler(
     IEventDeliveryReader delivery,
+    IEventDeliveryAcknowledger acknowledger,
     IEventVerdictRepository verdicts)
     : ICommandHandler<RecordEventVerdictCommand, bool>
 {
@@ -38,7 +41,7 @@ public sealed class RecordEventVerdictCommandHandler(
             return false;
         }
 
-        await verdicts.UpsertAsync(new EventVerdict
+        var verdict = new EventVerdict
         {
             UserId = command.UserId,
             CompanionEventId = command.EventId,
@@ -46,7 +49,19 @@ public sealed class RecordEventVerdictCommandHandler(
             Verdict = text,
             Notified = command.Notified,
             RecordedAt = DateTimeOffset.UtcNow,
-        }, ct);
+        };
+
+        if (command.Acknowledge)
+        {
+            await verdicts.UpsertAsync(
+                verdict,
+                (transaction, token) => acknowledger.AcknowledgeAsync(command.UserId, command.EventId, transaction, token),
+                ct);
+        }
+        else
+        {
+            await verdicts.UpsertAsync(verdict, ct);
+        }
 
         return true;
     }

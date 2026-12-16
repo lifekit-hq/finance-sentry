@@ -47,7 +47,10 @@ public sealed class RecommendationNoTradeWallTests
         var pending = Pending();
         var store = new Mock<IRecommendationRepository>(MockBehavior.Strict);
         store.Setup(s => s.GetAsync(User, pending.Id, It.IsAny<CancellationToken>())).ReturnsAsync(pending);
-        store.Setup(s => s.UpdateAsync(pending, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        store.Setup(s => s.TryClaimAsync(
+                User, pending.Id, RecommendationStatus.Confirmed, "placed", It.IsAny<DateTimeOffset>(),
+                RecommendationExecution.Pending, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         var journal = new Mock<IThesisEventRecorder>(MockBehavior.Strict);
         journal.Setup(j => j.RecordAsync(
             User, ThesisSubjectType.Recommendation, pending.Id, "GRAB", ThesisEventType.Confirmed, "placed", It.IsAny<CancellationToken>()))

@@ -49,7 +49,9 @@ public class CompanionEventRepository(CompanionDbContext db) : ICompanionEventRe
     public async Task<IReadOnlyList<CompanionEvent>> ListRealtimePendingUnscopedAsync(int limit, CancellationToken ct = default)
     {
         var effective = Math.Clamp(limit, 1, MaxLimit);
-        return await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name])
+        // Untracked, like the digest read: these rows are only written through TryUpdateUnscopedAsync, and a tracked
+        // copy would let a later SaveChanges on this context write them back unconditionally.
+        return await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .Where(e => e.Disposition == EventDisposition.Pending || e.Disposition == EventDisposition.DeferredQuietHours
                 || e.Disposition == EventDisposition.SuppressedByRateLimit)
             .OrderBy(e => e.OccurredAt)
@@ -58,7 +60,7 @@ public class CompanionEventRepository(CompanionDbContext db) : ICompanionEventRe
     }
 
     public async Task<IReadOnlyList<CompanionEvent>> ListHeldForDigestUnscopedAsync(Guid userId, CancellationToken ct = default)
-        => await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name])
+        => await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .Where(e => e.UserId == userId && e.Disposition == EventDisposition.HeldForDigest)
             .OrderBy(e => e.OccurredAt)
             .ToListAsync(ct);
@@ -77,11 +79,27 @@ public class CompanionEventRepository(CompanionDbContext db) : ICompanionEventRe
     public async Task<CompanionEvent?> GetAsync(Guid id, CancellationToken ct = default)
         => await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
 
-    public async Task UpdateAsync(CompanionEvent evt, CancellationToken ct = default)
-    {
-        db.Events.Update(evt);
-        await db.SaveChangesAsync(ct);
-    }
+    public async Task<bool> IsInDispositionUnscopedAsync(
+        Guid id, EventDisposition disposition, CancellationToken ct = default)
+        => await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .AnyAsync(e => e.Id == id && e.Disposition == disposition, ct);
+
+    public async Task<bool> TryUpdateUnscopedAsync(
+        CompanionEvent evt, EventDisposition expected, CancellationToken ct = default)
+        => await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(e => e.Id == evt.Id && e.Disposition == expected)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(e => e.Disposition, evt.Disposition)
+                    .SetProperty(e => e.DispatchedAt, evt.DispatchedAt)
+                    .SetProperty(e => e.Attempts, evt.Attempts)
+                    .SetProperty(e => e.LastError, evt.LastError),
+                ct) == 1;
+
+    public async Task StampDispatchedAtUnscopedAsync(Guid id, DateTimeOffset at, CancellationToken ct = default)
+        => await db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(e => e.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.DispatchedAt, at), ct);
 
     public async Task<int> MarkDeliveredAsync(
         Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct = default)

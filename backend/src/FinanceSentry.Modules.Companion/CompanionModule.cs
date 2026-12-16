@@ -77,6 +77,7 @@ public static class CompanionModule
         services.AddScoped<ISyncFailureReconciler, SyncFailureReconciler>();
         // #673: published read port - the Integration adapter reaches the outbox only through it.
         services.AddScoped<IOutboxDeliveryReader, OutboxDeliveryReader>();
+        services.AddScoped<IOutboxAcknowledger, OutboxAcknowledger>();
         services.AddScoped<IAgentWakeDispatcher, WebhookAgentWakeDispatcher>();
 
         var wakeTimeout = TimeSpan.FromSeconds(10);
