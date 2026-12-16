@@ -31,7 +31,9 @@ public enum ThesisRevisionOutcome
 /// trigger change through <see cref="SaveThesisCommand"/>, a close through <see cref="DeleteThesisCommand"/>, each stamped as
 /// the owner's own write with the proposal's rationale and evidence in the audit. Reject needs the real reason, kept as
 /// the counterfactual. A decision claims the proposal first with one conditional Pending-to-decided write, so two
-/// overlapping decisions cannot both act; a confirm that writes nothing (risk gate refusal, a failure) releases the claim. Only the owner's own session decides: the handler refuses every other actor (a service token,
+/// overlapping decisions cannot both act; a confirm that writes nothing (risk gate refusal, a failure) releases the claim.
+/// A proposal past its expiry is expired instead, by a write that is also conditional on Pending, so it never overwrites a
+/// decision that landed after the read. Only the owner's own session decides: the handler refuses every other actor (a service token,
 /// the in-app agent, a job), so the boundary does not rest on a transport attribute alone.
 /// </summary>
 public sealed record DecideThesisRevisionCommand(
@@ -87,9 +89,12 @@ public sealed class DecideThesisRevisionCommandHandler(
 
         if (revision.ExpiresAt <= DateTimeOffset.UtcNow)
         {
-            revision.Status = ThesisRevisionStatus.Expired;
-            await revisions.UpdateAsync(revision, ct);
-            throw new ThesisRevisionNotPendingException(revision.Status.ToString());
+            if (!await revisions.TryExpireUnscopedAsync(command.UserId, revision.Id, ct))
+            {
+                throw new ThesisRevisionNotPendingException("decided");
+            }
+
+            throw new ThesisRevisionNotPendingException(nameof(ThesisRevisionStatus.Expired));
         }
 
         var verdict = command.Verdict == ThesisRevisionVerdict.Reject ? ThesisRevisionStatus.Rejected : ThesisRevisionStatus.Confirmed;

@@ -42,6 +42,13 @@ public interface IThesisRevisionRepository
     /// </summary>
     Task<ThesisRevisionStatus> ReleaseClaimAsync(Guid userId, Guid id, CancellationToken ct = default);
 
-    /// <summary>Saves a changed row. The expiry job writes with no person in scope; SaveChanges is not filtered.</summary>
+    /// <summary>
+    /// Expires the proposal with one conditional write, only while it is Pending. Returns false when a decision, a newer
+    /// proposal or another expiry got there first; nothing is written then. Opts out of the Owner query filter, because
+    /// the expiry job runs with no person in scope; the caller passes the owner.
+    /// </summary>
+    Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default);
+
+    /// <summary>Saves a changed row that has already left Pending (a confirmed decision's result thesis).</summary>
     Task UpdateAsync(ThesisRevision revision, CancellationToken ct = default);
 }

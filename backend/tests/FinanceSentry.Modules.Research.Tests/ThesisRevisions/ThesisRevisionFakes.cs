@@ -79,5 +79,17 @@ internal sealed class InMemoryThesisRevisionRepository : IThesisRevisionReposito
         return Task.FromResult(ThesisRevisionStatus.Pending);
     }
 
+    public Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var row = Rows.FirstOrDefault(r => r.UserId == userId && r.Id == id && r.Status == ThesisRevisionStatus.Pending);
+        if (row is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        row.Status = ThesisRevisionStatus.Expired;
+        return Task.FromResult(true);
+    }
+
     public Task UpdateAsync(ThesisRevision revision, CancellationToken ct = default) => Task.CompletedTask;
 }
