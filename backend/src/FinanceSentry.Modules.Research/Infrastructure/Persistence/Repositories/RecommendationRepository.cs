@@ -83,8 +83,21 @@ public sealed class RecommendationRepository(ResearchDbContext db) : IRecommenda
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (supersedes is not null)
         {
-            db.Recommendations.Update(supersedes);
-            await db.SaveChangesAsync(ct);
+            var settled = await db.Recommendations
+                .IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(r => r.UserId == supersedes.UserId && r.Id == supersedes.Id && r.Status == RecommendationStatus.Pending)
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(r => r.Status, supersedes.Status)
+                        .SetProperty(r => r.DecidedAt, supersedes.DecidedAt)
+                        .SetProperty(r => r.SupersededById, supersedes.SupersededById)
+                        .SetProperty(r => r.Execution, supersedes.Execution),
+                    ct);
+            db.Entry(supersedes).State = EntityState.Detached;
+            if (settled == 0)
+            {
+                throw new RecommendationConflictException(recommendation.Ticker);
+            }
         }
 
         db.Recommendations.Add(recommendation);
@@ -101,6 +114,29 @@ public sealed class RecommendationRepository(ResearchDbContext db) : IRecommenda
 
         await transaction.CommitAsync(ct);
     }
+
+    public async Task<bool> TryClaimAsync(
+        Guid userId, Guid id, RecommendationStatus status, string? note, DateTimeOffset decidedAt,
+        RecommendationExecution execution, CancellationToken ct = default)
+        => await db.Recommendations
+            .Where(r => r.UserId == userId && r.Id == id && r.Status == RecommendationStatus.Pending && r.ExpiresAt > decidedAt)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(r => r.Status, status)
+                    .SetProperty(r => r.DecidedAt, decidedAt)
+                    .SetProperty(r => r.DecisionNote, note)
+                    .SetProperty(r => r.Execution, execution),
+                ct) == 1;
+
+    public async Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default)
+        => await db.Recommendations
+            .IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(r => r.UserId == userId && r.Id == id && r.Status == RecommendationStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(r => r.Status, RecommendationStatus.Expired)
+                    .SetProperty(r => r.Execution, RecommendationExecution.NotApplicable),
+                ct) == 1;
 
     public async Task UpdateAsync(Recommendation recommendation, CancellationToken ct = default)
     {

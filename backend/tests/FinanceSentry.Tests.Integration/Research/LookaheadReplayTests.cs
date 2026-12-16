@@ -16,6 +16,7 @@ using FinanceSentry.Modules.Events.API.Responses;
 using FinanceSentry.Modules.Events.Application.Commands;
 using FinanceSentry.Modules.Events.Application.Queries;
 using FinanceSentry.Modules.Events.Domain;
+using FinanceSentry.Modules.Events.Domain.Ports;
 using FinanceSentry.Modules.Events.Infrastructure.Persistence;
 using FinanceSentry.Modules.Events.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Modules.Research.Application.Services;
@@ -209,7 +210,7 @@ public sealed class LookaheadReplayTests : IAsyncLifetime
 
         var delivery = new EventsDeliveryAdapter(new OutboxDeliveryReader(outbox, _policy));
         var verdicts = new EventVerdictRepository(events);
-        (await new RecordEventVerdictCommandHandler(delivery, verdicts)
+        (await new RecordEventVerdictCommandHandler(delivery, Mock.Of<IEventDeliveryAcknowledger>(), verdicts)
             .Handle(new RecordEventVerdictCommand(_userId, evt.Id, verdict, Notified: true), default)).Should().BeTrue();
 
         var day = await new GetDailyEventOutcomesQueryHandler(delivery, verdicts).Handle(

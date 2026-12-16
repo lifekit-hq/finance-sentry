@@ -1,8 +1,10 @@
 namespace FinanceSentry.Modules.Events.Infrastructure.Persistence.Repositories;
 
+using System.Data.Common;
 using FinanceSentry.Modules.Events.Domain;
 using FinanceSentry.Modules.Events.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 public class EventVerdictRepository(EventsDbContext db) : IEventVerdictRepository
 {
@@ -24,6 +26,17 @@ public class EventVerdictRepository(EventsDbContext db) : IEventVerdictRepositor
                 "RecordedAt" = EXCLUDED."RecordedAt"
             """,
             ct);
+
+    public async Task UpsertAsync(
+        EventVerdict verdict,
+        Func<DbTransaction, CancellationToken, Task> inSameTransaction,
+        CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await UpsertAsync(verdict, ct);
+        await inSameTransaction(transaction.GetDbTransaction(), ct);
+        await transaction.CommitAsync(ct);
+    }
 
     public async Task<IReadOnlyList<EventVerdict>> ListByAlertIdsAsync(
         Guid userId, IReadOnlyCollection<Guid> alertIds, CancellationToken ct = default)

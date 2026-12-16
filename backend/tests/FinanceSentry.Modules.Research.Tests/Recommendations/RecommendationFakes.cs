@@ -63,6 +63,33 @@ internal sealed class InMemoryRecommendationRepository : IRecommendationReposito
         return Task.CompletedTask;
     }
 
+    public Task<bool> TryClaimAsync(
+        Guid userId, Guid id, RecommendationStatus status, string? note, DateTimeOffset decidedAt,
+        RecommendationExecution execution, CancellationToken ct = default)
+    {
+        var row = Rows.FirstOrDefault(r => r.UserId == userId && r.Id == id
+            && r.Status == RecommendationStatus.Pending && r.ExpiresAt > decidedAt);
+        if (row is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        (row.Status, row.DecidedAt, row.DecisionNote, row.Execution) = (status, decidedAt, note, execution);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var row = Rows.FirstOrDefault(r => r.UserId == userId && r.Id == id && r.Status == RecommendationStatus.Pending);
+        if (row is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        (row.Status, row.Execution) = (RecommendationStatus.Expired, RecommendationExecution.NotApplicable);
+        return Task.FromResult(true);
+    }
+
     public Task UpdateAsync(Recommendation recommendation, CancellationToken ct = default) => Task.CompletedTask;
 }
 

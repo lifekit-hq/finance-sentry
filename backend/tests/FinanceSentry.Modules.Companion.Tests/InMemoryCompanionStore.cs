@@ -57,7 +57,31 @@ internal sealed class InMemoryCompanionStore : ICompanionEventRepository, ICompa
 
     public Task<CompanionEvent?> GetAsync(Guid id, CancellationToken ct = default) => _events.GetAsync(id, ct);
 
-    public Task UpdateAsync(CompanionEvent evt, CancellationToken ct = default) => _events.UpdateAsync(evt, ct);
+    // The real conditional writes are ExecuteUpdate, which only Postgres runs (covered in CompanionConditionalWriteTests).
+    public Task<bool> IsInDispositionUnscopedAsync(Guid id, EventDisposition disposition, CancellationToken ct = default)
+        => _db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name]).AnyAsync(e => e.Id == id && e.Disposition == disposition, ct);
+
+    public async Task<bool> TryUpdateUnscopedAsync(CompanionEvent evt, EventDisposition expected, CancellationToken ct = default)
+    {
+        _db.ChangeTracker.Clear();
+        var row = await _db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name]).FirstOrDefaultAsync(e => e.Id == evt.Id, ct);
+        if (row is null || row.Disposition != expected)
+            return false;
+
+        row.Disposition = evt.Disposition;
+        row.DispatchedAt = evt.DispatchedAt;
+        row.Attempts = evt.Attempts;
+        row.LastError = evt.LastError;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task StampDispatchedAtUnscopedAsync(Guid id, DateTimeOffset at, CancellationToken ct = default)
+    {
+        var row = await _db.Events.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync(e => e.Id == id, ct);
+        row.DispatchedAt = at;
+        await _db.SaveChangesAsync(ct);
+    }
 
     public Task<int> MarkDeliveredAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
         => _events.MarkDeliveredAsync(userId, ids, ct);

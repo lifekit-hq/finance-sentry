@@ -83,7 +83,10 @@ public sealed class CompanionDispatchCapTests
             Guid userId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task UpdateAsync(CompanionEvent evt, CancellationToken ct = default)
+        public Task<bool> IsInDispositionUnscopedAsync(Guid id, EventDisposition disposition, CancellationToken ct = default)
+            => Task.FromResult(true);
+
+        public Task<bool> TryUpdateUnscopedAsync(CompanionEvent evt, EventDisposition expected, CancellationToken ct = default)
         {
             Updated.Add(evt);
             if (evt.Disposition == EventDisposition.Dispatched)
@@ -91,8 +94,11 @@ public sealed class CompanionDispatchCapTests
                 DispatchedInLastHour++;
             }
 
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
+
+        public Task StampDispatchedAtUnscopedAsync(Guid id, DateTimeOffset at, CancellationToken ct = default)
+            => throw new NotSupportedException();
 
         public Task<int> MarkDeliveredAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
             => throw new NotSupportedException();

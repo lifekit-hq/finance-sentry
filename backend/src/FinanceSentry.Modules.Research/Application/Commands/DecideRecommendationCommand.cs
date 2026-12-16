@@ -18,7 +18,8 @@ public enum RecommendationVerdict
 /// The owner's verdict on a pending proposal (#1069). Confirm records the decision and nothing else - Finance Sentry
 /// never places, stages or transmits the order; the owner places it at the broker from the order text. Reject needs
 /// the real reason, kept as the counterfactual. Both write a price-stamped journal event on the recommendation itself;
-/// no thesis is touched. A proposal past its expiry is expired (and journalled) instead of decided.
+/// no thesis is touched. A proposal past its expiry is expired (and journalled) instead of decided. A decision is one
+/// conditional Pending-to-decided write, so of two overlapping decisions, or a decision overlapping the expiry, one wins.
 /// </summary>
 public sealed record DecideRecommendationCommand(
     Guid UserId, Guid RecommendationId, RecommendationVerdict Verdict, string? Note) : ICommand<RecommendationDto>;
@@ -50,18 +51,25 @@ public sealed class DecideRecommendationCommandHandler(
 
         if (recommendation.ExpiresAt <= DateTimeOffset.UtcNow)
         {
-            await RecommendationExpiry.ExpireAsync(repo, recorder, recommendation, ct);
-            throw new RecommendationNotPendingException(recommendation.Status.ToString());
+            var expired = await RecommendationExpiry.ExpireAsync(repo, recorder, recommendation, ct);
+            throw new RecommendationNotPendingException(expired ? recommendation.Status.ToString() : "decided");
         }
 
         var confirmed = command.Verdict == RecommendationVerdict.Confirm;
-        recommendation.Status = confirmed ? RecommendationStatus.Confirmed : RecommendationStatus.Rejected;
-        recommendation.DecidedAt = DateTimeOffset.UtcNow;
-        recommendation.DecisionNote = note;
-        recommendation.Execution = confirmed && recommendation.Action != RecommendationAction.Hold
+        var status = confirmed ? RecommendationStatus.Confirmed : RecommendationStatus.Rejected;
+        var decidedAt = DateTimeOffset.UtcNow;
+        var execution = confirmed && recommendation.Action != RecommendationAction.Hold
             ? RecommendationExecution.Pending
             : RecommendationExecution.NotApplicable;
-        await repo.UpdateAsync(recommendation, ct);
+        if (!await repo.TryClaimAsync(command.UserId, recommendation.Id, status, note, decidedAt, execution, ct))
+        {
+            throw new RecommendationNotPendingException("decided");
+        }
+
+        recommendation.Status = status;
+        recommendation.DecidedAt = decidedAt;
+        recommendation.DecisionNote = note;
+        recommendation.Execution = execution;
 
         await recorder.RecordAsync(
             command.UserId, ThesisSubjectType.Recommendation, recommendation.Id, recommendation.Ticker,
