@@ -65,11 +65,16 @@ public static class HangfireSetup
                 storageOptions);
         });
 
-        services.AddHangfireServer(options =>
+        // No job server under Testing: jobs fire on wall-clock time, so one would write rows into whichever
+        // integration test crosses its schedule (#1581). Tests that need a job run it themselves.
+        if (!environment.IsEnvironment("Testing"))
         {
-            options.WorkerCount = 2;
-            options.Queues = ["default"];
-        });
+            services.AddHangfireServer(options =>
+            {
+                options.WorkerCount = 2;
+                options.Queues = ["default"];
+            });
+        }
 
         return services;
     }

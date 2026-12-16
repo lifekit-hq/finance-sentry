@@ -111,7 +111,7 @@ public class RecurringJobRegistrationServiceTests
         var lockTimeout = TimeSpan.FromMinutes(7);
         var services = new ServiceCollection()
             .AddSingleton(new PostgreSqlStorageOptions { DistributedLockTimeout = lockTimeout })
-            .AddRecurringJobRegistration()
+            .AddRecurringJobRegistration(Mock.Of<IHostEnvironment>(e => e.EnvironmentName == Environments.Production))
             .BuildServiceProvider();
 
         services.GetRequiredService<RecurringJobRegistrationOptions>().Budget.Should().BeGreaterThan(lockTimeout);

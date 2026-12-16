@@ -87,7 +87,7 @@ builder.Services.AddExchangeRates(builder.Configuration);
 builder.Services.AddHangfireServices(builder.Configuration, builder.Environment);
 
 // Job registration runs after the host is listening (see RecurringJobRegistrationService).
-builder.Services.AddRecurringJobRegistration();
+builder.Services.AddRecurringJobRegistration(builder.Environment);
 
 // OpenTelemetry metrics (FR-001/002) — ASP.NET Core + runtime + custom job meter, exposed at /metrics —
 // plus the HTTP trace spine (spec 023 amendment, 2026-09-13): ASP.NET Core + HttpClient + Npgsql spans via OTLP/HTTP.

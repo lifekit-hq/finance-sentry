@@ -14,16 +14,18 @@ public static class RecurringJobRegistrationExtensions
     /// Adds background recurring-job registration. The retry budget is the registered
     /// <see cref="PostgreSqlStorageOptions.DistributedLockTimeout"/> plus a margin — a stale lock row
     /// cannot outlive it. Without PostgreSQL storage (in-memory test host) no such lock exists and the
-    /// budget is just the margin.
+    /// budget is just the margin. The Testing host registers no recurring jobs (#1581).
     /// </summary>
-    public static IServiceCollection AddRecurringJobRegistration(this IServiceCollection services)
+    public static IServiceCollection AddRecurringJobRegistration(
+        this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddSingleton<RecurringJobRegistrationStatus>();
         services.AddSingleton(sp => new RecurringJobRegistrationOptions(
             (sp.GetService<PostgreSqlStorageOptions>()?.DistributedLockTimeout ?? TimeSpan.Zero) + BudgetMargin,
             InitialDelay,
             MaxDelay));
-        services.AddHostedService<RecurringJobRegistrationService>();
+        if (!environment.IsEnvironment("Testing"))
+            services.AddHostedService<RecurringJobRegistrationService>();
 
         return services;
     }

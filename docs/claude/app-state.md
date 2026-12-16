@@ -377,6 +377,7 @@ Deduplication:MasterKeyBase64 = "<base64-key>"
 
 - `dotnet build --no-restore` fails on a fresh clone — always restore first.
 - In-memory DB per test class: each `WebApplicationFactory` subclass uses a unique GUID database name to avoid cross-test state bleed.
+- The `Testing` host starts no Hangfire job server and registers no recurring jobs (#1581): enqueued jobs stay `Enqueued`. A test that needs a job's effect runs the job itself.
 - `MockBehavior.Loose` is used in factory mocks; setup only what the specific test path needs.
 - `[Trait("Category","Integration")]` is the convention for skipping DB-live tests — don't change it.
 - A bare `.dockerignore` pattern (`obj`, `node_modules`, `dist`) matches only at the context root in this BuildKit version, so every nested build output is listed as `**/<name>` (`**/bin`, `**/obj`, `**/node_modules`, `**/dist`, `**/.angular`, `**/coverage`, ...). A dirty build context is not only a local worktree problem: Frontend CI builds `docker/Dockerfile.frontend.prod` for the LCP gate in the same job as `npm ci`, the build and the test runs. A missing pattern shows up as a stray `obj/` copied over a freshly-restored one (a confusing NETSDK1064 "package not found" error unrelated to the restore) or as the runner's `frontend/node_modules` entering the image, where `npm install` then reconciles a foreign-platform tree instead of installing fresh.
