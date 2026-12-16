@@ -7,8 +7,8 @@ using FinanceSentry.Modules.Research.Domain.Revisions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-// Reads run under the Owner filter. The expiry job runs with no person in scope, so its read is the …Unscoped method,
-// which opts out explicitly and keeps its own predicate.
+// Reads run under the Owner filter. The expiry job runs with no person in scope, so its read and its write are the
+// …Unscoped methods, which opt out explicitly and keep their own predicates.
 public sealed class ThesisRevisionRepository(ResearchDbContext db) : IThesisRevisionRepository
 {
     public Task<ThesisRevision?> GetAsync(Guid userId, Guid id, CancellationToken ct = default)
@@ -132,6 +132,12 @@ public sealed class ThesisRevisionRepository(ResearchDbContext db) : IThesisRevi
             return ThesisRevisionStatus.Superseded;
         }
     }
+
+    public async Task<bool> TryExpireUnscopedAsync(Guid userId, Guid id, CancellationToken ct = default)
+        => await db.ThesisRevisions
+            .IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(r => r.UserId == userId && r.Id == id && r.Status == ThesisRevisionStatus.Pending)
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.Status, ThesisRevisionStatus.Expired), ct) == 1;
 
     public async Task UpdateAsync(ThesisRevision revision, CancellationToken ct = default)
     {
