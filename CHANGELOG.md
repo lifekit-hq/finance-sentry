@@ -5,6 +5,21 @@ All notable changes to Finance Sentry are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Entries from v0.12.0 onward are
 generated automatically by [release-please](https://github.com/googleapis/release-please).
 
+## [1.25.1](https://github.com/lifekit-hq/finance-sentry/compare/v1.25.0...v1.25.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **agent:** cut Ledger's OpenClaw rulebook to rules only, under 8 KB ([#1610](https://github.com/lifekit-hq/finance-sentry/issues/1610)) ([13ccaae](https://github.com/lifekit-hq/finance-sentry/commit/13ccaae041d04bdb7eae93dac6e8c90bb47a4adc))
+* make dispatch, decide and ack writes conditional or transactional ([b46e231](https://github.com/lifekit-hq/finance-sentry/commit/b46e2313f5426119dcfc750dcf2910d87c141770))
+* **research:** expire a thesis revision only while it is still pending ([174d257](https://github.com/lifekit-hq/finance-sentry/commit/174d257d25bb7e3ca6e4f2a526342ba9b40486ea))
+* **tests:** run no Hangfire jobs in the Testing host ([59dc206](https://github.com/lifekit-hq/finance-sentry/commit/59dc2063d63c3ef50f77ff99fa880c6f20276d00))
+
+
+### Documentation
+
+* **audit:** record the saved drawdown tolerance and position flag ([9323ffe](https://github.com/lifekit-hq/finance-sentry/commit/9323ffedca39c2e4bd9c617ebb23ffba6071c660))
+
 ## [1.25.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.24.0...v1.25.0) (2026-12-10)
 
 
