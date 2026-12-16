@@ -75,7 +75,7 @@ public static class CompanionModule
         services.AddSingleton<IMaterialityPolicy, MaterialityPolicy>();
         services.AddScoped<ICompanionEventCapture, CompanionEventCapture>();
         services.AddScoped<ISyncFailureReconciler, SyncFailureReconciler>();
-        // #673: published read port - the Integration adapter reaches the outbox only through it.
+        // Published ports - Integration adapters reach the outbox only through these: reads (#673) and acks (#1561).
         services.AddScoped<IOutboxDeliveryReader, OutboxDeliveryReader>();
         services.AddScoped<IOutboxAcknowledger, OutboxAcknowledger>();
         services.AddScoped<IAgentWakeDispatcher, WebhookAgentWakeDispatcher>();
