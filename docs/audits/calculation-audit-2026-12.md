@@ -46,8 +46,8 @@ The audit changed no code and no data. Production was read through `BEGIN READ O
 |---|---|---|---|---|
 | A | Book TWR vs SPY since inception | finance.md benchmark, Q5 | `BookPerformancePeriod` has no inception period | absent (#1575) |
 | B | 3-month essential-outflow buffer target and progress | finance.md cash policy, 2026-10-29 | §15 has total burn only; `EmergencyCushionUsd` is null | absent (#1576) |
-| C | Drawdown rethink at -40% from peak | finance.md risk preferences | Checked against IPS `MaxDrawdownTolerancePct` (§5b), which is null in production | wrong input (#1578, needs the owner's ruling) |
-| D | Single position flagged above 30% | finance.md risk preferences | Risk rule set v4 `MaxPositionWeightPct` = 0.25 | wrong input (#1578, needs the owner's ruling) |
+| C | Drawdown rethink at -40% from peak | finance.md risk preferences | Checked against IPS `MaxDrawdownTolerancePct` (§5b): 40 from IPS v6; it was null at audit time | ok (input ruled and saved, #1578) |
+| D | Single position flagged above 30% | finance.md risk preferences | Risk rule set v5 `MaxPositionWeightPct` = 0.30; v4 read 0.25 at audit time | ok (input ruled and saved, #1578) |
 | E | IPS sleeve drift against 65/20/15 bands | IPS v5 | Ledger drift alerts from the IPS bands | ok (computed; not a Home number) |
 
 ### Computed by the Home API but read by nothing
@@ -70,7 +70,7 @@ Verdict: redundant (#1577).
   - Both figures sit under "Last 3 months".
 - **"Your normal" on 1M (#1573).** The window is 1 Nov to 1 Dec, and the only closed month loaded is November. The baseline is November's own spending, so the gap is about one day's spending.
 - **Book vs SPY (#1574, #1575).** Brokerage snapshots start on 2026-07-01, so 1Y has no close within 7 days of its start and stays null. Both card rows show the 3M pair.
-- **Drawdown (#1578).** Net worth is 14,680 against a peak of 20,402 on 2026-09-30, which is -28.0%. The IPS tolerance is null, so nothing would fire at -40%.
+- **Drawdown (#1578).** Net worth is 14,680 against a peak of 20,402 on 2026-09-30, which is -28.0%. The IPS tolerance was null, so nothing would have fired at -40%; IPS v6 sets it to 40 (#1578).
 
 ## Doc drift found on the way
 
