@@ -87,6 +87,59 @@
           "why": "one real finding (an Unspecified-kind DateTime against timestamptz); the scorecard counts 2 runs because attribution matched `performance` inside a spec path, a misclassification #1594 records and fixes, so the class was seen in 1 run"
         }
       }
+    },
+    "2": {
+      "classes": {
+        "docs": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1613",
+          "decide": "fs-cycle2-docs",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "correctness": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1614",
+          "decide": "fs-cycle2-correctness",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "missing-test": {
+          "outcome": "mechanism",
+          "kind": "standard",
+          "mechanical": false,
+          "issue": "#1615",
+          "decide": "fs-cycle2-missing-test",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "rule-violation": {
+          "outcome": "mechanism",
+          "kind": "check",
+          "mechanical": true,
+          "issue": "#1616",
+          "decide": "fs-cycle2-rule-violation",
+          "rows": [
+            "M7",
+            "M10"
+          ]
+        },
+        "scope": {
+          "outcome": "watch",
+          "runs": 1,
+          "why": "one run"
+        }
+      }
     }
   }
 }
