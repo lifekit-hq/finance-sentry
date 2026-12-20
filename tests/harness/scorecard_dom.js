@@ -6,7 +6,8 @@
  * assert what the page renders from the embedded summary JSON. No DOM library: the page touches only
  * document.getElementById, .textContent and .innerHTML, so the stub below is the whole surface.
  *
- * Usage:  node scorecard_dom.js <page.html>
+ * Usage:  node scorecard_dom.js <page.html> [outcome-metrics.json]
+ * The optional file is what fetch("outcome-metrics.json") answers; without it the fetch answers 404.
  * Output: {"elements": {"<id>": "<innerHTML>"}, "errors": ["..."]} on stdout.
  */
 "use strict";
@@ -24,6 +25,11 @@ for (const m of page.matchAll(/\bid="([^"]+)"/g)) {
 }
 if (jsonBlock && elements.summary) elements.summary.textContent = jsonBlock[1];
 
+const metricsPath = process.argv[3];
+global.fetch = async () => metricsPath
+  ? { ok: true, json: async () => JSON.parse(fs.readFileSync(metricsPath, "utf8")) }
+  : { ok: false, status: 404, json: async () => ({}) };
+
 global.document = { getElementById: (id) => elements[id] || null };
 
 const errors = [];
@@ -35,6 +41,9 @@ for (const src of programs) {
   }
 }
 
-const out = { elements: {}, errors };
-for (const [id, el] of Object.entries(elements)) out.elements[id] = el.innerHTML;
-process.stdout.write(JSON.stringify(out));
+// fetch answers on a later tick, so let the page's promise chains settle before reading the elements.
+setTimeout(() => {
+  const out = { elements: {}, errors };
+  for (const [id, el] of Object.entries(elements)) out.elements[id] = el.innerHTML;
+  process.stdout.write(JSON.stringify(out));
+}, 0);
