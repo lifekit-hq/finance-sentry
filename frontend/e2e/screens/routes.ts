@@ -10,7 +10,6 @@ import {CONSTRUCTION_SCREEN} from '../support/screens/construction.screen';
 import {DECISION_DETAIL_SCREEN, DECISIONS_SCREEN} from '../support/screens/decisions.screen';
 import {EVENTS_SCREEN} from '../support/screens/events.screen';
 import {FLOW_BREAKDOWN_SCREEN} from '../support/screens/flow-breakdown.screen';
-import {LEDGER_SCREEN} from '../support/screens/ledger.screen';
 import {MORE_SCREEN} from '../support/screens/more.screen';
 import {PEOPLE_SCREEN} from '../support/screens/people.screen';
 import {SETTINGS_SCREEN} from '../support/screens/settings.screen';
@@ -178,14 +177,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     note: 'One Ledger proposal, pushed from the queue, with Reject and Confirm pinned.',
     mode: 'enforce',
     fixture: fixtureOf(DECISION_DETAIL_SCREEN),
-  },
-  {
-    name: 'ledger-chat',
-    path: LEDGER_SCREEN.path,
-    kind: null,
-    note: 'A chat canvas that fills the shell; it is not a page with a title and columns.',
-    mode: 'report',
-    fixture: fixtureOf(LEDGER_SCREEN),
   },
   {
     name: 'asset-dossier',

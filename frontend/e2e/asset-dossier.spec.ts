@@ -612,32 +612,30 @@ test.describe('AI surfaces gated by the ai.use permission', () => {
     expect(narrativeRequests).toEqual([]);
   });
 
-  test('a Member without ai.use gets no chat widget, no Ledger nav item, and /ledger redirects', async ({
+  test('a Member without ai.use gets no Decisions nav item, and /ledger redirects', async ({
     page,
   }) => {
     await signInAsMember(page);
 
     await page.goto('/assets/AAPL');
     await expect(page.getByRole('heading', {name: 'AAPL', level: 1})).toBeVisible();
-    await expect(page.locator('fns-chat-widget')).toHaveCount(0);
     await expect(
-      page.getByRole('navigation').getByRole('button', {name: 'Ledger', exact: true})
+      page.getByRole('navigation').getByRole('button', {name: 'Decisions', exact: true})
     ).toHaveCount(0);
 
     await page.goto('/ledger');
     await expect(page).toHaveURL(/\/dashboard/);
   });
 
-  test('the owner keeps the chat widget, the Ledger nav item and the generate button', async ({
+  test('the owner keeps the Decisions nav item and the generate button', async ({
     page,
   }) => {
     await page.goto('/assets/AAPL');
 
     await expect(page.getByTestId('ledger-read-generate')).toBeVisible();
     await expect(page.getByTestId('ledger-read-unavailable')).toHaveCount(0);
-    await expect(page.locator('fns-chat-widget')).toHaveCount(1);
     await expect(
-      page.getByRole('navigation').getByRole('button', {name: 'Ledger', exact: true})
+      page.getByRole('navigation').getByRole('button', {name: 'Decisions', exact: true})
     ).toHaveCount(1);
   });
 });

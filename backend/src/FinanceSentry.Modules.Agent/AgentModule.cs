@@ -5,9 +5,7 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Mcp;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Agent.Application.Services;
-using FinanceSentry.Modules.Agent.Domain;
 using FinanceSentry.Modules.Agent.Infrastructure;
-using FinanceSentry.Modules.Agent.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,7 +41,6 @@ public static class AgentModule
 
         services.Configure<AgentOptions>(config.GetSection(AgentOptions.SectionName));
 
-        services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<ILlmClient, AnthropicLlmClient>();
         services.AddScoped<IMemoLanguageModel, AnthropicMemoLanguageModel>();
         services.AddSingleton<McpToolBridge>();

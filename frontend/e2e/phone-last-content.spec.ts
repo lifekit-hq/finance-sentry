@@ -186,13 +186,4 @@ test.describe('last content clears the tab bar (390 wide, iPhone insets)', () =>
       '[data-testid="breakdown-rows"] [data-testid="breakdown-row"]'
     );
   });
-
-  test('Ledger chat: the composer sits above the tab bar', async ({page}) => {
-    await page.goto('/ledger');
-    await simulateInsets(page);
-    await page.reload();
-    await expect(page.getByRole('textbox', {name: 'Ask Ledger…'})).toBeVisible();
-
-    await expectLastContentClearsTabBar(page, 'role=textbox[name="Ask Ledger…"]');
-  });
 });

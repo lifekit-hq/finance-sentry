@@ -12,7 +12,7 @@ agent/ledger/
 ├── user.md                # who Ledger serves (appended to the browser compose)
 ├── adapters/
 │   ├── openclaw.md        # OpenClaw overlay: Kit, dev-problem intake door, A2A, vault, cron cadence, Telegram-via-Kit
-│   └── browser.md         # Finance Sentry web-app overlay: direct chat, in-app tools, no orchestrator/cron
+│   └── browser.md         # Finance Sentry web-app overlay: one-turn dossier read, in-app tools, no orchestrator/cron
 └── README.md
 ```
 

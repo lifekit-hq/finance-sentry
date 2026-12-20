@@ -187,31 +187,15 @@ export const APP_ROUTES: Routes = [
         ...RouteTitleUtils.of('Decision'),
         data: {parent: AppRoute.LedgerDecisions} satisfies PageChromeData,
       },
+      {path: AppRoute.Ledger.slice(1), redirectTo: AppRoute.LedgerDecisions.slice(1), pathMatch: 'full'},
       {
-        path: AppRoute.Ledger.slice(1),
+        path: AppRoute.LedgerDecisions.slice(1),
         canMatch: [permissionGuard(Permission.AiUse)],
         loadComponent: () =>
-          import('./modules/agent/pages/ledger-shell/ledger-shell.component').then(
-            m => m.LedgerShellComponent
+          import('./modules/decisions/pages/decisions/decisions.component').then(
+            m => m.DecisionsComponent
           ),
-        children: [
-          {
-            path: '',
-            loadComponent: () =>
-              import('./modules/agent/pages/ledger-chat/ledger-chat.component').then(
-                m => m.LedgerChatComponent
-              ),
-            ...RouteTitleUtils.of('Ledger'),
-          },
-          {
-            path: AppRoute.LedgerDecisions.slice(AppRoute.Ledger.length + 1),
-            loadComponent: () =>
-              import('./modules/decisions/pages/decisions/decisions.component').then(
-                m => m.DecisionsComponent
-              ),
-            ...RouteTitleUtils.of('Ledger'),
-          },
-        ],
+        ...RouteTitleUtils.of('Decisions'),
       },
       {
         path: AppRoute.SettingsPeople.slice(1),

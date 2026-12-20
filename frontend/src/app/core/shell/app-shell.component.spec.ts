@@ -12,7 +12,6 @@ import {
 } from '@lifekit-hq/ui';
 import {of} from 'rxjs';
 
-import {ChatWidgetComponent} from '../../modules/agent/components/chat-widget/chat-widget.component';
 import {AlertsStore} from '../../modules/alerts/store/alerts/alerts.store';
 import {AuthStore} from '../../modules/auth/store/auth.store';
 import {APP_VERSION} from '../../shared/constants/version/version.constants';
@@ -21,13 +20,6 @@ import {ReportProblemPanelService} from '../report-problem/services/report-probl
 import {AppShellComponent} from './app-shell.component';
 import {PaletteEntitiesService} from './services/palette-entities.service';
 import {ShellChromeService} from './services/shell-chrome.service';
-
-@Component({
-  selector: 'fns-chat-widget',
-  template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class ChatWidgetStubComponent {}
 
 describe('AppShellComponent FAB clearance', () => {
   const openWhatsNew = vi.fn();
@@ -57,7 +49,6 @@ describe('AppShellComponent FAB clearance', () => {
     paletteLoad.mockClear();
     unreadCount.mockClear();
   });
-  const canUseAi = signal(true);
 
   const setup = async (url: string, wide = false): Promise<ComponentFixture<AppShellComponent>> => {
     TestBed.configureTestingModule({
@@ -70,7 +61,6 @@ describe('AppShellComponent FAB clearance', () => {
         {
           provide: AuthStore,
           useValue: {
-            canUseAi,
             sessionResolved,
             isAuthenticated,
             permissions: signal([]),
@@ -107,10 +97,6 @@ describe('AppShellComponent FAB clearance', () => {
           },
         },
       ],
-    });
-    TestBed.overrideComponent(AppShellComponent, {
-      remove: {imports: [ChatWidgetComponent]},
-      add: {imports: [ChatWidgetStubComponent]},
     });
     await TestBed.inject(Router).navigateByUrl(url);
     const fixture = TestBed.createComponent(AppShellComponent);
