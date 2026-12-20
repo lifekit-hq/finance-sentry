@@ -190,17 +190,7 @@ public sealed class ToolParityTests
         services.AddScoped<IReturnCorrelationReader, ReturnCorrelationReader>();
         services.AddScoped<IRiskPolicyGate, RiskPolicyGate>();
 
-        // Research retrieval (036): real repos/chunker/retriever over the in-memory Research
-        // context; embeddings stay disabled (default options) so ranking is lexical-only here.
         services.AddHttpClient();
-        services.AddScoped<IResearchDocumentRepository, ResearchDocumentRepository>();
-        services.AddScoped<IResearchRetrievalRepository, InMemoryTickerRetrievalRepository>();
-        services.AddSingleton<IResearchChunker, ResearchChunker>();
-        services.AddSingleton<IEmbeddingService, ConfiguredEmbeddingService>();
-        services.AddScoped<IResearchCorpusSourceReader, ResearchCorpusSourceReader>();
-        services.AddScoped<IResearchIndexer, ResearchIndexer>();
-        services.AddScoped<IResearchRetriever, ResearchRetriever>();
-        services.Configure<ResearchRetrievalOptions>(_ => { });
 
         // Cross-provider readers used by several tools.
         services.AddSingleton<IClosedAccountsReader, NoClosedAccounts>();
@@ -1883,105 +1873,35 @@ public sealed class ToolParityTests
             .Should().BeTrue();
     }
 
-    // ── Research retrieval (036) ─────────────────────────────────────────────
-    // These tools take no userId parameter by contract, so each fact constructs the tool over the
+    // ── Research context ────────────────────────────────────────────────────
+    // The tool takes no userId parameter by contract, so each fact constructs it over the
     // real handler graph with an identity-bearing FakeIdentityResolver instead of resolving it.
 
-    private static async Task<Guid> SeedIndexedResearchDocumentAsync(
-        ResearchDbContext researchDb,
-        Guid? ownerUserId,
-        string title,
-        string text,
-        string ticker)
-    {
-        var document = new ResearchDocument
-        {
-            SourceType = ResearchDocumentSourceType.NewsArticle,
-            SourceId = Guid.NewGuid().ToString(),
-            UserId = ownerUserId,
-            Title = title,
-            Text = text,
-            ContentHash = FinanceSentry.Modules.Research.Application.Services.ResearchChunker
-                .ComputeContentHash($"{title}\n{text}"),
-            Tickers = [ticker],
-            IndexStatus = ResearchIndexStatus.Indexed,
-            PublishedAt = DateTimeOffset.UtcNow.AddHours(-2),
-        };
-        researchDb.ResearchDocuments.Add(document);
-        researchDb.ResearchChunks.Add(new ResearchChunk
-        {
-            DocumentId = document.Id,
-            Ordinal = 0,
-            Text = text,
-            ContentHash = FinanceSentry.Modules.Research.Application.Services.ResearchChunker
-                .ComputeContentHash(text),
-            TokenEstimate = text.Length / 4,
-        });
-        await researchDb.SaveChangesAsync();
-        return document.Id;
-    }
-
     [Fact]
-    public async Task SearchResearchCorpus_ReturnsCitedChunks_AndHidesOtherUsersPrivateDocs()
+    public async Task GetResearchContext_ReturnsTheCallersThesisSummary_ForTicker()
     {
-        var userId = Guid.NewGuid();
-        var strangerId = Guid.NewGuid();
-        await using var sp = BuildProvider(Guid.NewGuid().ToString("N"));
+        var callerId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        await using var sp = BuildProvider(Guid.NewGuid().ToString("N"), actingUserId: callerId);
         await using var scope = sp.CreateAsyncScope();
         var svc = scope.ServiceProvider;
 
-        var researchDb = svc.GetRequiredService<ResearchDbContext>();
-        var globalDocId = await SeedIndexedResearchDocumentAsync(
-            researchDb, null, "DRAM contract prices recover",
-            "Contract pricing improved for another quarter across memory suppliers.", "MU");
-        await SeedIndexedResearchDocumentAsync(
-            researchDb, strangerId, "Private MU note",
-            "Private conviction notes about memory pricing.", "MU");
-
-        var tool = new SearchResearchCorpusTool(
-            svc.GetRequiredService<IQueryHandler<
-                FinanceSentry.Modules.Research.Application.Queries.SearchResearchCorpusQuery,
-                FinanceSentry.Modules.Research.API.Responses.ResearchSearchResultDto>>(),
-            new FakeIdentityResolver { ResolvedUserId = userId });
-
-        var result = await tool.ExecuteAsync("memory contract pricing", tickers: ["MU"]);
-
-        result.Results.Should().NotBeEmpty();
-        result.Results.Should().OnlyContain(r => r.DocumentId == globalDocId);
-        result.Results[0].SourceType.Should().Be("NewsArticle");
-        result.Results[0].ChunkId.Should().NotBeEmpty();
-        result.Results[0].Snippet.Should().NotBeNullOrEmpty();
-        result.Results[0].CombinedScore.Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public async Task GetResearchContext_ReturnsGroupedCitedPacket_ForTicker()
-    {
-        var userId = Guid.NewGuid();
-        await using var sp = BuildProvider(Guid.NewGuid().ToString("N"));
-        await using var scope = sp.CreateAsyncScope();
-        var svc = scope.ServiceProvider;
-
-        var researchDb = svc.GetRequiredService<ResearchDbContext>();
-        await SeedIndexedResearchDocumentAsync(
-            researchDb, null, "MU research evidence roundup",
-            "Fresh research evidence on MU covering recent developments in memory pricing.", "MU");
+        await SeedThesisAsync(svc, callerId, "MU");
+        await SeedThesisAsync(svc, otherUserId, "AMD");
 
         var tool = new GetResearchContextTool(
             svc.GetRequiredService<IQueryHandler<
                 FinanceSentry.Modules.Research.Application.Queries.GetResearchContextQuery,
                 FinanceSentry.Modules.Research.API.Responses.ResearchContextPacketDto>>(),
-            new FakeIdentityResolver { ResolvedUserId = userId });
+            new FakeIdentityResolver { ResolvedUserId = callerId });
 
         var packet = await tool.ExecuteAsync(ticker: "MU");
+        var hidden = await tool.ExecuteAsync(ticker: "AMD");
 
         packet.Should().NotBeNull();
         packet!.SubjectType.Should().Be("Ticker");
-        packet.Ticker.Should().Be("MU");
-        packet.Thesis.Should().BeNull("no thesis is seeded for the ticker");
-        packet.Groups.Should().ContainSingle(g => g.Name == "recent_news");
-        packet.Groups.SelectMany(g => g.Items)
-            .Should().OnlyContain(i => i.DocumentId != Guid.Empty && i.ChunkId != Guid.Empty);
+        packet.Thesis!.Summary.Should().Be("MU thesis");
+        hidden!.Thesis.Should().BeNull("another person's thesis is not readable through this identity");
     }
 
     // The InMemory provider cannot persist the JSON complex collections ResearchDbContext maps for a thesis's
@@ -2006,26 +1926,6 @@ public sealed class ToolParityTests
             thesis.Property(t => t.Catalysts).HasConversion(
                 v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                 v => System.Text.Json.JsonSerializer.Deserialize<List<ThesisCatalyst>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new());
-        }
-    }
-
-    // The InMemory provider cannot translate the jsonb element filter (Tickers.Any / Contains) the real
-    // repository runs in SQL, so this double drops the ticker predicate, delegates, and applies it in memory.
-    // The SQL translation itself is covered on Postgres by ResearchDocumentJsonbCollectionTests.
-    private sealed class InMemoryTickerRetrievalRepository(ResearchDbContext db, IOptions<ResearchRetrievalOptions> options)
-        : IResearchRetrievalRepository
-    {
-        public async Task<IReadOnlyList<ResearchChunkCandidate>> ListCandidatesAsync(
-            ResearchRetrievalFilter filter, CancellationToken ct = default)
-        {
-            var all = await new ResearchRetrievalRepository(db, options).ListCandidatesAsync(filter with { Tickers = [] }, ct);
-            if (filter.Tickers.Count == 0)
-            {
-                return all;
-            }
-
-            var upper = filter.Tickers.Select(t => t.ToUpperInvariant()).ToHashSet();
-            return all.Where(c => c.Document.Tickers.Any(upper.Contains)).ToList();
         }
     }
 

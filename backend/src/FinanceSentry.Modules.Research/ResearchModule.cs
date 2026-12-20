@@ -152,12 +152,6 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(1, 30));
 
-            // Research retrieval indexing (feature 036), offset 15 min from the */30 news ingestion
-            // so freshly ingested articles are chunked/embedded shortly after they land.
-            mgr.AddOrUpdate<ResearchIndexingJob>(
-                "research-retrieval-indexing",
-                job => job.ExecuteAsync(CancellationToken.None),
-                "15,45 * * * *");
 
             // Rebalance proposals (feature 432): after PortfolioScanner (02:00) and Research macro (03:00).
             mgr.AddOrUpdate<ActionTicketsGeneratorJob>(
@@ -378,8 +372,6 @@ public static class ResearchModule
         services.AddScoped<IMaterialityTermRepository, MaterialityTermRepository>();
         services.AddScoped<IValuationSnapshotRepository, ValuationSnapshotRepository>();
         services.AddScoped<IRecommendationTrendRepository, RecommendationTrendRepository>();
-        services.AddScoped<IResearchDocumentRepository, ResearchDocumentRepository>();
-        services.AddScoped<IResearchRetrievalRepository, ResearchRetrievalRepository>();
         services.AddScoped<IAssetLedgerReadRepository, AssetLedgerReadRepository>();
         services.AddScoped<IAssetPriceTargetRepository, AssetPriceTargetRepository>();
         services.Configure<OpportunityOptions>(config.GetSection(OpportunityOptions.SectionName));
@@ -390,7 +382,6 @@ public static class ResearchModule
         services.AddScoped<ScorecardValuationReader>();
         services.AddScoped<EtfLookThroughReader>();
         AddFundHoldings(services, config);
-        services.Configure<ResearchRetrievalOptions>(config.GetSection(ResearchRetrievalOptions.SectionName));
         services.Configure<AnalystSourcesOptions>(config.GetSection(AnalystSourcesOptions.SectionName));
 
         // Finnhub structured provider (feature 037) — documented REST+JSON, keyed via header only
@@ -670,24 +661,6 @@ public static class ResearchModule
 
         services.AddScoped<INewsPageSource, TrendForcePageSource>();
 
-        // Research retrieval (feature 036). Embeddings go through a configurable OpenAI-compatible
-        // endpoint; when disabled (default), indexing still stores chunks for lexical-only search.
-        var retrievalOptions = config.GetSection(ResearchRetrievalOptions.SectionName)
-            .Get<ResearchRetrievalOptions>() ?? new ResearchRetrievalOptions();
-        var embeddingTimeout = TimeSpan.FromSeconds(Math.Max(1, retrievalOptions.Embedding.TimeoutSeconds));
-        services.AddHttpClient(ConfiguredEmbeddingService.HttpClientName, client =>
-        {
-            client.Timeout = embeddingTimeout;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "Mozilla/5.0 (compatible; FinanceSentry/1.0; +https://finance-sentry.local)");
-        })
-            .AddProviderResilience(embeddingTimeout, maxRetries: 0);
-        services.AddSingleton<IEmbeddingService, ConfiguredEmbeddingService>();
-        services.AddSingleton<IResearchChunker, ResearchChunker>();
-        services.AddScoped<IResearchCorpusSourceReader, ResearchCorpusSourceReader>();
-        services.AddScoped<IResearchIndexer, ResearchIndexer>();
-        services.AddScoped<IResearchRetriever, ResearchRetriever>();
-
         services.AddScoped<NewsSourceFetcher>();
         services.AddScoped<NewsIngestionJob>();
         services.AddScoped<NewsSourceRecoveryJob>();
@@ -703,7 +676,6 @@ public static class ResearchModule
         services.AddScoped<ThesisRevisionExpiryJob>();
         services.AddScoped<RecommendationOutcomeJob>();
         services.AddScoped<OpportunityScanJob>();
-        services.AddScoped<ResearchIndexingJob>();
         services.AddScoped<ActionTicketsGeneratorJob>();
         services.AddScoped<PolicyReviewJob>();
         services.AddScoped<LookaheadUniverse>();

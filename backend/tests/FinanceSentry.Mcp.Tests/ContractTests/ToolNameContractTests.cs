@@ -97,7 +97,6 @@ public sealed class ToolNameContractTests
         "save_risk_rules",
         "save_thesis",
         "search_market_news",
-        "search_research_corpus",
         "set_notification_mode",
         "watchlist",
     };
