@@ -64,7 +64,7 @@
     "lucide-angular": "^1.0.0",
     "rxjs": "^7.8.0",
     "tslib": "^2.9.1",
-    "zone.js": "^0.16.3"
+    "zone.js": "^0.16.4"
   },
   "devDependencies": {
     "@angular-devkit/architect": "^0.2202.7",
