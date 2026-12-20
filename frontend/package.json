@@ -54,7 +54,7 @@
     "@lifekit-hq/charts-core": "^5.8.0",
     "@lifekit-hq/core": "^5.8.0",
     "@lifekit-hq/elements": "^5.8.0",
-    "@lifekit-hq/tokens": "^5.8.0",
+    "@lifekit-hq/tokens": "^6.0.1",
     "@lifekit-hq/ui": "^5.8.0",
     "@ngrx/signals": "^22.0.1",
     "chart.js": "^4.6.1",
