@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "source": {
+    "base": "main",
+    "head": "174d257d25bb7e3ca6e4f2a526342ba9b40486ea",
+    "since": "2026-09-01",
+    "escape_window_days": 30
+  },
+  "weeks": [
+    {
+      "week": "2026-W36",
+      "start": "2026-08-31",
+      "feat": 5,
+      "fix": 13,
+      "other": 11,
+      "escaped_bugs": 4,
+      "unattributed_fixes": 6,
+      "fix_share": 0.722,
+      "issue_to_deploy": {
+        "issues": 0,
+        "median_hours": null,
+        "p90_hours": null
+      }
+    },
+    {
+      "week": "2026-W37",
+      "start": "2026-09-07",
+      "feat": 2,
+      "fix": 6,
+      "other": 13,
+      "escaped_bugs": 5,
+      "unattributed_fixes": 0,
+      "fix_share": 0.75,
+      "issue_to_deploy": {
+        "issues": 9,
+        "median_hours": 597.5,
+        "p90_hours": 614.5
+      }
+    },
+    {
+      "week": "2026-W38",
+      "start": "2026-09-14",
+      "feat": 8,
+      "fix": 6,
+      "other": 5,
+      "escaped_bugs": 4,
+      "unattributed_fixes": 0,
+      "fix_share": 0.429,
+      "issue_to_deploy": {
+        "issues": 17,
+        "median_hours": 223.4,
+        "p90_hours": 623.0
+      }
+    },
+    {
+      "week": "2026-W39",
+      "start": "2026-09-21",
+      "feat": 31,
+      "fix": 17,
+      "other": 11,
+      "escaped_bugs": 11,
+      "unattributed_fixes": 1,
+      "fix_share": 0.354,
+      "issue_to_deploy": {
+        "issues": 14,
+        "median_hours": 27.7,
+        "p90_hours": 1094.9
+      }
+    },
+    {
+      "week": "2026-W40",
+      "start": "2026-09-28",
+      "feat": 32,
+      "fix": 43,
+      "other": 27,
+      "escaped_bugs": 33,
+      "unattributed_fixes": 2,
+      "fix_share": 0.573,
+      "issue_to_deploy": {
+        "issues": 3,
+        "median_hours": 110.2,
+        "p90_hours": 111.8
+      }
+    },
+    {
+      "week": "2026-W41",
+      "start": "2026-10-05",
+      "feat": 55,
+      "fix": 40,
+      "other": 55,
+      "escaped_bugs": 34,
+      "unattributed_fixes": 2,
+      "fix_share": 0.421,
+      "issue_to_deploy": {
+        "issues": 21,
+        "median_hours": 78.6,
+        "p90_hours": 324.1
+      }
+    },
+    {
+      "week": "2026-W42",
+      "start": "2026-10-12",
+      "feat": 55,
+      "fix": 29,
+      "other": 36,
+      "escaped_bugs": 23,
+      "unattributed_fixes": 3,
+      "fix_share": 0.345,
+      "issue_to_deploy": {
+        "issues": 9,
+        "median_hours": 193.3,
+        "p90_hours": 666.3
+      }
+    },
+    {
+      "week": "2026-W43",
+      "start": "2026-10-19",
+      "feat": 21,
+      "fix": 14,
+      "other": 22,
+      "escaped_bugs": 9,
+      "unattributed_fixes": 2,
+      "fix_share": 0.4,
+      "issue_to_deploy": {
+        "issues": 16,
+        "median_hours": 7.8,
+        "p90_hours": 180.1
+      }
+    },
+    {
+      "week": "2026-W44",
+      "start": "2026-10-26",
+      "feat": 2,
+      "fix": 1,
+      "other": 3,
+      "escaped_bugs": 1,
+      "unattributed_fixes": 0,
+      "fix_share": 0.333,
+      "issue_to_deploy": {
+        "issues": 5,
+        "median_hours": 102.0,
+        "p90_hours": 439.5
+      }
+    },
+    {
+      "week": "2026-W45",
+      "start": "2026-11-02",
+      "feat": 30,
+      "fix": 9,
+      "other": 17,
+      "escaped_bugs": 8,
+      "unattributed_fixes": 1,
+      "fix_share": 0.231,
+      "issue_to_deploy": {
+        "issues": 2,
+        "median_hours": 369.6,
+        "p90_hours": 645.5
+      }
+    },
+    {
+      "week": "2026-W46",
+      "start": "2026-11-09",
+      "feat": 41,
+      "fix": 4,
+      "other": 5,
+      "escaped_bugs": 3,
+      "unattributed_fixes": 0,
+      "fix_share": 0.089,
+      "issue_to_deploy": {
+        "issues": 8,
+        "median_hours": 155.0,
+        "p90_hours": 203.0
+      }
+    },
+    {
+      "week": "2026-W47",
+      "start": "2026-11-16",
+      "feat": 23,
+      "fix": 7,
+      "other": 23,
+      "escaped_bugs": 7,
+      "unattributed_fixes": 0,
+      "fix_share": 0.233,
+      "issue_to_deploy": {
+        "issues": 37,
+        "median_hours": 8.2,
+        "p90_hours": 86.4
+      }
+    },
+    {
+      "week": "2026-W48",
+      "start": "2026-11-23",
+      "feat": 3,
+      "fix": 7,
+      "other": 9,
+      "escaped_bugs": 6,
+      "unattributed_fixes": 1,
+      "fix_share": 0.7,
+      "issue_to_deploy": {
+        "issues": 16,
+        "median_hours": 21.6,
+        "p90_hours": 142.6
+      }
+    },
+    {
+      "week": "2026-W49",
+      "start": "2026-11-30",
+      "feat": 1,
+      "fix": 4,
+      "other": 2,
+      "escaped_bugs": 2,
+      "unattributed_fixes": 1,
+      "fix_share": 0.8,
+      "issue_to_deploy": {
+        "issues": 7,
+        "median_hours": 13.3,
+        "p90_hours": 191.8
+      }
+    },
+    {
+      "week": "2026-W50",
+      "start": "2026-12-07",
+      "feat": 1,
+      "fix": 1,
+      "other": 3,
+      "escaped_bugs": 0,
+      "unattributed_fixes": 1,
+      "fix_share": 0.5,
+      "issue_to_deploy": {
+        "issues": 2,
+        "median_hours": 14.5,
+        "p90_hours": 25.4
+      }
+    },
+    {
+      "week": "2026-W51",
+      "start": "2026-12-14",
+      "feat": 0,
+      "fix": 4,
+      "other": 3,
+      "escaped_bugs": 1,
+      "unattributed_fixes": 0,
+      "fix_share": 1.0,
+      "issue_to_deploy": {
+        "issues": 4,
+        "median_hours": 233.0,
+        "p90_hours": 356.1
+      }
+    }
+  ]
+}

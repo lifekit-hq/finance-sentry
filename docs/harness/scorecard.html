@@ -31,6 +31,11 @@
 
   <section id="window"></section>
 
+  <h2>Outcome metrics, per week</h2>
+  <p class="note">Read from <code>outcome-metrics.json</code> beside this page; this page computes none of it. Refresh the file with <code>python3 scripts/harness/outcome_metrics.py</code>. Fix share is fix / (feat + fix) commits on main; an escaped bug is a fix whose cause was merged in the 30 days before it; issue-to-deploy is hours from issue opened to the first deploy holding its pull request. The file loads over http, so serve this folder (<code>python3 -m http.server -d docs/harness</code>) rather than opening it as a file.</p>
+  <div class="scroll"><table id="outcomes"></table></div>
+  <p id="outcomes-source" class="note"></p>
+
   <h2>Findings by owner class</h2>
   <p class="note">Disposition: worker or fixer own the defect. Gate error: reviewer no-op, declined, or shipped unfixed. Decomposition: the brief or spec left the choice open. Harness load: the rule lives in a doc that is linked, not auto-loaded.</p>
   <div class="scroll"><table id="owners"></table></div>
@@ -831,6 +836,31 @@ function render() {
       : '<b class="warn">not measured</b> \u2014 ' + srcText + '. Fires and blocks above are unknown, not zero, so no retire condition is met this cycle.') + "</p>";
 }
 render();
+</script>
+<script>
+/* Reads the one data file scripts/harness/outcome_metrics.py writes. Version 1 is the only layout this
+   knows: a newer file shows a warning rather than a half-read table. */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const cell = (v, head) => "<" + (head ? "th" : "td") + (typeof v === "number" || v === null ? ' class="n"' : "") + ">" + (v === null ? "-" : esc(v)) + "</" + (head ? "th" : "td") + ">";
+  const row = (cells, head) => "<tr>" + cells.map((v) => cell(v, head)).join("") + "</tr>";
+  const fail = (why) => { $("outcomes").innerHTML = ""; $("outcomes-source").innerHTML = '<span class="warn">Outcome metrics not shown: ' + esc(why) + "</span>"; };
+  function show(d) {
+    if (!d || d.schema_version !== 1 || !Array.isArray(d.weeks)) return fail("outcome-metrics.json is not schema version 1");
+    let h = row(["week", "starts", "feat", "fix", "fix share", "escaped bugs", "fixes with no cause", "issues deployed", "median hours", "p90 hours"], true);
+    for (const w of d.weeks.slice().reverse()) {
+      const share = w.fix_share === null ? null : Math.round(100 * w.fix_share) + "%";
+      h += row([w.week, w.start, w.feat, w.fix, share, w.escaped_bugs, w.unattributed_fixes,
+                w.issue_to_deploy.issues, w.issue_to_deploy.median_hours, w.issue_to_deploy.p90_hours]);
+    }
+    $("outcomes").innerHTML = h;
+    $("outcomes-source").innerHTML = "Main at " + esc(d.source.head.slice(0, 7)) + ", commits since " + esc(d.source.since) + ".";
+  }
+  if (typeof fetch !== "function") return fail("this page needs fetch");
+  fetch("outcome-metrics.json").then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(show, (err) => fail(String(err && err.message || err)));
+})();
 </script>
 </body>
 </html>
