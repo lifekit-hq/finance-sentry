@@ -1,0 +1,74 @@
+namespace FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
+
+using FinanceSentry.Core.Auth;
+using FinanceSentry.Core.Connections;
+using FinanceSentry.Modules.Alerts.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>
+/// Folds each evaluated sync attempt into its subject's row for the UTC day. A singleton because the connection-health
+/// recorder is one; it opens its own scope, so its write never joins the sync's unit of work. Background syncs have no
+/// person in scope, so every read here opts out of the Owner filter and matches the row by its own owner.
+/// </summary>
+public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecorder
+{
+    private const int UniqueViolationRetries = 1;
+
+    public async Task RecordAsync(
+        ConnectionHealthSubject subject,
+        ConnectionHealthEvaluation evaluation,
+        ProviderFailure? failure,
+        bool countsAsSync,
+        DateTimeOffset at,
+        CancellationToken ct = default)
+    {
+        var succeeded = failure is null && countsAsSync;
+        var consentLapse = false;
+        string? ownerAction = null;
+        if (failure is not null && evaluation.Health.State == ConnectionHealthState.ActionRequired)
+        {
+            var code = failure.Code ?? evaluation.Health.LastFailureCode ?? "UNKNOWN";
+            if (SyncStreakRules.IsReconsent(code))
+                consentLapse = true;
+            else
+                ownerAction = code;
+        }
+
+        if (!succeeded && !consentLapse && ownerAction is null)
+            return;
+
+        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            var row = await db.SyncDays.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleOrDefaultAsync(
+                r => r.UserId == subject.UserId && r.Provider == subject.Provider && r.Kind == subject.Kind
+                    && r.SubjectId == subject.Id && r.Day == day,
+                ct);
+            if (row is null)
+            {
+                row = new SyncDayRecord
+                {
+                    UserId = subject.UserId, Provider = subject.Provider, Kind = subject.Kind, SubjectId = subject.Id, Day = day,
+                };
+                db.SyncDays.Add(row);
+            }
+
+            row.Succeeded |= succeeded;
+            row.ConsentLapse |= consentLapse;
+            row.OwnerActionCode ??= ownerAction;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt < UniqueViolationRetries)
+            {
+                // Another attempt of the same subject created the day's row first; fold into it on the next pass.
+            }
+        }
+    }
+}

@@ -52,6 +52,7 @@ public sealed class ToolNameContractTests
         "get_research_context",
         "get_risk_rules",
         "get_sync_health",
+        "get_sync_streaks",
         "get_tax_lots",
         "get_theme_attention",
         "get_thesis_evaluability",

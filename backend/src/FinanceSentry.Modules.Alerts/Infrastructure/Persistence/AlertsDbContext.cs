@@ -10,6 +10,7 @@ public class AlertsDbContext(DbContextOptions<AlertsDbContext> options, ICurrent
     : OwnerScopedDbContext(options, currentUser)
 {
     public DbSet<Alert> Alerts { get; set; } = null!;
+    public DbSet<SyncDayRecord> SyncDays { get; set; } = null!;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -55,5 +56,15 @@ public class AlertsDbContext(DbContextOptions<AlertsDbContext> options, ICurrent
         ab.HasIndex(a => a.CreatedAt)
             .HasDatabaseName("idx_alert_purge")
             .HasFilter("\"IsResolved\" = true OR \"IsDismissed\" = true");
+
+        var sd = modelBuilder.Entity<SyncDayRecord>();
+        sd.ToTable("sync_days");
+        sd.HasKey(d => d.Id);
+        sd.Property(d => d.Provider).IsRequired().HasMaxLength(50);
+        sd.Property(d => d.Kind).IsRequired().HasMaxLength(50);
+        sd.Property(d => d.OwnerActionCode).HasMaxLength(100);
+        sd.HasIndex(d => new { d.UserId, d.Provider, d.Kind, d.SubjectId, d.Day })
+            .IsUnique()
+            .HasDatabaseName("idx_sync_day_subject_day");
     }
 }
