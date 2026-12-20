@@ -65,6 +65,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        # Full history: the new-test check (#1615) needs the pull request's merge base.
+        fetch-depth: 0
 
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
@@ -88,6 +91,19 @@ jobs:
           --collect:"XPlat Code Coverage;Format=opencover" \
           --results-directory TestResults \
           --logger "trx"
+
+    # #1615: a pull request's new backend tests must fail with its production code put back to the merge base.
+    # The checker's own tests run here too, since this job runs on backend changes only. The step is
+    # skipped on pushes; a pull request with no new backend test exits before any build.
+    - name: Check new tests fail without their change
+      if: github.event_name == 'pull_request'
+      env:
+        ConnectionStrings__Default: "Host=localhost;Port=5432;Database=finance_sentry;Username=finance_user;Password=finance_password"
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        python3 -m unittest discover -s tests/harness -p test_new_tests_fail.py
+        python3 scripts/harness/check_new_tests_fail.py --base "$BASE_SHA" --head "$HEAD_SHA"
 
     # Coverage ratchet (509): floor sits just under measured coverage (26.8% line on
     # 2026-08-30) and only moves UP as coverage grows — raise it with every feature
