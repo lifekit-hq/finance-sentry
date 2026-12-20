@@ -13,8 +13,8 @@ using Xunit;
 
 /// <summary>
 /// A news cluster on a ticker that maps to a thesis (own ticker or trigger proxy) or an Active candidate raises the digest-lane
-/// review notice, naming the cluster's articles. A candidate is scanned for the notice alone; a held name with neither stays
-/// a plain NewsCluster.
+/// review notice, naming the cluster's articles. A candidate is scanned for the notice alone; a held name with neither
+/// raises nothing.
 /// </summary>
 public sealed class NewsMaterialityReviewDueTests
 {
@@ -32,14 +32,13 @@ public sealed class NewsMaterialityReviewDueTests
 
     private readonly Guid _userId = Guid.NewGuid();
     private readonly DateTimeOffset _nowUtc = new(2026, 9, 21, 12, 0, 0, TimeSpan.Zero);
-    private readonly DateOnly _today = new(2026, 9, 21);
 
     public NewsMaterialityReviewDueTests()
     {
         _job = new NewsMaterialityJob(
             _banking.Object, _brokerage.Object,
             new LookaheadUniverse(_brokerage.Object, _watchlist.Object, _theses.Object, _crypto.Object, CoverageStubs.NoMembers()),
-            _theses.Object, _news.Object, _terms.Object, _alerts.Object,
+            _theses.Object, _news.Object, _terms.Object,
             new ReviewDueRaiser(_theses.Object, _candidates.Object, _alerts.Object, CoverageStubs.NoReviewer()),
             NullLogger<NewsMaterialityJob>.Instance);
 
@@ -91,8 +90,6 @@ public sealed class NewsMaterialityReviewDueTests
         review.Reference.Should().Be("AAPL:2026-09-21");
         review.Evidence.Should().BeEquivalentTo([$"article:{first.Id}", $"article:{second.Id}"]);
         ReviewDueSource.IsRealtime(review.Source).Should().BeFalse();
-        _alerts.Verify(a => a.GenerateNewsClusterAlertAsync(
-            _userId, "AAPL", It.IsAny<string>(), _today, default), Times.Once);
     }
 
     [Fact]
@@ -117,7 +114,7 @@ public sealed class NewsMaterialityReviewDueTests
     }
 
     [Fact]
-    public async Task A_cluster_on_an_Active_candidate_raises_a_candidate_notice_without_a_NewsCluster_alert()
+    public async Task A_cluster_on_an_Active_candidate_raises_a_candidate_notice()
     {
         var candidate = new OpportunityCandidate { Id = Guid.NewGuid(), Ticker = "CBRS", Status = CandidateStatus.Active };
         _candidates.Setup(c => c.ListAllUnscopedAsync(_userId, default)).ReturnsAsync([candidate]);
@@ -129,12 +126,10 @@ public sealed class NewsMaterialityReviewDueTests
         review.Subject.Should().Be(ReviewSubjectKind.Candidate);
         review.SubjectId.Should().Be(candidate.Id);
         review.Source.Should().Be(ReviewDueSource.News);
-        _alerts.Verify(a => a.GenerateNewsClusterAlertAsync(
-            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), default), Times.Never);
     }
 
     [Fact]
-    public async Task A_cluster_on_a_held_name_with_neither_a_thesis_nor_a_candidate_stays_a_plain_NewsCluster()
+    public async Task A_cluster_on_a_held_name_with_neither_a_thesis_nor_a_candidate_raises_nothing()
     {
         _brokerage.Setup(b => b.GetHoldingsAsync(_userId, default))
             .ReturnsAsync([new BrokerageHoldingSummary("AAPL", "STK", 10m, 2000m, DateTime.UtcNow, "IBKR")]);
@@ -143,8 +138,6 @@ public sealed class NewsMaterialityReviewDueTests
         await _job.ExecuteAsync(_nowUtc);
 
         _reviews.Should().BeEmpty();
-        _alerts.Verify(a => a.GenerateNewsClusterAlertAsync(
-            _userId, "AAPL", It.IsAny<string>(), _today, default), Times.Once);
     }
 
     [Fact]

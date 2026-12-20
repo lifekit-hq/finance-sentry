@@ -40,6 +40,9 @@ public static class CompanionModule
             mgr.AddOrUpdate<CompanionDigestJob>(
                 "companion-digest", job => job.ExecuteAsync(CancellationToken.None), "0 * * * *");
 
+            // Retired with web push and problem reports; stored schedules are withdrawn by name.
+            mgr.RemoveIfExists("companion-push");
+            mgr.RemoveIfExists("problem-reports-forward");
         }
     }
 

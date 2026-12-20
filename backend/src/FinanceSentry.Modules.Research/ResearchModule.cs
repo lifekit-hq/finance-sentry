@@ -65,13 +65,6 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(3));
 
-            // Fire-once macro lookahead and release alerts (#1091), hourly at :05 so a release on the half hour
-            // (08:30 ET) reacts within the hour.
-            mgr.AddOrUpdate<MacroEventAlertJob>(
-                MacroEventAlertJob.RecurringJobId,
-                job => job.ExecuteAsync(CancellationToken.None),
-                "5 * * * *");
-
             // Seed market-wide default feeds + TrendForce→DRAM page source (feature 030). Idempotent.
             mgr.AddOrUpdate<NewsSourceSeedJob>(
                 "research-news-sources-seed",
@@ -138,12 +131,6 @@ public static class ResearchModule
                 "analyst-actions-ingestion",
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(1));
-
-            // Analyst rating-change alerts (#825 pick 6), 01:30 UTC - after the 01:00 ingestion they read.
-            mgr.AddOrUpdate<AnalystRatingChangeAlertJob>(
-                AnalystRatingChangeAlertJob.RecurringJobId,
-                job => job.ExecuteAsync(CancellationToken.None),
-                Cron.Daily(1, 30));
 
 
             // Rebalance proposals (feature 432): after PortfolioScanner (02:00) and Research macro (03:00).
@@ -233,12 +220,13 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 "45 1 * * *");
 
-            // Intraday-move detector (ledger-heartbeat P1), every 15 minutes around the clock — the
-            // job itself gates each equity to the NYSE regular session; crypto is evaluated on every tick.
-            mgr.AddOrUpdate<IntradayMoveSentinelJob>(
-                "intraday-move-sentinel",
-                job => job.ExecuteAsync(CancellationToken.None),
-                "*/15 * * * *");
+            // Retired jobs: Hangfire keeps recurring definitions in storage, so each stored schedule is
+            // withdrawn by name.
+            mgr.RemoveIfExists("macro-event-alerts");
+            mgr.RemoveIfExists("analyst-rating-change-alerts");
+            mgr.RemoveIfExists("intraday-move-sentinel");
+            mgr.RemoveIfExists("coverage-memos");
+            mgr.RemoveIfExists("research-retrieval-indexing");
         }
     }
 
@@ -657,7 +645,6 @@ public static class ResearchModule
         services.AddScoped<NewsSourceSeedJob>();
         services.AddScoped<AnalystActionsIngestionJob>();
         services.AddScoped<MacroCalendarSeedJob>();
-        services.AddScoped<MacroEventAlertJob>();
         services.AddScoped<ThesisMonitorJob>();
         services.AddScoped<ThesisTrackRecordSnapshotJob>();
         services.AddScoped<CandidateExpiryJob>();
@@ -675,13 +662,11 @@ public static class ResearchModule
         services.AddScoped<EarningsPassedJob>();
         services.AddScoped<CatalystPassedJob>();
         services.AddScoped<FilingWatchJob>();
-        services.AddScoped<AnalystRatingChangeAlertJob>();
         services.AddScoped<LookaheadSilenceMonitorJob>();
         services.AddScoped<NewsMaterialityJob>();
         services.AddScoped<GeopoliticsSourceSeedJob>();
         services.AddScoped<ThesisSourceRetirementJob>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IntradayMoveSentinelJob>();
 
         services.AddSingleton<IJobRegistrar, JobRegistrar>();
 

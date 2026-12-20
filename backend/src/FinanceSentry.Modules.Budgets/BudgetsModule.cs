@@ -4,6 +4,7 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Budgets.Application.Estimates;
 using FinanceSentry.Modules.Budgets.Application.Services;
 using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,14 @@ public static class BudgetsModule
     {
         public void Register(IServiceCollection services, IConfiguration config)
             => services.AddBudgetsModule(config);
+    }
+
+    private sealed class JobRegistrar : IJobRegistrar
+    {
+        // Hangfire keeps recurring definitions in storage, so a schedule deployed before the job was
+        // removed has to be withdrawn by name or it keeps failing on a type that no longer exists.
+        public void RegisterJobs(IServiceProvider sp)
+            => sp.GetRequiredService<IRecurringJobManager>().RemoveIfExists("budget-breach-detection");
     }
 
     public static IServiceCollection AddBudgetsModule(
@@ -32,6 +41,7 @@ public static class BudgetsModule
         services.AddScoped<IBudgetEstimateService, BudgetEstimateService>();
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IJobRegistrar, JobRegistrar>();
 
         return services;
     }

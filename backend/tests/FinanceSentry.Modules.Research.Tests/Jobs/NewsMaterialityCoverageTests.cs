@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
-/// <summary>A news cluster on a coverage name is noted for the coverage review; only an alert-universe name also gets the NewsCluster alert.</summary>
+/// <summary>A news cluster on a coverage name, held or not, is noted for the coverage review.</summary>
 public sealed class NewsMaterialityCoverageTests : CoverageDetectorFixture
 {
     private static readonly DateTimeOffset NowUtc = new(2026, 11, 16, 12, 0, 0, TimeSpan.Zero);
@@ -26,7 +26,7 @@ public sealed class NewsMaterialityCoverageTests : CoverageDetectorFixture
 
     private NewsMaterialityJob Job(params string[] coverage)
         => new(
-            Banking.Object, Brokerage.Object, Universe(coverage), Theses.Object, _news.Object, _terms.Object, Alerts.Object,
+            Banking.Object, Brokerage.Object, Universe(coverage), Theses.Object, _news.Object, _terms.Object,
             Raiser(), NullLogger<NewsMaterialityJob>.Instance);
 
     private void Cluster(string ticker)
@@ -48,7 +48,7 @@ public sealed class NewsMaterialityCoverageTests : CoverageDetectorFixture
     };
 
     [Fact]
-    public async Task A_cluster_on_a_coverage_only_name_is_noted_without_a_news_alert()
+    public async Task A_cluster_on_a_coverage_only_name_is_noted()
     {
         Cluster("MU");
 
@@ -58,20 +58,16 @@ public sealed class NewsMaterialityCoverageTests : CoverageDetectorFixture
         hit.Ticker.Should().Be("MU");
         hit.Source.Should().Be(ReviewDueSource.News);
         hit.Reference.Should().Be("MU:2026-11-16");
-        Alerts.Verify(a => a.GenerateNewsClusterAlertAsync(
-            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), default), Times.Never);
     }
 
     [Fact]
-    public async Task A_held_coverage_name_keeps_its_news_alert_and_is_also_noted()
+    public async Task A_held_coverage_name_is_noted()
     {
         Hold("NVDA");
         Cluster("NVDA");
 
         await Job("NVDA").ExecuteAsync(NowUtc);
 
-        Alerts.Verify(a => a.GenerateNewsClusterAlertAsync(
-            UserId, "NVDA", It.IsAny<string>(), new DateOnly(2026, 11, 16), default), Times.Once);
         Hits.Should().ContainSingle().Which.Ticker.Should().Be("NVDA");
     }
 

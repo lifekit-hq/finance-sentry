@@ -827,67 +827,6 @@ public class AlertGeneratorServiceTests
         VerifyNothingAdded();
     }
 
-    private static readonly DateOnly RatingDay = new(2026, 10, 6);
-
-    [Fact]
-    public async Task GenerateAnalystRatingChange_SeveralFirms_SummarisesInOneAlertLinkedToTheAnalystCard()
-    {
-        var ledger = TrackAlerts();
-
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "nvda", RatingDay,
-        [
-            new AnalystRatingChange("Goldman Sachs", true, "Neutral", "Buy"),
-            new AnalystRatingChange("Barclays", true, "Underweight", "Equal Weight"),
-        ]);
-
-        var alert = ledger.Should().ContainSingle().Subject;
-        alert.Type.Should().Be(AlertType.AnalystRatingChange);
-        alert.Severity.Should().Be(AlertSeverity.Info);
-        alert.ReferenceLabel.Should().Be("NVDA");
-        alert.Title.Should().Contain("upgrade").And.Contain("NVDA");
-        alert.Message.Should().Contain("Goldman Sachs").And.Contain("Barclays").And.Contain("2026-10-06");
-        alert.AppPath.Should().Be("/assets/NVDA#analyst-coverage");
-    }
-
-    [Fact]
-    public async Task GenerateAnalystRatingChange_MixedDirections_TitleIsNeutral()
-    {
-        var ledger = TrackAlerts();
-
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "NVDA", RatingDay,
-        [
-            new AnalystRatingChange("Goldman Sachs", true, "Neutral", "Buy"),
-            new AnalystRatingChange("Barclays", false, "Overweight", "Equal Weight"),
-        ]);
-
-        ledger.Single().Title.Should().Contain("rating changes");
-    }
-
-    [Fact]
-    public async Task GenerateAnalystRatingChange_SameTickerAndDayRunTwice_RaisesOnce()
-    {
-        var ledger = TrackAlerts();
-        var changes = new[] { new AnalystRatingChange("Barclays", false, "Overweight", "Equal Weight") };
-
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "NVDA", RatingDay, changes);
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "NVDA", RatingDay, changes);
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "NVDA", RatingDay.AddDays(1), changes);
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "AMD", RatingDay, changes);
-
-        ledger.Should().HaveCount(3);
-        ledger.Select(a => (a.ReferenceLabel, a.ReferenceId)).Distinct().Should().HaveCount(3);
-    }
-
-    [Fact]
-    public async Task GenerateAnalystRatingChange_NoChanges_AddsNothing()
-    {
-        TrackAlerts();
-
-        await _service.GenerateAnalystRatingChangeAlertAsync(_userId, "NVDA", RatingDay, []);
-
-        VerifyNothingAdded();
-    }
-
     [Fact]
     public async Task GenerateDetectorSilent_NoExisting_AddsWarningOperationalAlert()
     {
@@ -1095,193 +1034,6 @@ public class AlertGeneratorServiceTests
         written.Select(a => a.ReferenceId).Distinct().Should().HaveCount(2);
     }
 
-    [Fact]
-    public async Task GenerateNewsCluster_NoExisting_AddsWarningAlert()
-    {
-        var day = DateOnly.FromDateTime(DateTime.UtcNow);
-        AllowAlert(AlertType.NewsCluster);
-
-        await _service.GenerateNewsClusterAlertAsync(_userId, "AAPL", "2 sources within 2h", day);
-
-        _repo.Verify(r => r.AddAsync(It.Is<Alert>(a =>
-            a.Type == AlertType.NewsCluster &&
-            a.Severity == AlertSeverity.Warning &&
-            a.UserId == _userId &&
-            a.ReferenceLabel == "AAPL" &&
-            a.Title.Contains("AAPL") &&
-            a.Message.Contains("2 sources within 2h")), default), Times.Once);
-    }
-
-    /// <summary>
-    /// Same ticker, same day must resolve to the same reference id — the 30-min job's core dedup
-    /// guarantee, since the job re-checks the same ticker every run within the day.
-    /// </summary>
-    [Fact]
-    public async Task GenerateNewsCluster_SameTickerAndDay_ProducesStableReferenceId()
-    {
-        var day = DateOnly.FromDateTime(DateTime.UtcNow);
-        var written = new List<Alert>();
-        AllowAlert(AlertType.NewsCluster);
-        _repo.Setup(r => r.AddAsync(It.IsAny<Alert>(), default))
-            .Callback<Alert, CancellationToken>((a, _) => written.Add(a))
-            .Returns(Task.CompletedTask);
-
-        await _service.GenerateNewsClusterAlertAsync(_userId, "AAPL", "2 sources within 2h", day);
-        await _service.GenerateNewsClusterAlertAsync(_userId, "aapl", "thesis-attached source hit", day);
-        await _service.GenerateNewsClusterAlertAsync(_userId, "AAPL", "2 sources within 2h", day.AddDays(1));
-
-        Assert.Equal(written[0].ReferenceId, written[1].ReferenceId);
-        Assert.NotEqual(written[0].ReferenceId, written[2].ReferenceId);
-    }
-
-    [Fact]
-    public async Task GenerateNewsCluster_ExistingActive_SkipsCreation()
-    {
-        SuppressByActiveAlert(AlertType.NewsCluster);
-
-        await _service.GenerateNewsClusterAlertAsync(
-            _userId, "AAPL", "2 sources within 2h", DateOnly.FromDateTime(DateTime.UtcNow));
-
-        VerifyNothingAdded();
-        VerifyNoSilenceWindowLookup();
-    }
-
-    [Fact]
-    public async Task GenerateNewsCluster_RecentDismissed_SkipsCreation()
-    {
-        SuppressBySilenceWindow(AlertType.NewsCluster);
-
-        await _service.GenerateNewsClusterAlertAsync(
-            _userId, "AAPL", "2 sources within 2h", DateOnly.FromDateTime(DateTime.UtcNow));
-
-        VerifyNothingAdded();
-    }
-
-    [Fact]
-    public async Task GenerateMarketStructure_NoExisting_AddsWarningAlert()
-    {
-        var referenceId = Guid.NewGuid();
-        AllowAlert(AlertType.MarketStructure);
-
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, referenceId, "AAPL", "moved 6.2% intraday, above the holding 5% bar");
-
-        _repo.Verify(r => r.AddAsync(It.Is<Alert>(a =>
-            a.Type == AlertType.MarketStructure &&
-            a.Severity == AlertSeverity.Warning &&
-            a.UserId == _userId &&
-            a.ReferenceId == referenceId &&
-            a.ReferenceLabel == "AAPL" &&
-            a.Title.Contains("AAPL") &&
-            a.Message.Contains("5% bar")), default), Times.Once);
-    }
-
-    [Fact]
-    public async Task GenerateSevereMarketMove_AddsErrorAlertUnderItsOwnReference()
-    {
-        var referenceId = Guid.NewGuid();
-        AllowAlert(AlertType.MarketStructure);
-
-        await _service.GenerateSevereMarketMoveAlertAsync(
-            _userId, referenceId, "AAPL", "moved 11.0% intraday, above the holding 5% bar");
-
-        _repo.Verify(r => r.AddAsync(It.Is<Alert>(a =>
-            a.Type == AlertType.MarketStructure &&
-            a.Severity == AlertSeverity.Error &&
-            a.ReferenceId == referenceId &&
-            a.ReferenceLabel == "AAPL" &&
-            a.Title == "Large move: AAPL"), default), Times.Once);
-    }
-
-    /// <summary>
-    /// P1 (ledger-heartbeat design): the intraday-move-sentinel job re-checks every held/watchlisted
-    /// ticker every 15 minutes with the same per-ticker reference id, so the 24h silence window is what
-    /// keeps a name that keeps moving to one alert a day.
-    /// </summary>
-    [Fact]
-    public async Task GenerateMarketStructure_SameTickerWithinTwentyFourHours_SecondCallIsSuppressed()
-    {
-        var referenceId = Guid.NewGuid();
-        var written = new List<Alert>();
-        _repo.Setup(r => r.HasRecentAsync(
-                _userId, AlertType.MarketStructure, referenceId, "AAPL", It.IsAny<DateTimeOffset>(), default))
-            .ReturnsAsync(() => written.Count > 0);
-        _repo.Setup(r => r.AddAsync(It.IsAny<Alert>(), default))
-            .Callback<Alert, CancellationToken>((a, _) => written.Add(a))
-            .Returns(Task.CompletedTask);
-
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, referenceId, "AAPL", "moved 6.2% intraday", dedup: AlertDedup.SilenceOnly);
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, referenceId, "AAPL", "moved 6.9% intraday", dedup: AlertDedup.SilenceOnly);
-
-        written.Should().ContainSingle("the second tick falls inside the first alert's 24h silence window");
-    }
-
-    /// <summary>
-    /// Intraday-move-sentinel direction: each move is its own event, so with an unread alert already
-    /// open for the ticker, a SilenceOnly caller still raises a new one once the 24h window has passed.
-    /// </summary>
-    [Fact]
-    public async Task GenerateMarketStructure_SilenceOnly_ExistingActiveOutsideSilenceWindow_StillFires()
-    {
-        SuppressByActiveAlert(AlertType.MarketStructure);
-        _repo.Setup(r => r.HasRecentAsync(
-                _userId, AlertType.MarketStructure, It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset>(), default))
-            .ReturnsAsync(false);
-
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, Guid.NewGuid(), "AAPL", "moved 9.0% intraday", dedup: AlertDedup.SilenceOnly);
-
-        _repo.Verify(r => r.AddAsync(It.IsAny<Alert>(), default), Times.Once);
-    }
-
-    /// <summary>
-    /// Nightly Radar unusual-move direction: that caller passes no dedup mode, and with an unread alert
-    /// already open for the ticker a repeat stays suppressed even once the 24h window has passed.
-    /// </summary>
-    [Fact]
-    public async Task GenerateMarketStructure_DefaultDedup_ExistingActiveOutsideSilenceWindow_IsSuppressed()
-    {
-        SuppressByActiveAlert(AlertType.MarketStructure);
-        _repo.Setup(r => r.HasRecentAsync(
-                _userId, AlertType.MarketStructure, It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset>(), default))
-            .ReturnsAsync(false);
-
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, Guid.NewGuid(), "AAPL", "moved 3.4σ vs its 63-day volatility", CancellationToken.None);
-
-        VerifyNothingAdded();
-    }
-
-    /// <summary>
-    /// Backstop path: the prior alert was dismissed (no longer active), but it is still inside the
-    /// declared 24h window — a re-run must stay quiet rather than re-alert the same ticker.
-    /// </summary>
-    [Fact]
-    public async Task GenerateMarketStructure_DismissedWithinTwentyFourHourWindow_SkipsCreation()
-    {
-        SuppressBySilenceWindow(AlertType.MarketStructure);
-
-        await _service.GenerateMarketStructureAlertAsync(
-            _userId, Guid.NewGuid(), "AAPL", "moved 6.2% intraday");
-
-        VerifyNothingAdded();
-    }
-
-    [Fact]
-    public async Task GenerateMarketStructure_DifferentTicker_ProducesADifferentReferenceId_AndStillFires()
-    {
-        var aaplRef = Guid.NewGuid();
-        var msftRef = Guid.NewGuid();
-        AllowAlert(AlertType.MarketStructure);
-
-        await _service.GenerateMarketStructureAlertAsync(_userId, aaplRef, "AAPL", "moved 6.2% intraday");
-        await _service.GenerateMarketStructureAlertAsync(_userId, msftRef, "MSFT", "moved 9.1% intraday");
-
-        _repo.Verify(r => r.AddAsync(It.IsAny<Alert>(), default), Times.Exactly(2));
-    }
-
     /// <summary>
     /// The silence window is looked up by alert type, so a type that reaches the generator without a
     /// declared window throws at alert time — in a background job, where nobody is watching. Reflection
@@ -1293,11 +1045,15 @@ public class AlertGeneratorServiceTests
     {
         // Retired types keep their constant so stored alerts still resolve, but nothing generates
         // them any more — they need no window.
-        var retired = new[] { AlertType.UnusualSpend };
+        var retired = new[]
+        {
+            AlertType.UnusualSpend, AlertType.MarketStructure, AlertType.NewsCluster, AlertType.AnalystRatingChange,
+            AlertType.MacroEventAhead, AlertType.MacroEventReleased,
+        };
         // Raised once per observed change by its caller, so the change is the dedup and no window applies.
         var perObservedChange = new[] { AlertType.PriceHike };
         // Deduped once per reference, ever — no silence window applies.
-        var oncePerReference = new[] { AlertType.PolicyReview, AlertType.PolicyReviewMissed, AlertType.AnalystRatingChange, AlertType.MacroEventAhead, AlertType.MacroEventReleased, AlertType.ConnectionDormant, AlertType.ThesisReviewDue, AlertType.CandidateReviewDue };
+        var oncePerReference = new[] { AlertType.PolicyReview, AlertType.PolicyReviewMissed, AlertType.ConnectionDormant, AlertType.ThesisReviewDue, AlertType.CandidateReviewDue };
         // The silent-detector and thesis-monitoring-blind alerts are the windowed generators on JobFailure and set their own window per draft; the coverage-degraded one records every occurrence.
         var windowPerDraft = new[] { AlertType.JobFailure };
 
@@ -1370,56 +1126,6 @@ public class AlertGeneratorServiceTests
         ledger.Should().OnlyContain(a => a.Type == AlertType.PolicyReviewMissed && a.Severity == AlertSeverity.Warning);
         ledger[0].Message.Should().Contain("2026-07-01").And.Contain("5 day(s) overdue");
         Assert.NotEqual(ledger[0].ReferenceId, ledger[1].ReferenceId);
-    }
-
-    [Fact]
-    public async Task MacroEventAhead_FiresOncePerReleaseKey_HoweverOftenItRuns()
-    {
-        // #1091: the hourly job re-offers the same release every run; one release is announced ahead once, ever.
-        var ledger = TrackAlerts();
-        var at = new DateTimeOffset(2026, 10, 14, 12, 30, 0, TimeSpan.Zero);
-
-        await _service.GenerateMacroEventAheadAlertAsync(_userId, "macro:CPI:2026-10", "CPI (Sep)", "US", at);
-        await _service.GenerateMacroEventAheadAlertAsync(_userId, "macro:CPI:2026-10", "CPI (Sep)", "US", at);
-
-        var alert = Assert.Single(ledger);
-        alert.Type.Should().Be(AlertType.MacroEventAhead);
-        alert.Severity.Should().Be(AlertSeverity.Info);
-        alert.ReferenceLabel.Should().Be("macro:CPI:2026-10");
-        alert.Title.Should().Be("Macro ahead: CPI (Sep)");
-        alert.Message.Should().Contain("2026-10-14 12:30 UTC");
-    }
-
-    [Fact]
-    public async Task MacroEventReleased_FiresOncePerReleaseKey_AndIsKeyedApartFromTheAheadAlert()
-    {
-        var ledger = TrackAlerts();
-        var at = new DateTimeOffset(2026, 10, 14, 12, 30, 0, TimeSpan.Zero);
-
-        await _service.GenerateMacroEventAheadAlertAsync(_userId, "macro:CPI:2026-10", "CPI (Sep)", "US", at);
-        await _service.GenerateMacroEventReleasedAlertAsync(_userId, "macro:CPI:2026-10", "CPI (Sep)", "US", at);
-        await _service.GenerateMacroEventReleasedAlertAsync(_userId, "macro:CPI:2026-10", "CPI (Sep)", "US", at);
-        await _service.GenerateMacroEventReleasedAlertAsync(_userId, "macro:CPI:2026-11", "CPI (Oct)", "US", at.AddMonths(1));
-
-        ledger.Select(a => a.Type).Should().Equal(
-            AlertType.MacroEventAhead, AlertType.MacroEventReleased, AlertType.MacroEventReleased);
-        Assert.NotEqual(ledger[0].ReferenceId, ledger[1].ReferenceId);
-        ledger[2].ReferenceLabel.Should().Be("macro:CPI:2026-11");
-    }
-
-    [Fact]
-    public async Task ResolveMacroEventAhead_ResolvesTheAheadAlertOfThatRelease()
-    {
-        var ledger = TrackAlerts();
-        await _service.GenerateMacroEventAheadAlertAsync(
-            _userId, "macro:FOMC:2026-10", "FOMC rate decision", "US", DateTimeOffset.UnixEpoch);
-        var ahead = Assert.Single(ledger);
-        _repo.Setup(r => r.FindActiveAsync(_userId, AlertType.MacroEventAhead, ahead.ReferenceId, default))
-            .ReturnsAsync(ahead);
-
-        await _service.ResolveMacroEventAheadAlertAsync(_userId, "macro:FOMC:2026-10");
-
-        _repo.Verify(r => r.ResolveAsync(ahead.Id, default), Times.Once);
     }
 
     private void AllowAlert(string type)

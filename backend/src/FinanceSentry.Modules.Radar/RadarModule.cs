@@ -48,10 +48,8 @@ public static class RadarModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(options.ComputeHourUtc));
 
-            mgr.AddOrUpdate<RadarFreshnessWatchdogJob>(
-                "radar-freshness-watchdog",
-                job => job.ExecuteAsync(CancellationToken.None),
-                Cron.Daily(options.ComputeHourUtc));
+            // Retired with the freshness alert; the stored schedule is withdrawn by name.
+            mgr.RemoveIfExists("radar-freshness-watchdog");
 
             // 412: weekly book-vs-SPY brief (time-weighted return); Monday 08:00 UTC.
             mgr.AddOrUpdate<BookPerformanceBriefJob>(
@@ -104,7 +102,6 @@ public static class RadarModule
         services.AddScoped<BookPerformanceBriefJob>();
         services.AddScoped<RadarIngestionJob>();
         services.AddScoped<RadarComputeJob>();
-        services.AddScoped<RadarFreshnessWatchdogJob>();
         services.AddScoped<PortfolioScannerJob>();
 
         var yahooHistoryTimeout = TimeSpan.FromSeconds(10);

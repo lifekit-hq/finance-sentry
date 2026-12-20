@@ -44,10 +44,3 @@ public enum SignalSubjectType
     Sector,
     Universe,
 }
-
-/// <summary>Whether the scanner records only (calibration) or also raises domain Alerts.</summary>
-public enum ScannerMode
-{
-    LogOnly,
-    Alerting,
-}

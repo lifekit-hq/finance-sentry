@@ -294,9 +294,6 @@ internal sealed class FakeOpportunityAlertGenerator : IAlertGeneratorService
         => Task.CompletedTask;
 
     public Task ResolveThesisBreakAlertAsync(Guid userId, Guid thesisId, CancellationToken ct = default) => Task.CompletedTask;
-    public Task GenerateMarketStructureAlertAsync(Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default, AlertDedup dedup = AlertDedup.ActiveThenSilence) => Task.CompletedTask;
-    public Task GenerateSevereMarketMoveAlertAsync(Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default) => Task.CompletedTask;
-    public Task GenerateMarketStructureFreshnessAlertAsync(Guid userId, Guid referenceId, string reason, CancellationToken ct = default) => Task.CompletedTask;
     public Task GeneratePolicyViolationAlertAsync(Guid userId, string ruleKey, string subject, decimal observedValue, decimal limitValue, bool isOverride = false, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolvePolicyViolationAlertAsync(Guid userId, string ruleKey, string subject, CancellationToken ct = default) => Task.CompletedTask;
     public Task GeneratePerformanceBriefAlertAsync(Guid userId, string headline, string body, CancellationToken ct = default) => Task.CompletedTask;
@@ -312,12 +309,6 @@ internal sealed class FakeOpportunityAlertGenerator : IAlertGeneratorService
     public Task GeneratePolicyReviewMissedAlertAsync(Guid userId, DateTimeOffset dueAt, int daysOverdue, string cadence, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateEarningsAheadAlertAsync(Guid userId, string ticker, string eventType, DateOnly eventDate, bool isEstimate, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateFilingLandedAlertAsync(Guid userId, string ticker, string form, DateOnly filingDate, string accessionNumber, string documentUrl, CancellationToken ct = default) => Task.CompletedTask;
-    public Task GenerateAnalystRatingChangeAlertAsync(
-        Guid userId, string ticker, DateOnly day, IReadOnlyList<AnalystRatingChange> changes,
-        CancellationToken ct = default)
-        => Task.CompletedTask;
-
-    public Task GenerateNewsClusterAlertAsync(Guid userId, string ticker, string reason, DateOnly day, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateReviewDueAlertAsync(Guid userId, ReviewDue review, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateFamilyStatementAlertAsync(Guid userId, string headline, string body, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateFireBriefAlertAsync(Guid userId, string headline, string body, CancellationToken ct = default) => Task.CompletedTask;
@@ -326,14 +317,10 @@ internal sealed class FakeOpportunityAlertGenerator : IAlertGeneratorService
     public Task ResolveConsentExpiringAlertAsync(Guid userId, Guid referenceId, CancellationToken ct = default) => Task.CompletedTask;
     public Task GenerateDetectorSilentAlertAsync(Guid userId, string detectorName, int silentDays, int inputCount, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolveDetectorSilentAlertAsync(Guid userId, string detectorName, CancellationToken ct = default) => Task.CompletedTask;
-    public Task ResolveMarketStructureFreshnessAlertAsync(Guid userId, Guid referenceId, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolveCategorySpikeAlertAsync(Guid userId, string category, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolveRebalanceProposalAlertAsync(Guid userId, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolveCashSweepProposalAlertAsync(Guid userId, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResolveEarningsAheadAlertAsync(Guid userId, string ticker, string eventType, DateOnly eventDate, CancellationToken ct = default) => Task.CompletedTask;
-    public Task GenerateMacroEventAheadAlertAsync(Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt, CancellationToken ct = default) => Task.CompletedTask;
-    public Task ResolveMacroEventAheadAlertAsync(Guid userId, string eventKey, CancellationToken ct = default) => Task.CompletedTask;
-    public Task GenerateMacroEventReleasedAlertAsync(Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt, CancellationToken ct = default) => Task.CompletedTask;
 }
 
 internal sealed class FakeRiskPolicyGate(RiskGateVerdict verdict) : IRiskPolicyGate

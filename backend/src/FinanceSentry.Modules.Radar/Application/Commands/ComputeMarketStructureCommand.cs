@@ -8,10 +8,8 @@ using FinanceSentry.Modules.Radar.Domain.MarketStructure;
 using Microsoft.Extensions.Options;
 
 /// <summary>
-/// Runs the market-structure calculator over the universe and emits signals to the shared log. In
-/// <see cref="ScannerMode.LogOnly"/> (default) zero Alerts are raised; only in
-/// <see cref="ScannerMode.Alerting"/> does a held ticker's unusual move at/above the alert bar raise
-/// an <c>AlertType.MarketStructure</c> Alert (FR-010/015).
+/// Runs the market-structure calculator over the universe and emits signals to the shared log; it
+/// raises no Alerts, the signals are read on the Radar page.
 /// </summary>
 public sealed record ComputeMarketStructureCommand : ICommand<ComputeRunSummary>;
 
@@ -20,7 +18,6 @@ public sealed class ComputeMarketStructureCommandHandler(
     IRadarSignalWriter signals,
     IBankingTotalsReader bankingTotals,
     IBrokerageHoldingsReader brokerageReader,
-    IAlertGeneratorService alerts,
     Domain.Repositories.IDailyBarRepository bars,
     Domain.Repositories.IRadarUniverseRepository universe,
     IOptions<RadarOptions> options)
@@ -127,7 +124,7 @@ public sealed class ComputeMarketStructureCommandHandler(
                 Bump(counts, RadarSignalTypes.Extended);
             }
 
-            // unusual_move (notable; held + alert bar → Alert only in Alerting mode)
+            // unusual_move (notable)
             if (s.TodayZScore is not null && Math.Abs(s.TodayZScore.Value) >= _options.UnusualMoveZScore)
             {
                 await signals.AppendSignalAsync(new RadarSignalRequest(
@@ -146,21 +143,6 @@ public sealed class ComputeMarketStructureCommandHandler(
                         ["volumeRatio"] = s.VolumeRatio as object ?? string.Empty,
                     }), cancellationToken);
                 Bump(counts, RadarSignalTypes.UnusualMove);
-
-                if (isHeld &&
-                    _options.ScannerMode == ScannerMode.Alerting &&
-                    Math.Abs(s.TodayZScore.Value) >= _options.UnusualMoveAlertZScore)
-                {
-                    foreach (var userId in holders!)
-                    {
-                        await alerts.GenerateMarketStructureAlertAsync(
-                            userId,
-                            DeterministicReferenceId(s.Ticker),
-                            s.Ticker,
-                            $"moved {s.TodayZScore.Value:0.0}σ vs its 63-day volatility",
-                            cancellationToken);
-                    }
-                }
             }
 
             // held_sector_laggard (notable): held ticker whose best-correlated sector is a laggard
@@ -259,14 +241,6 @@ public sealed class ComputeMarketStructureCommandHandler(
         }
 
         return map;
-    }
-
-    // Stable per-ticker reference id so alert dedup/resolve is deterministic across runs.
-    private static Guid DeterministicReferenceId(string ticker)
-    {
-        var bytes = System.Security.Cryptography.MD5.HashData(
-            System.Text.Encoding.UTF8.GetBytes($"market_structure:{ticker.ToUpperInvariant()}"));
-        return new Guid(bytes);
     }
 
     private static void Bump(Dictionary<string, int> counts, string key)
