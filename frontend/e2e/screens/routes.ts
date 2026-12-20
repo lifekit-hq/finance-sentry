@@ -6,7 +6,6 @@ import {mockApis} from '../support/dossier-mocks';
 import {ACCOUNTS_SCREEN} from '../support/screens/accounts.screen';
 import {ALERTS_SCREEN} from '../support/screens/alerts.screen';
 import {BUDGETS_SCREEN} from '../support/screens/budgets.screen';
-import {CONSTRUCTION_SCREEN} from '../support/screens/construction.screen';
 import {DECISION_DETAIL_SCREEN, DECISIONS_SCREEN} from '../support/screens/decisions.screen';
 import {EVENTS_SCREEN} from '../support/screens/events.screen';
 import {FLOW_BREAKDOWN_SCREEN} from '../support/screens/flow-breakdown.screen';
@@ -214,14 +213,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     note: 'The phone shell’s overflow menu.',
     mode: 'enforce',
     fixture: fixtureOf(MORE_SCREEN),
-  },
-  {
-    name: 'construction',
-    path: '/construction',
-    kind: 'list',
-    note: 'The universe screen: the book against the rules-built target, then each name in the universe.',
-    mode: 'enforce',
-    fixture: fixtureOf(CONSTRUCTION_SCREEN),
   },
   {
     name: 'login',

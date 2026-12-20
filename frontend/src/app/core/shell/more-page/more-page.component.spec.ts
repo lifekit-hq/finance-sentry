@@ -58,16 +58,14 @@ describe('MorePageComponent', () => {
       '/subscriptions',
       '/events',
       '/watchlist',
-      '/construction',
-      '/ledger',
+      '/ledger/decisions',
     ]);
   });
 
-  it('leaves out Ledger and Construction without the AI permission, as the sidebar does', () => {
+  it('leaves out Decisions without the AI permission, as the sidebar does', () => {
     const links = navLinks(render([]));
 
-    expect(links).not.toContain('/ledger');
-    expect(links).not.toContain('/construction');
+    expect(links).not.toContain('/ledger/decisions');
   });
 
   it('keeps Settings out of the nav list and reaches it from the account card', () => {

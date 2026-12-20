@@ -70,8 +70,7 @@ for (const [name, viewport] of Object.entries(PHONES)) {
         /Subscriptions/,
         /Events/,
         /Watchlist/,
-        /Construction/,
-        /Ledger/,
+        /Decisions/,
       ]);
       const identity = page.locator('fns-more-page [data-more-identity]');
       await expect(identity).toContainText(SIGNED_IN_EMAIL);
