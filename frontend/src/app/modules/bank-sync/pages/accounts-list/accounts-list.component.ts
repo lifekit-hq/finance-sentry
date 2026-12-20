@@ -64,25 +64,14 @@ import {HoldingsStore} from '../../../holdings/store/holdings.store';
 import {ConnectModalComponent} from '../../components/connect-modal/connect-modal.component';
 import {ConnectionDetailsDialogComponent} from '../../components/connection-details-dialog/connection-details-dialog.component';
 import {DisconnectDialogComponent} from '../../components/disconnect-dialog/disconnect-dialog.component';
-import {ManualHoldingDialogComponent} from '../../components/manual-holding-dialog/manual-holding-dialog.component';
 import {RemoveClosedAccountDialogComponent} from '../../components/remove-closed-account-dialog/remove-closed-account-dialog.component';
 import {
   CLOSED_ACCOUNTS_KEY,
   GROWTH_KEY_PREFIX,
 } from '../../constants/accounts-disclosure/accounts-disclosure.constants';
-import {
-  MANUAL_HOLDING_MENU,
-  MENU_ACTION_EDIT,
-  MENU_ACTION_REMOVE_MANUAL,
-} from '../../constants/manual-holding/manual-holding.constants';
 import {type ClosedAccountRow} from '../../models/account-lifecycle/account-lifecycle.model';
 import {type BankAccount} from '../../models/bank-account/bank-account.model';
 import {type ConnectionDetailsDialogData} from '../../models/connection-details/connection-details.model';
-import {
-  type ManualHolding,
-  type ManualHoldingDialogData,
-  type ManualHoldingInput,
-} from '../../models/manual-holding/manual-holding.model';
 import {AccountBalancePipe} from '../../pipes/account-balance.pipe';
 import {PositionQuantityPipe} from '../../pipes/position-quantity.pipe';
 import {PositionValuePipe} from '../../pipes/position-value.pipe';
@@ -193,7 +182,6 @@ export class AccountsListComponent implements OnInit {
   public readonly assetDossierRoute = AppRoute.AssetDossier;
   public readonly pnlNegativeClass = LOSS_TEXT_CLASS;
   public readonly closedAccountsKey = CLOSED_ACCOUNTS_KEY;
-  public readonly manualHoldingMenu = MANUAL_HOLDING_MENU;
   /** Closed unless this device opened it: the section is a record, not something to read on every visit. */
   public readonly closedOpen = computed(
     () => this.store.institutionOpen()[CLOSED_ACCOUNTS_KEY] ?? false
@@ -217,7 +205,7 @@ export class AccountsListComponent implements OnInit {
     const reconnect = params.get('reconnect');
 
     this.store.openProvider(this.deepLinkProvider);
-    // A summary reload (connect, reconnect, a manual-holding edit, Retry) reloads the positions feed too, so an
+    // A summary reload (connect, reconnect, Retry) reloads the positions feed too, so an
     // institution's header total and its feed-backed rows stay in step.
     this.holdings.loadPositions(
       toObservable(this.store.lastSyncedAt, {injector: this.injector}).pipe(
@@ -497,58 +485,6 @@ export class AccountsListComponent implements OnInit {
       .subscribe(confirmed => {
         if (confirmed === true) {
           this.store.disconnectAccount(row.accountId);
-        }
-      });
-  }
-
-  /** Adds a value by hand, or edits `holding`; the reload brings it into every total. */
-  public openManualHolding(holding: Nullable<ManualHolding> = null): void {
-    const data: ManualHoldingDialogData = {holding};
-    this.dialog
-      .open<ManualHoldingInput>(ManualHoldingDialogComponent, {
-        title: holding ? `Edit ${holding.label}` : 'Add a value by hand',
-        size: 'sm',
-        viewContainerRef: this.viewContainerRef,
-        data,
-      })
-      .afterClosed()
-      .pipe(take(1))
-      .subscribe(input => {
-        if (input) {
-          this.store.saveManualHolding({id: holding?.id ?? null, input});
-        }
-      });
-  }
-
-  public onManualHoldingAction(holding: ManualHolding, action: string): void {
-    if (action === MENU_ACTION_EDIT) {
-      this.openManualHolding(holding);
-    } else if (action === MENU_ACTION_REMOVE_MANUAL) {
-      this.removeManualHolding(holding);
-    }
-  }
-
-  public removeManualHolding(holding: ManualHolding): void {
-    const title = `Remove ${holding.label}?`;
-    this.dialog
-      .open<boolean>(ConfirmDialogComponent, {
-        data: {
-          title,
-          message: 'It leaves your total net worth. Your linked accounts are not affected.',
-          confirmLabel: 'Remove',
-          cancelLabel: 'Cancel',
-          confirmVariant: 'destructive',
-        },
-        title: DialogUtils.phoneTitle(title),
-        size: 'sm',
-        phone: 'action-sheet',
-        viewContainerRef: this.viewContainerRef,
-      })
-      .afterClosed()
-      .pipe(take(1))
-      .subscribe(confirmed => {
-        if (confirmed === true) {
-          this.store.removeManualHolding(holding.id);
         }
       });
   }

@@ -24,7 +24,6 @@ public sealed class ToolNameContractTests
         "get_daily_event_outcomes",
         "get_earnings_calendar",
         "get_event_calendar",
-        "get_career_timeline",
         "get_comps_valuation",
         "get_dcf_valuation",
         "get_family_clearing_statement",

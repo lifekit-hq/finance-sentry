@@ -956,8 +956,8 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   single point is UNAVAILABLE with `SHORT_HISTORY`, never a zero change) carry the same record. A Dormant
   account is a quiet state and never marks the headline (connection-health S5; finance-framework "What the person
   is told"). The untyped fields are unchanged.
-- **Values entered by hand** (`wealth.manual_holdings`, `GET/POST /wealth/manual-holdings`,
-  `PUT/DELETE /wealth/manual-holdings/{id}`; the "Entered by hand" section of Accounts; finance-framework C6):
+- **Values entered by hand** (removed: no page, endpoint or book source reads or writes them any more, and the table is
+  kept only until a later part drops it; the rest of this bullet describes the removed behavior; finance-framework C6):
   wealth no provider reads, such as a Steam wallet. Each entry is a label, an amount in its own currency (what
   the person would receive after fees, not what they paid), an as-of date and a convertibility (`Cash`,
   `InEconomy`, `Locked`); reliability is always L3. `ManualWealthSource` (source id `manual`, kind `Manual`)
@@ -2045,9 +2045,8 @@ under the position card). Computed on read; it stores nothing and needs no migra
 
 ## 18. Declared income (#454 S4)
 
-What the person says they receive, next to what landed. Stored (`wealth.income_sources`, `IncomeSource`, Wealth;
-`GET/POST /wealth/income-sources`, `PUT/DELETE /wealth/income-sources/{id}`, `POST .../{id}/retire`; Settings →
-Money profile; MCP `get_income_profile`), unlike the computed reads before it. **It is context: a declared figure never
+What the person says they receive, next to what landed. Stored (`wealth.income_sources`, `IncomeSource`, Wealth; MCP `get_income_profile`; the Settings
+page and the REST endpoints that wrote it were removed, so no new source can be entered), unlike the computed reads before it. **It is context: a declared figure never
 replaces the observed income (§15) in any projection, goal or runway.**
 
 - **Fields.** `kind` (Salary, Side, Other), `label` and `amount` (both field-encrypted at rest), `currency`, `cadence`
@@ -2077,8 +2076,8 @@ replaces the observed income (§15) in any projection, goal or runway.**
 
 Dated life-money events the person enters ("a raise on a date", a bonus, a leave), and a **scenario**: the savings path of §11
 with those events applied, shown **next to** the baseline and never replacing it. Stored (`wealth.career_events`,
-`CareerEvent`, Wealth; `GET/POST /wealth/career-events`, `PUT/DELETE /wealth/career-events/{id}`, `POST .../{id}/retire`;
-Settings → Money profile → Career timeline; MCP `get_career_timeline`, and the scenario in `get_goals_progress`). **A scenario
+`CareerEvent`, Wealth; the Settings page, the REST endpoints and the MCP `get_career_timeline` tool were removed, so no new event
+can be entered; the scenario in `get_goals_progress` still reads what is stored). **A scenario
 is one the person entered, not a forecast: every surface says so, and the baseline (the median of the complete months, §11) stays
 the default figure everywhere.**
 
@@ -2116,8 +2115,8 @@ the default figure everywhere.**
     untouched.
   - No scenario block at all when no event counts. With no snapshot or under three complete months there is no baseline, so no
     scenario either.
-- **No key on the MCP host.** The MCP host holds no encryption key (#613), so it cannot read `amount`. There `get_career_timeline`
-  returns each event's plain columns only (`readable: false`; no label, amount or note; `counted` and `retired` still work), and
+- **No key on the MCP host.** The MCP host holds no encryption key (#613), so it cannot read `amount`. There the events
+  is read as each event's plain columns only (`readable: false`; no label, amount or note; `counted` and `retired` still work), and
   the projections and goals carry `scenario.status: Unreadable` with **no figure** whenever an event would count. The in-app agent
   runs the tools in the API host and gets everything. Because the goals scenario is derived from the encrypted amounts,
   `get_goals_progress` is on the audit trail too (`[SensitiveProfile]`).
@@ -2190,8 +2189,7 @@ band or exemption because the profile says so. It is never tax advice: a respons
   file. Every save is put on the audit trail by field name, never value (`tax_profile`); a read through MCP or the in-app agent is
   audited by the `get_financial_profile` mark (`Jurisdiction`, `JurisdictionNotes`, `Caveat`). The data download carries the
   decrypted profile and account closure erases it.
-- **REST.** `GET /api/v1/wealth/tax-profile` (empty until set), `PUT` (restates the whole profile; an omitted field is cleared;
-  at least one value is required) and `DELETE` (idempotent). All require sign-in; the Owner filter scopes them to the caller.
+- **REST.** Removed: the `/api/v1/wealth/tax-profile` endpoints no longer exist, so a profile can no longer be set or cleared.
 - **In the profile (§20).** The `taxProfile` section: `Missing` (`NO_TAX_PROFILE`) with nothing stated; `Partial` with no
   jurisdiction (`TAX_JURISDICTION_NOT_SET`) or with notes or a caveat that exist but are unreadable on this host
   (`TAX_PROFILE_UNREADABLE`; a keyless host with only a jurisdiction stated hides no text and stays `Complete`); otherwise

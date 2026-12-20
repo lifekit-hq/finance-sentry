@@ -6,7 +6,7 @@ using FinanceSentry.Core.Interfaces;
 
 /// <summary>
 /// A value the person enters by hand for wealth no provider reads (a Steam wallet, framework §5.5): what they would
-/// receive for it after fees, in its own currency, as of a date. It counts in total net worth through
+/// receive for it after fees, in its own currency, as of a date. It counted in total net worth through
 /// <c>ManualWealthSource</c>; liquid net worth counts it only when its <see cref="Convertibility"/> is
 /// <see cref="Core.Interfaces.Convertibility.Cash"/>.
 /// </summary>

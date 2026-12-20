@@ -24,8 +24,6 @@ function setup(lastSyncedAt: ReturnType<typeof signal<number | null>>) {
     institutionOpen: signal({}),
     closedAccounts: signal([]),
     accountNotes: signal({}),
-    manualRows: signal([]),
-    manualTotal: signal(0),
     baseCurrency: signal('USD'),
     categorySections: signal([]),
     netWorthBreakdown: signal([]),

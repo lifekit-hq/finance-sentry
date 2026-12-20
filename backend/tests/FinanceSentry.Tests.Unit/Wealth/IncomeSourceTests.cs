@@ -1,12 +1,10 @@
 namespace FinanceSentry.Tests.Unit.Wealth;
 
-using FinanceSentry.Modules.Wealth.Application.Commands;
-using FinanceSentry.Modules.Wealth.Application.Validators;
 using FinanceSentry.Modules.Wealth.Domain;
 using FluentAssertions;
 using Xunit;
 
-/// <summary>A declared income (#454 S4): its monthly equivalent, when it runs, how it retires, and what it accepts. Synthetic figures.</summary>
+/// <summary>A declared income (#454 S4): its monthly equivalent, when it runs, and how it retires. Synthetic figures.</summary>
 public sealed class IncomeSourceTests
 {
     private static readonly Guid UserId = Guid.Parse("88888888-8888-8888-8888-888888888888");
@@ -106,41 +104,4 @@ public sealed class IncomeSourceTests
         source.RetiredAt.Should().BeNull();
         source.IsActiveOn(start).Should().BeTrue();
     }
-}
-
-public sealed class IncomeSourceInputValidatorTests
-{
-    private static IncomeSourceInput Valid() => new(
-        IncomeKind.Salary, "Day job", 3_000m, "EUR", IncomeCadence.Monthly, IncomeBasis.Net, new DateOnly(2025, 1, 1), null);
-
-    private static bool IsValid(IncomeSourceInput input) => new IncomeSourceInputValidator().Validate(input).IsValid;
-
-    [Fact]
-    public void AFullInput_IsValid() => IsValid(Valid()).Should().BeTrue();
-
-    public static TheoryData<IncomeSourceInput> Invalid() => new()
-    {
-        Valid() with { Kind = null },
-        Valid() with { Kind = (IncomeKind)99 },
-        Valid() with { Label = " " },
-        Valid() with { Label = new string('x', IncomeSourceLimits.LabelMaxLength + 1) },
-        Valid() with { Amount = null },
-        Valid() with { Amount = 0m },
-        Valid() with { Amount = IncomeSourceLimits.MaxAmount },
-        Valid() with { Currency = "ZZZ" },
-        Valid() with { Currency = "EU" },
-        Valid() with { Cadence = null },
-        Valid() with { Cadence = (IncomeCadence)99 },
-        Valid() with { GrossOrNet = null },
-        Valid() with { StartDate = null },
-        Valid() with { EndDate = new DateOnly(2024, 12, 31) },
-    };
-
-    [Theory]
-    [MemberData(nameof(Invalid))]
-    public void AnInvalidInput_IsRefused(IncomeSourceInput input) => IsValid(input).Should().BeFalse();
-
-    [Fact]
-    public void AnEndDateOnTheStartDate_IsValid()
-        => IsValid(Valid() with { EndDate = new DateOnly(2025, 1, 1) }).Should().BeTrue();
 }

@@ -146,37 +146,4 @@ public sealed class SnapshotAndManualCasesTests
         second.Should().BeNull();
     }
 
-    [Fact]
-    public async Task Case_20_ManualSteam100Usd_InEconomy_Adds100ToTotalAndInvested_0ToCash_AndIsEstimated()
-    {
-        using var _ = FxTableScope.Seed();
-        var book = await ManualBookAsync(ManualHolding.Create(UserId, "Steam", 100m, "USD", Today, Convertibility.InEconomy));
-
-        book.TotalValueUsd.Should().Be(100m);
-        book.InvestedValueUsd.Should().Be(100m);
-        book.CashUsd.Should().Be(0m);
-        HeadlineSignals.EstimatedIn(book, r => r.TotalValueUsd).Should().Equal("manual");
-        HeadlineSignals.EstimatedIn(book, r => r.InvestedValueUsd).Should().Equal("manual");
-        HeadlineSignals.EstimatedIn(book, r => r.CashUsd).Should().BeEmpty();
-        HeadlineQualityMapper.Assess(HeadlineSignals.FromBook(book), true).Reasons
-            .Should().Equal(new HeadlineReason(HeadlineReasonCode.EstimatedValue, "manual"));
-    }
-
-    [Fact]
-    public async Task Case_21_ManualEntry200Eur_Cash_Adds216ToCashAndTotal_InvestedUnchanged()
-    {
-        using var _ = FxTableScope.Seed();
-        var book = await ManualBookAsync(ManualHolding.Create(UserId, "Wallet", 200m, "EUR", Today, Convertibility.Cash));
-
-        book.CashUsd.Should().Be(216.00m);
-        book.TotalValueUsd.Should().Be(216.00m);
-        book.InvestedValueUsd.Should().Be(0m);
-    }
-
-    private static Task<BookFigures> ManualBookAsync(ManualHolding holding)
-    {
-        var repo = new Mock<IManualHoldingRepository>();
-        repo.Setup(r => r.ListUnscopedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([holding]);
-        return new BookFiguresService([new ManualWealthSource(repo.Object)], NullLogger<BookFiguresService>.Instance).ReadAsync(UserId);
-    }
 }

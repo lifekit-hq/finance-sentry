@@ -166,7 +166,7 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Manual_holdings_follow_the_acting_person_and_the_wealth_source_reads_the_named_user_with_no_person()
+    public async Task Manual_holdings_follow_the_acting_person()
     {
         await using (var seed = CreateContext())
         {
@@ -191,14 +191,6 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
         await using var asNoOne = CreateContext();
         var unscoped = new ManualHoldingRepository(asNoOne);
         (await unscoped.ListAsync(_userA)).Should().BeEmpty("no person in scope matches no row");
-        var reading = await new ManualWealthSource(unscoped).ReadAsync(_userA);
-        reading.TotalValueUsd.Should().Be(40m, "the snapshot job reads the named user's entries with no person in scope");
-        reading.Reliability.Should().Be(Reliability.L3Estimated);
-
-        var changes = await new ManualHoldingScopeChangeReader(unscoped).GetChangesSinceAsync(_userA, DateTime.UtcNow.AddDays(-1));
-        changes.Select(c => c.Kind).Should().BeEquivalentTo(
-            [AccountScopeChangeKinds.Linked, AccountScopeChangeKinds.Linked, AccountScopeChangeKinds.Removed],
-            "a removed entry is skipped by every read of current holdings and dated by the scope-change reader");
     }
 
     [DockerRequiredFact]

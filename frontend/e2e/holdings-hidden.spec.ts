@@ -75,9 +75,6 @@ async function open(page: Page): Promise<Locator> {
   await page.route(`${API}/wealth/summary`, route =>
     route.fulfill({contentType: 'application/json', body: JSON.stringify(SUMMARY)})
   );
-  await page.route(`${API}/wealth/manual-holdings`, route =>
-    route.fulfill({contentType: 'application/json', body: '[]'})
-  );
   await page.route(`${API}/crypto/holdings`, route =>
     route.fulfill({contentType: 'application/json', body: JSON.stringify(CRYPTO)})
   );

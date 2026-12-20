@@ -1,8 +1,6 @@
 namespace FinanceSentry.Tests.Unit.Wealth;
 
-using FinanceSentry.Modules.Wealth.Application.Commands;
 using FinanceSentry.Modules.Wealth.Application.Queries;
-using FinanceSentry.Modules.Wealth.Application.Validators;
 using FinanceSentry.Modules.Wealth.Domain;
 using FluentAssertions;
 using Xunit;
@@ -55,40 +53,6 @@ public sealed class TaxProfileTests
             .Should().ContainSingle().Which.Should().BeOfType<FinanceSentry.Infrastructure.Auditing.AuditedProfileDataAttribute>()
             .Which.ResourceType.Should().Be("tax_profile");
 
-    // --- commands ---------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task Upsert_CreatesTheProfile_ThenRestatesTheSameRow()
-    {
-        var repository = new FakeTaxProfileRepository();
-        var handler = new UpsertTaxProfileCommandHandler(repository);
-
-        var first = await handler.Handle(new UpsertTaxProfileCommand(UserId, new TaxProfileInput("ie", "notes", null)), default);
-        var second = await handler.Handle(new UpsertTaxProfileCommand(UserId, new TaxProfileInput("ie", null, "caveat")), default);
-
-        repository.Profiles.Should().ContainSingle();
-        first.Jurisdiction.Should().Be("IE");
-        first.HasJurisdictionNotes.Should().BeTrue();
-        first.HasCaveat.Should().BeFalse();
-        second.JurisdictionNotes.Should().BeNull("the second request omitted it, so it is cleared");
-        second.Caveat.Should().Be("caveat");
-        repository.Saves.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Delete_RemovesOnlyTheCallersProfile_AndIsIdempotent()
-    {
-        var repository = new FakeTaxProfileRepository();
-        repository.Profiles.Add(TaxProfile.Create(UserId, "IE", null, null));
-        repository.Profiles.Add(TaxProfile.Create(OtherUserId, "IE", null, null));
-        var handler = new DeleteTaxProfileCommandHandler(repository);
-
-        await handler.Handle(new DeleteTaxProfileCommand(UserId), default);
-        await handler.Handle(new DeleteTaxProfileCommand(UserId), default);
-
-        repository.Profiles.Should().ContainSingle().Which.UserId.Should().Be(OtherUserId);
-    }
-
     // --- query ------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -140,44 +104,4 @@ public sealed class TaxProfileTests
         result.IsEmpty.Should().BeTrue();
         result.Readable.Should().BeFalse();
     }
-}
-
-public sealed class TaxProfileInputValidatorTests
-{
-    private static bool IsValid(TaxProfileInput input) => new TaxProfileInputValidator().Validate(input).IsValid;
-
-    [Fact]
-    public void AFullInput_IsValid() => IsValid(new TaxProfileInput("IE", "notes", "caveat")).Should().BeTrue();
-
-    [Theory]
-    [InlineData("IE", null, null)]
-    [InlineData(null, "notes", null)]
-    [InlineData(null, null, "caveat")]
-    [InlineData("ie", " ", "")]
-    public void AnyOneValue_IsEnough(string? jurisdiction, string? notes, string? caveat)
-        => IsValid(new TaxProfileInput(jurisdiction, notes, caveat)).Should().BeTrue();
-
-    [Theory]
-    [InlineData(null, null, null)]
-    [InlineData("", " ", "  ")]
-    [InlineData("IRL", "notes", null)]
-    [InlineData("I", "notes", null)]
-    [InlineData("1E", "notes", null)]
-    public void NothingAtAll_OrABadCode_IsRefused(string? jurisdiction, string? notes, string? caveat)
-        => IsValid(new TaxProfileInput(jurisdiction, notes, caveat)).Should().BeFalse();
-
-    [Fact]
-    public void TextOverTheLimit_IsRefused()
-    {
-        var tooLong = new string('x', TaxProfileLimits.TextMaxLength + 1);
-        var atLimit = new string('x', TaxProfileLimits.TextMaxLength);
-
-        IsValid(new TaxProfileInput("IE", tooLong, null)).Should().BeFalse();
-        IsValid(new TaxProfileInput("IE", null, tooLong)).Should().BeFalse();
-        IsValid(new TaxProfileInput("IE", atLimit, atLimit)).Should().BeTrue();
-    }
-
-    [Fact]
-    public void TheCommandValidator_RefusesAMissingInput()
-        => new UpsertTaxProfileCommandValidator().Validate(new UpsertTaxProfileCommand(Guid.NewGuid(), null!)).IsValid.Should().BeFalse();
 }

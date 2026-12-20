@@ -18,7 +18,6 @@ import {
   type ClosedAccountRow,
 } from '../../models/account-lifecycle/account-lifecycle.model';
 import {type BankAccount} from '../../models/bank-account/bank-account.model';
-import {type ManualHoldingRow} from '../../models/manual-holding/manual-holding.model';
 import {AccountsStore} from '../../store/accounts/accounts.store';
 import {ConnectStore} from '../../store/connect/connect.store';
 import {AccountsListComponent} from './accounts-list.component';
@@ -52,7 +51,6 @@ export function setupFixture(
     closed?: ClosedAccountRow[];
     notes?: Record<string, AccountNote>;
     accounts?: BankAccount[];
-    manual?: ManualHoldingRow[];
     positions?: Record<string, PositionRow[]>;
     openProvider?: (provider: Nullable<string>) => void;
     baseCurrency?: string;
@@ -69,10 +67,6 @@ export function setupFixture(
     closedAccounts: signal(state.closed ?? []),
     accountNotes: signal(state.notes ?? {}),
     allAccounts: signal(state.accounts ?? []),
-    manualRows: signal(state.manual ?? []),
-    manualTotal: signal((state.manual ?? []).reduce((sum, row) => sum + row.amount, 0)),
-    saveManualHolding: vi.fn(),
-    removeManualHolding: vi.fn(),
     reopenAccount: vi.fn(),
     disconnectAccount: vi.fn(),
     institutionOpen: signal(state.open ?? {}),
