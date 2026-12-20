@@ -1,6 +1,5 @@
 namespace FinanceSentry.Modules.Radar.Application.Services;
 
-using FinanceSentry.Modules.Radar.Domain;
 
 /// <summary>
 /// All Radar thresholds and toggles bound from configuration (section <c>Radar</c>). No magic
