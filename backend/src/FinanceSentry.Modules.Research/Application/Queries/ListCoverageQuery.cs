@@ -32,7 +32,6 @@ public sealed record CoverageListView(
 public sealed class ListCoverageQueryHandler(
     ICoverageRepository coverage,
     CoverageSnapshotReader snapshots,
-    ICoverageMemoRepository memos,
     TimeProvider clock,
     IOptions<CoverageOptions> options) : IQueryHandler<ListCoverageQuery, CoverageListView>
 {
@@ -48,13 +47,9 @@ public sealed class ListCoverageQueryHandler(
             .GroupBy(e => e.Ticker, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Rule, StringComparer.OrdinalIgnoreCase);
 
-        var memoTimes = await memos.LatestTimesUnscopedAsync(query.UserId, ct);
         var members = snapshot.Members
             .Take(config.MaxListed)
-            .Select(m => CoverageExplainer.View(m, snapshot, addedRule.GetValueOrDefault(m.Ticker)) with
-            {
-                LatestMemoAt = memoTimes.TryGetValue(m.Ticker, out var at) ? at : null,
-            })
+            .Select(m => CoverageExplainer.View(m, snapshot, addedRule.GetValueOrDefault(m.Ticker)))
             .ToList();
 
         return new CoverageListView(

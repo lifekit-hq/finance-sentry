@@ -42,7 +42,6 @@ public static class AgentModule
         services.Configure<AgentOptions>(config.GetSection(AgentOptions.SectionName));
 
         services.AddScoped<ILlmClient, AnthropicLlmClient>();
-        services.AddScoped<IMemoLanguageModel, AnthropicMemoLanguageModel>();
         services.AddSingleton<McpToolBridge>();
         services.AddSingleton<PersonaComposer>();
 
