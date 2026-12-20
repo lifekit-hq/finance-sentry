@@ -89,15 +89,9 @@ Same pattern as every scanner: daily Hangfire job → deterministic regime class
 
 The practitioner layer the review found missing: written, machine-checked position policy — max position weight, max loss per thesis, remediation plan for existing concentration (DRAM at ~46%), add-to-broken-thesis flag. Deterministic checks against the live book; violations are signals/alerts; 019's promote flow refuses silently oversized bets. Worth more than any scanner for a concentrated book.
 
-## Sequencing & dependencies (revised per 2026-07-07 review)
+## Milestones
 
-1. **017 first** — spec is ready, protects the DRAM position (~46% of book) today, including price-based triggers that don't wait for filings. No dependency on the rest. (It predates the signal log; wiring its run summaries into `radar_signals` is a small follow-up, not a blocker.)
-2. **020-v0 second** — events + quote-service prices, needs only 017. Starts the measurement clock immediately; upgraded to bar-based pricing when 018 lands.
-3. **018 third** — signal log + market-structure scanner, shipped in two phases: (a) ingestion + computations + log-only signals; (b) alerts enabled after 2–4 weeks of calibration and historical validation.
-4. **022 fourth (small)** — risk rules; gates 019's promote flow.
-5. **019 fifth** — conviction scoring + promote (v1). The scheduled scan and any composite score wait for calibrated 018 data (v2).
-
-Later scanners (021 regime, portfolio, events/news) plug into the same signal log as small independent features — no new architecture needed.
+Milestones M9 to M11 are tags in the task record, which holds the order of work; this file keeps no milestone list.
 
 ## Ledger-side work (outside this repo, tracked here for completeness)
 

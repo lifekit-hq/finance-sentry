@@ -9,13 +9,25 @@ Personal finance aggregation platform — bank accounts, crypto, brokerage, budg
 
 ## Features
 
-- **Multi-provider sync** — TrueLayer (EU/UK open banking), Monobank, Binance, Revolut X, Interactive Brokers, Inzhur (read-only cabinet sync)
-- **Automatic transaction sync** with cursor-based incremental updates and webhook support
-- **Subscription detection** via a merchant/cadence heuristic over synced transactions (installment-aware for Monobank); rows show the merchant's logo, cached server-side, with a category icon as fallback
-- **Budget tracking** with spending analysis per category
-- **Alerts** — unusual spend detection and configurable thresholds
-- **Multi-currency dashboard** with aggregated net worth, money flow, and category breakdown
-- **AES-256-GCM encryption** for all stored credentials
+Each capability carries its tier. **Production** means the owner uses it on live accounts. **Experimental** means it is built and works, but has little use yet; it takes fixes only until Done (see [VISION.md](VISION.md)). **Paper** means specified but not built.
+
+- **Bank sync** (production) — TrueLayer (EU/UK open banking) and Monobank; cursor-based incremental transaction sync
+- **Crypto and brokerage sync** (production) — Binance, Revolut X, Interactive Brokers and Inzhur (read-only cabinet sync)
+- **Home and book vs S&P 500** (production) — multi-currency net worth, money flow and category breakdown; the book against the S&P 500 over 12 months. The since-inception row is not yet live.
+- **Ledger tools over MCP** (production) — the advisor agent reads balances, transactions, positions, sync health and research through curated tools
+- **Credential encryption** (production) — AES-256-GCM for all stored credentials
+- **Subscription detection** (experimental) — a merchant and cadence heuristic over synced transactions, installment-aware for Monobank
+- **Budget tracking** (experimental) — spending per category, with budgets estimated from past months
+- **Alerts** (experimental) — unusual spend detection and configurable thresholds
+
+## Non-goals
+
+finance-sentry does not:
+
+- place trades, hold a broker write credential, or rebalance a portfolio; the owner executes every trade by hand
+- give financial, investment, tax or legal advice
+- copy a broker's or exchange's own screens, or ask the owner to fill in budgets by hand
+- pay for data; its feeds come from free sources
 
 ## Not financial advice, no warranty
 
@@ -48,7 +60,7 @@ All `docker compose` commands assume `cd docker` first.
 | Service | Container | Port |
 |---|---|---|
 | Frontend (Angular dev server) | `finance-sentry-frontend` | 4200 |
-| Backend API (.NET 9) | `finance-sentry-api` | 5001 (host) → 5000 (container) |
+| Backend API (.NET 10) | `finance-sentry-api` | 5001 (host) → 5000 (container) |
 | PostgreSQL 14 | `finance-sentry-postgres` | 5432 |
 
 Startup order enforced by health checks: `postgres → api → frontend`.

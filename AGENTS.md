@@ -35,6 +35,8 @@ npx playwright test --reporter=json
 
 Commit hook (`.husky/pre-commit`, lint-staged on staged frontend files) assumes `frontend/node_modules` exists and is not to be bypassed. Full hook and CI load-gate detail: [app-state](docs/claude/app-state.md).
 
+> **Scope**: [`VISION.md`](VISION.md) is the acceptance policy. Check every change against its align/resist tests and its Done section before starting; work that does not count toward Done waits until after it.
+
 > **Source of truth split**: architecture principles, testing requirements, code quality gates and branching rules live in the constitution, [`.specify/memory/constitution.md`](.specify/memory/constitution.md) — it wins. This file is the pointer and gotcha list; [`docs/`](docs/claude/app-state.md) holds current state.
 
 ## Reference Docs (open when relevant)
