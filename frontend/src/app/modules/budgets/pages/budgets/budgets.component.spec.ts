@@ -1,6 +1,6 @@
 import {signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
-import {provideRouter, Router} from '@angular/router';
+import {provideRouter} from '@angular/router';
 import {type AsyncStatus} from '@lifekit-hq/core';
 import {ASYNC_STATE_SHOW_DELAY_MS} from '@lifekit-hq/ui';
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
@@ -11,11 +11,9 @@ import {BudgetsComponent} from './budgets.component';
 
 function item(overrides: Partial<BudgetSummaryItem> = {}): BudgetSummaryItem {
   return {
-    overrideId: null,
     category: 'FOOD_AND_DRINK',
     categoryLabel: 'Food & drink',
     estimate: 150,
-    suggestedAmount: 150,
     source: 'history',
     spent: 100,
     remaining: 50,
@@ -30,143 +28,27 @@ function item(overrides: Partial<BudgetSummaryItem> = {}): BudgetSummaryItem {
 }
 
 function setup() {
-  const editingCategory = signal<string | null>(null);
   const store = {
-    editingCategory,
-    setEditing: vi.fn((category: string | null) => editingCategory.set(category)),
-    saveOverride: vi.fn(),
-    resetOverride: vi.fn(),
     navigateToPeriod: vi.fn(),
     selectedYear: signal(2026),
     selectedMonth: signal(7),
   };
-  const router = {navigate: vi.fn()};
-  TestBed.configureTestingModule({
-    providers: [
-      {provide: BudgetsStore, useValue: store},
-      {provide: Router, useValue: router},
-    ],
-  });
+  TestBed.configureTestingModule({providers: [{provide: BudgetsStore, useValue: store}]});
   TestBed.overrideComponent(BudgetsComponent, {
     set: {providers: [{provide: BudgetsStore, useValue: store}], template: ''},
   });
   const component = TestBed.createComponent(BudgetsComponent).componentInstance;
-  return {component, store, router};
+  return {component, store};
 }
 
-describe('BudgetsComponent inline estimate edit', () => {
-  it('saves the typed amount as an override on Enter or blur', () => {
-    const {component, store} = setup();
-    const line = item();
-    component.startEdit(line.category, line.estimate);
-    component.editValue.set('250');
-    component.saveEdit(line);
-    expect(store.saveOverride).toHaveBeenCalledWith({
-      category: 'FOOD_AND_DRINK',
-      overrideId: null,
-      amount: 250,
-    });
-    expect(store.editingCategory()).toBeNull();
-  });
-
-  it('updates the override a line already has', () => {
-    const {component, store} = setup();
-    const line = item({overrideId: 'o1', source: 'override'});
-    component.startEdit(line.category, line.estimate);
-    component.editValue.set('300');
-    component.saveEdit(line);
-    expect(store.saveOverride).toHaveBeenCalledWith({
-      category: 'FOOD_AND_DRINK',
-      overrideId: 'o1',
-      amount: 300,
-    });
-  });
-
-  it('starts empty on a line with no estimate yet', () => {
-    const {component} = setup();
-    component.startEdit('MEDICAL', null);
-    expect(component.editValue()).toBe('');
-  });
-
-  it('does not save a blank or non-positive amount', () => {
-    const {component, store} = setup();
-    const line = item();
-    component.startEdit(line.category, null);
-    component.saveEdit(line);
-    component.startEdit(line.category, null);
-    component.editValue.set('0');
-    component.saveEdit(line);
-    expect(store.saveOverride).not.toHaveBeenCalled();
-  });
-
-  it('does not save when Escape cancelled the edit before the late blur', () => {
-    const {component, store} = setup();
-    const line = item();
-    component.startEdit(line.category, line.estimate);
-    component.editValue.set('999');
-    component.cancelEdit();
-    component.saveEdit(line);
-    expect(store.saveOverride).not.toHaveBeenCalled();
-  });
-
-  it('does not save twice when blur follows Enter', () => {
-    const {component, store} = setup();
-    const line = item();
-    component.startEdit(line.category, line.estimate);
-    component.editValue.set('250');
-    component.saveEdit(line);
-    component.saveEdit(line);
-    expect(store.saveOverride).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('BudgetsComponent actions', () => {
-  it('routes menu actions to edit, transactions and reset', () => {
-    const {component, store, router} = setup();
-    const line = item({overrideId: 'o1', source: 'override'});
-    component.onBudgetAction('edit', line);
-    expect(store.setEditing).toHaveBeenCalledWith('FOOD_AND_DRINK');
-    component.onBudgetAction('transactions', line);
-    expect(router.navigate).toHaveBeenCalled();
-    component.onBudgetAction('reset', line);
-    expect(store.resetOverride).toHaveBeenCalledWith('o1');
-  });
-
-  it('has nothing to reset on a line that runs on its suggestion', () => {
-    const {component, store} = setup();
-    component.onBudgetAction('reset', item());
-    expect(store.resetOverride).not.toHaveBeenCalled();
-  });
-
-  it('offers a reset only where a hand edit exists, and a removal where it has no suggestion', () => {
+  it('filters the ledger to the debits of the category within the selected month', () => {
     const {component} = setup();
-    expect(component.menuFor(item()).map(m => m.id)).toEqual(['edit', 'transactions']);
-    const reset = component.menuFor(item({overrideId: 'o1', source: 'override'}));
-    expect(reset.map(m => m.label)).toContain('Reset to suggested');
-    const remove = component.menuFor(
-      item({overrideId: 'o1', source: 'override', suggestedAmount: null})
-    );
-    expect(remove.map(m => m.label)).toContain('Remove my amount');
-  });
-
-  it('offers no transactions view on a counterparty-role line', () => {
-    const {component} = setup();
-    for (const category of ['HOUSEHOLD', 'FAMILY_SUPPORT']) {
-      expect(component.menuFor(item({category})).map(m => m.id)).toEqual(['edit']);
-      const reset = component.menuFor(item({category, overrideId: 'o1', source: 'override'}));
-      expect(reset.map(m => m.id)).toEqual(['edit', 'reset']);
-      const remove = component.menuFor(
-        item({category, overrideId: 'o1', source: 'override', suggestedAmount: null})
-      );
-      expect(remove.map(m => m.label)).toEqual(['Edit estimate', 'Remove my amount']);
-    }
-  });
-
-  it('opens the debit transactions of the category within the selected month', () => {
-    const {component, router} = setup();
-    component.viewTransactions('groceries');
-    expect(router.navigate).toHaveBeenCalledWith(['/transactions'], {
-      queryParams: {category: 'groceries', type: 'debit', from: '2026-07-01', to: '2026-07-31'},
+    expect(component.transactionsParams('groceries')).toEqual({
+      category: 'groceries',
+      type: 'debit',
+      from: '2026-07-01',
+      to: '2026-07-31',
     });
   });
 
@@ -187,7 +69,6 @@ describe('BudgetsComponent actions', () => {
 interface RenderOptions {
   status?: AsyncStatus;
   items?: BudgetSummaryItem[];
-  refreshFailed?: boolean;
   totalEstimate?: number;
   totalSpent?: number;
   expectedMonthEnd?: number;
@@ -202,7 +83,6 @@ function render(options: RenderOptions = {}) {
   const items = options.items ?? [];
   const hasEnoughHistory = options.hasEnoughHistory ?? true;
   const store = {
-    editingCategory: signal<string | null>(null),
     monthName: signal('September'),
     overBudgetCount: signal(items.filter(i => i.isOverBudget).length),
     overallPct: signal(0),
@@ -210,7 +90,6 @@ function render(options: RenderOptions = {}) {
     selectedYear: signal(2026),
     selectedMonth: signal(9),
     status: signal<AsyncStatus>(options.status ?? 'idle'),
-    refreshFailed: signal(options.refreshFailed ?? false),
     loadSummary: vi.fn(),
     items: signal(items),
     totalEstimate: signal(options.totalEstimate ?? 150),
@@ -277,19 +156,10 @@ describe('BudgetsComponent estimate copy', () => {
       items: [
         item(),
         item({category: 'LOAN_PAYMENTS', categoryLabel: 'Loans', source: 'commitment'}),
-        item({
-          category: 'TRAVEL',
-          categoryLabel: 'Travel',
-          source: 'override',
-          overrideId: 'o1',
-          estimate: 600,
-          suggestedAmount: 200,
-        }),
       ],
     }).text;
     expect(text).toContain('A typical month for you');
     expect(text).toContain('Fixed monthly charges');
-    expect(text).toContain('Your amount · suggested $200.00');
   });
 
   it('shows spend with no estimate as spend, not as a zero budget', () => {
@@ -298,7 +168,6 @@ describe('BudgetsComponent estimate copy', () => {
         item({
           category: 'MEDICAL',
           estimate: null,
-          suggestedAmount: null,
           source: 'none',
           spent: 75,
           remaining: 0,
@@ -375,14 +244,6 @@ describe('BudgetsComponent async states', () => {
     expect(host.textContent).not.toContain('Food & drink');
   });
 
-  it('keeps the valid cards under the error when the refresh after an edit fails', () => {
-    const {host} = render({status: 'success', items: [item()], refreshFailed: true});
-
-    expect(host.textContent).toContain('Failed to load the monthly estimates.');
-    expect(host.textContent).toContain('Food & drink');
-    expect(host.querySelector('[data-testid="budgets-skeleton"]')).toBeNull();
-  });
-
   it('says when there is not enough history yet, and how much there is', () => {
     const {text} = render({hasEnoughHistory: false, historyMonthsUsed: 2});
 
@@ -403,7 +264,6 @@ describe('BudgetsComponent async states', () => {
           category: 'MEDICAL',
           categoryLabel: 'Medical',
           estimate: null,
-          suggestedAmount: null,
           source: 'none',
         }),
       ],

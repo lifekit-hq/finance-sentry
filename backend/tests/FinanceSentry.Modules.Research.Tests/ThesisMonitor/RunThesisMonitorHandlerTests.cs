@@ -1108,26 +1108,6 @@ public partial class RunThesisMonitorHandlerTests
             Guid userId, string ticker, string reason, DateOnly day, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task GenerateBudgetNearLimitAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd, int year, int month,
-            CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetExceededAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd, int year, int month,
-            CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetPaceAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-            decimal projectedMonthEndSpendUsd, int year, int month, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetTotalPaceAlertAsync(
-            Guid userId, decimal estimateUsd, decimal expectedMonthEndUsd, decimal spentUsd,
-            int year, int month, CancellationToken ct = default)
-            => Task.CompletedTask;
-
         public Task GenerateFamilyStatementAlertAsync(
             Guid userId, string headline, string body, CancellationToken ct = default)
             => Task.CompletedTask;

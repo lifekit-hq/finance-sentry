@@ -1828,8 +1828,7 @@ shown on the flow-breakdown page as `fns-payday-transfer-tile`). It adds no meas
 
 ## 13. Monthly estimates (Budgets, #1231)
 
-The Budgets page is a set of per-line monthly estimates the app fills in from the person's own history; a typed
-amount is only an override over one line. Nothing about the estimate is stored: it is computed on every read
+The Budgets page is a set of per-line monthly estimates the app fills in from the person's own history. Nothing about the estimate is stored: it is computed on every read
 (`BudgetEstimateService`, pure engine in `Budgets/Application/Estimates`), in USD.
 
 - **Spend it reads.** The Spending bucket of the honest flow breakdown (`IMonthlyCategorySpendReader`, built over
@@ -1863,21 +1862,16 @@ amount is only an override over one line. Nothing about the estimate is stored: 
   ones; a past month ignores them (it learns from its own history). A committed line that never had a commitment keeps
   the median. On any other line the commitment is a floor: the estimate never falls below what its commitments charge,
   and an ended one leaves its median alone.
-- **Override.** A hand edit is a `budgets` row for one line (stored in the person's base currency, as before). It
-  replaces the line's estimate and the screen keeps the suggestion beside it; "Reset to suggested" deletes the row.
-  An override on a line with no history still stands.
+- **No hand edits.** The estimate cannot be overridden: the earlier hand-set amounts (a `budgets` row per line) and
+  the breach job that watched them are removed. The `budgets` table and its entity stay, unread, until a later change
+  drops them.
 - **Month end.** Expected month end per line = what was spent for a past month; the estimate for a future one; for
   the current month spent plus what is still due before day 7, then the larger of the estimate and the pace
   (spent / elapsed fraction) through day 21, never below spent; a committed line is never paced. The month's headline
-  is the sum. Off-pace uses `BudgetPace` (day 7-21, ratio at least 1.15), the same constants the alert job uses.
-- **Alerts.** `BudgetBreachDetectionJob` still alerts per line, but only for lines the person set by hand (an
-  override is the opt-in), at 90% (near limit) and 100% (exceeded) of the effective amount and on pace (day 7-21). It adds one month-level
-  `BudgetBreach` alert when expected month end is at least 1.15 times the month's total estimate within the pace
-  window, only for a person who has overrides and enough history (so the total is not merely their hand-set amounts).
+  is the sum. Off-pace uses `BudgetPace` (day 7-21, ratio at least 1.15).
+- **Alerts.** None are raised from the estimates. Stored `BudgetBreach` alerts still open the ledger for their month.
 - **Drill-down.** `HOUSEHOLD` and `FAMILY_SUPPORT` are identified by counterparty role, not by a stored transaction
-  category, so no ledger category filter matches their spend: their cards offer no "View transactions" and the title is
-  plain text, and a breach alert on either opens the Budgets page (`AlertAppPath.ForBudgetBreach`) instead of a
-  category filter.
+  category, so no ledger category filter matches their spend: their title is plain text, not a link to the ledger, and a stored breach alert on either opens the Budgets page.
 
 ## 14. Exchange-rate insight (Subscriptions, #1226)
 

@@ -7,16 +7,13 @@ function item(
   categoryLabel: string,
   estimate: number,
   spent: number,
-  isOffPace: boolean,
-  overrideId: string | null = null
+  isOffPace: boolean
 ): Record<string, unknown> {
   return {
-    overrideId,
     category,
     categoryLabel,
     estimate,
-    suggestedAmount: overrideId === null ? estimate : estimate - 40,
-    source: overrideId === null ? 'history' : 'override',
+    source: 'history',
     spent,
     remaining: estimate - spent,
     isOverBudget: spent > estimate,
@@ -28,8 +25,8 @@ function item(
   };
 }
 
-// 2026-11, halfway through the month: groceries on pace, dining off pace, transport over, a hand-set
-// entertainment amount. September and October are left out of the history (the card moved off the link).
+// 2026-11, halfway through the month: groceries on pace, dining off pace, transport over, a quiet
+// entertainment line. September and October are left out of the history (the card moved off the link).
 const SUMMARY = {
   year: 2026,
   month: 11,
@@ -37,7 +34,7 @@ const SUMMARY = {
     item('GROCERIES', 'Groceries', 600, 280, false),
     item('FOOD_AND_DRINK', 'Dining out', 250, 190, true),
     item('TRANSPORT', 'Transport', 120, 135, true),
-    item('ENTERTAINMENT', 'Entertainment', 80, 22, false, 'o-1'),
+    item('ENTERTAINMENT', 'Entertainment', 80, 22, false),
   ],
   totalEstimate: 1050,
   totalSpent: 627,

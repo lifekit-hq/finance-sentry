@@ -28,11 +28,9 @@ const BUDGETS = {
   month: 9,
   items: [
     {
-      overrideId: null,
       category: 'GROCERIES',
       categoryLabel: 'Groceries',
       estimate: 600,
-      suggestedAmount: 600,
       source: 'history',
       spent: 280,
       remaining: 320,

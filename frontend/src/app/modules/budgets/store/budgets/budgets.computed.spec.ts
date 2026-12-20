@@ -10,11 +10,9 @@ const SUMMARY: BudgetSummaryResponse = {
   month: 4,
   items: [
     {
-      overrideId: null,
       category: 'FOOD_AND_DRINK',
       categoryLabel: 'Food & drink',
       estimate: 100,
-      suggestedAmount: 100,
       source: 'history',
       spent: 150,
       remaining: -50,

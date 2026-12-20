@@ -155,11 +155,9 @@ async function mockApis(page: Page, count: number): Promise<void> {
         year: 2026,
         month: 10,
         items: rows(i => ({
-          overrideId: null,
           category: `CATEGORY_${i}`,
           categoryLabel: `Category ${i}`,
           estimate: 100,
-          suggestedAmount: 100,
           source: 'history',
           spent: 40,
           remaining: 60,

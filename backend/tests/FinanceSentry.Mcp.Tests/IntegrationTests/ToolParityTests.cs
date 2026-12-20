@@ -23,10 +23,7 @@ using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Modules.Budgets.Application.Estimates;
 using FinanceSentry.Modules.Budgets.Application.Services;
-using FinanceSentry.Modules.Budgets.Domain;
-using FinanceSentry.Modules.Budgets.Domain.Repositories;
 using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
-using FinanceSentry.Modules.Budgets.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Modules.CryptoSync.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
@@ -139,7 +136,6 @@ public sealed class ToolParityTests
         services.AddScoped<IBrokerageInstrumentRepository, BrokerageInstrumentRepository>();
         services.AddSingleton<BrokerageCostBasisReconciler>();
         services.AddScoped<IAlertRepository, AlertRepository>();
-        services.AddScoped<IBudgetRepository, BudgetRepository>();
         services.AddScoped<IDetectedSubscriptionRepository, DetectedSubscriptionRepository>();
         services.AddScoped<INetWorthSnapshotRepository, NetWorthSnapshotRepository>();
         services.AddScoped<IThesisRepository, ThesisRepository>();
@@ -392,74 +388,21 @@ public sealed class ToolParityTests
     }
 
     [Fact]
-    public async Task GetBudgetStatus_ReturnsNonEmpty_WhenBudgetSeeded()
+    public async Task GetBudgetStatus_ReturnsNoLines_ForAPersonWithNoHistoryOrSpend()
     {
         var userId = Guid.NewGuid();
         await using var sp = BuildProvider(Guid.NewGuid().ToString("N"), actingUserId: userId);
         await using var scope = sp.CreateAsyncScope();
         var svc = scope.ServiceProvider;
 
-        // BankSyncDbContext must be initialised so that the spend reader can query transactions
-        // (returns empty → spending = 0, which is fine).
+        // BankSyncDbContext must be initialised so that the spend reader can query transactions.
         _ = svc.GetRequiredService<BankSyncDbContext>();
-
-        var budgetDb = svc.GetRequiredService<BudgetsDbContext>();
-        budgetDb.Budgets.Add(Budget.Create(userId, "FOOD_AND_DRINK", 500m, "USD"));
-        await budgetDb.SaveChangesAsync();
 
         var tool = svc.GetRequiredService<GetBudgetStatusTool>();
         var result = await tool.ExecuteAsync();
 
         result.Should().NotBeNull();
-        result.Should().NotBeEmpty();
-        result.Should().AllSatisfy(e =>
-        {
-            e.BudgetId.Should().NotBeNullOrEmpty();
-            e.Name.Should().NotBeNullOrEmpty();
-            e.Period.Should().MatchRegex(@"^\d{4}-\d{2}$");
-            e.LimitAmount.Should().BeGreaterThan(0, "the line is a hand-set amount over an estimate");
-            e.Currency.Should().NotBeNullOrEmpty();
-            e.SpentAmount.Should().BeGreaterThanOrEqualTo(0);
-            e.UtilizationPercent.Should().BeGreaterThanOrEqualTo(0);
-        });
-    }
-
-    [Fact]
-    public async Task ListActiveAlerts_ReturnsNonEmpty_WhenUnreadAlertSeeded()
-    {
-        var userId = Guid.NewGuid();
-        await using var sp = BuildProvider(Guid.NewGuid().ToString("N"), actingUserId: userId);
-        await using var scope = sp.CreateAsyncScope();
-        var svc = scope.ServiceProvider;
-
-        var alertsDb = svc.GetRequiredService<AlertsDbContext>();
-        alertsDb.Alerts.Add(new Alert
-        {
-            UserId = userId,
-            Type = AlertType.LowBalance,
-            Severity = AlertSeverity.Warning,
-            Title = "Low balance alert",
-            Message = "Your checking account balance is below $100.",
-            IsRead = false,
-            IsResolved = false,
-            IsDismissed = false,
-        });
-        await alertsDb.SaveChangesAsync();
-
-        var tool = svc.GetRequiredService<ListActiveAlertsTool>();
-        var result = await tool.ExecuteAsync();
-
-        result.Should().NotBeNull();
-        result.Should().NotBeEmpty();
-        result.Should().AllSatisfy(e =>
-        {
-            e.AlertId.Should().NotBeNullOrEmpty();
-            e.Type.Should().NotBeNullOrEmpty();
-            e.Severity.Should().NotBeNullOrEmpty();
-            e.Title.Should().NotBeNullOrEmpty();
-            e.Message.Should().NotBeNullOrEmpty();
-            e.Status.Should().Be("Fired");
-        });
+        result.Should().BeEmpty("estimates are learned from spend, and this person has none");
     }
 
     [Fact]

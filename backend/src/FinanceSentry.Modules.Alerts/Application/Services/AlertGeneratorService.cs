@@ -677,70 +677,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         { Dedup = AlertDedup.OncePerReference },
             ct);
 
-    public Task GenerateBudgetNearLimitAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var pct = limitUsd == 0m ? 0 : (int)Math.Round(spentUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("near-limit", budgetId, year, month), category,
-            $"Budget nearing limit: {category} ({period})",
-            $"Your {category} budget reached {pct}% of its {limitUsd:F2} USD monthly limit in {period} ({spentUsd:F2} USD spent).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetExceededAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var pct = limitUsd == 0m ? 0 : (int)Math.Round(spentUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("exceeded", budgetId, year, month), category,
-            $"Budget limit exceeded: {category} ({period})",
-            $"Your {category} budget reached {pct}% of its {limitUsd:F2} USD monthly limit in {period} ({spentUsd:F2} USD spent).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetPaceAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        decimal projectedMonthEndSpendUsd, int year, int month, CancellationToken ct = default)
-    {
-        var projectedPct = limitUsd == 0m ? 0 : (int)Math.Round(projectedMonthEndSpendUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("pace", budgetId, year, month), category,
-            $"Budget off pace: {category} ({period})",
-            $"Your {category} budget is on track to finish {period} at {projectedPct}% of its {limitUsd:F2} USD monthly limit ({spentUsd:F2} USD spent so far).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetTotalPaceAlertAsync(
-        Guid userId, decimal estimateUsd, decimal expectedMonthEndUsd, decimal spentUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var expectedPct = estimateUsd == 0m ? 0 : (int)Math.Round(expectedMonthEndUsd / estimateUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("total-pace", Guid.Empty, year, month), TotalEstimateLabel,
-            $"Month off pace: {period}",
-            $"{period} is on track to finish at {expectedMonthEndUsd:F2} USD, {expectedPct}% of its {estimateUsd:F2} USD estimate ({spentUsd:F2} USD spent so far).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetTotal(year, month) },
-            ct);
-    }
-
     /// <summary>
     /// The one place an alert is written. Every generator funnels through here so the dedup
     /// discipline — open alert on the same reference wins, then the type's silence window — is
@@ -908,21 +844,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
     /// <summary>Stable per-(ticker, day) synthetic GUID — one news-cluster alert per ticker per day.</summary>
     private static Guid NewsClusterReferenceId(string ticker, DateOnly day)
         => DerivedReferenceId($"news-cluster:{ticker.ToUpperInvariant()}:{day:yyyy-MM-dd}");
-
-    /// <summary>
-    /// Stable per-(budget, crossing kind, year, month) synthetic GUID — 90% and 100% are distinct
-    /// references so each fires once for the month independently of the other, a new month always
-    /// gets a fresh reference, and a mid-month limit edit or a refund never changes which reference
-    /// an alert resolves to.
-    /// </summary>
-    private static Guid BudgetBreachReferenceId(string crossingKind, Guid budgetId, int year, int month)
-        => DerivedReferenceId($"budget-breach:{crossingKind}:{budgetId:N}:{year:D4}-{month:D2}");
-
-    /// <summary>The reference label of the month-total alert, which belongs to no single category.</summary>
-    private const string TotalEstimateLabel = "Monthly estimate";
-
-    private static string BudgetPeriodLabel(int year, int month)
-        => new DateOnly(year, month, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A synthetic reference for alerts with no natural entity id. Not a security primitive — MD5

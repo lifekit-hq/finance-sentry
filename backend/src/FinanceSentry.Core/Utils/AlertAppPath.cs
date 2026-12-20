@@ -125,24 +125,6 @@ public static partial class AlertAppPath
             ? dossier
             : AccountsInvestments;
 
-    /// <summary>
-    /// The month a budget breach happened in, for the category it is about: what was spent, not the budget. The
-    /// household and family-support lines are counterparty roles, not categories, so no ledger filter finds their spend
-    /// and the breach opens the Budgets page instead.
-    /// </summary>
-    public static string ForBudgetBreach(string category, int year, int month)
-    {
-        var first = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
-        return BreachIn(category.Trim(), MonthStart(first), MonthEnd(first));
-    }
-
-    /// <summary>The month a total-estimate alert is about: every debit of it, whatever the category.</summary>
-    public static string ForBudgetTotal(int year, int month)
-    {
-        var first = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
-        return SpendIn(null, MonthStart(first), MonthEnd(first));
-    }
-
     private static string Asset(string symbol) => $"/assets/{Uri.EscapeDataString(symbol)}";
 
     private static bool IsSymbol(string value) => SymbolShape().IsMatch(value);
