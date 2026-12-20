@@ -75,9 +75,9 @@ public class AlertAppPathTests
         { AlertType.PerformanceBrief, null, null, "/accounts/investments" },
         { AlertType.FireBrief, null, null, "/dashboard" },
 
-        // A macro release opens the Events calendar.
-        { AlertType.MacroEventAhead, Guid.NewGuid(), "macro:CPI:2026-10", "/events" },
-        { AlertType.MacroEventReleased, Guid.NewGuid(), "macro:CPI:2026-10", "/events" },
+        // A macro release has no page of its own: the alert row stays on the alert feed.
+        { AlertType.MacroEventAhead, Guid.NewGuid(), "macro:CPI:2026-10", null },
+        { AlertType.MacroEventReleased, Guid.NewGuid(), "macro:CPI:2026-10", null },
 
         // N-8: a job has no page in the app.
         { AlertType.JobFailure, null, "SyncJob", null },

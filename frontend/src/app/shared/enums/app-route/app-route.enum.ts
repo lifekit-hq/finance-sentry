@@ -15,7 +15,6 @@ export enum AppRoute {
   Budgets = '/budgets',
   Subscriptions = '/subscriptions',
   Alerts = '/alerts',
-  Events = '/events',
   Watchlist = '/watchlist',
   Ledger = '/ledger',
   LedgerDecisions = '/ledger/decisions',

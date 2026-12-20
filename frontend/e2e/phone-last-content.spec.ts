@@ -47,21 +47,6 @@ async function mockApis(page: Page): Promise<void> {
       })
     );
   });
-  await page.route(`${API}/events/upcoming**`, route => {
-    const today = new Date().toISOString().slice(0, 10);
-    const items = Array.from({length: ROW_COUNT}, (_, i) => ({
-      kind: 'macro',
-      date: today,
-      time: null,
-      subject: 'US',
-      title: `Synthetic event ${i}`,
-      detail: null,
-      isEstimate: false,
-      source: 'https://www.federalreserve.gov',
-      referenceId: null,
-    }));
-    return route.fulfill(json({items, from: today, to: today, sources: []}));
-  });
   await page.route(`${API}/dashboard/flow-breakdown**`, route => {
     const items = Array.from({length: ROW_COUNT}, (_, i) => ({
       transactionId: `flow-${i}`,
@@ -163,15 +148,6 @@ test.describe('last content clears the tab bar (390 wide, iPhone insets)', () =>
 
     await expect(page.getByText('No more alerts')).toBeVisible();
     await expectLastContentClearsTabBar(page, '[data-testid="alerts-list"]');
-  });
-
-  test('Events: the last day of the calendar sits above the tab bar', async ({page}) => {
-    await page.goto('/events');
-    await simulateInsets(page);
-    await page.reload();
-    await expect(page.getByText(`Synthetic event ${ROW_COUNT - 1}`)).toBeVisible();
-
-    await expectLastContentClearsTabBar(page, 'fns-events section[data-testid^="day-"]');
   });
 
   test('Flow breakdown: the last row sits above the tab bar', async ({page}) => {

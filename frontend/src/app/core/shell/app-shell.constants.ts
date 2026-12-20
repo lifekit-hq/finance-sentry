@@ -28,7 +28,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {label: 'Budgets', icon: 'Zap', route: AppRoute.Budgets},
   {label: 'Subscriptions', icon: 'RefreshCw', route: AppRoute.Subscriptions},
   {label: 'Alerts', icon: 'Bell', route: AppRoute.Alerts},
-  {label: 'Events', icon: 'CalendarDays', route: AppRoute.Events},
   {label: 'Watchlist', icon: 'Eye', route: AppRoute.Watchlist},
   {label: 'Decisions', icon: 'ListChecks', route: AppRoute.LedgerDecisions},
 ];

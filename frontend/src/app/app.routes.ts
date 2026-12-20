@@ -163,12 +163,6 @@ export const APP_ROUTES: Routes = [
         } satisfies PageChromeData,
       },
       {
-        path: AppRoute.Events.slice(1),
-        loadComponent: () =>
-          import('./modules/events/pages/events/events.component').then(m => m.EventsComponent),
-        ...RouteTitleUtils.of('Events'),
-      },
-      {
         path: `${AppRoute.LedgerDecision.slice(1)}/:${LEDGER_DECISION_ID_PARAM}`,
         canMatch: [permissionGuard(Permission.AiUse)],
         loadComponent: () =>

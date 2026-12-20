@@ -7,7 +7,6 @@ import {ACCOUNTS_SCREEN} from '../support/screens/accounts.screen';
 import {ALERTS_SCREEN} from '../support/screens/alerts.screen';
 import {BUDGETS_SCREEN} from '../support/screens/budgets.screen';
 import {DECISION_DETAIL_SCREEN, DECISIONS_SCREEN} from '../support/screens/decisions.screen';
-import {EVENTS_SCREEN} from '../support/screens/events.screen';
 import {FLOW_BREAKDOWN_SCREEN} from '../support/screens/flow-breakdown.screen';
 import {MORE_SCREEN} from '../support/screens/more.screen';
 import {PEOPLE_SCREEN} from '../support/screens/people.screen';
@@ -152,14 +151,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     note: 'The alert feed.',
     mode: 'enforce',
     fixture: fixtureOf(ALERTS_SCREEN),
-  },
-  {
-    name: 'events',
-    path: EVENTS_SCREEN.path,
-    kind: 'list',
-    note: 'Upcoming and fired events.',
-    mode: 'enforce',
-    fixture: fixtureOf(EVENTS_SCREEN),
   },
   {
     name: 'decisions',

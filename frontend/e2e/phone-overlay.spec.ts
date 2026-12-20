@@ -52,7 +52,6 @@ async function mockApis(page: Page): Promise<void> {
       })
     )
   );
-  await page.route(`${API}/events/**`, route => route.fulfill(json({items: []})));
 }
 
 async function box(

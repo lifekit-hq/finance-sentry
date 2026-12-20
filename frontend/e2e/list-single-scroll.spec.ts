@@ -340,7 +340,6 @@ function scrollers(page: Page): Promise<string[]> {
 // element.
 const PAGES = [
   {path: '/alerts'},
-  {path: '/events'},
   {path: '/transactions'},
   {path: '/subscriptions'},
   {path: '/budgets'},

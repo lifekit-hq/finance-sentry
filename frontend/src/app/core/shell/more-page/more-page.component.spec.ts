@@ -53,7 +53,6 @@ describe('MorePageComponent', () => {
     expect(navLinks(render([Permission.AiUse]))).toEqual([
       '/budgets',
       '/subscriptions',
-      '/events',
       '/watchlist',
       '/ledger/decisions',
     ]);
