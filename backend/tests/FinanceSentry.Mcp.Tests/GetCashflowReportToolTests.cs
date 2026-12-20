@@ -4,7 +4,6 @@ using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.BankSync.Application.Queries;
 using FinanceSentry.Modules.BankSync.Application.Services;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -24,7 +23,7 @@ public sealed class GetCashflowReportToolTests
             .ReturnsAsync([]);
 
     private GetCashflowReportTool CreateSut() =>
-        new(_handler.Object, _holes.Object, new FakeIdentityResolver { ResolvedUserId = UserId }, NullLogger<GetCashflowReportTool>.Instance);
+        new(_handler.Object, _holes.Object, new FakeIdentityResolver { ResolvedUserId = UserId });
 
     private static MonthlyFlow Flow(
         string month,
@@ -53,15 +52,15 @@ public sealed class GetCashflowReportToolTests
             .ReturnsAsync((IReadOnlyList<MonthlyFlow>)flows);
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmpty_WhenHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetMoneyFlowStatisticsQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

@@ -4,7 +4,6 @@ using FinanceSentry.Core.Headlines;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Wealth.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -17,7 +16,7 @@ public sealed class GetNetWorthHistoryToolTests
     private readonly Mock<IQueryHandler<GetNetWorthHistoryQuery, NetWorthHistoryResponse>> _handler = new();
 
     private GetNetWorthHistoryTool CreateSut() =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId }, NullLogger<GetNetWorthHistoryTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId });
 
     // The three sleeves as the history query lists them, STALE_SOURCE on the named ones.
     private static IReadOnlyList<NetWorthSourceDto> Sleeves(params string[] stale) =>
@@ -30,15 +29,15 @@ public sealed class GetNetWorthHistoryToolTests
     ];
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmpty_WhenHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetNetWorthHistoryQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

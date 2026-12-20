@@ -80,6 +80,7 @@ public sealed class GetSyncHealthTool(
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to read data source health from {Reader}.", reader.GetType().Name);
+                entries.Add(new SyncHealthEntry(reader.GetType().Name, null, "error", "Health check unavailable.", Kind: DataSourceKind));
             }
         }
 

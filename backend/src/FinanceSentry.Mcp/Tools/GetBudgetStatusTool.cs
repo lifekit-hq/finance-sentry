@@ -3,7 +3,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Budgets.Application.Queries;
 using FinanceSentry.Modules.Budgets.API.Responses;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -11,12 +10,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetBudgetStatusTool(
     IQueryHandler<GetBudgetSummaryQuery, BudgetSummaryResponse> budgetSummaryHandler,
-    IIdentityResolver identity,
-    ILogger<GetBudgetStatusTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetBudgetSummaryQuery, BudgetSummaryResponse> _budgetSummaryHandler = budgetSummaryHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetBudgetStatusTool> _logger = logger;
 
     [McpServerTool(Name = "get_budget_status")]
     [Description("Returns the monthly estimate of every spending line (a median of the person's own usable past months, a detected commitment where there is one, or the amount they set by hand), including spending, utilization and month-end pace (pace ratio, projected month-end spend, off-pace flag) for the requested period. A line with no estimate yet reports a limit of 0.")]
@@ -29,18 +26,9 @@ public sealed class GetBudgetStatusTool(
         if (effective is null) return [];
         var userIdVal = effective.Value;
 
-        BudgetSummaryResponse summary;
-        try
-        {
-            summary = await _budgetSummaryHandler.Handle(
-                new GetBudgetSummaryQuery(userIdVal, year, month),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Budget summary query unavailable for user {UserId}; returning empty list.", userIdVal);
-            return [];
-        }
+        BudgetSummaryResponse summary = await _budgetSummaryHandler.Handle(
+            new GetBudgetSummaryQuery(userIdVal, year, month),
+            cancellationToken);
 
         var period = $"{summary.Year:D4}-{summary.Month:D2}";
 

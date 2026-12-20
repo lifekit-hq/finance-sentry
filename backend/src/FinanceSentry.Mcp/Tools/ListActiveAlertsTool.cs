@@ -3,7 +3,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Alerts.API.Responses;
 using FinanceSentry.Modules.Alerts.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -11,12 +10,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class ListActiveAlertsTool(
     IQueryHandler<GetAlertsQuery, AlertsPageResponse> alertsHandler,
-    IIdentityResolver identity,
-    ILogger<ListActiveAlertsTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetAlertsQuery, AlertsPageResponse> _alertsHandler = alertsHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<ListActiveAlertsTool> _logger = logger;
 
     [McpServerTool(Name = "list_active_alerts")]
     [Description("Returns unread, unresolved alerts (Fired).")]
@@ -27,18 +24,9 @@ public sealed class ListActiveAlertsTool(
         if (effective is null) return [];
         var userIdVal = effective.Value;
 
-        AlertsPageResponse response;
-        try
-        {
-            response = await _alertsHandler.Handle(
-                new GetAlertsQuery(userIdVal, "unread", 1, 100, IncludeDigestOnly: true),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Alerts query unavailable for user {UserId}; returning empty list.", userIdVal);
-            return [];
-        }
+        AlertsPageResponse response = await _alertsHandler.Handle(
+            new GetAlertsQuery(userIdVal, "unread", 1, 100, IncludeDigestOnly: true),
+            cancellationToken);
 
         return response.Items
             .Where(a => !a.IsResolved)

@@ -2,7 +2,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.BankSync.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -22,21 +21,18 @@ public sealed class GetFamilyClearingStatementToolTests
         ExcludedRoutingLegs: 1);
 
     private GetFamilyClearingStatementTool CreateSut(FakeIdentityResolver? identity = null) =>
-        new(_handler.Object, identity ?? new FakeIdentityResolver { ResolvedUserId = UserId }, NullLogger<GetFamilyClearingStatementTool>.Instance);
+        new(_handler.Object, identity ?? new FakeIdentityResolver { ResolvedUserId = UserId });
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmptyStatement_WhenHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetFamilyClearingStatementQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("classification unavailable"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Counterparties.Should().BeEmpty();
-        result.SupportTotalUsd.Should().Be(0m);
-        result.ReceivedTotalUsd.Should().Be(0m);
-        result.ExcludedRoutingLegs.Should().Be(0);
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

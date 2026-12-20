@@ -2,7 +2,6 @@ using System.ComponentModel;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.CryptoSync.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -10,12 +9,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetCryptoPnlDetailTool(
     IQueryHandler<GetCryptoPnlDetailQuery, CryptoPnlDetailResponse> pnlHandler,
-    IIdentityResolver identity,
-    ILogger<GetCryptoPnlDetailTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetCryptoPnlDetailQuery, CryptoPnlDetailResponse> _pnlHandler = pnlHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetCryptoPnlDetailTool> _logger = logger;
 
     [McpServerTool(Name = "get_crypto_pnl_detail")]
     [Description("Returns per-asset crypto P&L across connected venues (Binance, Revolut X); each item names its provider. Cost basis and realized P&L are derived from Binance trade history (USDT-paired). Cost basis is null for assets that have never been traded via a USD-stablecoin pair (e.g. airdrops, transfers) and for Revolut X holdings, whose trade history is not ingested yet (history before connect is unrecoverable).")]
@@ -26,16 +23,7 @@ public sealed class GetCryptoPnlDetailTool(
         if (effective is null) return [];
         var userIdVal = effective.Value;
 
-        CryptoPnlDetailResponse response;
-        try
-        {
-            response = await _pnlHandler.Handle(new GetCryptoPnlDetailQuery(userIdVal), cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Crypto P&L query unavailable for user {UserId}; returning empty list.", userIdVal);
-            return [];
-        }
+        CryptoPnlDetailResponse response = await _pnlHandler.Handle(new GetCryptoPnlDetailQuery(userIdVal), cancellationToken);
 
         return response.Items
             .Select(i => new CryptoPnlAssetEntry(

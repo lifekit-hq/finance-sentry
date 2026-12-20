@@ -46,15 +46,15 @@ public sealed class ListTransactionsToolTests
         new([.. txns], txns.Length, false, 0, txns.Length);
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmpty_WhenQueryHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenQueryHandlerFails()
     {
         _queryHandler
             .Setup(h => h.Handle(It.IsAny<GetAllTransactionsQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

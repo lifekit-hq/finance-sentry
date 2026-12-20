@@ -4,7 +4,6 @@ using FinanceSentry.Mcp.Auditing;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Wealth.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -17,7 +16,7 @@ public sealed class GetCareerTimelineToolTests
     private readonly Mock<IQueryHandler<GetCareerTimelineQuery, CareerTimelineResponse>> _handler = new();
 
     private GetCareerTimelineTool CreateSut(Guid? resolvedUserId = null) =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId }, NullLogger<GetCareerTimelineTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId });
 
     private static MethodInfo Method => typeof(GetCareerTimelineTool).GetMethod(nameof(GetCareerTimelineTool.ExecuteAsync))!;
 
@@ -40,13 +39,15 @@ public sealed class GetCareerTimelineToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsNull_WhenTheHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetCareerTimelineQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        (await CreateSut(UserId).ExecuteAsync()).Should().BeNull();
+        var act = () => CreateSut(UserId).ExecuteAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

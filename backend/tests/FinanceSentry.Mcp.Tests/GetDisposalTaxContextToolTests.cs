@@ -5,7 +5,6 @@ using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain.Tax;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -18,7 +17,7 @@ public sealed class GetDisposalTaxContextToolTests
     private readonly Mock<IQueryHandler<GetDisposalTaxContextQuery, DisposalTaxContext?>> _handler = new();
 
     private GetDisposalTaxContextTool CreateSut(Guid? resolvedUserId = null) =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId }, NullLogger<GetDisposalTaxContextTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId });
 
     private static DisposalTaxContext Withheld() => new(
         "VUAA", DisposalTaxCalculator.Withheld, [DisposalTaxCalculator.Unclassified], null, null, false, "EUR",
@@ -57,13 +56,15 @@ public sealed class GetDisposalTaxContextToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsNull_WhenTheHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetDisposalTaxContextQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        (await CreateSut(UserId).ExecuteAsync("VUAA")).Should().BeNull();
+        var act = () => CreateSut(UserId).ExecuteAsync("VUAA");
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

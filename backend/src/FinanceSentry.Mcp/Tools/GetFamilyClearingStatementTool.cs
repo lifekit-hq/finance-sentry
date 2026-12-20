@@ -2,7 +2,6 @@ using System.ComponentModel;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.BankSync.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -10,12 +9,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetFamilyClearingStatementTool(
     IQueryHandler<GetFamilyClearingStatementQuery, FamilyClearingStatement> statementHandler,
-    IIdentityResolver identity,
-    ILogger<GetFamilyClearingStatementTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetFamilyClearingStatementQuery, FamilyClearingStatement> _statementHandler = statementHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetFamilyClearingStatementTool> _logger = logger;
 
     [McpServerTool(Name = "get_family_clearing_statement")]
     [Description("Returns the family clearing statement for one calendar month: per-counterparty gross received/sent with a presentational net, native per-currency subtotals, and the month's family-support total.")]
@@ -28,17 +25,9 @@ public sealed class GetFamilyClearingStatementTool(
         if (effective is null) return EmptyStatement(month);
         var userIdVal = effective.Value;
 
-        try
-        {
-            return await _statementHandler.Handle(
-                new GetFamilyClearingStatementQuery(userIdVal, month, months),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Family clearing statement query unavailable for user {UserId}; returning empty statement.", userIdVal);
-            return EmptyStatement(month);
-        }
+        return await _statementHandler.Handle(
+            new GetFamilyClearingStatementQuery(userIdVal, month, months),
+            cancellationToken);
     }
 
     private static FamilyClearingStatement EmptyStatement(string? month) =>

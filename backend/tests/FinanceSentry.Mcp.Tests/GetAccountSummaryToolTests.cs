@@ -1,7 +1,6 @@
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Mcp.Tools;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -17,8 +16,7 @@ public sealed class GetAccountSummaryToolTests
 
     private GetAccountSummaryTool CreateSut() =>
         new(_bankingReader.Object, _cryptoReader.Object, _brokerageReader.Object,
-            new FakeIdentityResolver { ResolvedUserId = UserId },
-            NullLogger<GetAccountSummaryTool>.Instance);
+            new FakeIdentityResolver { ResolvedUserId = UserId });
 
     [Fact]
     public async Task ExecuteAsync_MergesAllProviders_WhenAllReturnData()
@@ -77,7 +75,7 @@ public sealed class GetAccountSummaryToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_SkipsBankingProvider_WhenItThrows()
+    public async Task ExecuteAsync_Throws_BankingProviderFails()
     {
         _bankingReader.Setup(r => r.GetAccountSummariesAsync(UserId, default))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
@@ -90,14 +88,13 @@ public sealed class GetAccountSummaryToolTests
         _brokerageReader.Setup(r => r.GetHoldingsAsync(UserId, default))
             .ReturnsAsync([]);
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().HaveCount(1);
-        result.Single().Provider.Should().Be("binance");
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
-    public async Task ExecuteAsync_SkipsCryptoProvider_WhenItThrows()
+    public async Task ExecuteAsync_Throws_CryptoProviderFails()
     {
         _bankingReader.Setup(r => r.GetAccountSummariesAsync(UserId, default))
             .ReturnsAsync([
@@ -112,14 +109,13 @@ public sealed class GetAccountSummaryToolTests
         _brokerageReader.Setup(r => r.GetHoldingsAsync(UserId, default))
             .ReturnsAsync([]);
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().HaveCount(1);
-        result.Single().Provider.Should().Be("monobank");
+        await act.Should().ThrowAsync<HttpRequestException>();
     }
 
     [Fact]
-    public async Task ExecuteAsync_SkipsBrokerageProvider_WhenItThrows()
+    public async Task ExecuteAsync_Throws_BrokerageProviderFails()
     {
         _bankingReader.Setup(r => r.GetAccountSummariesAsync(UserId, default))
             .ReturnsAsync([]);
@@ -130,9 +126,9 @@ public sealed class GetAccountSummaryToolTests
         _brokerageReader.Setup(r => r.GetHoldingsAsync(UserId, default))
             .ThrowsAsync(new TimeoutException("ibkr timeout"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<TimeoutException>();
     }
 
     [Fact]

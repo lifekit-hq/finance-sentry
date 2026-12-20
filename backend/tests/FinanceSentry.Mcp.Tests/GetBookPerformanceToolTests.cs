@@ -104,7 +104,7 @@ public sealed class GetBookPerformanceToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_KeepsTheReturns_WhenTheIncomeReadFails()
+    public async Task ExecuteAsync_KeepsTheReturns_AndFlagsTheIncome_WhenTheIncomeReadFails()
     {
         var expected = new BookPerformanceResult(
             [new PeriodTwr(BookPerformancePeriod.OneWeek, Today.AddDays(-7), 0.03m, 0.01m, 0.02m, "outperform")],
@@ -117,6 +117,7 @@ public sealed class GetBookPerformanceToolTests
 
         result.Periods.Should().Equal(expected.Periods);
         result.Income.Should().BeNull();
+        result.IncomeUnavailable.Should().BeTrue("a null income must not read as a book with no income");
     }
 
     [Fact]

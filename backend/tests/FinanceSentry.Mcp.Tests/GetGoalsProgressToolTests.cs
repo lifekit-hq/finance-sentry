@@ -5,7 +5,6 @@ using FinanceSentry.Core.Measures;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Wealth.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -18,7 +17,7 @@ public sealed class GetGoalsProgressToolTests
     private readonly Mock<IQueryHandler<GetGoalsProgressQuery, GoalsProgressResponse>> _handler = new();
 
     private GetGoalsProgressTool CreateSut(Guid? resolvedUserId = null) =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId }, NullLogger<GetGoalsProgressTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId });
 
     private static GoalsProgressResponse Shown() => new(
         GoalsProgressStatus.Shown, CurrentNetWorth: 100_000m, MonthlySavings: 1_000m, CompleteMonths: 6,
@@ -57,15 +56,15 @@ public sealed class GetGoalsProgressToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsNull_WhenTheHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetGoalsProgressQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        var result = await CreateSut(UserId).ExecuteAsync();
+        var act = () => CreateSut(UserId).ExecuteAsync();
 
-        result.Should().BeNull();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
