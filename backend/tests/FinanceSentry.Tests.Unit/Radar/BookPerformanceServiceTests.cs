@@ -795,6 +795,81 @@ public sealed class BookPerformanceServiceTests
         period.Book!.Percent.Should().Be(20.00m);
     }
 
+    private void SetupInception(DateOnly today, DailyBar[] spy, params DailyPortfolioValue[] values)
+    {
+        _bars.Setup(r => r.GetSinceAsync("SPY", It.IsAny<DateOnly>(), default)).ReturnsAsync(spy);
+        _portfolio.Setup(r => r.GetAsync(UserId, It.IsAny<DateOnly>(), today, default)).ReturnsAsync(values);
+    }
+
+    // Source: issue 1575. The brokerage history opens with an empty account and a day with no total, so the window
+    // starts at the first close that holds value (today - 150), not at the first snapshot.
+    //   Closes: 10,000 -> 10,500 (+5%) -> 12,075 after a 1,000 deposit on the last day:
+    //   12,075 / (10,500 + 1,000) = 1.05, so the book returned 1.05 x 1.05 - 1 = 10.25%, not the 20.75% value change.
+    //   SPY adjusted close over the same dates, 400 -> 440, is +10%; the 380 bar before the first valued close is unused.
+    [Fact]
+    public async Task GetAsync_SinceInception_StartsAtTheFirstValuedClose_AndTakesOutADeposit()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var first = today.AddDays(-150);
+        SetupInception(
+            today,
+            [Bar("SPY", today.AddDays(-200), 380m), Bar("SPY", first, 400m), Bar("SPY", today.AddDays(-100), 420m), Bar("SPY", today, 440m)],
+            Total(today.AddDays(-200), 0m), new DailyPortfolioValue(today.AddDays(-180), null, null, null),
+            Total(first, 10_000m), Total(today.AddDays(-100), 10_500m), Total(today, 12_075m));
+        SetupFlows(
+            [("ibkr", today.AddDays(-300), true)],
+            [new SourceFlow("ibkr", new ClassifiedFlow(today, FlowClass.ExternalInflow, 1_000m), FxStatus.Exact)]);
+
+        var period = (await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception])).Periods.Single();
+
+        period.Period.Should().Be(BookPerformancePeriod.SinceInception);
+        period.Since.Should().Be(first);
+        period.BookTwrFrom.Should().Be(first);
+        period.BookTwrTo.Should().Be(today);
+        period.BookTwr.Should().Be(0.1025m);
+        period.SpyTwr.Should().Be(0.1m);
+        period.Delta.Should().Be(0.0025m);
+        period.Verdict.Should().Be("outperform");
+    }
+
+    // A provider linked inside the span is bridged as capital: 1.02 before the link, the linked stretch at zero,
+    // then 155,040 / 152,000 = 1.02, so 1.02 x 1.02 - 1 = 4.04%, against SPY's +10% (400 -> 440).
+    [Fact]
+    public async Task GetAsync_SinceInception_BridgesAProviderLinkedInsideTheSpan()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var first = today.AddDays(-150);
+        var linked = today.AddDays(-90);
+        SetupInception(
+            today,
+            [Bar("SPY", first, 400m), Bar("SPY", today, 440m)],
+            Total(first, 100_000m), Total(linked.AddDays(-1), 102_000m), Total(linked, 102_500m),
+            Total(linked.AddDays(1), 152_000m), Total(today, 155_040m));
+        SetupFlows(("ibkr", first.AddDays(-30), true), ("inzhur", linked, true));
+
+        var period = (await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception])).Periods.Single();
+
+        period.BookTwr.Should().Be(0.0404m);
+        period.SpyTwr.Should().Be(0.1m);
+        period.Delta.Should().Be(-0.0596m);
+        period.Verdict.Should().Be("underperform");
+        period.BookTwrReasons.Should().Equal(new HeadlineReason(HeadlineReasonCode.ScopeChanged));
+    }
+
+    [Fact]
+    public async Task GetAsync_SinceInception_IsLeftOut_WhenNoCloseEverHeldValue()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        SetupInception(
+            today,
+            [Bar("SPY", today.AddDays(-100), 400m), Bar("SPY", today, 440m)],
+            Total(today.AddDays(-100), 0m), new DailyPortfolioValue(today, null, null, null));
+
+        var result = await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception]);
+
+        result.Periods.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task GetAsync_BookTwr_BridgesAProviderLinkedInsideTheWindow()
     {

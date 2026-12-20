@@ -146,6 +146,7 @@ public static class PerformanceBriefComposer
                 BookPerformancePeriod.OneMonth => "1M",
                 BookPerformancePeriod.ThreeMonths => "3M",
                 BookPerformancePeriod.OneYear => "1Y",
+                BookPerformancePeriod.SinceInception => "Since inception",
                 _ => p.Period.ToString(),
             };
 

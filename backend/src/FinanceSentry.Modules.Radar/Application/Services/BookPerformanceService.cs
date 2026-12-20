@@ -41,24 +41,57 @@ public sealed class BookPerformanceService(
 
     private const int SpyLookbackDays = MaxEdgeGapDays;
 
+    // Before any brokerage history this app could hold; the since-inception read starts here and trims to the data.
+    private static readonly DateOnly InceptionFloor = new(2000, 1, 1);
+
     public async Task<BookPerformanceResult> GetAsync(
         Guid userId,
         IReadOnlyList<BookPerformancePeriod> periods,
         CancellationToken ct = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var earliest = periods.Select(p => StartDate(today, p)).Min();
+        var wantsInception = periods.Contains(BookPerformancePeriod.SinceInception);
+        var dated = periods.Where(p => p != BookPerformancePeriod.SinceInception).Select(p => StartDate(today, p)).ToList();
 
+        // Since inception opens on the first close that holds value, which only the history can say, so it is read
+        // from the floor and every other reader then starts at the earliest window actually asked for.
+        var snapshotsFrom = wantsInception ? InceptionFloor : dated.Min();
+        var portfolioSnapshots = await portfolioValues.GetAsync(userId, snapshotsFrom, today, ct);
+        var inception = wantsInception ? FirstValuedClose(portfolioSnapshots) : null;
+        if (inception is { } opened)
+        {
+            dated.Add(opened);
+        }
+
+        if (dated.Count == 0)
+        {
+            return new BookPerformanceResult([], today);
+        }
+
+        var earliest = dated.Min();
         var spyBars = await bars.GetSinceAsync(BenchmarkTicker, earliest.AddDays(-SpyLookbackDays), ct);
         var qqqBars = await bars.GetSinceAsync(SecondBenchmarkTicker, earliest.AddDays(-SpyLookbackDays), ct);
-        var portfolioSnapshots = await portfolioValues.GetAsync(userId, earliest, today, ct);
         var captures = await holdingsHistory.GetBrokerageCapturesAsync(userId, earliest, ct);
         var flows = await brokerageFlows.ReadAsync(userId, earliest, ct);
 
         var results = new List<PeriodTwr>(periods.Count);
         foreach (var period in periods)
         {
-            var since = StartDate(today, period);
+            DateOnly since;
+            if (period == BookPerformancePeriod.SinceInception)
+            {
+                if (inception is not { } start)
+                {
+                    continue;
+                }
+
+                since = start;
+            }
+            else
+            {
+                since = StartDate(today, period);
+            }
+
             var periodTwr = ComputePeriod(period, since, today, spyBars, qqqBars, portfolioSnapshots, captures, flows);
             if (periodTwr is not null)
             {
@@ -215,6 +248,14 @@ public sealed class BookPerformanceService(
             book, new ValuePoint(book.From, opening.AdjClose), new ValuePoint(book.To, closing.AdjClose));
     }
 
+    // The first snapshot close whose cash-inclusive brokerage total holds value: earlier empty days are not the
+    // book's start (finance-framework §3.4: a return needs a base).
+    private static DateOnly? FirstValuedClose(IReadOnlyList<DailyPortfolioValue> snapshots)
+    {
+        var first = snapshots.Where(s => s.BrokerageTotalUsd is > 0m).OrderBy(s => s.Date).FirstOrDefault();
+        return first?.Date;
+    }
+
     private static decimal? Round(decimal? rate) => rate is { } r ? Math.Round(r, 4) : null;
 
     private static (HoldingsBasedReturnResult Result, CaptureSpan? Span) ComputeHoldingsBasedReturn(
@@ -340,6 +381,7 @@ public sealed class BookPerformanceService(
         BookPerformancePeriod.OneMonth => today.AddMonths(-1),
         BookPerformancePeriod.ThreeMonths => today.AddMonths(-3),
         BookPerformancePeriod.OneYear => today.AddYears(-1),
+        // SinceInception has no calendar start: its first valued close comes from the history (FirstValuedClose).
         _ => throw new ArgumentOutOfRangeException(nameof(period), period, null),
     };
 }
