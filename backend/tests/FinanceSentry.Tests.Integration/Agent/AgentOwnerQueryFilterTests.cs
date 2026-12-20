@@ -3,7 +3,6 @@ namespace FinanceSentry.Tests.Integration.Agent;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.Agent.Domain;
 using FinanceSentry.Modules.Agent.Infrastructure;
-using FinanceSentry.Modules.Agent.Infrastructure.Repositories;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;

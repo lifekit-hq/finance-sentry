@@ -5,7 +5,6 @@ using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Revisions;
-using FinanceSentry.Modules.Research.Tests.Retrieval;
 using FluentAssertions;
 using Xunit;
 
@@ -18,7 +17,7 @@ public sealed class ThesisEvidenceLinkResolverTests
     [Fact]
     public async Task Resolve_StoredArticle_CarriesItsTitleAndLink_AndOtherRefsCarryLabels()
     {
-        await using var db = RetrievalTestContext.CreateDb();
+        await using var db = ThesisEvidenceDb.Create();
         var article = new NewsArticle { Title = "Cerebras files for IPO", Url = "https://example.com/cbrs" };
         db.News.Add(article);
         await db.SaveChangesAsync();
@@ -41,7 +40,7 @@ public sealed class ThesisEvidenceLinkResolverTests
     [InlineData("not a url")]
     public async Task Resolve_ArticleWithANonWebUrl_KeepsTheTitleButNoLink(string url)
     {
-        await using var db = RetrievalTestContext.CreateDb();
+        await using var db = ThesisEvidenceDb.Create();
         var article = new NewsArticle { Title = "Odd link", Url = url };
         db.News.Add(article);
         await db.SaveChangesAsync();
@@ -55,7 +54,7 @@ public sealed class ThesisEvidenceLinkResolverTests
     [Fact]
     public async Task Resolve_UnknownOrMalformedArticleId_ReadsAsNoLongerStored()
     {
-        await using var db = RetrievalTestContext.CreateDb();
+        await using var db = ThesisEvidenceDb.Create();
         var revision = Revision(new ThesisEvidenceRefs(NewsArticleIds: [Guid.NewGuid().ToString(), "garbage"]));
 
         var links = (await new ThesisEvidenceLinkResolver(db).ResolveAsync([revision]))[revision.Id];
@@ -66,7 +65,7 @@ public sealed class ThesisEvidenceLinkResolverTests
     [Fact]
     public async Task Resolve_RevisionWithoutEvidence_HasNoEntry()
     {
-        await using var db = RetrievalTestContext.CreateDb();
+        await using var db = ThesisEvidenceDb.Create();
 
         var resolved = await new ThesisEvidenceLinkResolver(db).ResolveAsync([Revision(null), Revision(new ThesisEvidenceRefs())]);
 
@@ -76,7 +75,7 @@ public sealed class ThesisEvidenceLinkResolverTests
     [Fact]
     public async Task Queue_FillsEvidenceLinksOnEveryRow()
     {
-        await using var db = RetrievalTestContext.CreateDb();
+        await using var db = ThesisEvidenceDb.Create();
         var repo = new InMemoryThesisRevisionRepository();
         var user = Guid.NewGuid();
         repo.Rows.Add(new ThesisRevision
