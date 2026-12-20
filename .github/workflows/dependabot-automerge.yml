@@ -5,6 +5,11 @@ name: Dependabot auto-merge
 # a human/agent decision. No AI involved — deterministic metadata check only.
 on: pull_request
 
+# One run per pull request: a newer push supersedes the older automerge decision.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   pull-requests: write

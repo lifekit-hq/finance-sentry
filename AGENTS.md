@@ -8,8 +8,11 @@ An ASP.NET Core 10 modular monolith with an Angular 22 SPA that turns one owner'
 ## Commands
 
 ```bash
+# One local check, the same steps as the pull request CI (Docker, Playwright and the live smoke run only in CI)
+scripts/check.sh
+
 # Restore + build (required on a fresh clone or after switching branches)
-cd backend && dotnet restore FinanceSentry.sln
+cd backend && dotnet restore FinanceSentry.sln --locked-mode
 dotnet build FinanceSentry.sln --no-restore -c Release
 
 # Tests: no filter, no -m flags (`backend/Directory.Build.rsp` pins one build node).
@@ -35,6 +38,8 @@ PreToolUse blocks `Edit`/`Write` on `Migrations/`, lint and format configs and s
 
 - Architecture principles, testing requirements, quality gates and branching: [constitution](.specify/memory/constitution.md). It wins.
 - Scope: until Done, polish BankSync, BrokerageSync, CryptoSync, Wealth, Auth and Core. Fixes only in Research, Radar, Companion, Agent, Mcp, Events, Alerts, Subscriptions, Budgets, Risk, Retention and PortfolioConstruction. [VISION.md](VISION.md) decides new work and what Done means.
+- Architecture tests: `backend/tests/FinanceSentry.Tests.Unit/Architecture/` enforce module boundaries, ports and migration discovery; they run in the backend suite.
+- Deploy: a push to `main` builds images (Docker Build), then Deploy to VPS deploys that commit's SHA on the self-hosted runner. Rollback: the Deploy workflow's `sha` input.
 - Money math: [money semantics](docs/money-semantics.md) and [finance framework](docs/finance-framework.md), changed in the same diff as the code.
 - Stack, layout, conventions, CQRS, migrations ordering, auth, encryption: [app state](docs/claude/app-state.md). Test creds and golden paths: [QA guide](docs/claude/qa.md). Agent pipeline: [AI pipeline](docs/claude/ai-pipeline.md).
 - Operations: [reference runbook](docs/OPERATIONS_RUNBOOK.md). Roadmap: [specs/ROADMAP.md](specs/ROADMAP.md). Domain words: [CONTEXT.md](CONTEXT.md).
@@ -60,6 +65,7 @@ The post-deploy live smoke in [`deploy.yml`](.github/workflows/deploy.yml) runs 
 ## Gotchas
 
 - `dotnet build --no-restore` fails on a fresh clone: always restore first.
+- Backend restore is locked: every project has a `packages.lock.json`. After changing a package reference, run `dotnet restore` and commit the lock files it writes.
 - Never change `Host=postgres` to `localhost`, or edit connection strings or env config, to work around Docker. Fix the root cause.
 - The commit hook (`.husky/pre-commit`, lint-staged on staged frontend files) assumes `frontend/node_modules` exists. Do not bypass it.
 - Harness budget: new harness work is taken only when it serves a Done item or a finding class seen in two or more runs. Otherwise it waits.

@@ -22,6 +22,8 @@ updates:
     directory: /frontend
     registries:
       - github-npm
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -57,6 +59,8 @@ updates:
 
   - package-ecosystem: nuget
     directory: /backend
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -77,6 +81,8 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -84,6 +90,8 @@ updates:
 
   - package-ecosystem: docker
     directory: /docker
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday

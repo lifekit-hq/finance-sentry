@@ -9,7 +9,7 @@ WORKDIR /app
 COPY frontend/package*.json frontend/.npmrc ./
 # @lifekit-hq/* packages come from npm.pkg.github.com; token via BuildKit secret
 RUN --mount=type=secret,id=npm_token \
-    NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm install
+    NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm ci
 
 # Copy source
 COPY frontend/ ./

@@ -14,10 +14,10 @@ ENV NUGET_PACKAGES=/src/.nuget/packages
 # Project files first so the restore layer only rebuilds when a dependency changes. The gateway's
 # project graph is just itself.
 COPY backend/Directory.*.props backend/
-COPY backend/src/FinanceSentry.Gateway/FinanceSentry.Gateway.csproj backend/src/FinanceSentry.Gateway/
+COPY backend/src/FinanceSentry.Gateway/FinanceSentry.Gateway.csproj backend/src/FinanceSentry.Gateway/packages.lock.json backend/src/FinanceSentry.Gateway/
 
 WORKDIR /src/backend
-RUN dotnet restore src/FinanceSentry.Gateway/FinanceSentry.Gateway.csproj
+RUN dotnet restore src/FinanceSentry.Gateway/FinanceSentry.Gateway.csproj --locked-mode
 
 WORKDIR /src
 COPY backend/ backend/
