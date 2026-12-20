@@ -67,15 +67,25 @@ runs:
 
     # 510: gate on known fixable HIGH/CRITICAL vulnerabilities in the built image
     # (OS packages + app deps). --ignore-unfixed keeps base-image CVEs without an
-    # available patch from blocking every PR.
+    # available patch from blocking every PR. Trivy only writes the report; the gate
+    # step below decides, because Trivy counts a fix Alpine has not built for this
+    # image's architecture as fixed.
     - name: Scan image for vulnerabilities (Trivy)
       uses: aquasecurity/trivy-action@v0.36.0
       with:
         image-ref: ghcr.io/lifekit-hq/finance-sentry-${{ inputs.service }}:${{ github.sha }}
-        format: table
-        exit-code: '1'
+        format: json
+        output: ${{ runner.temp }}/trivy-${{ inputs.service }}.json
+        exit-code: '0'
         severity: CRITICAL,HIGH
         ignore-unfixed: true
+
+    - name: Gate on fixable findings
+      shell: bash
+      run: >-
+        "$GITHUB_ACTION_PATH/scan-gate.sh"
+        "$RUNNER_TEMP/trivy-${{ inputs.service }}.json"
+        "ghcr.io/lifekit-hq/finance-sentry-${{ inputs.service }}:${{ github.sha }}"
 
     - name: Push image
       if: inputs.push == 'true'
