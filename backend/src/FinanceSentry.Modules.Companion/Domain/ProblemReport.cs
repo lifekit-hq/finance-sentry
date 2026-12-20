@@ -34,7 +34,7 @@ public enum ProblemReportStatus
 
 /// <summary>
 /// A problem report a signed-in person sent from the app. Everything here is already cleaned
-/// (<c>ProblemReportCleaner</c>): the text carries no control characters, long digit runs or amounts, and the
+/// when it was submitted: the text carries no control characters, long digit runs or amounts, and the
 /// page is a route pattern, never a URL. The owner is read from the token, never from the request.
 /// </summary>
 public sealed class ProblemReport : IUserOwned

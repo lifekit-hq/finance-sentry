@@ -16,14 +16,12 @@ import {AlertsStore} from '../../modules/alerts/store/alerts/alerts.store';
 import {AuthStore} from '../../modules/auth/store/auth.store';
 import {APP_VERSION} from '../../shared/constants/version/version.constants';
 import {AppRoute} from '../../shared/enums/app-route/app-route.enum';
-import {ReportProblemPanelService} from '../report-problem/services/report-problem-panel.service';
 import {AppShellComponent} from './app-shell.component';
 import {PaletteEntitiesService} from './services/palette-entities.service';
 import {ShellChromeService} from './services/shell-chrome.service';
 
 describe('AppShellComponent FAB clearance', () => {
   const openWhatsNew = vi.fn();
-  const openReport = vi.fn();
   const logout = vi.fn();
   const hasUnread = signal(false);
   const updateReady = signal(false);
@@ -37,7 +35,6 @@ describe('AppShellComponent FAB clearance', () => {
 
   beforeEach(() => {
     openWhatsNew.mockClear();
-    openReport.mockClear();
     logout.mockClear();
     hasUnread.set(false);
     updateReady.set(false);
@@ -81,7 +78,6 @@ describe('AppShellComponent FAB clearance', () => {
             versionLabel: `v${APP_VERSION} · What's new`,
           },
         },
-        {provide: ReportProblemPanelService, useValue: {open: openReport}},
         {provide: AlertsStore, useValue: {unreadCount}},
         {
           provide: PaletteEntitiesService,
@@ -202,14 +198,9 @@ describe('AppShellComponent FAB clearance', () => {
   it('builds the account menu as the standard has it: Settings, extras, Sign out', async () => {
     const menu = (await setup(AppRoute.Settings)).componentInstance.account().menuItems;
 
-    expect(menu.map(item => item.label)).toEqual([
-      'Settings',
-      "What's new",
-      'Report a problem',
-      'Sign out',
-    ]);
+    expect(menu.map(item => item.label)).toEqual(['Settings', "What's new", 'Sign out']);
     expect(menu[0].id).toBe(AppRoute.Settings);
-    expect(menu[3].id).toBe(ACCOUNT_SIGN_OUT_ID);
+    expect(menu[2].id).toBe(ACCOUNT_SIGN_OUT_ID);
   });
 
   it('reaches Settings from the account menu, not the nav', async () => {
@@ -293,26 +284,6 @@ describe('AppShellComponent FAB clearance', () => {
     expect(entry).toBeDefined();
     fixture.componentInstance.handlePaletteAction(entry?.id ?? '');
     expect(openWhatsNew).toHaveBeenCalledOnce();
-  });
-
-  it('opens the report sheet from the avatar menu', async () => {
-    const fixture = await setup(AppRoute.Settings, true);
-    const item = fixture.componentInstance
-      .account()
-      .menuItems.find(entry => entry.label === 'Report a problem');
-    expect(item).toBeDefined();
-    fixture.componentInstance.handleAvatarMenuSelect(item as MenuItem);
-    expect(openReport).toHaveBeenCalledOnce();
-  });
-
-  it('opens the report sheet from the command palette', async () => {
-    const fixture = await setup(AppRoute.Settings, true);
-    const entry = fixture.componentInstance
-      .paletteItems()
-      .find(item => item.label === 'Report a problem');
-    expect(entry).toBeDefined();
-    fixture.componentInstance.handlePaletteAction(entry?.id ?? '');
-    expect(openReport).toHaveBeenCalledOnce();
   });
 
   it('offers a palette refresh only while the page on screen registered a reload', async () => {

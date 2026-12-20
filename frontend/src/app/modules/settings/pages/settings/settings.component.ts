@@ -17,11 +17,9 @@ import {
   FormFieldComponent,
   InputComponent,
   PageComponent,
-  RelativeTimePipe,
   SelectComponent,
   SettingRowComponent,
   SettingsSectionComponent,
-  TagComponent,
   ToggleComponent,
 } from '@lifekit-hq/ui';
 import {type BaseCurrency} from '@shared/models/settings/settings.model';
@@ -41,7 +39,6 @@ import {
   SAFE_WITHDRAWAL_RATE_MIN_PERCENT,
 } from '../../constants/fire/fire-assumptions.constants';
 import {type CloseAccountDialogData} from '../../models/account-closure/account-closure.model';
-import {PushStore} from '../../store/push/push.store';
 import {SettingsStore} from '../../store/settings/settings.store';
 import {percentRange} from '../../validators/percent-range.validator';
 import {positiveAmount} from '../../validators/positive-amount.validator';
@@ -66,15 +63,13 @@ const CURRENCY_OPTIONS: {value: BaseCurrency; label: string}[] = [
     InputHintsDirective,
     PageComponent,
     ReactiveFormsModule,
-    RelativeTimePipe,
     SelectComponent,
     SettingRowComponent,
     SettingsSectionComponent,
-    TagComponent,
     ToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SettingsStore, PushStore],
+  providers: [SettingsStore],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './settings.component.html',
 })
@@ -85,7 +80,6 @@ export class SettingsComponent {
   private readonly viewContainerRef = inject(ViewContainerRef);
 
   public readonly store = inject(SettingsStore);
-  public readonly push = inject(PushStore);
   public readonly appSeed = APP_SEED;
   public readonly currencyOptions = CURRENCY_OPTIONS;
   public readonly canManageUsers = this.authStore.canManageUsers;

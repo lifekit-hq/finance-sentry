@@ -10,7 +10,6 @@ import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {AuthStore} from '../../../auth/store/auth.store';
 import {CloseAccountDialogComponent} from '../../components/close-account-dialog/close-account-dialog.component';
 import {type AccountClosureOptions} from '../../models/account-closure/account-closure.model';
-import {PushStore} from '../../store/push/push.store';
 import {SettingsStore} from '../../store/settings/settings.store';
 import {SettingsComponent} from './settings.component';
 
@@ -57,7 +56,6 @@ function create(dialogResult?: string) {
     set: {
       providers: [
         {provide: SettingsStore, useValue: store},
-        {provide: PushStore, useValue: {}},
       ],
       template: '',
     },
@@ -179,19 +177,6 @@ describe('SettingsComponent Save assumptions button', () => {
       saveProfile: vi.fn(),
       applyChange: vi.fn(),
     };
-    const push = {
-      pushEnabled: signal(false),
-      canToggle: signal(false),
-      serverNotice: signal(''),
-      browserNotice: signal(''),
-      errorMessage: signal(''),
-      actionErrorMessage: signal(''),
-      rows: signal([]),
-      isBusy: signal(false),
-      removingId: signal<string | null>(null),
-      togglePush: vi.fn(),
-      remove: vi.fn(),
-    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -201,10 +186,7 @@ describe('SettingsComponent Save assumptions button', () => {
     });
     TestBed.overrideComponent(SettingsComponent, {
       set: {
-        providers: [
-          {provide: SettingsStore, useValue: store},
-          {provide: PushStore, useValue: push},
-        ],
+        providers: [{provide: SettingsStore, useValue: store}],
       },
     });
     const fixture = TestBed.createComponent(SettingsComponent);

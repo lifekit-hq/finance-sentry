@@ -18,8 +18,6 @@ public static class RateLimitPartitions
     public const string AnonymousPermitKey = "RateLimiting:Anonymous:PermitPerMinute";
     private const int DefaultAuthSessionPermitPerMinute = 60;
     public const string AuthSessionPermitKey = "RateLimiting:AuthSession:PermitPerMinute";
-    private const int ProblemReportPermitPerHour = 5;
-    private const int ProblemReportSegments = 12;
     private const string UnknownClient = "unknown";
 
     public static RateLimitPartition<string> Authenticated(HttpContext context)
@@ -39,21 +37,6 @@ public static class RateLimitPartitions
     /// </summary>
     public static RateLimitPartition<string> AuthSession(HttpContext context)
         => FixedWindow($"session-ip:{ClientAddress(context)}", Permit(context, AuthSessionPermitKey, DefaultAuthSessionPermitPerMinute));
-
-    /// <summary>Problem reports: a sliding hour per signed-in person (per address if somehow anonymous).</summary>
-    public static RateLimitPartition<string> ProblemReport(HttpContext context)
-    {
-        var userId = context.User.Identity?.IsAuthenticated == true ? context.User.GetUserId() : null;
-        var key = userId is { } id ? $"report-user:{id}" : $"report-ip:{ClientAddress(context)}";
-        return RateLimitPartition.GetSlidingWindowLimiter(key, _ => new SlidingWindowRateLimiterOptions
-        {
-            PermitLimit = ProblemReportPermitPerHour,
-            Window = TimeSpan.FromHours(1),
-            SegmentsPerWindow = ProblemReportSegments,
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-            QueueLimit = 0,
-        });
-    }
 
     public static RateLimitPartition<string> Exempt(HttpContext context)
         => RateLimitPartition.GetNoLimiter(RateLimitingPolicies.Exempt);

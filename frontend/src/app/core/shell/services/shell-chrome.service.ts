@@ -12,11 +12,6 @@ import {
 import {AlertsStore} from '../../../modules/alerts/store/alerts/alerts.store';
 import {AuthStore} from '../../../modules/auth/store/auth.store';
 import {AppRoute} from '../../../shared/enums/app-route/app-route.enum';
-import {
-  REPORT_PROBLEM_ACTION_ID,
-  REPORT_PROBLEM_LABEL,
-} from '../../report-problem/constants/report-problem.constants';
-import {ReportProblemPanelService} from '../../report-problem/services/report-problem-panel.service';
 import {NAV_ITEMS} from '../app-shell.constants';
 import {NavUtils} from '../utils/nav.utils';
 
@@ -30,7 +25,6 @@ export class ShellChromeService {
   private readonly authStore = inject(AuthStore);
   private readonly injector = inject(Injector);
   private readonly whatsNew = inject(CmnWhatsNewService);
-  private readonly reportProblemPanel = inject(ReportProblemPanelService);
 
   private readonly allNavItems: NavItem[] = NAV_ITEMS.map(item =>
     (item.route as AppRoute) === AppRoute.Alerts
@@ -54,10 +48,7 @@ export class ShellChromeService {
     email: this.authStore.email() ?? undefined,
     menuItems: accountMenu({
       settingsRoute: AppRoute.Settings,
-      extras: [
-        whatsNewMenuItem(this.whatsNew.hasUnread()),
-        {id: REPORT_PROBLEM_ACTION_ID, label: REPORT_PROBLEM_LABEL, icon: 'MessageSquareWarning'},
-      ],
+      extras: [whatsNewMenuItem(this.whatsNew.hasUnread())],
     }),
   }));
 
@@ -66,7 +57,7 @@ export class ShellChromeService {
   }
 
   /**
-   * Handles an account item or palette action the app owns: Sign out, What's new, Report a problem.
+   * Handles an account item or palette action the app owns: Sign out, What's new.
    * Returns false for any other id, for the caller to handle.
    */
   public handle(id: string): boolean {
@@ -76,9 +67,6 @@ export class ShellChromeService {
         return true;
       case WHATS_NEW_MENU_ID:
         this.whatsNew.open();
-        return true;
-      case REPORT_PROBLEM_ACTION_ID:
-        this.reportProblemPanel.open();
         return true;
       default:
         return false;

@@ -66,12 +66,6 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   INZHUR_NOT_CONNECTED: 'Inzhur is not connected.',
   VALIDATION_ERROR: 'Some fields look wrong. Review the highlighted errors and correct them.',
   ALERT_NOT_FOUND: 'Alert not found.',
-  PUSH_UNAVAILABLE: 'Push notifications are not available right now.',
-  PUSH_SUBSCRIPTION_INVALID: 'This device could not be registered for push notifications.',
-  PUSH_SUBSCRIPTION_NOT_FOUND: 'That device is no longer registered.',
-  PUSH_PERMISSION_DENIED:
-    'Notifications are blocked for this site. Allow them in your browser settings, then try again.',
-  PUSH_SUBSCRIBE_FAILED: 'This browser could not be set up for push notifications. Try again.',
   ALERT_LOAD_FAILED: 'Failed to load alerts.',
   EVENTS_WINDOW_INVALID: 'That events window is not allowed. Pick a range of at most a year.',
   EVENTS_KINDS_INVALID: 'One of the requested event kinds is not recognised.',
@@ -120,8 +114,6 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   INVALID_COMMITMENT_CADENCE: 'Choose monthly or yearly.',
   WATCHLIST_ITEM_ALREADY_EXISTS: 'That ticker is already on your watchlist.',
   WATCHLIST_ITEM_NOT_FOUND: 'That watchlist item no longer exists.',
-  REPORT_RATE_LIMITED: "You've sent several reports recently. Try again later.",
-  REPORT_NOT_ALLOWED: "Reporting isn't available for this account.",
   // Feature 040 agent error codes are lowercase snake_case by contract (chat-endpoint.md).
   /* eslint-disable @typescript-eslint/naming-convention */
   agent_not_configured:

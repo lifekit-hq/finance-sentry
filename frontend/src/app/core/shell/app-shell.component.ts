@@ -24,10 +24,6 @@ import {
 import {AuthStore} from '../../modules/auth/store/auth.store';
 import {AppRoute} from '../../shared/enums/app-route/app-route.enum';
 import {
-  REPORT_PROBLEM_ACTION_ID,
-  REPORT_PROBLEM_LABEL,
-} from '../report-problem/constants/report-problem.constants';
-import {
   CONNECT_ACTION_ID,
   PHONE_TAB_ROUTES,
   REFRESH_ACTION_ID,
@@ -50,12 +46,6 @@ const PALETTE_ITEMS: CommandPaletteItem[] = [
   {id: AppRoute.SettingsPeople, label: 'People', icon: 'Users', group: 'Pages'},
   {id: CONNECT_ACTION_ID, label: 'Connect Account', icon: 'Link', group: 'Actions'},
   {id: WHATS_NEW_MENU_ID, label: WHATS_NEW_LABEL, icon: 'Megaphone', group: 'Actions'},
-  {
-    id: REPORT_PROBLEM_ACTION_ID,
-    label: REPORT_PROBLEM_LABEL,
-    icon: 'MessageSquareWarning',
-    group: 'Actions',
-  },
   ...APPEARANCE_PALETTE_ITEMS,
   {id: ACCOUNT_SIGN_OUT_ID, label: 'Sign out', icon: 'LogOut', group: 'Actions'},
 ];

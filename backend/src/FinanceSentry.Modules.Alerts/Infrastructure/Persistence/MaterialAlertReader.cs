@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 /// after a watermark. Keeps the Companion module decoupled from the Alerts internals. Its caller is the
 /// companion capture job, which reads every user's new alerts, so it opts out of the Owner query filter.
 /// </summary>
-public class MaterialAlertReader(AlertsDbContext db) : IMaterialAlertReader, IPushAlertReader
+public class MaterialAlertReader(AlertsDbContext db) : IMaterialAlertReader
 {
     private const int MaxLimit = 500;
 
@@ -41,31 +41,6 @@ public class MaterialAlertReader(AlertsDbContext db) : IMaterialAlertReader, IPu
             .Select(a => a.Id)
             .ToListAsync(ct);
         return open.ToHashSet();
-    }
-
-    public async Task<IReadOnlyList<MaterialAlertRecord>> ListOfTypesSinceAsync(
-        IReadOnlyCollection<string> types, DateTimeOffset since, CancellationToken ct = default)
-    {
-        var rows = await db.Alerts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
-            .Where(a => types.Contains(a.Type) && a.CreatedAt >= since && !a.IsDismissed)
-            .OrderBy(a => a.CreatedAt)
-            .Take(MaxLimit)
-            .ToListAsync(ct);
-        return [.. rows.Select(ToRecord)];
-    }
-
-    public async Task<IReadOnlyDictionary<Guid, MaterialAlertRecord>> GetOpenAsync(
-        IReadOnlyCollection<Guid> alertIds, CancellationToken ct = default)
-    {
-        if (alertIds.Count == 0)
-        {
-            return new Dictionary<Guid, MaterialAlertRecord>();
-        }
-
-        var rows = await db.Alerts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
-            .Where(a => alertIds.Contains(a.Id) && !a.IsDismissed)
-            .ToListAsync(ct);
-        return rows.Select(ToRecord).ToDictionary(r => r.AlertId);
     }
 
     private static MaterialAlertRecord ToRecord(Alert a) => new(
