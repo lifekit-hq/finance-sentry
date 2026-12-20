@@ -18,7 +18,7 @@ COPY CHANGELOG.md /CHANGELOG.md
 # @lifekit-hq/* packages come from npm.pkg.github.com (see frontend/.npmrc);
 # the token arrives as a BuildKit secret so it never lands in a layer.
 RUN --mount=type=secret,id=npm_token \
-    NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm install --no-audit --no-fund
+    NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm ci --no-audit --no-fund
 
 # Produce production bundle (dist/finance-sentry/browser/).
 RUN npm run build:prod

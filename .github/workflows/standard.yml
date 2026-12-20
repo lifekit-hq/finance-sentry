@@ -1,0 +1,30 @@
+name: Standard
+
+# The repository gold standard v2 (lifekit-hq/.github, REPO-STANDARD.md): the machine-held items on
+# every pull request. Waivers are inputs with a reason; the run prints each one.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  standard:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: lifekit-hq/.github/.github/workflows/standard.yml@v2
+    with:
+      # K3: these files were over 1,000 lines when the standard was adopted; they may not grow.
+      k3-exceptions: |
+        backend/tests/FinanceSentry.Mcp.Tests/IntegrationTests/ToolParityTests.cs=2061
+        backend/tests/FinanceSentry.Modules.Research.Tests/ThesisMonitor/RunThesisMonitorHandlerTests.cs=1188
+        backend/tests/FinanceSentry.Tests.Unit/Alerts/AlertGeneratorServiceTests.cs=1664
+        backend/tests/FinanceSentry.Tests.Unit/BankSync/Application/MoneyFlowStatisticsTests.cs=1108
+        backend/tests/FinanceSentry.Tests.Unit/BankSync/Application/ScheduledSyncServiceTests.cs=1525
+        frontend/src/app/modules/bank-sync/pages/accounts-list/accounts-list.component.spec.ts=1171

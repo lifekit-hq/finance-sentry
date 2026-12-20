@@ -12,10 +12,10 @@ WORKDIR /src
 ENV NUGET_PACKAGES=/src/.nuget/packages
 
 COPY backend/*.sln backend/Directory.*.props backend/
-COPY --parents backend/**/*.csproj ./
+COPY --parents backend/**/*.csproj backend/**/packages.lock.json ./
 
 WORKDIR /src/backend
-RUN dotnet restore FinanceSentry.sln
+RUN dotnet restore FinanceSentry.sln --locked-mode
 
 WORKDIR /src
 COPY backend/ backend/

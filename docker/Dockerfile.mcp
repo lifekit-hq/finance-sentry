@@ -14,10 +14,10 @@ ENV NUGET_PACKAGES=/src/.nuget/packages
 # Project files first so the restore layer only rebuilds when a dependency changes. Restoring the
 # MCP project (not the whole solution) pulls in just its own project graph.
 COPY backend/Directory.*.props backend/
-COPY --parents backend/src/**/*.csproj ./
+COPY --parents backend/src/**/*.csproj backend/src/**/packages.lock.json ./
 
 WORKDIR /src/backend
-RUN dotnet restore src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj
+RUN dotnet restore src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj --locked-mode
 
 WORKDIR /src
 COPY backend/ backend/
