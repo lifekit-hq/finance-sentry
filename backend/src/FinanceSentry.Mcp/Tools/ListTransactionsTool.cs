@@ -49,25 +49,16 @@ public sealed class ListTransactionsTool(
             accountGuid = parsed;
         }
 
-        AllTransactionsResult queryResult;
-        try
-        {
-            queryResult = await _transactionQueryHandler.Handle(
-                new GetAllTransactionsQuery(
-                    userIdVal,
-                    new PagedRequest((page - 1) * pageSize, pageSize),
-                    fromDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-                    toDate?.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
-                    AccountIds: accountGuid.HasValue ? [accountGuid.Value] : null,
-                    Categories: category is not null ? [category] : null,
-                    Search: search),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "BankSync transaction query unavailable for user {UserId}; returning empty list.", userIdVal);
-            return [];
-        }
+        AllTransactionsResult queryResult = await _transactionQueryHandler.Handle(
+            new GetAllTransactionsQuery(
+                userIdVal,
+                new PagedRequest((page - 1) * pageSize, pageSize),
+                fromDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                toDate?.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
+                AccountIds: accountGuid.HasValue ? [accountGuid.Value] : null,
+                Categories: category is not null ? [category] : null,
+                Search: search),
+            cancellationToken);
 
         Dictionary<Guid, BankingAccountSummary> accountMeta;
         try

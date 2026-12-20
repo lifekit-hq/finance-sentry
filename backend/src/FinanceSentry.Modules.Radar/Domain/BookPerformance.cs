@@ -66,12 +66,15 @@ public sealed record PeriodTwr(
 /// <summary>
 /// Book-vs-SPY time-weighted scoreboard across the four standard lookback windows. <c>Income</c> is the book's
 /// income received (dividends, interest, staking), a separate figure beside the returns: it is not part of any
-/// period's number and is null where the caller did not read it.
+/// period's number and is null where the caller did not read it. <c>IncomeUnavailable</c> is true when the caller
+/// tried to read it and the read failed, so a null <c>Income</c> is told apart from a book with no income.
 /// </summary>
 public sealed record BookPerformanceResult(
     IReadOnlyList<PeriodTwr> Periods,
     DateOnly AsOf,
-    BookIncome? Income = null)
+    BookIncome? Income = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IncomeUnavailable = false)
 {
     public static BookPerformanceResult Empty(DateOnly asOf) =>
         new([], asOf);

@@ -3,7 +3,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Mcp.Auditing;
 using FinanceSentry.Modules.Wealth.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -11,12 +10,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetCareerTimelineTool(
     IQueryHandler<GetCareerTimelineQuery, CareerTimelineResponse> timelineHandler,
-    IIdentityResolver identity,
-    ILogger<GetCareerTimelineTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetCareerTimelineQuery, CareerTimelineResponse> _timelineHandler = timelineHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetCareerTimelineTool> _logger = logger;
 
     // Every call is put on the audit trail before it runs, by the field names the tool can disclose.
     [SensitiveProfile("Label", "Amount", "Note", "Kind", "Currency", "Date", "EndDate")]
@@ -28,14 +25,6 @@ public sealed class GetCareerTimelineTool(
         if (effective is null) return null;
         var userIdVal = effective.Value;
 
-        try
-        {
-            return await _timelineHandler.Handle(new GetCareerTimelineQuery(userIdVal), cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Career timeline query unavailable for user {UserId}; returning null.", userIdVal);
-            return null;
-        }
+        return await _timelineHandler.Handle(new GetCareerTimelineQuery(userIdVal), cancellationToken);
     }
 }

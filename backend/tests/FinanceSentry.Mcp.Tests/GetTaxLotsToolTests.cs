@@ -2,7 +2,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.BrokerageSync.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -15,18 +14,18 @@ public sealed class GetTaxLotsToolTests
     private readonly Mock<IQueryHandler<GetTaxLotsQuery, TaxLotsResponse>> _handler = new();
 
     private GetTaxLotsTool CreateSut() =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId }, NullLogger<GetTaxLotsTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId });
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmpty_WhenHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetTaxLotsQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db down"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

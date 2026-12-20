@@ -108,14 +108,17 @@ public sealed class GetSyncHealthDataSourceTests
     }
 
     [Fact]
-    public async Task AReaderThatThrows_DoesNotHideTheOtherEntries()
+    public async Task AReaderThatThrows_IsReportedAsAnError_AndDoesNotHideTheOtherEntries()
     {
         var result = await RunAsync(
             new ThrowingReader(),
             new FixedReader(new DataSourceHealth("sec-edgar", DataSourceHealthState.Healthy, LastSuccess, null, 0, null)));
 
-        result.Should().HaveCount(AccountProviders + 1);
+        result.Should().HaveCount(AccountProviders + 2);
         result.Select(e => e.Provider).Should().Contain("sec-edgar");
+        var failed = result.Single(e => e.Provider == nameof(ThrowingReader));
+        failed.Status.Should().Be("error");
+        failed.ErrorMessage.Should().Be("Health check unavailable.");
     }
 
     private sealed class FixedReader(DataSourceHealth health) : IDataSourceHealthReader

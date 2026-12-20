@@ -4,7 +4,6 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.BankSync.Application.Queries;
 using FinanceSentry.Modules.BankSync.Application.Services;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -13,8 +12,7 @@ namespace FinanceSentry.Mcp.Tools;
 public sealed class GetCashflowReportTool(
     IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>> moneyFlowHandler,
     ICoverageHoleReader coverageHoles,
-    IIdentityResolver identity,
-    ILogger<GetCashflowReportTool> logger)
+    IIdentityResolver identity)
 {
     private const int MaxMonthsBack = 24;
     private const int DefaultMonthsBack = 6;
@@ -22,7 +20,6 @@ public sealed class GetCashflowReportTool(
     private readonly IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>> _moneyFlowHandler = moneyFlowHandler;
     private readonly ICoverageHoleReader _coverageHoles = coverageHoles;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetCashflowReportTool> _logger = logger;
 
     [McpServerTool(Name = "get_cashflow_report")]
     [Description("Returns a monthly cashflow report (inflow, outflow, net) from the classified money-flow statistics — internal transfers between the user's own accounts are excluded. A month with coverageGap true overlaps a period in which an account's spend stopped reaching the app, so its outflow is incomplete: read it as missing data, not as frugal spending.")]
@@ -49,18 +46,9 @@ public sealed class GetCashflowReportTool(
         // dates given this reduces to DefaultMonthsBack, matching the old default exactly.
         var months = Math.Max(1, ((to.Year - from.Year) * 12) + to.Month - from.Month);
 
-        IReadOnlyList<MonthlyFlow> flows;
-        try
-        {
-            flows = await _moneyFlowHandler.Handle(
-                new GetMoneyFlowStatisticsQuery(userIdVal, months),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Money-flow statistics query unavailable for user {UserId}; returning empty cashflow report.", userIdVal);
-            return [];
-        }
+        IReadOnlyList<MonthlyFlow> flows = await _moneyFlowHandler.Handle(
+            new GetMoneyFlowStatisticsQuery(userIdVal, months),
+            cancellationToken);
 
         var holes = await _coverageHoles.GetHolesAsync(
             userIdVal,

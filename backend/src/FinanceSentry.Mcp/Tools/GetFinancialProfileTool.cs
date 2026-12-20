@@ -3,7 +3,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Mcp.Auditing;
 using FinanceSentry.Modules.Wealth.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -11,12 +10,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetFinancialProfileTool(
     IQueryHandler<GetFinancialProfileQuery, FinancialProfileResponse> profileHandler,
-    IIdentityResolver identity,
-    ILogger<GetFinancialProfileTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetFinancialProfileQuery, FinancialProfileResponse> _profileHandler = profileHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetFinancialProfileTool> _logger = logger;
 
     // The profile aggregates declared income, goals and career events, so every call is on the audit trail before it runs.
     [SensitiveProfile("Amount", "Cadence", "GrossOrNet", "Kind", "Date", "Jurisdiction", "JurisdictionNotes", "Caveat")]
@@ -28,14 +25,6 @@ public sealed class GetFinancialProfileTool(
         if (effective is null) return null;
         var userIdVal = effective.Value;
 
-        try
-        {
-            return await _profileHandler.Handle(new GetFinancialProfileQuery(userIdVal), cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Financial profile query unavailable for user {UserId}; returning null.", userIdVal);
-            return null;
-        }
+        return await _profileHandler.Handle(new GetFinancialProfileQuery(userIdVal), cancellationToken);
     }
 }

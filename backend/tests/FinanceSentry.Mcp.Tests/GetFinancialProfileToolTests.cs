@@ -6,7 +6,6 @@ using FinanceSentry.Mcp.Auditing;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Wealth.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -19,7 +18,7 @@ public sealed class GetFinancialProfileToolTests
     private readonly Mock<IQueryHandler<GetFinancialProfileQuery, FinancialProfileResponse>> _handler = new();
 
     private GetFinancialProfileTool CreateSut(Guid? resolvedUserId = null) =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId }, NullLogger<GetFinancialProfileTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = resolvedUserId });
 
     private static MethodInfo Method => typeof(GetFinancialProfileTool).GetMethod(nameof(GetFinancialProfileTool.ExecuteAsync))!;
 
@@ -54,13 +53,15 @@ public sealed class GetFinancialProfileToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsNull_WhenTheHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetFinancialProfileQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db unavailable"));
 
-        (await CreateSut(UserId).ExecuteAsync()).Should().BeNull();
+        var act = () => CreateSut(UserId).ExecuteAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

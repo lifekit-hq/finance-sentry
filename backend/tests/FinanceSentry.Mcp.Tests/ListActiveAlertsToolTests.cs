@@ -3,7 +3,6 @@ using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Alerts.API.Responses;
 using FinanceSentry.Modules.Alerts.Application.Queries;
 using FluentAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -16,7 +15,7 @@ public sealed class ListActiveAlertsToolTests
     private readonly Mock<IQueryHandler<GetAlertsQuery, AlertsPageResponse>> _handler = new();
 
     private ListActiveAlertsTool CreateSut() =>
-        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId }, NullLogger<ListActiveAlertsTool>.Instance);
+        new(_handler.Object, new FakeIdentityResolver { ResolvedUserId = UserId });
 
     private static AlertDto MakeDto(
         bool isRead = false,
@@ -57,15 +56,15 @@ public sealed class ListActiveAlertsToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ReturnsEmpty_WhenHandlerThrows()
+    public async Task ExecuteAsync_ThrowsTheFailure_WhenTheSourceFails()
     {
         _handler
             .Setup(h => h.Handle(It.IsAny<GetAlertsQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db down"));
 
-        var result = await CreateSut().ExecuteAsync();
+        var act = () => CreateSut().ExecuteAsync();
 
-        result.Should().BeEmpty();
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

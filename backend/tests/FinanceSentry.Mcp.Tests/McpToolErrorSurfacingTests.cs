@@ -1,8 +1,12 @@
+using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Middleware;
+using FinanceSentry.Mcp.Tools;
+using FinanceSentry.Modules.BrokerageSync.Application.Queries;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Moq;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -143,6 +147,29 @@ public sealed class McpToolErrorSurfacingTests
         surfaced.Should().BeOfType<McpException>();
         surfaced.Message.Should().Contain("HttpClient.Timeout",
             "an upstream that timed out is the single most useful thing to tell the caller");
+    }
+
+    // finance-sentry#1625: get_tax_lots used to catch the failure and answer with an empty list, which the agent reads as "no lots".
+    [Fact]
+    public async Task ARealToolOverAFailingSource_ReachesTheCaller_AsAnError_NotAnEmptyList()
+    {
+        var handler = new Mock<IQueryHandler<GetTaxLotsQuery, TaxLotsResponse>>();
+        handler.Setup(h => h.Handle(It.IsAny<GetTaxLotsQuery>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("Npgsql: timeout reading brokerage.positions"));
+        var tool = new GetTaxLotsTool(handler.Object, new FakeIdentityResolver { ResolvedUserId = Guid.NewGuid() });
+        await using var services = new ServiceCollection().BuildServiceProvider();
+
+        var pipeline = RegisteredFilter()(async (_, ct) =>
+        {
+            await tool.ExecuteAsync(ct);
+            return new CallToolResult();
+        });
+
+        var surfaced = await Record.ExceptionAsync(
+            () => pipeline(TestRequestContext.ForToolCall("get_tax_lots", services), CancellationToken.None).AsTask());
+
+        surfaced.Should().BeOfType<McpException>()
+            .Which.Message.Should().Contain("get_tax_lots").And.Contain("timeout reading brokerage.positions");
     }
 
     [Fact]

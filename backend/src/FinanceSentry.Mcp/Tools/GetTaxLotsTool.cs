@@ -2,7 +2,6 @@ using System.ComponentModel;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.BrokerageSync.Application.Queries;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 
 namespace FinanceSentry.Mcp.Tools;
@@ -10,12 +9,10 @@ namespace FinanceSentry.Mcp.Tools;
 [McpServerToolType]
 public sealed class GetTaxLotsTool(
     IQueryHandler<GetTaxLotsQuery, TaxLotsResponse> taxLotsHandler,
-    IIdentityResolver identity,
-    ILogger<GetTaxLotsTool> logger)
+    IIdentityResolver identity)
 {
     private readonly IQueryHandler<GetTaxLotsQuery, TaxLotsResponse> _taxLotsHandler = taxLotsHandler;
     private readonly IIdentityResolver _identity = identity;
-    private readonly ILogger<GetTaxLotsTool> _logger = logger;
 
     [McpServerTool(Name = "get_tax_lots")]
     [Description("Returns brokerage tax lots — one lot per current position (cash balances such as \"USD Cash\" are not lots). basisState is \"Verified\", \"Unverified\" or \"Unknown\" (fs-688): cost basis is independently recomputed from persisted fills and reconciled against the stored figure. Whenever basisState is not \"Verified\" — no fill history covers the full held quantity, or the recomputed cost basis disagrees with the stored one — averageCostUsd, costBasisUsd, unrealizedPnlUsd and unrealizedPnlPercent are null. Do not state or infer gain/loss for a lot whose basisState is not \"Verified\".")]
@@ -26,16 +23,7 @@ public sealed class GetTaxLotsTool(
         if (effective is null) return [];
         var userIdVal = effective.Value;
 
-        TaxLotsResponse response;
-        try
-        {
-            response = await _taxLotsHandler.Handle(new GetTaxLotsQuery(userIdVal), cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Tax lots query unavailable for user {UserId}; returning empty list.", userIdVal);
-            return [];
-        }
+        TaxLotsResponse response = await _taxLotsHandler.Handle(new GetTaxLotsQuery(userIdVal), cancellationToken);
 
         return response.Items
             .Select(i => new TaxLotEntry(
