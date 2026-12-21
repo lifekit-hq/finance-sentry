@@ -128,7 +128,7 @@ describe('ThesisRevisionUtils.changes', () => {
 
     expect(change.label).toBe('Break');
     expect(change.before).toBe('gross_margin lessThan 0.35 — observed [0.3]');
-    expect(change.after).toBe('Ruled invalid. Raised again only if the evidence changes.');
+    expect(change.after).toBe('Dismissed. Raised again only if the evidence changes.');
   });
 
   it('lists nothing for a close, which proposes no content', () => {

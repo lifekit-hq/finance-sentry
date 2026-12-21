@@ -59,7 +59,7 @@ export const THESIS_REVISION_PROMOTE_DEFAULTS_TEXT =
 export const THESIS_REVISION_CLOSE_TEXT =
   'Ledger proposes retiring this thesis. Its monitoring stops; the journal keeps the history.';
 export const THESIS_REVISION_DISMISSED_BREAK_TEXT =
-  'Ruled invalid. Raised again only if the evidence changes.';
+  'Dismissed. Raised again only if the evidence changes.';
 export const THESIS_REVISION_NO_BEFORE_TEXT = 'No thesis yet';
 export const THESIS_REVISION_UNCHANGED_TEXT = 'Unchanged';
 
