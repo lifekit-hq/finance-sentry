@@ -15,7 +15,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using FinanceSentry.Infrastructure.Auditing;
-using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Infrastructure.Links;
 using FinanceSentry.Infrastructure.Persistence;
 
@@ -38,9 +37,6 @@ public static class WealthModule
         public void Register(IServiceCollection services, IConfiguration config)
         {
             services.AddHostedService<NetWorthSnapshotCatchUpHostedService>();
-
-            // Declared income is field-encrypted, so key rotation runs where the key is held (the API host).
-            services.AddEncryptedFieldRotation<WealthDbContext>("wealth.income_sources");
         }
     }
 
@@ -76,10 +72,6 @@ public static class WealthModule
         services.AddScoped<IUserDataExporter, WealthUserDataExporter>();
 
         services.AddScoped<INetWorthSnapshotRepository, NetWorthSnapshotRepository>();
-        services.AddScoped<IIncomeSourceRepository, IncomeSourceRepository>();
-        services.AddScoped<ICareerEventRepository, CareerEventRepository>();
-        services.AddScoped<ITaxProfileRepository, TaxProfileRepository>();
-        services.AddScoped<ScenarioReader>();
         services.AddBookFigures();
         // #673: published read port - the Integration adapter reaches the snapshots only through it.
         services.AddScoped<IBrokerageValueHistoryReader, BrokerageValueHistoryReader>();

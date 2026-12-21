@@ -5,17 +5,8 @@ using FinanceSentry.Core.Domain;
 using FinanceSentry.Infrastructure.Auditing;
 
 /// <summary>
-/// The tax situation the person states about themselves (#454): which jurisdiction's rules they live under, what they want
-/// remembered about it, and a caveat in their own words. One row per person. It is context the agent surfaces and refers on
-/// ("you told me X; check it with a tax adviser"), never a rule engine: nothing here is computed from, and the disposal-tax
-/// estimate (<c>get_disposal_tax_context</c>) does not read it.
-/// <para>
-/// <see cref="JurisdictionNotes"/> and <see cref="Caveat"/> are free text and field-encrypted (the columns hold
-/// ciphertext; the properties are plaintext in code); every save is put on the audit trail by field name. The
-/// <see cref="Jurisdiction"/> code is a shape any planner would hold, so it stays readable and a host without the key can
-/// still say which jurisdiction is on file. Every value is optional and a blank one is stored as null, never as an empty
-/// string. Not stored: tax identifiers (PPSN), returns, revenue correspondence.
-/// </para>
+/// The tax situation the person stated about themselves (#454), one row per person. Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// <see cref="JurisdictionNotes"/> and <see cref="Caveat"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]
 public sealed class TaxProfile : IHasUpdatedAt, IUserOwned

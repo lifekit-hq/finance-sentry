@@ -30,21 +30,12 @@ public static class FinancialProfileReasons
     public const string GoalNeedsInput = "GOAL_NEEDS_INPUT";
     public const string NoSnapshot = "NO_SNAPSHOT";
     public const string StaleSources = "STALE_SOURCES";
-    public const string NoDeclaredIncome = "NO_DECLARED_INCOME";
-    public const string DeclaredUnreadable = "DECLARED_UNREADABLE";
-    public const string NotComparable = "NOT_COMPARABLE";
-    public const string NoObservedIncome = "NO_OBSERVED_INCOME";
-    public const string NoCareerEvents = "NO_CAREER_EVENTS";
-    public const string CareerUnreadable = "CAREER_UNREADABLE";
     public const string NoPositions = "NO_POSITIONS";
     public const string PositionsWithheld = "POSITIONS_WITHHELD";
     public const string NoIps = "NO_IPS";
     public const string RiskCapacityNotSet = "RISK_CAPACITY_NOT_SET";
     public const string DrawdownNotSet = "DRAWDOWN_TOLERANCE_NOT_SET";
     public const string RiskRemeasurementDue = "RISK_REMEASUREMENT_DUE";
-    public const string NoTaxProfile = "NO_TAX_PROFILE";
-    public const string TaxProfileUnreadable = "TAX_PROFILE_UNREADABLE";
-    public const string TaxJurisdictionNotSet = "TAX_JURISDICTION_NOT_SET";
 }
 
 /// <summary>
@@ -86,34 +77,7 @@ public record GoalsSummary(
     IReadOnlyList<GoalSummary> Goals,
     int? ShortestGoalMonths,
     decimal? PlannedMonthlyContribution,
-    decimal? ContributionDifference,
-    bool ScenarioApplied);
-
-/// <summary>Declared income next to observed income (#454 S4), without any source's label or amount.</summary>
-public record IncomeSummary(
-    bool DeclaredReadable,
-    int ActiveSources,
-    decimal? DeclaredMonthlyUsd,
-    string? DeclaredBasis,
-    decimal? ObservedMonthlyUsd,
-    IncomeVariance Variance);
-
-/// <summary>The career timeline at a glance (#454 S5): how many events there are and how many shape the scenario.</summary>
-public record CareerSummary(bool Readable, int Events, int CountedEvents);
-
-/// <summary>
-/// The tax profile the person stated (#454): the jurisdiction code, whether they wrote notes and a caveat, and the text of
-/// both when this host can read it. <paramref name="Readable"/> is false on a host that holds no encryption key (the MCP
-/// host): the text is then null while the flags still say what is on file. Surface it and refer; nothing is computed from it.
-/// </summary>
-public record TaxProfileSummary(
-    bool Readable,
-    string? Jurisdiction,
-    bool HasJurisdictionNotes,
-    bool HasCaveat,
-    string? JurisdictionNotes,
-    string? Caveat,
-    string Disclosure = TaxProfileText.Disclosure);
+    decimal? ContributionDifference);
 
 /// <summary>
 /// The capacity indicator with the recorded value beside it (#454 S7). <paramref name="RecordedCapacity"/> is what the IPS
@@ -131,8 +95,8 @@ public record CapacitySuggestion(
     string Label = CapacityIndicator.Label);
 
 /// <summary>
-/// The agent-readable map of the person's money situation (#454 S7): the cashflow, goal, income, career, disposal-tax, stated
-/// tax-profile and policy-risk summaries in one object, each with its own <see cref="DataQuality"/>, so the reader states what is missing
+/// The agent-readable map of the person's money situation (#454 S7): the cashflow, goal, disposal-tax
+/// and policy-risk summaries in one object, each with its own <see cref="DataQuality"/>, so the reader states what is missing
 /// instead of guessing. <paramref name="MissingSections"/> names the sections that are <see cref="DataQuality.Missing"/>.
 /// Computed on read; nothing is stored. Every figure is context for the person's own planning, never a trading signal.
 /// Amounts are USD except the disposal-tax estimate, which is EUR.
@@ -141,10 +105,7 @@ public record FinancialProfileResponse(
     DateTimeOffset AsOf,
     ProfileSection<CashflowSummary> Cashflow,
     ProfileSection<GoalsSummary> Goals,
-    ProfileSection<IncomeSummary> Income,
-    ProfileSection<CareerSummary> Career,
     ProfileSection<DisposalTaxSummary> DisposalTax,
-    ProfileSection<TaxProfileSummary> TaxProfile,
     ProfileSection<IpsRiskProfile> Risk,
     CapacitySuggestion CapacityIndicator,
     IReadOnlyList<string> MissingSections,
@@ -168,11 +129,8 @@ public record GetFinancialProfileQuery(Guid UserId) : IQuery<FinancialProfileRes
 public class GetFinancialProfileQueryHandler(
     IQueryHandler<GetCashflowProfileQuery, CashflowProfileResponse> cashflow,
     IQueryHandler<GetGoalsProgressQuery, GoalsProgressResponse> goals,
-    IQueryHandler<GetIncomeProfileQuery, IncomeProfileResponse> income,
-    IQueryHandler<GetCareerTimelineQuery, CareerTimelineResponse> career,
     ProjectionInputsReader inputs,
     IDisposalTaxSummaryReader disposalTax,
-    IQueryHandler<GetTaxProfileQuery, TaxProfileDto> taxProfile,
     IRiskProfileReader risk,
     TimeProvider clock,
     ILogger<GetFinancialProfileQueryHandler> logger)
@@ -185,31 +143,22 @@ public class GetFinancialProfileQueryHandler(
 
         var cashflowRead = await ReadAsync("cashflow", async () => await cashflow.Handle(new GetCashflowProfileQuery(userId), cancellationToken));
         var goalsRead = await ReadAsync("goals", async () => await goals.Handle(new GetGoalsProgressQuery(userId), cancellationToken));
-        var incomeRead = await ReadAsync("income", async () => await income.Handle(new GetIncomeProfileQuery(userId), cancellationToken));
-        var careerRead = await ReadAsync("career", async () => await career.Handle(new GetCareerTimelineQuery(userId), cancellationToken));
         var taxRead = await ReadAsync("disposal tax", async () => await disposalTax.ReadAsync(userId, cancellationToken));
-        var taxProfileRead = await ReadAsync("tax profile", async () => await taxProfile.Handle(new GetTaxProfileQuery(userId), cancellationToken));
         var riskRead = await ReadAsync("risk", () => risk.GetCurrentAsync(userId, cancellationToken));
         var spreadRead = await ReadAsync("income spread", async () => IncomeSpreadOf(await inputs.ReadAsync(userId, cancellationToken)));
 
         var cashflowSection = Section(cashflowRead, CashflowOf);
         var goalsSection = Section(goalsRead, GoalsOf);
-        var incomeSection = Section(incomeRead, IncomeOf);
-        var careerSection = Section(careerRead, CareerOf);
         var taxSection = Section(taxRead, DisposalTaxOf);
-        var taxProfileSection = Section(taxProfileRead, TaxProfileOf);
         var riskSection = RiskSection(riskRead);
 
-        var capacity = CapacityOf(cashflowRead.Value, goalsSection.Data, incomeRead.Value, spreadRead.Value, riskRead.Value);
+        var capacity = CapacityOf(cashflowRead.Value, goalsSection.Data, spreadRead.Value, riskRead.Value);
 
         var sections = new (string Name, DataQuality Quality)[]
         {
             ("cashflow", cashflowSection.DataQuality),
             ("goals", goalsSection.DataQuality),
-            ("income", incomeSection.DataQuality),
-            ("career", careerSection.DataQuality),
             ("disposalTax", taxSection.DataQuality),
-            ("taxProfile", taxProfileSection.DataQuality),
             ("risk", riskSection.DataQuality),
         };
 
@@ -217,10 +166,7 @@ public class GetFinancialProfileQueryHandler(
             asOf,
             cashflowSection,
             goalsSection,
-            incomeSection,
-            careerSection,
             taxSection,
-            taxProfileSection,
             riskSection,
             capacity,
             [.. sections.Where(s => s.Quality == DataQuality.Missing).Select(s => s.Name)]);
@@ -285,8 +231,7 @@ public class GetFinancialProfileQueryHandler(
             [.. g.Goals.Select(x => new GoalSummary(x.Label, x.TargetAmount, x.TargetDate, x.MonthsLeft, x.OnTrack, x.Reason))],
             g.Goals.Where(x => x.MonthsLeft is > 0).Select(x => x.MonthsLeft).Min(),
             g.ContributionPlan?.PlannedMonthly,
-            g.ContributionPlan?.Difference,
-            g.Scenario?.Status == ScenarioStatus.Applied);
+            g.ContributionPlan?.Difference);
 
         var reasons = new List<string>();
         if (g.Goals.Any(x => x.OnTrack is GoalTrack.NoTargetAmount or GoalTrack.NoTargetDate or GoalTrack.InsufficientHistory))
@@ -299,32 +244,6 @@ public class GetFinancialProfileQueryHandler(
         return new(reasons.Count == 0 ? DataQuality.Complete : DataQuality.Partial, reasons, summary);
     }
 
-    private static ProfileSection<IncomeSummary> IncomeOf(IncomeProfileResponse i)
-    {
-        var summary = new IncomeSummary(
-            i.DeclaredReadable, i.ActiveSources, i.DeclaredMonthlyUsd, i.DeclaredBasis, i.ObservedMonthlyUsd, i.Variance);
-
-        return i.Variance switch
-        {
-            IncomeVariance.NoDeclared => new(DataQuality.Missing, [FinancialProfileReasons.NoDeclaredIncome], summary),
-            IncomeVariance.DeclaredUnreadable => new(DataQuality.Partial, [FinancialProfileReasons.DeclaredUnreadable], summary),
-            IncomeVariance.NotComparable => new(DataQuality.Partial, [FinancialProfileReasons.NotComparable], summary),
-            IncomeVariance.NoObserved => new(DataQuality.Partial, [FinancialProfileReasons.NoObservedIncome], summary),
-            _ => new(DataQuality.Complete, [], summary),
-        };
-    }
-
-    private static ProfileSection<CareerSummary> CareerOf(CareerTimelineResponse c)
-    {
-        var summary = new CareerSummary(c.Readable, c.Events.Count, c.CountedEvents);
-        if (c.Events.Count == 0)
-            return new(DataQuality.Missing, [FinancialProfileReasons.NoCareerEvents], summary);
-
-        return c.Readable
-            ? new(DataQuality.Complete, [], summary)
-            : new(DataQuality.Partial, [FinancialProfileReasons.CareerUnreadable], summary);
-    }
-
     private static ProfileSection<DisposalTaxSummary> DisposalTaxOf(DisposalTaxSummary t)
     {
         if (t.PositionCount == 0)
@@ -333,23 +252,6 @@ public class GetFinancialProfileQueryHandler(
         return t.WithheldCount == 0
             ? new(DataQuality.Complete, [], t)
             : new(t.ShownCount == 0 ? DataQuality.Missing : DataQuality.Partial, [FinancialProfileReasons.PositionsWithheld], t);
-    }
-
-    private static ProfileSection<TaxProfileSummary> TaxProfileOf(TaxProfileDto t)
-    {
-        if (t.IsEmpty)
-            return new(DataQuality.Missing, [FinancialProfileReasons.NoTaxProfile], null);
-
-        var summary = new TaxProfileSummary(
-            t.Readable, t.Jurisdiction, t.HasJurisdictionNotes, t.HasCaveat, t.JurisdictionNotes, t.Caveat);
-
-        var reasons = new List<string>();
-        if (t.Jurisdiction is null)
-            reasons.Add(FinancialProfileReasons.TaxJurisdictionNotSet);
-        if (!t.Readable && (t.HasJurisdictionNotes || t.HasCaveat))
-            reasons.Add(FinancialProfileReasons.TaxProfileUnreadable);
-
-        return new(reasons.Count == 0 ? DataQuality.Complete : DataQuality.Partial, reasons, summary);
     }
 
     private static ProfileSection<IpsRiskProfile> RiskSection(Read<IpsRiskProfile> read)
@@ -386,7 +288,6 @@ public class GetFinancialProfileQueryHandler(
     private static CapacitySuggestion CapacityOf(
         CashflowProfileResponse? cashflow,
         GoalsSummary? goals,
-        IncomeProfileResponse? income,
         IncomeSpreadReading? spread,
         IpsRiskProfile? ips)
     {
@@ -399,7 +300,6 @@ public class GetFinancialProfileQueryHandler(
             shown ? cashflow!.BurnMonthlyMedian : null,
             shown ? cashflow!.IncomeMonthlyMedian : null,
             spread?.Spread,
-            income?.Variance == IncomeVariance.ObservedLower,
             goals?.ShortestGoalMonths));
 
         var recorded = ips?.RiskCapacity;

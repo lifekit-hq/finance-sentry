@@ -34,14 +34,8 @@ public enum IncomeBasis
 }
 
 /// <summary>
-/// Income the person states they receive (#454 S4), so the agent knows what to expect and not only what landed last
-/// month. A declared figure is context: it never replaces the observed income in any projection.
-/// <para>
-/// <see cref="Label"/> and <see cref="Amount"/> are field-encrypted (the column holds ciphertext; the property is
-/// plaintext in code) and every save is put on the audit trail by field name. Both are encrypted because a label such
-/// as an employer or a client names a person's income source (P2) and the amount is P1; the rest is a shape the person
-/// would find in any budget app. Not stored: payslips, a structured employer, tax identifiers.
-/// </para>
+/// Income the person stated they receive (#454 S4). Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// <see cref="Label"/> and <see cref="Amount"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]
 public sealed class IncomeSource : IHasUpdatedAt, IUserOwned
@@ -121,7 +115,6 @@ public sealed class IncomeSource : IHasUpdatedAt, IUserOwned
     /// </summary>
     public bool IsActiveOn(DateOnly day) => IsActiveOn(StartDate, EndDate, RetiredAt, day);
 
-    /// <summary>The one rule behind <see cref="IsActiveOn(DateOnly)"/>, shared with the key-less outline read.</summary>
     public static bool IsActiveOn(DateOnly startDate, DateOnly? endDate, DateTimeOffset? retiredAt, DateOnly day) =>
         startDate <= day && (endDate is null || endDate.Value >= day)
         && !(retiredAt is { } retired && DateOnly.FromDateTime(retired.UtcDateTime) < startDate);

@@ -23,22 +23,8 @@ public enum CareerEventKind
 }
 
 /// <summary>
-/// A dated life-money event the person enters ("a role change on a date, income steps up by an amount", a bonus, a leave
-/// period) so the savings path can be shown with it applied next to the baseline (#454 S5). It is context for a scenario,
-/// never a forecast: the baseline (the median of the trailing complete months) stays the default and an event only ever
-/// adds a labelled scenario line beside it.
-/// <para>
-/// <see cref="Label"/>, <see cref="Amount"/> and <see cref="Note"/> are field-encrypted (the columns hold ciphertext; the
-/// properties are plaintext in code) and every save is put on the audit trail by field name. A label or note can name an
-/// employer or a person (P2) and the amount is P1; the kind, dates and currency are a shape the person would find in any
-/// planner. Not stored: payslips, a structured employer, tax identifiers.
-/// </para>
-/// <para>
-/// <see cref="Amount"/> is a signed monthly change for an <see cref="CareerEventKind.IncomeStep"/>, and a positive amount
-/// for the other kinds (the monthly reduction of a <see cref="CareerEventKind.Leave"/>, or the one-off itself). Whether
-/// the figure is before or after tax is the person's to say in the label; the scenario treats it as the change to what
-/// they can save and does not model tax.
-/// </para>
+/// A dated life-money event the person entered (#454 S5). Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// <see cref="Label"/>, <see cref="Amount"/> and <see cref="Note"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]
 public sealed class CareerEvent : IHasUpdatedAt, IUserOwned
@@ -100,17 +86,16 @@ public sealed class CareerEvent : IHasUpdatedAt, IUserOwned
         RetiredAt = null;
     }
 
-    /// <summary>Takes the event out of the scenario while keeping it as history. Retiring twice keeps the first time.</summary>
+    /// <summary>Keeps the event as history, no longer counted. Retiring twice keeps the first time.</summary>
     public void Retire(DateTimeOffset now) => RetiredAt ??= now;
 
     /// <summary>
-    /// Whether the event still counts toward a scenario on <paramref name="today"/>: not retired, and not already in the
-    /// past (an event that has happened is part of the baseline's history, counting it again would double it). A leave
+    /// Whether the event still counts on <paramref name="today"/>: not retired, and not already in the
+    /// past (counting an event that already happened would count it twice). A leave
     /// under way is the exception: it counts until its end date has passed, for the months still ahead.
     /// </summary>
     public bool IsCounted(DateOnly today) => IsCounted(Kind, Date, EndDate, RetiredAt, today);
 
-    /// <summary>The one rule behind <see cref="IsCounted(DateOnly)"/>, shared with the key-less outline read.</summary>
     public static bool IsCounted(CareerEventKind kind, DateOnly date, DateOnly? endDate, DateTimeOffset? retiredAt, DateOnly today) =>
         retiredAt is null && (date > today || (kind == CareerEventKind.Leave && endDate > today));
 }
@@ -124,6 +109,5 @@ public static class CareerEventLimits
     /// <summary>Below the 18,2 money ceiling.</summary>
     public const decimal MaxAmount = 1_000_000_000_000m;
 
-    /// <summary>How far ahead an event may be dated: a scenario past this is not a plan.</summary>
     public const int MaxYearsAhead = 50;
 }

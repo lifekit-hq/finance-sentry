@@ -92,21 +92,4 @@ public sealed class CareerEventTests
         career.RetiredAt.Should().BeNull();
         career.IsCounted(Today).Should().BeTrue();
     }
-
-    [Fact]
-    public void Outline_AppliesTheSameCountingRuleAsTheEntity()
-    {
-        var retired = new FinanceSentry.Modules.Wealth.Domain.Repositories.CareerEventOutline(
-            Guid.NewGuid(), CareerEventKind.OneOffIn, Today.AddDays(30), null, "USD", DateTimeOffset.UtcNow);
-        var open = retired with { RetiredAt = null };
-        var past = open with { Date = Today.AddDays(-1) };
-
-        retired.IsCounted(Today).Should().BeFalse();
-        open.IsCounted(Today).Should().BeTrue();
-        past.IsCounted(Today).Should().BeFalse();
-
-        var leaveUnderWay = open with { Kind = CareerEventKind.Leave, Date = Today.AddDays(-14), EndDate = Today.AddDays(60) };
-        leaveUnderWay.IsCounted(Today).Should().BeTrue();
-        (leaveUnderWay with { EndDate = Today }).IsCounted(Today).Should().BeFalse();
-    }
 }

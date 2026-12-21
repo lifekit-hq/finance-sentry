@@ -86,20 +86,11 @@ public class GetNetWorthBridgeQueryHandlerTests
             .ReturnsAsync(response);
 
     private Task<NetWorthBridgeResponse> Handle(
-        IHonestMonthlyFlowReader? flow = null, params IAccountScopeChangeReader[] moreLinks)
+        IHonestMonthlyFlowReader? flow = null)
         => new GetNetWorthBridgeQueryHandler(
                 _snapshots.Object, _sleeves.Object, flow ?? _honestFlow.Object, _accounts.Object, _transactions.Object, _rates.Object,
-                [_bankLinks.Object, _brokerageLinks.Object, .. moreLinks])
+                [_bankLinks.Object, _brokerageLinks.Object])
             .Handle(new GetNetWorthBridgeQuery(UserId), CancellationToken.None);
-
-    private Mock<IAccountScopeChangeReader> ManualLinks(DateOnly day)
-    {
-        var links = new Mock<IAccountScopeChangeReader>();
-        links.SetupGet(r => r.WealthSourceId).Returns(WealthSourceIds.Manual);
-        links.Setup(r => r.GetChangesSinceAsync(UserId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new AccountScopeChange("manual", AccountScopeChangeKinds.Linked, day.ToDateTime(new TimeOnly(10, 0)))]);
-        return links;
-    }
 
     private void BankRemovedOn(DateOnly day)
         => _bankLinks.Setup(r => r.GetChangesSinceAsync(UserId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
@@ -112,7 +103,7 @@ public class GetNetWorthBridgeQueryHandlerTests
     public async Task TheLinesSumExactlyToEndMinusStart_TheResidualIncluded()
     {
         // Banking moves 257 on 250 of savings; brokerage grows 80 (10 of it a dividend, after 2 of fees and 1 of tax)
-        // and gains a 50 link; crypto grows 5 and loses a 30 removal; a manual value is revalued by 50.
+        // and gains a 50 link; crypto grows 5 and loses a 30 removal; an older close's manual value is revalued by 50.
         Setup(
             250m,
             Close(0, banking: 1_000m, brokerage: 500m, crypto: 100m, other: 300m),
@@ -273,46 +264,6 @@ public class GetNetWorthBridgeQueryHandlerTests
         result.Unlinked.Should().Be(1_000m);
         result.Residual.Should().Be(0m);
         result.ResidualAboveTolerance.Should().BeFalse();
-        (Explained(result) + result.Residual).Should().Be(result.EndValue - result.StartValue);
-    }
-
-    [Fact]
-    public async Task AManualHoldingAddedMidWindow_BringsItsFirstValueInAsNewlyLinked_AndRevaluesAfterwards()
-    {
-        // The manual part is empty until the day-5 link; its first close of 200 is the linked value, the later 30 a revaluation.
-        var manual = ManualLinks(Day(5));
-        Setup(
-            0m,
-            Close(0, banking: 1_000m),
-            Close(4, banking: 1_000m),
-            Close(6, banking: 1_000m, other: 200m),
-            Close(10, banking: 1_000m, other: 230m));
-
-        var result = await Handle(moreLinks: manual.Object);
-
-        result.NewlyLinked.Should().Be(200m);
-        result.Revaluation.Should().Be(30m);
-        result.Residual.Should().Be(0m);
-        result.ResidualAboveTolerance.Should().BeFalse();
-        (Explained(result) + result.Residual).Should().Be(result.EndValue - result.StartValue);
-    }
-
-    [Fact]
-    public async Task AManualHoldingRemovedMidWindow_TakesItsLastValueOutAsUnlinked()
-    {
-        var manual = ManualLinks(Day(5));
-        Setup(
-            0m,
-            Close(0, banking: 1_000m, other: 300m),
-            Close(4, banking: 1_000m, other: 300m),
-            Close(6, banking: 1_000m),
-            Close(10, banking: 1_000m));
-
-        var result = await Handle(moreLinks: manual.Object);
-
-        result.Unlinked.Should().Be(300m);
-        result.Revaluation.Should().Be(0m);
-        result.Residual.Should().Be(0m);
         (Explained(result) + result.Residual).Should().Be(result.EndValue - result.StartValue);
     }
 

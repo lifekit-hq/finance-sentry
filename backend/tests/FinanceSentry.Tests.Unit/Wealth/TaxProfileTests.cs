@@ -1,6 +1,5 @@
 namespace FinanceSentry.Tests.Unit.Wealth;
 
-using FinanceSentry.Modules.Wealth.Application.Queries;
 using FinanceSentry.Modules.Wealth.Domain;
 using FluentAssertions;
 using Xunit;
@@ -52,56 +51,4 @@ public sealed class TaxProfileTests
         => typeof(TaxProfile).GetCustomAttributes(typeof(FinanceSentry.Infrastructure.Auditing.AuditedProfileDataAttribute), false)
             .Should().ContainSingle().Which.Should().BeOfType<FinanceSentry.Infrastructure.Auditing.AuditedProfileDataAttribute>()
             .Which.ResourceType.Should().Be("tax_profile");
-
-    // --- query ------------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task APersonWithNoProfile_GetsTheEmptyOne_WithEveryValueNull()
-    {
-        var result = await new GetTaxProfileQueryHandler(new FakeTaxProfileRepository()).Handle(new GetTaxProfileQuery(UserId), default);
-
-        result.Should().Be(new TaxProfileDto(true, null, null, null, false, false, null));
-        result.IsEmpty.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task TheProfile_ReadsBackWithItsText_AndNeverAnotherPersons()
-    {
-        var repository = new FakeTaxProfileRepository();
-        repository.Profiles.Add(TaxProfile.Create(UserId, "IE", "notes", "caveat"));
-        repository.Profiles.Add(TaxProfile.Create(OtherUserId, "GB", "other", "other"));
-
-        var result = await new GetTaxProfileQueryHandler(repository).Handle(new GetTaxProfileQuery(UserId), default);
-
-        result.Readable.Should().BeTrue();
-        (result.Jurisdiction, result.JurisdictionNotes, result.Caveat).Should().Be(("IE", "notes", "caveat"));
-        result.Disclosure.Should().Be(TaxProfileText.Disclosure);
-    }
-
-    [Fact]
-    public async Task OnAHostWithoutTheKey_TheTextIsNull_ButTheFlagsSayWhatExists_AndNoEncryptedColumnIsRead()
-    {
-        var repository = new FakeTaxProfileRepository { CanReadEncryptedFields = false };
-        repository.Profiles.Add(TaxProfile.Create(UserId, "IE", "notes", null));
-
-        var result = await new GetTaxProfileQueryHandler(repository).Handle(new GetTaxProfileQuery(UserId), default);
-
-        result.Readable.Should().BeFalse();
-        result.Jurisdiction.Should().Be("IE");
-        result.JurisdictionNotes.Should().BeNull();
-        result.Caveat.Should().BeNull();
-        result.HasJurisdictionNotes.Should().BeTrue();
-        result.HasCaveat.Should().BeFalse();
-        repository.EncryptedColumnReads.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task OnAHostWithoutTheKey_ANoProfilePerson_IsEmptyAndUnreadable_NotMissingByError()
-    {
-        var result = await new GetTaxProfileQueryHandler(new FakeTaxProfileRepository { CanReadEncryptedFields = false })
-            .Handle(new GetTaxProfileQuery(UserId), default);
-
-        result.IsEmpty.Should().BeTrue();
-        result.Readable.Should().BeFalse();
-    }
 }

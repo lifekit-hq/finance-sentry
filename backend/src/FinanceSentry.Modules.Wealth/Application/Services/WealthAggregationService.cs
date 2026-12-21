@@ -187,9 +187,6 @@ public class WealthAggregationService(
                 .Where(i => NotCurrentStatuses.Contains(i.SyncStatus))
                 .Select(i => i.Provider)
                 .Distinct(StringComparer.OrdinalIgnoreCase)],
-            EstimatedSources = [.. institutions
-                .Where(i => i.Provider == WealthSourceIds.Manual && i.TotalInBaseCurrency != 0m)
-                .Select(i => i.Provider)],
             Fx = fx,
         };
         DateTimeOffset? asOf = institutions.Min(i => i.LastSuccessfulSyncTimestamp) is { } oldest

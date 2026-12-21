@@ -110,7 +110,7 @@ public class ProjectionInputsReaderCoverageHoleTests
                 new HonestMonthlyFlow("2026-09", 100m, 2_900m),
             ]);
         HoleFrom(new DateOnly(2026, 7, 6));
-        var handler = new GetFireProjectionQueryHandler(Reader(), new ScenarioReader(new FakeCareerEventRepository(), _clock), _clock);
+        var handler = new GetFireProjectionQueryHandler(Reader(), _clock);
 
         var result = await handler.Handle(new GetFireProjectionQuery(UserId), CancellationToken.None);
 

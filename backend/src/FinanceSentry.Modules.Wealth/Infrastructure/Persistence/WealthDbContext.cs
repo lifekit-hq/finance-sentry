@@ -29,7 +29,6 @@ public class WealthDbContext : OwnerScopedDbContext, IFieldEncryptedContext
         : base(options, currentUser)
         => _encryption = encryption;
 
-    /// <summary>Name of the soft-delete filter on <see cref="ManualHolding"/>; the scope-change reader opts out by name.</summary>
     public const string ManualHoldingActiveFilterName = "NotRemoved";
 
     private const int MoneyPrecision = 18;

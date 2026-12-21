@@ -9,7 +9,7 @@ public class CapacityIndicatorTests
 {
     private static CapacityInputs Strong() => new(
         RunwayMonths: 30m, BurnMonthlyUsd: 2_000m, IncomeMonthlyUsd: 5_000m, IncomeSpread: 0.1m,
-        ObservedBelowDeclared: false, ShortestGoalMonths: 120);
+        ShortestGoalMonths: 120);
 
     [Fact]
     public void EveryInputStrong_SuggestsTheTopBand_AndListsEveryInput()
@@ -74,15 +74,6 @@ public class CapacityIndicatorTests
         CapacityIndicator.Suggest(Strong() with { IncomeSpread = (decimal)spread }).SuggestedBand.Should().Be(band);
     }
 
-    [Fact]
-    public void IncomeBelowWhatWasDeclared_CapsTheBandAtFour()
-    {
-        var result = CapacityIndicator.Suggest(Strong() with { ObservedBelowDeclared = true });
-
-        result.SuggestedBand.Should().Be(4);
-        result.Factors.Should().Contain(f => f.Code == CapacityIndicator.IncomeBelowDeclared && f.CapBand == 4);
-    }
-
     [Theory]
     [InlineData(0, 2)]
     [InlineData(11, 2)]
@@ -120,7 +111,7 @@ public class CapacityIndicatorTests
     [Fact]
     public void InputsThatAreNotKnown_AreLeftOut_NotFilledIn()
     {
-        var result = CapacityIndicator.Suggest(new CapacityInputs(18m, null, null, null, false, null));
+        var result = CapacityIndicator.Suggest(new CapacityInputs(18m, null, null, null, null));
 
         result.SuggestedBand.Should().Be(4);
         result.Factors.Should().ContainSingle(f => f.Code == CapacityIndicator.Runway);

@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Reflection;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Auditing;
@@ -24,7 +23,7 @@ public sealed class GetIncomeProfileToolTests
     [Fact]
     public async Task ExecuteAsync_ReturnsTheProfile_ForTheAuthenticatedUser()
     {
-        var profile = new IncomeProfileResponse(true, [], 0, null, null, 3_700m, null, IncomeVariance.NoDeclared);
+        var profile = new IncomeProfileResponse(3_700m, null);
         _handler
             .Setup(h => h.Handle(It.Is<GetIncomeProfileQuery>(q => q.UserId == UserId), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
@@ -58,17 +57,7 @@ public sealed class GetIncomeProfileToolTests
     {
         var marker = Method.GetCustomAttribute<SensitiveProfileAttribute>();
 
-        marker.Should().NotBeNull("a tool that returns declared income must be on the audit trail");
-        marker!.FieldNames.Should().Contain(["Label", "Amount"]);
-    }
-
-    [Fact]
-    public void Description_SaysDeclaredNeverReplacesObserved_AndWhatAKeylessHostSees()
-    {
-        var description = Method.GetCustomAttribute<DescriptionAttribute>()!.Description;
-
-        description.Should().Contain("never replaces the observed figure");
-        description.Should().Contain("DeclaredUnreadable");
-        description.Should().Contain("never advice");
+        marker.Should().NotBeNull("a tool that returns income figures stays on the audit trail");
+        marker!.FieldNames.Should().Equal("Amount");
     }
 }

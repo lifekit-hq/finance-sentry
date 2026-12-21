@@ -181,16 +181,13 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
 
         await using (var asA = CreateContext(_userA))
         {
-            var repo = new ManualHoldingRepository(asA);
-            (await repo.ListAsync(_userA)).Select(h => h.Amount).Should().Equal(40m);
-            (await repo.ListAsync(_userB)).Should().BeEmpty("naming another person does not lift the owner scope");
-            var other = (await CreateContext().ManualHoldings.IgnoreQueryFilters().FirstAsync(h => h.UserId == _userB)).Id;
-            (await repo.GetAsync(_userB, other)).Should().BeNull();
+            (await asA.ManualHoldings.Select(h => h.Amount).ToListAsync()).Should().Equal(40m);
+            (await asA.ManualHoldings.Where(h => h.UserId == _userB).ToListAsync())
+                .Should().BeEmpty("naming another person does not lift the owner scope");
         }
 
         await using var asNoOne = CreateContext();
-        var unscoped = new ManualHoldingRepository(asNoOne);
-        (await unscoped.ListAsync(_userA)).Should().BeEmpty("no person in scope matches no row");
+        (await asNoOne.ManualHoldings.ToListAsync()).Should().BeEmpty("no person in scope matches no row");
     }
 
     [DockerRequiredFact]
