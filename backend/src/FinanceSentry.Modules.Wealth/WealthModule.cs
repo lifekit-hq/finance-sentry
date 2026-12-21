@@ -15,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using FinanceSentry.Infrastructure.Auditing;
+using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Infrastructure.Links;
 using FinanceSentry.Infrastructure.Persistence;
 
