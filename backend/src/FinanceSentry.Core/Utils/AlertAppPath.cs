@@ -8,9 +8,9 @@ using FinanceSentry.Core.Interfaces;
 /// <summary>
 /// The one place an alert becomes a path inside the SPA: the page that shows the thing the alert is about, on the
 /// routes and URL filters that already exist (<c>/transactions?account=&amp;category=&amp;type=&amp;from=&amp;to=</c>,
-/// <c>/assets/:symbol</c>, the list pages). The Alerts page, web push and the companion event all read the result, so
-/// they cannot drift apart. A relative path only — never a host, and never an amount or merchant name (spec 859 FR-003
-/// keeps those off the lock screen, and the URL rides on the push payload).
+/// <c>/assets/:symbol</c>, the list pages). The Alerts page and the companion event both read the result, so
+/// they cannot drift apart. A relative path only — never a host, and never an amount or merchant name (spec 859 FR-003:
+/// the URL leaves the app on the companion event).
 /// </summary>
 /// <remarks>
 /// <see cref="Resolve"/> answers from what every stored alert carries (type, reference, label, creation time). Two types

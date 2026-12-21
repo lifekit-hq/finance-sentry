@@ -13,7 +13,7 @@ An external data source an account syncs from (TrueLayer, Monobank, Binance, Rev
 The provider-neutral state of one linked connection: `Healthy`, `Degraded`, `Failing`, `ActionRequired` or `Dormant`, driven by classified provider failures (`ConnectionHealthPolicy`, `ProviderFailure`).
 
 **Sleeve**:
-One kind of wealth source that makes up net worth: banking, brokerage or crypto (manual holdings are a fourth `IWealthSource`). Each is a registered `IWealthSource`; the three stored sleeve columns are frozen history, not extended.
+One kind of wealth source that makes up net worth: banking, brokerage or crypto. Each is a registered `IWealthSource`; the three stored sleeve columns are frozen history, not extended.
 
 **Book**:
 The set of holdings, cash included, that portfolio figures are computed over (`BookFiguresService`, "position share of book", the `book` headline of `get_book_performance`).

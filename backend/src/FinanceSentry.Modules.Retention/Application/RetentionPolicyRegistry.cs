@@ -47,8 +47,8 @@ public static class RetentionPolicyRegistry
         // ── Generic purge: derived/observational rows the engine deletes on a schedule ───────────
         Purge(BankSync, "SyncJobs", "CreatedAt", 90, "Per-sync run history; grows fast, low long-term value."),
         Purge(Companion, "companion_events", "CapturedAt", 90, "Dispatched outbox rows; watermark in companion_capture_state survives."),
-        Purge(Companion, "push_deliveries", "CreatedAt", 90, "Push delivery ledger; matches the 90d companion_events it points at."),
-        Purge(Companion, "problem_reports", "CreatedAt", 90, "Problem reports; forwarded to the fleet inbox within minutes, the saved copy is only the retry ledger."),
+        Purge(Companion, "push_deliveries", "CreatedAt", 90, "Old push delivery rows; matches the 90d companion_events they point at."),
+        Purge(Companion, "problem_reports", "CreatedAt", 90, "Saved problem reports; nothing writes new ones."),
         Purge(Research, "candidate_scores", "ScoredAt", 180, "Opportunity scoring history."),
         Purge(Research, "valuation_snapshots", "CapturedAt", 365, "Point-in-time valuation observations."),
         Purge(Research, "macro_events", "EventDate", 365, "Past macro-calendar entries."),

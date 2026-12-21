@@ -16,7 +16,7 @@ using FinanceSentry.Infrastructure.Http;
 
 /// <summary>
 /// Registers the in-app finance agent (feature 040): the Anthropic LLM client, the MCP-tool bridge, the
-/// persona composer, the conversation loop, persistence, and the CQRS commands/queries. It also brings
+/// persona composer and the conversation loop. It also brings
 /// the existing MCP tool surface into this host (tool types + identity chain) so the bridge can dispatch
 /// tools in the authenticated request scope. The migration is applied centrally by
 /// <c>MigrateAllModules</c> on startup, alongside every other module context.

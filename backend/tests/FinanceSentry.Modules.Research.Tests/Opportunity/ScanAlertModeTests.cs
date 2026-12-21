@@ -11,8 +11,7 @@ using Xunit;
 /// <summary>
 /// #558 clause 4: stage 1 reaches past the book, so a nightly scan can clear the top-tier bar on
 /// several unfamiliar names at once — one Alert each, per user. The signal is the record and stays
-/// unconditional; the Alert is the interruption and rides <see cref="ScanAlertMode"/>, the way Radar's
-/// <c>ScannerMode</c> launched the structure scanner.
+/// unconditional; the Alert is the interruption and rides <see cref="ScanAlertMode"/>.
 ///
 /// The gate is scoped to candidates the machine originated: a nomination a person or Ledger made is a
 /// deliberate act that was already asked for, so it alerts regardless of the mode — including on the
