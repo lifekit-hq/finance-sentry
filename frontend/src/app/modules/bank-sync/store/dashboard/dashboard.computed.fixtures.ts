@@ -4,7 +4,6 @@ import {type Nullable} from '@lifekit-hq/ui';
 
 import {type MaybeHeadline} from '../../../../shared/models/headline/headline.model';
 import {
-  type CategoryStat,
   type DashboardData,
   type HistoryRange,
   type MonthlyFlow,
@@ -19,14 +18,9 @@ export interface Fixture {
   totalNetWorthUsd?: number;
   netWorthHistory?: NetWorthSnapshotDto[];
   baseCurrency?: string;
-  topCategories?: CategoryStat[];
   scrubIndex?: number | null;
   scopeChanges?: NetWorthScopeChangeDto[];
-  cashUsd?: number | null;
-  investedUsd?: number | null;
   netWorthHeadline?: MaybeHeadline;
-  cashHeadline?: MaybeHeadline;
-  investedHeadline?: MaybeHeadline;
   changeHeadline?: MaybeHeadline;
 }
 
@@ -37,33 +31,21 @@ export function build(
     totalNetWorthUsd = 0,
     netWorthHistory = [],
     baseCurrency,
-    topCategories = [],
     scrubIndex = null,
     scopeChanges = [],
-    cashUsd,
-    investedUsd,
     netWorthHeadline,
-    cashHeadline,
-    investedHeadline,
     changeHeadline,
   }: Fixture,
   historyRange: HistoryRange = '3m'
 ) {
   const data: DashboardData = {
-    aggregatedBalance: {USD: 0},
     totalNetWorthUsd,
     accountCount: 1,
-    accountsByType: {},
     monthlyFlow,
     windowFlow,
-    topCategories,
     lastSyncTimestamp: null,
     baseCurrency,
-    cashUsd,
-    investedUsd,
     netWorthHeadline,
-    cashHeadline,
-    investedHeadline,
   };
 
   return {

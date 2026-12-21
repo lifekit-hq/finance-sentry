@@ -104,14 +104,12 @@ public sealed class HomeFlowFiguresKnownAnswerTests
                 Phrases = DetectionPhraseSet.Seed,
             });
         var aggregation = new Mock<IAggregationService>();
-        aggregation.Setup(s => s.GetAggregatedBalanceAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         aggregation.Setup(s => s.GetAccountCountByTypeAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         var detection = new TransferDetectionService();
         var sut = new DashboardQueryService(
             aggregation.Object,
             new MoneyFlowStatisticsService(txRepo.Object, accountRepo.Object, detection, policy.Object),
-            new MerchantCategoryStatisticsService(txRepo.Object, accountRepo.Object, detection),
             new CounterpartyClassificationService(counterpartyRepo.Object, txRepo.Object, accountRepo.Object),
             new Mock<ISyncJobRepository>().Object,
             clock: new FakeTimeProvider(new DateTimeOffset(DateTime.UtcNow)));
@@ -126,6 +124,7 @@ public sealed class HomeFlowFiguresKnownAnswerTests
 
         var data = await HomeDataAsync(FixedSet());
 
+        data.WindowFlow!.Select(f => f.Month).Should().OnlyHaveUniqueItems("the UAH and EUR accounts are one row per month");
         data.WindowFlow!.Sum(f => f.OutflowUsd).Should().Be(474.00m);
         data.WindowFlow!.Sum(f => f.InflowUsd).Should().Be(2_670.00m);
     }

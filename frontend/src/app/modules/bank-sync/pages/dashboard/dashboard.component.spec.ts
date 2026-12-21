@@ -584,7 +584,7 @@ describe('DashboardComponent range-scoped widgets', () => {
   const tiles = {
     windowSpendingFormatted: signal('€3,100'),
     windowInflowFormatted: signal('€4,000'),
-    windowSpendingVsUsual: signal('€139 above your normal'),
+    windowSpendingVsMonthPace: signal("€139 above July's pace"),
     windowSavingsRatePercent: signal(23),
   };
   const tileText = (el: HTMLElement): string =>
@@ -592,12 +592,12 @@ describe('DashboardComponent range-scoped widgets', () => {
       .map(id => el.querySelector(`[data-testid="${id}"]`)?.textContent ?? '')
       .join(' ');
 
-  it('puts spending first, against your normal, then income with the share saved', () => {
+  it("puts spending first, against July's pace, then income with the share saved", () => {
     const text = tileText(render('1y', undefined, tiles).el).replace(/\s+/g, ' ');
 
     expect(text.indexOf('Spent')).toBeLessThan(text.indexOf('Income'));
     expect(text).toContain('€3,100');
-    expect(text).toContain('€139 above your normal');
+    expect(text).toContain("€139 above July's pace");
     expect(text).toContain('€4,000');
     expect(text).toContain('Saved 23%');
   });
@@ -606,7 +606,7 @@ describe('DashboardComponent range-scoped widgets', () => {
     const text = tileText(render('1y', undefined, {...tiles, isFirstLoad: signal(true)}).el);
 
     expect(text).not.toContain('€3,100');
-    expect(text).not.toContain('your normal');
+    expect(text).not.toContain('pace');
     expect(text).not.toContain('Saved');
   });
 

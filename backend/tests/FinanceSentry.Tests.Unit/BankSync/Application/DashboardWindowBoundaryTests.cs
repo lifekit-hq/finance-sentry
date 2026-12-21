@@ -1,6 +1,5 @@
 namespace FinanceSentry.Tests.Unit.BankSync.Application;
 
-using FinanceSentry.Core.Domain;
 using FinanceSentry.Modules.BankSync.Application.Services;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
@@ -10,7 +9,7 @@ using Xunit;
 using FinanceSentry.Modules.BankSync.Application.Services.DetectionPhrases;
 
 /// <summary>
-/// The dashboard's day-level windows (1W, MTD) through the real flow, category and
+/// The dashboard's day-level windows (1W, MTD) through the real flow and
 /// counterparty services: <c>windowFrom</c> is a UTC calendar day, inclusive, so a transaction
 /// one second before midnight of that day is out and one at midnight is in — across month and
 /// year edges and for counterparty movements too.
@@ -50,14 +49,9 @@ public class DashboardWindowBoundaryTests
         DateTime now, BankAccount account, IReadOnlyList<Transaction> transactions, params Counterparty[] counterparties)
     {
         var txRepo = new Mock<ITransactionRepository>();
-        // Flow and classification read the whole loaded window (the sub-services clock their own
-        // window start); the category reader loads from the day it is handed, as the real
-        // repository does, so a window start that is not honoured would leak rows into it.
+        // Flow and classification read the whole loaded window; the services clock their own window start.
         txRepo.Setup(r => r.GetByUserIdSinceUnscopedAsync(UserId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(transactions);
-        txRepo.Setup(r => r.GetByUserIdSinceAsync(UserId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-              .ReturnsAsync((Guid _, DateTime since, CancellationToken _) =>
-                  (IReadOnlyList<Transaction>)transactions.Where(t => (t.PostedDate ?? t.TransactionDate) >= since).ToList());
 
         var accountRepo = new Mock<IBankAccountRepository>();
         accountRepo.Setup(r => r.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([account]);
@@ -71,14 +65,12 @@ public class DashboardWindowBoundaryTests
         policy.Setup(p => p.LoadForUserAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(new CommittedOutflowRules { ActiveCommitmentKeys = new HashSet<string>(), PinnedMerchantKeys = new HashSet<string>(), Phrases = DetectionPhraseSet.Seed });
 
         var aggregation = new Mock<IAggregationService>();
-        aggregation.Setup(s => s.GetAggregatedBalanceAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         aggregation.Setup(s => s.GetAccountCountByTypeAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         var detection = new TransferDetectionService();
         return new DashboardQueryService(
             aggregation.Object,
             new MoneyFlowStatisticsService(txRepo.Object, accountRepo.Object, detection, policy.Object),
-            new MerchantCategoryStatisticsService(txRepo.Object, accountRepo.Object, detection),
             new CounterpartyClassificationService(counterpartyRepo.Object, txRepo.Object, accountRepo.Object),
             new Mock<ISyncJobRepository>().Object,
             clock: new FixedClock(new DateTimeOffset(now)));
@@ -123,7 +115,6 @@ public class DashboardWindowBoundaryTests
 
         var expected = expectedInside ? 100m : 0m;
         data.WindowFlow!.Sum(f => f.OutflowUsd).Should().Be(expected);
-        data.TopCategories.Sum(c => c.TotalSpend).Should().Be(expected);
     }
 
     [Fact]
@@ -190,25 +181,5 @@ public class DashboardWindowBoundaryTests
         // The pre-window transfer is a counterparty movement, so it is not ordinary spending
         // inside the window either - the window simply does not include it.
         data.WindowFlow!.Sum(f => f.OutflowUsd).Should().Be(200m);
-        data.WindowFlow!.Sum(f => f.FamilySupportOutflowUsd).Should().Be(200m);
-        data.TopCategories.Single(c => c.Category == CategoryKeys.FamilySupport).TotalSpend.Should().Be(200m);
-    }
-
-    // YTD stays month-based: windowMonths reaches back to January 1 whatever the date.
-    [Theory]
-    [InlineData("2027-01-15T09:00:00Z", 1, 1, "2026-12-31T23:59:59Z", false)]
-    [InlineData("2027-01-15T09:00:00Z", 1, 1, "2027-01-01T00:00:00Z", true)]
-    [InlineData("2026-12-31T23:00:00Z", 11, 12, "2025-12-31T23:59:59Z", false)]
-    [InlineData("2026-12-31T23:00:00Z", 11, 12, "2026-01-01T00:00:00Z", true)]
-    public async Task Ytd_WindowMonthsStartsOnJanuaryFirstAtTheYearEdges(
-        string now, int months, int windowMonths, string debitAt, bool expectedInside)
-    {
-        var account = NewAccount();
-        var debit = Tx(account.Id, 100m, "debit", Parse(debitAt), "Groceries", "GROCERIES");
-        var sut = Build(Parse(now), account, [debit]);
-
-        var data = await sut.GetDashboardDataAsync(UserId, months, windowMonths);
-
-        data.TopCategories.Sum(c => c.TotalSpend).Should().Be(expectedInside ? 100m : 0m);
     }
 }

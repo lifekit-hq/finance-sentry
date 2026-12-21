@@ -97,20 +97,24 @@ export class NetWorthBridgeUtils {
   }
 
   /**
-   * Home's two lines (you saved, markets) and the change, End − Start. The change keeps every other line
+   * Home's two lines (you saved, markets) and the window's change, which the caller passes: Home's one
+   * net worth change. It keeps every other line
    * folded in - the currency effect (Breakdown names it on its own), revaluation, the link lines and the
    * residual - so the two lines need not add up to it; `changeNote` names the gap.
-   * Null when the bridge has no figures. Presentation only: the amounts are the bridge's own.
+   * Null when the bridge has no figures; with no change to show, the total and its note are null. Presentation
+   * only: the line amounts are the bridge's own.
    */
-  public static summary(bridge: NetWorthBridgeResponse): Nullable<NetWorthBridgeSummary> {
+  public static summary(
+    bridge: NetWorthBridgeResponse,
+    change: Nullable<number>
+  ): Nullable<NetWorthBridgeSummary> {
     const {startValue, endValue, currency} = bridge;
     if (startValue == null || endValue == null) {
       return null;
     }
     const savings = bridge.savings ?? 0;
     const investmentReturn = bridge.investmentReturn ?? 0;
-    const change = endValue - startValue;
-    const other = change - savings - investmentReturn;
+    const other = change === null ? 0 : change - savings - investmentReturn;
     return {
       lines: [
         {

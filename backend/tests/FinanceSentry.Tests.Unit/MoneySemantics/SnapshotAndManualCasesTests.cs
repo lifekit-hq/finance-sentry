@@ -3,8 +3,6 @@ namespace FinanceSentry.Tests.Unit.MoneySemantics;
 using FinanceSentry.Core.Headlines;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Core.Services;
-using FinanceSentry.Modules.BankSync.Application.Services;
-using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.Wealth.Application.Services;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
@@ -112,7 +110,7 @@ public sealed class SnapshotAndManualCasesTests
     }
 
     [Fact]
-    public async Task Case_22_StaleBookSource_StoresNullSplit_NotZero_AndTheCashAndInvestedHeadlinesAreUnavailableWithNoSplit()
+    public async Task Case_22_StaleBookSource_StoresNullSplit_NotZero()
     {
         using var _ = FxTableScope.Seed();
         // The brokerage read fails, so the book is stale; the previous snapshot has a full split.
@@ -126,14 +124,6 @@ public sealed class SnapshotAndManualCasesTests
         stored!.Snapshot.CashTotal.Should().BeNull();
         stored.Snapshot.BrokerageInvested.Should().BeNull();
         stored.Snapshot.CryptoInvested.Should().BeNull();
-
-        var dashboard = await DashboardOver(book).GetDashboardDataAsync(UserId);
-        dashboard.CashHeadline!.Amount.Should().BeNull();
-        dashboard.CashHeadline.Quality.Should().Be(HeadlineQuality.Unavailable);
-        dashboard.CashHeadline.Reasons.Select(r => r.Code).Should().Contain(HeadlineReasonCode.NoSplit);
-        dashboard.InvestedHeadline!.Amount.Should().BeNull();
-        dashboard.InvestedHeadline.Quality.Should().Be(HeadlineQuality.Unavailable);
-        dashboard.InvestedHeadline.Reasons.Select(r => r.Code).Should().Contain(HeadlineReasonCode.NoSplit);
     }
 
     [Fact]
@@ -188,28 +178,5 @@ public sealed class SnapshotAndManualCasesTests
         var repo = new Mock<IManualHoldingRepository>();
         repo.Setup(r => r.ListUnscopedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([holding]);
         return new BookFiguresService([new ManualWealthSource(repo.Object)], NullLogger<BookFiguresService>.Instance).ReadAsync(UserId);
-    }
-
-    private static DashboardQueryService DashboardOver(BookFigures figures)
-    {
-        var aggregation = new Mock<IAggregationService>();
-        aggregation.Setup(s => s.GetAggregatedBalanceAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        aggregation.Setup(s => s.GetAccountCountByTypeAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        aggregation.Setup(s => s.GetTotalNetWorthUsdAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(1_000m);
-        var counterparties = new Mock<ICounterpartyClassificationService>();
-        counterparties.Setup(s => s.ClassifyForWindowAsync(UserId, It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new CounterpartyClassificationResult([], []));
-        var moneyFlow = new Mock<IMoneyFlowStatisticsService>();
-        moneyFlow.Setup(s => s.GetMonthlyFlowAsync(UserId, It.IsAny<CounterpartyClassificationResult>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
-        var categories = new Mock<IMerchantCategoryStatisticsService>();
-        categories.Setup(s => s.GetTopCategoriesAsync(UserId, It.IsAny<CounterpartyClassificationResult>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
-        var book = new Mock<IBookFiguresService>();
-        book.Setup(b => b.ReadAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(figures);
-
-        return new DashboardQueryService(
-            aggregation.Object, moneyFlow.Object, categories.Object, counterparties.Object,
-            new Mock<ISyncJobRepository>().Object, bookFigures: book.Object);
     }
 }

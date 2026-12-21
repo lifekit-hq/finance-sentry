@@ -110,19 +110,12 @@ export class BankSyncService extends ApiService {
 
   /**
    * `windowFrom` (`YYYY-MM-DD`, UTC) is the day-resolution window start (1W, MTD, 1M, 3M,
-   * 1Y); the backend then also returns `windowFlow` and scopes the top categories from that day.
+   * 1Y); the backend then also returns `windowFlow`, the flow from that day.
    */
-  public getDashboardData(
-    months?: number,
-    windowMonths?: number,
-    windowFrom?: string
-  ): Observable<DashboardData> {
+  public getDashboardData(months?: number, windowFrom?: string): Observable<DashboardData> {
     const params: Record<string, number | string> = {};
     if (months !== undefined) {
       params['months'] = months;
-    }
-    if (windowMonths !== undefined) {
-      params['windowMonths'] = windowMonths;
     }
     if (windowFrom !== undefined) {
       params['windowFrom'] = windowFrom;

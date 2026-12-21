@@ -6,41 +6,20 @@ import {json} from './visual-baseline';
 
 // The dashboard's fixture data, shared by its pixel baseline and the screen gates.
 const DASHBOARD = {
-  aggregatedBalance: {USD: 50000},
   totalNetWorthUsd: 50000,
-  cashUsd: 12000,
-  investedUsd: 38000,
   baseCurrency: 'USD',
   accountCount: 3,
-  accountsByType: {banking: 2, brokerage: 1},
   monthlyFlow: [
     {
       month: '2026-08',
-      currency: 'USD',
-      inflow: 5000,
-      outflow: 3000,
-      net: 2000,
       inflowUsd: 5000,
       outflowUsd: 3000,
-      netUsd: 2000,
-      familySupportOutflowUsd: 0,
     },
     {
       month: '2026-09',
-      currency: 'USD',
-      inflow: 4800,
-      outflow: 2900,
-      net: 1900,
       inflowUsd: 4800,
       outflowUsd: 2900,
-      netUsd: 1900,
-      familySupportOutflowUsd: 800,
-      investedOutflowUsd: 600,
     },
-  ],
-  topCategories: [
-    {category: 'FOOD_AND_DRINK', totalSpend: 800, percentOfTotal: 30},
-    {category: 'TRAVEL', totalSpend: 500, percentOfTotal: 18},
   ],
   lastSyncTimestamp: '2026-09-15T10:30:00Z',
 };

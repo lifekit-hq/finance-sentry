@@ -42,8 +42,8 @@ export function dashboardEffects(store: EffectsStore) {
   const bankSyncService = inject(BankSyncService);
 
   const effects = {
-    // The selected range scopes the month-bucketed widgets too (income vs spending,
-    // savings rate, top categories) — one range, one story across the whole dashboard.
+    // The selected range scopes the money flow too (spending, income, savings rate) — one range,
+    // one story across the whole dashboard.
     load: rxMethod<HistoryRange>(
       pipe(
         tap(() => store.setLoading()),
@@ -51,7 +51,6 @@ export function dashboardEffects(store: EffectsStore) {
           bankSyncService
             .getDashboardData(
               DashboardRangeUtils.months(range),
-              DashboardRangeUtils.windowMonths(range),
               DashboardRangeUtils.windowFrom(range)
             )
             .pipe(
@@ -145,7 +144,6 @@ export function dashboardHooks(store: HookStore): void {
             bankSyncService
               .getDashboardData(
                 DashboardRangeUtils.months(range),
-                DashboardRangeUtils.windowMonths(range),
                 DashboardRangeUtils.windowFrom(range)
               )
               .pipe(

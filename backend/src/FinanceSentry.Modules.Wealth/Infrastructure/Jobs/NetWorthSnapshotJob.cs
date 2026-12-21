@@ -101,8 +101,7 @@ public class NetWorthSnapshotJob(
         }
 
         // The invested part of each sleeve comes from the canonical book figures, so the stored cash is the
-        // dashboard's "cash" for the same moment. A stale source would make the split partial, so it is
-        // withheld (null), as the dashboard hides its sub-line.
+        // book's cash for the same moment. A stale source would make the split partial, so it is withheld (null).
         var measured = !book.IsStale;
         var sleevePositions = book.Sources
             .Where(s => WealthSourceIds.Sleeves.Contains(s.SourceId))

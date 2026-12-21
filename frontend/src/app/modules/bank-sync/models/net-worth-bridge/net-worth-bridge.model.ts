@@ -75,7 +75,8 @@ export interface NetWorthBridgeSummaryLine {
  */
 export interface NetWorthBridgeSummary {
   lines: NetWorthBridgeSummaryLine[];
-  change: number;
+  /** The page's net worth change; null when it has none to state. */
+  change: Nullable<number>;
   /** What the other bridge lines added to the change; null when they moved nothing worth naming. */
   changeNote: Nullable<string>;
   currency: string;

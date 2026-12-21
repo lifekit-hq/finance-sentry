@@ -18,22 +18,8 @@ import {dashboardFor} from './dashboard.computed.fixtures';
 // and 8. The flows are what the backend returns for the account and transaction set of
 // HomeFlowFiguresKnownAnswerTests (UAH and EUR accounts, seed rates), so the two layers state one story.
 
-function usdRow(
-  month: string,
-  currency: string,
-  inflowUsd: number,
-  outflowUsd: number
-): MonthlyFlow {
-  return {
-    month,
-    currency,
-    inflow: inflowUsd,
-    outflow: outflowUsd,
-    net: inflowUsd - outflowUsd,
-    inflowUsd,
-    outflowUsd,
-    netUsd: inflowUsd - outflowUsd,
-  };
+function usdRow(month: string, inflowUsd: number, outflowUsd: number): MonthlyFlow {
+  return {month, inflowUsd, outflowUsd};
 }
 
 function splitDay(
@@ -78,9 +64,9 @@ describe('Home figures, known answers', () => {
       splitDay('2026-10-01', 8_169, 8_500, 2_500),
       splitDay('2026-12-01', 4_680, 7_000, 3_000),
     ];
-    // The window's flows by currency: 100,000 UAH salary = 2,400 USD and 250 EUR = 270 USD in; 17,500 UAH of
-    // rent and groceries = 420 USD and a 50 EUR hold = 54 USD out. The internal transfer is in neither.
-    const windowFlow = [usdRow('2026-11', 'UAH', 2_400, 420), usdRow('2026-11', 'EUR', 270, 54)];
+    // The window's flows in USD: a 100,000 UAH salary (2,400) and 250 EUR (270) in; 17,500 UAH of rent and
+    // groceries (420) and a 50 EUR hold (54) out. The internal transfer is in neither.
+    const windowFlow = [usdRow('2026-11', 2_400 + 270, 420 + 54)];
 
     function home(range: HistoryRange = '3m') {
       vi.setSystemTime(new Date('2026-12-01T09:00:00.000Z'));
@@ -137,35 +123,32 @@ describe('Home figures, known answers', () => {
       expect(home().windowSavingsRatePercent()).toBe(82);
     });
 
-    it('row 10: no closed month ends before 1 September in the loaded history, so no "normal" is stated', () => {
-      expect(home().windowSpendingVsUsual()).toBeNull();
+    it('row 10: no closed month ends before 1 September in the loaded history, so no comparison is stated', () => {
+      expect(home().windowSpendingVsMonthPace()).toBeNull();
     });
   });
 
-  describe('month to date on 18 December: spending against the usual pace', () => {
+  describe('month to date on 18 December: spending against the pace of November', () => {
     it('row 10: November spent 2,700 over 30 days = 90 a day; 18 days = 1,620; 1,900 spent is $280 above', () => {
       vi.setSystemTime(new Date('2026-12-18T09:00:00.000Z'));
       const c = dashboardFor(
         {
-          monthlyFlow: [
-            usdRow('2026-11', 'USD', 4_000, 2_700),
-            usdRow('2026-12', 'USD', 4_000, 1_900),
-          ],
-          windowFlow: [usdRow('2026-12', 'USD', 4_000, 1_900)],
+          monthlyFlow: [usdRow('2026-11', 4_000, 2_700), usdRow('2026-12', 4_000, 1_900)],
+          windowFlow: [usdRow('2026-12', 4_000, 1_900)],
         },
         'mtd'
       );
 
       expect(c.windowSpendingFormatted()).toBe('$1,900.00');
-      expect(c.windowSpendingVsUsual()).toBe('$280 above your normal');
+      expect(c.windowSpendingVsMonthPace()).toBe("$280 above November's pace");
     });
 
     it('row 12: the rate is withheld while income is under half the spending, 400 in against 1,900 out', () => {
       vi.setSystemTime(new Date('2026-12-18T09:00:00.000Z'));
       const c = dashboardFor(
         {
-          monthlyFlow: [usdRow('2026-12', 'USD', 400, 1_900)],
-          windowFlow: [usdRow('2026-12', 'USD', 400, 1_900)],
+          monthlyFlow: [usdRow('2026-12', 400, 1_900)],
+          windowFlow: [usdRow('2026-12', 400, 1_900)],
         },
         'mtd'
       );
@@ -198,7 +181,7 @@ describe('Home figures, known answers', () => {
     };
 
     it('rows 6 to 8: saved +2,196, markets -1,200, change -631, and the gap -1,627 is named in the note', () => {
-      const summary = NetWorthBridgeUtils.summary(bridge);
+      const summary = NetWorthBridgeUtils.summary(bridge, -631);
 
       expect(summary?.lines.map(l => [l.key, l.amount])).toEqual([
         ['savings', 2_196],
@@ -208,21 +191,24 @@ describe('Home figures, known answers', () => {
       expect(summary?.changeNote).toContain('-$1,627');
     });
 
-    it('row 8 agrees with row 3: the bridge change and the Change line both read -631 on the same days', () => {
+    it('row 8 is row 3: the card totals the -631 of the Change line, held while the chart is scrubbed', () => {
       vi.setSystemTime(new Date('2026-12-01T09:00:00.000Z'));
       const c = dashboardFor(
         {
           monthlyFlow: [],
           netWorthHistory: [
             splitDay('2026-09-01', 5_311, 8_000, 2_000),
+            splitDay('2026-10-01', 8_169, 8_500, 2_500),
             splitDay('2026-12-01', 4_680, 7_000, 3_000),
           ],
+          scrubIndex: 1,
         },
         '3m'
       );
 
-      expect(NetWorthBridgeUtils.summary(bridge)?.change).toBe(-631);
-      expect(c.netWorthChangeFormatted()).toBe('-$631');
+      expect(c.netWorthChangeFormatted()).toBe('+$3,858');
+      expect(c.windowChangeAmount()).toBe(-631);
+      expect(NetWorthBridgeUtils.summary(bridge, c.windowChangeAmount())?.change).toBe(-631);
     });
   });
 });

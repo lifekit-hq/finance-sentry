@@ -69,61 +69,30 @@ export interface NetWorthHistoryResponse {
   changeHeadline?: MaybeHeadline;
 }
 
+/** One calendar month's ("yyyy-MM") income and spending across every account currency. */
 export interface MonthlyFlow {
   month: string;
-  currency: string;
-  inflow: number;
-  outflow: number;
-  net: number;
   inflowUsd: number;
   outflowUsd: number;
-  netUsd: number;
-  /** Gross family-support expense (per direction, never netted against family income),
-   * included in outflowUsd; zero when no counterparty expense. */
-  familySupportOutflowUsd?: number;
-  /**
-   * Net movement routed to an investment venue. Deliberately NOT part of outflowUsd —
-   * investing is not spending — so it is carved out of what would otherwise read as
-   * cash simply kept.
-   */
-  investedOutflowUsd?: number;
-}
-
-export interface CategoryStat {
-  category: string;
-  totalSpend: number;
-  percentOfTotal: number;
 }
 
 export interface DashboardData {
-  aggregatedBalance: Record<string, number>;
   totalNetWorthUsd: number;
   accountCount: number;
-  accountsByType: Record<string, number>;
   monthlyFlow: MonthlyFlow[];
   /**
    * Flow for exactly the days of a day-resolution window (1W, MTD, 1M, 3M, 1Y), still keyed by
    * month (so the first bucket is partial). Present only when the request carried `windowFrom`;
-   * `monthlyFlow` stays the whole-month history the charts plot.
+   * `monthlyFlow` stays the whole-month history.
    */
   windowFlow?: MonthlyFlow[];
-  topCategories: CategoryStat[];
   lastSyncTimestamp: Nullable<string>;
-  /** Currency every `…Usd` figure and category total is expressed in — the profile's base
-   * currency (the field names keep their historical suffix). */
+  /** Currency every `…Usd` figure is expressed in — the profile's base currency (the field names
+   * keep their historical suffix). */
   baseCurrency?: string;
-  /** Cash and invested split of the book (`IBookFiguresService`), in `baseCurrency`. Cash nets
-   * card debt, so it can be negative. Null when the book was not read in full. */
-  cashUsd?: Nullable<number>;
-  investedUsd?: Nullable<number>;
-  /**
-   * The same figures as typed records (finance-framework §3.6): the net worth, and the cash and
-   * invested split lines. Absent from older API builds; their `quality` and `reasons` drive the
-   * badge on each figure.
-   */
+  /** The net worth as a typed record (finance-framework §3.6); its `quality` and `reasons` drive the
+   * badge on the figure. Absent from older API builds. */
   netWorthHeadline?: MaybeHeadline;
-  cashHeadline?: MaybeHeadline;
-  investedHeadline?: MaybeHeadline;
 }
 
 /** One band of the net worth chart at the point shown: a segment of Home's "where it is" bar. */

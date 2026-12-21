@@ -33,7 +33,12 @@ const bridge = (overrides: Partial<NetWorthBridgeResponse> = {}): NetWorthBridge
   ...overrides,
 });
 
-function render(response: NetWorthBridgeResponse): HTMLElement {
+function render(
+  response: NetWorthBridgeResponse,
+  change: number | null = response.endValue === null || response.startValue === null
+    ? null
+    : response.endValue - response.startValue
+): HTMLElement {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -44,6 +49,7 @@ function render(response: NetWorthBridgeResponse): HTMLElement {
   });
   const fixture = TestBed.createComponent(NetWorthWhyMovedComponent);
   fixture.componentRef.setInput('period', 'Last 3 months');
+  fixture.componentRef.setInput('change', change);
   fixture.componentRef.setInput('detailsParams', {from: '2026-07-01', to: '2026-10-01', months: 3});
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -72,6 +78,13 @@ describe('NetWorthWhyMovedComponent', () => {
     expect(text(el.querySelector('[data-testid="net-worth-why-moved-change"]'))).toBe(
       'Change +$900'
     );
+    expect(el.querySelector('[data-testid="net-worth-why-moved-change-note"]')).toBeNull();
+  });
+
+  it('holds the total row with a dash while the page has no change to state', () => {
+    const el = render(bridge({endValue: 11_250}), null);
+
+    expect(text(el.querySelector('[data-testid="net-worth-why-moved-change"]'))).toBe('Change —');
     expect(el.querySelector('[data-testid="net-worth-why-moved-change-note"]')).toBeNull();
   });
 
