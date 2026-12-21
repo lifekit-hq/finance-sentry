@@ -1,0 +1,93 @@
+# Known findings of the pull request secrets scan (gitleaks over the full git history).
+#
+# gitleaks reads this file from the repository root. Each entry is the fingerprint of one
+# finding, commit:path:rule:line, and silences only that line of that commit: the same value
+# added in any other commit is still reported. Every entry names its commit, and each one sits
+# under the verdict given after reading the line around it.
+#
+# A key stays in history after it is revoked, so a real key is listed once it is known, and it
+# must also be revoked at its provider: listing it here does not make it safe.
+
+# Test value: the placeholder bearer token in the bank-sync quickstart's curl examples.
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:131
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:145
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:163
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:185
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:213
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/specs/001-bank-account-sync/quickstart.md:curl-auth-header:230
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:131
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:145
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:163
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:185
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:213
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/specs/001-bank-account-sync/quickstart.md:curl-auth-header:230
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:131
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:145
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:163
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:185
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:213
+f0b6f5a060959b6d09f24083179026bd5e64104e:specs/001-bank-account-sync/quickstart.md:curl-auth-header:230
+
+# Test values: made-up keys and test-only encryption keys in tests. None opens anything.
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/backend/tests/FinanceSentry.Tests.Integration/Binance/CryptoControllerContractTests.cs:generic-api-key:80
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/tests/FinanceSentry.Tests.Integration/Binance/CryptoControllerContractTests.cs:generic-api-key:80
+b9efac51624b450e74661bd452c0baece4fab07b:backend/tests/FinanceSentry.Tests.Integration/Binance/CryptoControllerContractTests.cs:generic-api-key:83
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/tests/FinanceSentry.Tests.Integration/CryptoSync/ExchangeCredentialsMigrationTests.cs:generic-api-key:32
+ee482d2aa589cdb1eef92349bed90eea5739e987:backend/tests/FinanceSentry.Tests.Integration/Shared/EncryptedFieldPersistenceTests.cs:generic-api-key:31
+ee482d2aa589cdb1eef92349bed90eea5739e987:backend/tests/FinanceSentry.Tests.Integration/Shared/EncryptedFieldPersistenceTests.cs:generic-api-key:32
+65fb97c842aca1b5aa70b3d07c6c657754eedd07:backend/tests/FinanceSentry.Tests.Integration/Wealth/CareerEventPersistenceTests.cs:generic-api-key:28
+65fb97c842aca1b5aa70b3d07c6c657754eedd07:backend/tests/FinanceSentry.Tests.Integration/Wealth/CareerEventPersistenceTests.cs:generic-api-key:29
+075589f9a42b5f1896a7d932e8f20f6696872846:backend/tests/FinanceSentry.Tests.Integration/Wealth/IncomeSourcePersistenceTests.cs:generic-api-key:28
+075589f9a42b5f1896a7d932e8f20f6696872846:backend/tests/FinanceSentry.Tests.Integration/Wealth/IncomeSourcePersistenceTests.cs:generic-api-key:29
+05db1b3f386ea64c6e9c1cf45b1b45ac20f9cd9c:backend/tests/FinanceSentry.Tests.Integration/Wealth/TaxProfilePersistenceTests.cs:generic-api-key:28
+05db1b3f386ea64c6e9c1cf45b1b45ac20f9cd9c:backend/tests/FinanceSentry.Tests.Integration/Wealth/TaxProfilePersistenceTests.cs:generic-api-key:29
+c25e86d64ec60edc43c41152f6434642c905192c:backend/tests/FinanceSentry.Tests.Unit/BankSync/TransactionDeduplicationTests.cs:generic-api-key:15
+c25e86d64ec60edc43c41152f6434642c905192c:backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialEncryptionServiceTests.cs:generic-api-key:24
+c25e86d64ec60edc43c41152f6434642c905192c:backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialKeyRotationTests.cs:generic-api-key:24
+c25e86d64ec60edc43c41152f6434642c905192c:backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialKeyRotationTests.cs:generic-api-key:25
+ee482d2aa589cdb1eef92349bed90eea5739e987:backend/tests/FinanceSentry.Tests.Unit/Encryption/EncryptedFieldTests.cs:generic-api-key:15
+ee482d2aa589cdb1eef92349bed90eea5739e987:backend/tests/FinanceSentry.Tests.Unit/Encryption/EncryptedFieldTests.cs:generic-api-key:16
+c25e86d64ec60edc43c41152f6434642c905192c:backend/tests/FinanceSentry.Tests.Unit/Encryption/EncryptionOptionsValidatorTests.cs:generic-api-key:22
+55026f173ccc3823f68f017ad58610de90861b70:frontend/src/app/modules/bank-sync/components/connect-modal/monobank-form.component.spec.ts:generic-api-key:94
+
+# Test values: CSRF tokens inside saved copies of a third-party web page used as fixtures.
+8beec790d440f4a403f0e96e45d510c6ff8c0c20:backend/tests/FinanceSentry.Modules.Research.Tests/Companion/Fixtures/trendforce-presscenter-hub-2026-09-02.html:generic-api-key:1479
+8beec790d440f4a403f0e96e45d510c6ff8c0c20:backend/tests/FinanceSentry.Modules.Research.Tests/Companion/Fixtures/trendforce-presscenter-news-2026-09-02.html:generic-api-key:1511
+
+# Test values: stub PEM blocks with placeholder bodies, and a PEM header in an error message.
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/src/FinanceSentry.Modules.CryptoSync/Infrastructure/RevolutX/RevolutXSigner.cs:private-key:51
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/tests/FinanceSentry.Tests.Unit/CryptoSync/ConnectExchangeCommandTests.cs:private-key:93
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/tests/FinanceSentry.Tests.Unit/CryptoSync/RevolutX/RevolutXSignerTests.cs:private-key:101
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/tests/FinanceSentry.Tests.Unit/CryptoSync/RevolutX/RevolutXSignerTests.cs:private-key:102
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialKeyRotationTests.cs:private-key:154
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:frontend/e2e/connect-revolut-x.spec.ts:private-key:19
+67a9b13cec4936bf2adc51798b9ca91d4a8e4368:frontend/src/app/modules/bank-sync/components/connect-modal/ibkr-form.component.spec.ts:private-key:15
+f20dec818377e066fdfe18e5163aafd34fd050d5:frontend/src/app/modules/bank-sync/components/connect-modal/ibkr-oauth-form.component.spec.ts:private-key:16
+2c8db0ccf33a0df2fa9dc19e1b00bc3f9b848dae:frontend/src/app/modules/bank-sync/components/connect-modal/revolut-x-form.component.spec.ts:private-key:11
+
+# Development default: the transaction de-duplication hashing key in development settings.
+# It fingerprints transactions and opens nothing; production reads its own from its environment.
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/backend/src/FinanceSentry.API/appsettings.json:generic-api-key:7
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/src/FinanceSentry.API/appsettings.json:generic-api-key:7
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/src/FinanceSentry.Mcp/appsettings.json:generic-api-key:7
+0402fac33c8e6965361b10ef78f7426464b4f7f3:backend/src/FinanceSentry.API/appsettings.json:generic-api-key:6
+892112b4531264fe4e46ea709f0819a8fcd287a6:backend/src/FinanceSentry.Mcp/appsettings.json:generic-api-key:6
+1329a589d69ed15b9a0158f1745f719fddf9b6ff:docker/docker-compose.dev.yml:generic-api-key:31
+892112b4531264fe4e46ea709f0819a8fcd287a6:docker/docker-compose.dev.yml:generic-api-key:67
+
+# Retired: the credential-encryption key production used until September 2026. It was
+# retired then, and outside development the service refuses it at startup.
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/backend/tests/FinanceSentry.Tests.Unit/BankSync/TransactionDeduplicationTests.cs:generic-api-key:15
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialEncryptionServiceTests.cs:generic-api-key:24
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/tests/FinanceSentry.Tests.Unit/BankSync/TransactionDeduplicationTests.cs:generic-api-key:15
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialEncryptionServiceTests.cs:generic-api-key:24
+c25e86d64ec60edc43c41152f6434642c905192c:backend/src/FinanceSentry.Infrastructure/Encryption/CredentialEncryptionService.cs:generic-api-key:35
+011e2354bd0c5afc1a266999af55f8a8264d6b36:backend/tests/FinanceSentry.Tests.Unit/BankSync/TransactionDeduplicationTests.cs:generic-api-key:15
+afd28ead62b2e4ad109a098563848acb64e51b0f:backend/tests/FinanceSentry.Tests.Unit/Encryption/CredentialEncryptionServiceTests.cs:generic-api-key:24
+
+# Real keys: a Google Stitch API key in the editor's MCP settings, and a Plaid sandbox secret
+# from the removed Plaid integration.
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-a6784792dcba652fe/backend/src/FinanceSentry.API/appsettings.json:generic-api-key:11
+485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/src/FinanceSentry.API/appsettings.json:generic-api-key:11
+f0b6f5a060959b6d09f24083179026bd5e64104e:.vscode/mcp.json:generic-api-key:7
+0402fac33c8e6965361b10ef78f7426464b4f7f3:backend/src/FinanceSentry.API/appsettings.json:generic-api-key:10
