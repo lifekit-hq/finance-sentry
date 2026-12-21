@@ -4,7 +4,6 @@ using FinanceSentry.Core.Headlines;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Alerts.Application.Services;
-using FinanceSentry.Modules.Alerts.Domain;
 using FinanceSentry.Modules.Alerts.Domain.Ports;
 using FinanceSentry.Modules.Alerts.Domain.Repositories;
 using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
