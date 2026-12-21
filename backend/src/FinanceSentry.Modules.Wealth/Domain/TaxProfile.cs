@@ -5,7 +5,7 @@ using FinanceSentry.Core.Domain;
 using FinanceSentry.Infrastructure.Auditing;
 
 /// <summary>
-/// The tax situation the person stated about themselves (#454), one row per person. Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// The tax situation the person stated about themselves (#454), one row per person. Only the account export and purge touch it now; the entity stays mapped until its table is dropped.
 /// <see cref="JurisdictionNotes"/> and <see cref="Caveat"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]

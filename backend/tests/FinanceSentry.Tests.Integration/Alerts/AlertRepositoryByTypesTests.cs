@@ -103,7 +103,6 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
         unread.Should().Be(3);
     }
 
-    // SCR-240 review, the owner's choice: research and radar alerts leave the Alerts page and Ledger still gets them.
     [Theory]
     [InlineData("ThesisBroken")]
     [InlineData("Opportunity")]

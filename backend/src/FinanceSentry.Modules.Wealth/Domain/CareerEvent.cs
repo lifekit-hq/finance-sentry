@@ -23,7 +23,7 @@ public enum CareerEventKind
 }
 
 /// <summary>
-/// A dated life-money event the person entered (#454 S5). Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// A dated life-money event the person entered (#454 S5). Only the account export and purge touch it now; the entity stays mapped until its table is dropped.
 /// <see cref="Label"/>, <see cref="Amount"/> and <see cref="Note"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]

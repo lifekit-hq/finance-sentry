@@ -6,7 +6,7 @@ using FluentAssertions;
 using Moq;
 using Xunit;
 
-/// <summary>SCR-136 trim: the income profile reports what landed and no longer reads any declared income.</summary>
+/// <summary>The income profile reports the observed median month only: no declared income is read.</summary>
 public sealed class GetIncomeProfileQueryHandlerTests
 {
     private static readonly Guid UserId = Guid.Parse("99999999-9999-9999-9999-999999999999");

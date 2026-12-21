@@ -956,7 +956,7 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   single point is UNAVAILABLE with `SHORT_HISTORY`, never a zero change) carry the same record. A Dormant
   account is a quiet state and never marks the headline (connection-health S5; finance-framework "What the person
   is told"). The untyped fields are unchanged.
-- **Values entered by hand** (removed): nothing reads or writes them, so no manual value counts in net worth. The
+- **Values entered by hand** (removed): no net-worth source reads them, so no manual value counts; only the account export and purge touch the table. The
   table stays until it is dropped, and older snapshot rows keep the value they recorded (finance-framework C6).
 - **History chart**: daily `net_worth_snapshots` rows, one per (user, UTC date),
   **upserted** — refreshed by every successful account sync (`FirstSyncSnapshotTrigger`)
@@ -2026,13 +2026,13 @@ under the position card). Computed on read; it stores nothing and needs no migra
 
 ## 18. Declared income (removed)
 
-The declared-income page and endpoints were removed, and nothing reads `wealth.income_sources`. `get_income_profile`
+The declared-income page and endpoints were removed, and only the account export and purge touch `wealth.income_sources`. `get_income_profile`
 returns only the observed income: `observedMonthlyUsd`, the cashflow profile's `incomeMonthlyMedian` (§15), or null with
 `observedReason`.
 
 ## 19. Career timeline and scenario projection (removed)
 
-The career timeline was removed with its scenario lines; nothing reads `wealth.career_events`, and every projection is
+The career timeline was removed with its scenario lines; only the account export and purge touch `wealth.career_events`, and every projection is
 the §11 baseline.
 
 ## 20. Financial profile and capacity indicator (#454 S7)
@@ -2077,4 +2077,4 @@ person's own planning, never a trading signal: nothing here produces a buy, sell
 
 ## 21. Stated tax profile (removed)
 
-The tax profile was removed; nothing reads `wealth.tax_profiles`. The disposal-tax estimate (§17) never read it.
+The tax profile was removed; only the account export and purge touch `wealth.tax_profiles`. The disposal-tax estimate (§17) never read it.

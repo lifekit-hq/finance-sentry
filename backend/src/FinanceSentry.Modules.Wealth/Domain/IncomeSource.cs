@@ -34,7 +34,7 @@ public enum IncomeBasis
 }
 
 /// <summary>
-/// Income the person stated they receive (#454 S4). Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// Income the person stated they receive (#454 S4). Only the account export and purge touch it now; the entity stays mapped until its table is dropped.
 /// <see cref="Label"/> and <see cref="Amount"/> are field-encrypted (the columns hold ciphertext).
 /// </summary>
 [AuditedProfileData(ResourceTypeName)]

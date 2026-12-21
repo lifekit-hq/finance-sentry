@@ -37,6 +37,10 @@ public static class WealthModule
         public void Register(IServiceCollection services, IConfiguration config)
         {
             services.AddHostedService<NetWorthSnapshotCatchUpHostedService>();
+
+            // The income, career and tax tables stay encrypted until they drop, and the account export still reads them,
+            // so key rotation must keep re-encrypting them where the key is held (the API host).
+            services.AddEncryptedFieldRotation<WealthDbContext>("wealth.income_sources");
         }
     }
 

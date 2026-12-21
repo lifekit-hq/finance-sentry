@@ -5,7 +5,7 @@ using FinanceSentry.Core.Domain;
 using FinanceSentry.Core.Interfaces;
 
 /// <summary>
-/// A value the person typed in for wealth no provider reads (a Steam wallet). Nothing reads or writes it now; the entity stays mapped until its table is dropped.
+/// A value the person typed in for wealth no provider reads (a Steam wallet). Only the account export and purge touch it now; the entity stays mapped until its table is dropped.
 /// </summary>
 public sealed class ManualHolding : IHasUpdatedAt, IUserOwned
 {
