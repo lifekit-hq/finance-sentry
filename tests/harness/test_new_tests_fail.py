@@ -52,6 +52,20 @@ TESTS_ADDS_ONLY = (
     "using Xunit;\nnamespace Tests;\npublic class CalcTests\n{\n"
     "    [Fact]\n    public void AddsTwoPlusThree() => Assert.Equal(5, Calc.Add(2, 3));\n}\n"
 )
+# Paths and lines PR #1654 changed: they were split from the new backend tests of PR #1653 to pass this check.
+AUDIT_ROW = (
+    "| 9 | Spent (tile) | `windowTotals` | `MoneyFlowStatisticsService` honest outflow | Overall spending in one place "
+    "(§5, §7) | wrong (span differs from #3, #1573) | `HomeFlowFiguresKnownAnswerTests` `Home_Spent_Is474Usd_...` |\n"
+)
+DASHBOARD = "frontend/src/app/modules/bank-sync/store/dashboard/"
+FIXTURES_TS = (
+    "export function dashboardFor(fixture: Fixture, historyRange: HistoryRange = '3m') {\n"
+    "  return TestBed.runInInjectionContext(() => dashboardComputed(build(fixture, historyRange)));\n}\n"
+)
+KNOWN_ANSWER_SPEC = (
+    "import {dashboardFor} from './dashboard.computed.fixtures';\n\n"
+    "describe('Home figures, known answers', () => {});\n"
+)
 GIT_ID = ["-c", "user.name=harness", "-c", "user.email=harness@example.invalid"]
 
 
@@ -196,6 +210,20 @@ class Check(unittest.TestCase):
             code, verdicts, lines = check.check(root, base, head, "backend/FinanceSentry.sln", fake_runner)
         self.assertEqual((code, verdicts), (0, {}))
         self.assertTrue(lines[0].startswith("no production change"))
+
+    def test_docs_and_frontend_files_beside_new_tests_have_nothing_to_put_back(self):
+        # PR #1653 and #1654 were planned as one change. The check put the doc and frontend files back as backend
+        # code, so the new backend tests, which cover code already on main, passed there and failed it.
+        with tempfile.TemporaryDirectory() as root:
+            base, head = make_repo(root, {
+                "backend/tests/Calc/CalcTests.cs": TESTS_HEAD,
+                "docs/audits/calculation-audit-2026-12.md": AUDIT_ROW,
+                DASHBOARD + "dashboard.computed.fixtures.ts": FIXTURES_TS,
+                DASHBOARD + "dashboard.computed.known-answer.spec.ts": KNOWN_ANSWER_SPEC,
+            })
+            code, verdicts, lines = check.check(root, base, head, "backend/FinanceSentry.sln", fake_runner)
+        self.assertEqual((code, verdicts), (0, {}))
+        self.assertTrue(lines[0].startswith("no backend change to put back"))
 
     def test_compile_error_without_its_change_is_named_and_does_not_fail(self):
         def broken(tree, solution, names, results_dir):

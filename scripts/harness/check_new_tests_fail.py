@@ -7,7 +7,8 @@ to its state at the merge base and runs those tests. A test that passes there is
 A test that fails there is the intended result. A test that does not compile without the change is named as
 build-broken: it cannot show anything about behaviour, so it does not fail the check. A test that never ran fails
 the check, and so does a test run that stopped for a reason other than a compile error (a restore failure, say).
-A change with no production path has nothing to put back, so the check says so and passes.
+A change with no production path has nothing to put back, so the check says so and passes. So does a change whose
+other paths CI's area classifier keeps out of the backend area, such as docs and frontend files.
 
 Usage: check_new_tests_fail.py --base REF [--head REF] [--solution PATH]
 Runs `dotnet test` in a scratch worktree. Exits 1 and names each problem.
@@ -24,6 +25,7 @@ import xml.etree.ElementTree as ET
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TEST_ROOT = "backend/tests/"
 SOLUTION = "backend/FinanceSentry.sln"
+AREAS = os.path.join(REPO, ".github", "scripts", "changed-areas.sh")
 TEST_ATTR = re.compile(r"^\s*\[(Fact|Theory|Test|TestMethod)\b")
 METHOD = re.compile(r"\b(\w+)\s*\(")
 COMPILE_ERROR = re.compile(r"error CS\d+")
@@ -109,6 +111,25 @@ def built(output, path):
     return re.search(r"-> .*[/\\]%s\.dll\s*$" % re.escape(project), output, re.MULTILINE) is not None
 
 
+def touches_backend(paths):
+    """Whether CI's area classifier (.github/scripts/changed-areas.sh) puts any of paths in the backend area.
+
+    The classifier is the one rule for what the backend job builds and tests; a path it does not know counts as
+    backend, as it does in CI. It is read from this checkout, not from the repository under check.
+    """
+    fd, areas = tempfile.mkstemp(prefix="areas-")
+    os.close(fd)
+    try:
+        # In CI, GITHUB_OUTPUT is this step's own output file; the classifier must not write its areas there.
+        env = dict(os.environ, GITHUB_OUTPUT=areas)
+        subprocess.run(["bash", AREAS, "backend-ci.yml", "-"], input="\n".join(paths) + "\n", env=env,
+                       check=True, capture_output=True, text=True)
+        with open(areas, encoding="utf-8") as fh:
+            return "backend=true" in fh.read().splitlines()
+    finally:
+        os.remove(areas)
+
+
 def merge_base(repo, base, head):
     return git(repo, "merge-base", base, head).strip()
 
@@ -147,6 +168,9 @@ def check(repo, base, head, solution, runner):
     production = [p for p in paths if not p.startswith(TEST_ROOT)]
     if not production:
         return 0, {}, ["no production change to put back, so the new tests are not run against base"]
+    if not touches_backend(production):
+        return 0, {}, ["no backend change to put back: CI's area classifier puts none of the %d other changed paths "
+                       "in the backend area, so the new tests are not run against base" % len(production)]
     names = sorted({n for _, n in tests})
     where = {}
     for path, name in tests:
