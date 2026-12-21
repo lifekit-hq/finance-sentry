@@ -81,7 +81,7 @@ def make_repo(root, head_files):
     return "main", "pr"
 
 
-def fake_runner(tree, solution, names, trx):
+def fake_runner(tree, solution, names, results_dir):
     """Stands in for dotnet test: ZeroPlusZero passes with or without the change, AddsTwoPlusThree only with it."""
     with open(os.path.join(tree, "backend/src/Calc/Calc.cs"), encoding="utf-8") as fh:
         has_change = "a + b" in fh.read()
@@ -90,9 +90,12 @@ def fake_runner(tree, solution, names, trx):
         ok = name == "ZeroPlusZero" or has_change
         failed = failed or not ok
         rows.append('<UnitTestResult testName="Tests.CalcTests.%s" outcome="%s"/>' % (name, "Passed" if ok else "Failed"))
-    with open(trx, "w", encoding="utf-8") as fh:
-        fh.write(TRX_HEAD % (TRX_NS, "".join(rows)))
+    write_trx(results_dir, "results_calc.trx", rows)
     return (1 if failed else 0), "fake dotnet test"
+
+
+def write_trx(results_dir, name, rows):
+    write(results_dir, name, TRX_HEAD % (TRX_NS, "".join(rows)))
 
 
 class ParseAddedTests(unittest.TestCase):
@@ -144,6 +147,19 @@ class Check(unittest.TestCase):
             code, verdicts, _ = check.check(root, base, head, "backend/FinanceSentry.sln", fake_runner)
         self.assertEqual((code, verdicts), (0, {"AddsTwoPlusThree": "fails"}))
 
+    def test_a_later_test_projects_results_do_not_hide_an_earlier_ones(self):
+        def two_projects(tree, solution, names, results_dir):
+            result = fake_runner(tree, solution, names, results_dir)
+            write_trx(results_dir, "results_other.trx", [])
+            return result
+        with tempfile.TemporaryDirectory() as root:
+            base, head = make_repo(root, {
+                "backend/src/Calc/Calc.cs": CALC_HEAD,
+                "backend/tests/Calc/CalcTests.cs": TESTS_ADDS_ONLY,
+            })
+            code, verdicts, _ = check.check(root, base, head, "backend/FinanceSentry.sln", two_projects)
+        self.assertEqual((code, verdicts), (0, {"AddsTwoPlusThree": "fails"}))
+
     def test_no_production_change_has_nothing_to_put_back(self):
         with tempfile.TemporaryDirectory() as root:
             base, head = make_repo(root, {"backend/tests/Calc/CalcTests.cs": TESTS_HEAD})
@@ -152,7 +168,7 @@ class Check(unittest.TestCase):
         self.assertTrue(lines[0].startswith("no production change"))
 
     def test_compile_error_without_its_change_is_named_and_does_not_fail(self):
-        def broken(tree, solution, names, trx):
+        def broken(tree, solution, names, results_dir):
             return 1, "error CS0103: The name 'Wallet' does not exist in the current context"
         with tempfile.TemporaryDirectory() as root:
             base, head = make_repo(root, {
@@ -165,7 +181,7 @@ class Check(unittest.TestCase):
         self.assertTrue(any(line.startswith("does not compile without its change") for line in lines))
 
     def test_run_that_stops_for_another_reason_fails_the_check(self):
-        def unrestorable(tree, solution, names, trx):
+        def unrestorable(tree, solution, names, results_dir):
             return 1, "error NU1101: Unable to find package Xunit"
         with tempfile.TemporaryDirectory() as root:
             base, head = make_repo(root, {
