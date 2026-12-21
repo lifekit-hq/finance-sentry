@@ -172,7 +172,11 @@ export const APP_ROUTES: Routes = [
         ...RouteTitleUtils.of('Decision'),
         data: {parent: AppRoute.LedgerDecisions} satisfies PageChromeData,
       },
-      {path: AppRoute.Ledger.slice(1), redirectTo: AppRoute.LedgerDecisions.slice(1), pathMatch: 'full'},
+      {
+        path: AppRoute.Ledger.slice(1),
+        redirectTo: AppRoute.LedgerDecisions.slice(1),
+        pathMatch: 'full',
+      },
       {
         path: AppRoute.LedgerDecisions.slice(1),
         canMatch: [permissionGuard(Permission.AiUse)],

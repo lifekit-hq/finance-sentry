@@ -3,7 +3,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {CmnDialogService, ToastService} from '@lifekit-hq/ui';
 import {type UserProfile} from '@shared/models/settings/settings.model';
-import {NEVER, of} from 'rxjs';
+import {of} from 'rxjs';
 import {describe, expect, it, vi} from 'vitest';
 
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
@@ -54,9 +54,7 @@ function create(dialogResult?: string) {
   });
   TestBed.overrideComponent(SettingsComponent, {
     set: {
-      providers: [
-        {provide: SettingsStore, useValue: store},
-      ],
+      providers: [{provide: SettingsStore, useValue: store}],
       template: '',
     },
   });

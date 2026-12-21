@@ -17,7 +17,6 @@ import {
   ButtonComponent,
   CardComponent,
   CmnDialogService,
-  ConfirmDialogComponent,
   DisclosureRowComponent,
   EmptyStateComponent,
   IconComponent,
@@ -55,7 +54,6 @@ import {SyncStatusVariantPipe} from '../../../../shared/pipes/sync-status-varian
 import {UnitPricePipe} from '../../../../shared/pipes/unit-price.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
-import {DialogUtils} from '../../../../shared/utils/dialog.utils';
 import {MoneyUtils} from '../../../../shared/utils/money.utils';
 import {BrokerageGrowthComponent} from '../../../holdings/components/brokerage-growth/brokerage-growth.component';
 import {GROWTH_SLEEVE_COPY} from '../../../holdings/constants/brokerage-growth/brokerage-growth.constants';
