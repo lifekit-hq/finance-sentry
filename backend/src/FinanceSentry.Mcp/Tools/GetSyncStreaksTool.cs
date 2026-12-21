@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Alerts.Application.Services;
 using ModelContextProtocol.Server;
 

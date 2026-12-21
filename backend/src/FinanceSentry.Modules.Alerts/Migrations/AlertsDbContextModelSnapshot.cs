@@ -18,7 +18,7 @@ namespace FinanceSentry.Modules.Alerts.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("alerts")
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -30,12 +30,12 @@ namespace FinanceSentry.Modules.Alerts.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<DateTimeOffset?>("AcknowledgedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("AcknowledgementDecision")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
-
-                    b.Property<DateTimeOffset?>("AcknowledgedAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("AppPath")
                         .HasMaxLength(500)
@@ -133,6 +133,51 @@ namespace FinanceSentry.Modules.Alerts.Migrations
                         .HasFilter("\"IsResolved\" = false AND \"IsDismissed\" = false");
 
                     b.ToTable("alerts", "alerts");
+                });
+
+            modelBuilder.Entity("FinanceSentry.Modules.Alerts.Domain.SyncDayRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<bool>("ConsentLapse")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("OwnerActionCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Provider", "Kind", "SubjectId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("idx_sync_day_subject_day");
+
+                    b.ToTable("sync_days", "alerts");
                 });
 #pragma warning restore 612, 618
         }
