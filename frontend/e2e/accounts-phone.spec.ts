@@ -286,6 +286,8 @@ for (const [name, viewport] of Object.entries(PHONES)) {
 
     test('keeps the section header pinned while its rows scroll under it', async ({page}) => {
       await openAccounts(page, heavySummary());
+      // The broker starts closed, and a closed list is too short to scroll past the header.
+      await toggle(page.locator(ROW_TOGGLE).nth(1), 'Interactive Brokers');
       const header = page.locator('cmn-list-section h2').first();
       await expect(header).toBeVisible();
 

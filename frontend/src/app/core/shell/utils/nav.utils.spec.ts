@@ -9,11 +9,11 @@ describe('NavUtils', () => {
     });
 
     it('permits a gated entry when the user holds its permission', () => {
-      expect(NavUtils.isPermitted(AppRoute.Ledger, [Permission.AiUse])).toBe(true);
+      expect(NavUtils.isPermitted(AppRoute.LedgerDecisions, [Permission.AiUse])).toBe(true);
     });
 
     it('hides a gated entry when the user lacks its permission', () => {
-      expect(NavUtils.isPermitted(AppRoute.Ledger, [])).toBe(false);
+      expect(NavUtils.isPermitted(AppRoute.LedgerDecisions, [])).toBe(false);
     });
   });
 });
