@@ -34,7 +34,7 @@ The audit changed no code and no data. Production was read through `BEGIN READ O
 | 10 | "X above/below your normal" | `usualWindowSpending`, `windowSpendingVsUsual` | Closed months of the same `monthlyFlow` response | Insights without working anything out by hand | wrong (baseline overlaps the window, #1573: fixed); was redundant with §15 burn (#1577): fixed, labelled as a month's pace | `dashboard.computed.known-answer.spec.ts` row 10 |
 | 11 | Income (tile) | `windowTotals` inflow | Honest inflow (§5) | Overall spending and income (§7) | wrong (span, #1573) | `HomeFlowFiguresKnownAnswerTests` `Home_Spent_Is474Usd_...`; `dashboard.computed.known-answer.spec.ts` row 11 |
 | 12 | Saved N% | `savingsRateOf` = (inflow - outflow) / inflow, gated on day ranges | Same as 9 and 11 | §7; §15 pooled rate | wrong (span, #1573: fixed); was redundant with §15 (#1577): fixed, one definition (§7) | `dashboard.computed.known-answer.spec.ts` row 12 |
-| 13 | Book vs SPY, "since <date>" row | `book-performance.computed.ts` `comparison`: longest measured of 1W/1M/3M/1Y | `BookPerformanceService.ComputeBookTwr` over `net_worth_snapshots.BrokerageTotal`, broker flows, SPY bars | Outperform the S&P 500; headline windows rolling 12 months and since inception (ruled 2026-11-15) | wrong (#1574); since inception absent (#1575). Oracle case 25 | `HomeBookVsSpyKnownAnswerTests` `OneYear_...`; oracle case 25. **Gap**: no since-inception figure to test (#1575) |
+| 13 | Book vs SPY, "since <date>" row | `book-performance.computed.ts` `comparison`: longest measured of 1W/1M/3M/1Y | `BookPerformanceService.ComputeBookTwr` over `net_worth_snapshots.BrokerageTotal`, broker flows, SPY bars | Outperform the S&P 500; headline windows rolling 12 months and since inception (ruled 2026-11-15) | wrong (#1574: fixed); since inception was absent (#1575: fixed, served as `BookPerformancePeriod.SinceInception`). Oracle case 25 | `HomeBookVsSpyKnownAnswerTests` `OneYear_...`; oracle case 25; `BookPerformanceServiceTests` `GetAsync_SinceInception_...` for the since-inception window (no Home known-answer test of its own) |
 | 14 | Book vs SPY, 3 months row | `shortComparison` | Same as 13 | 3M is context only | wrong (duplicates 13 while 1Y is unmeasured, #1574) | `HomeBookVsSpyKnownAnswerTests` `ThreeMonths_...`; `book-performance.store.spec.ts` |
 | 15 | QQQ return | `comparison.qqqReturn` | QQQ bars | Context | ok | `HomeBookVsSpyKnownAnswerTests` `OneYear_...` (QQQ) |
 | 16 | Sustained underperformance flag | `sustained`, read as stored | `research.benchmark_relative_records` | §10 alert rule | ok | `book-performance.store.spec.ts` (read as stored) |
@@ -44,7 +44,7 @@ The audit changed no code and no data. Production was read through `BEGIN READ O
 
 | # | Model number | Where the model names it | Code | Verdict |
 |---|---|---|---|---|
-| A | Book TWR vs SPY since inception | finance.md benchmark, Q5 | `BookPerformancePeriod` has no inception period | absent (#1575) |
+| A | Book TWR vs SPY since inception | finance.md benchmark, Q5 | `BookPerformancePeriod.SinceInception`, from the first close that holds value | ok (served since #1575) |
 | B | 3-month essential-outflow buffer target and progress | finance.md cash policy, 2026-10-29 | §15 has total burn only; `EmergencyCushionUsd` is null | absent (#1576) |
 | C | Drawdown rethink at -40% from peak | finance.md risk preferences | Checked against IPS `MaxDrawdownTolerancePct` (§5b): 40 from IPS v6; it was null at audit time | ok (input ruled and saved, #1578) |
 | D | Single position flagged above 30% | finance.md risk preferences | Risk rule set v5 `MaxPositionWeightPct` = 0.30; v4 read 0.25 at audit time | ok (input ruled and saved, #1578) |
@@ -69,7 +69,7 @@ Verdict: redundant (#1577). Fixed: the payload carries none of these fields, and
   - The Spent / Income tiles start on 2026-10-01, when net worth was 19,169. Over the tiles' span the change would be -4,489, -23.4%.
   - Both figures sit under "Last 3 months".
 - **"Your normal" on 1M (#1573).** The window is 1 Nov to 1 Dec, and the only closed month loaded is November. The baseline is November's own spending, so the gap is about one day's spending.
-- **Book vs SPY (#1574, #1575).** Brokerage snapshots start on 2026-07-01, so 1Y has no close within 7 days of its start and stays null. Both card rows show the 3M pair.
+- **Book vs SPY (#1574, #1575).** Brokerage snapshots start on 2026-07-01, so 1Y has no close within 7 days of its start and stays null. Both card rows showed the 3M pair on the audit date; since inception is served since #1575 and opens on the first valued close.
 - **Drawdown (#1578).** Net worth is 14,680 against a peak of 20,402 on 2026-09-30, which is -28.0%. The IPS tolerance was null, so nothing would have fired at -40%; IPS v6 sets it to 40 (#1578).
 
 ## Known-answer tests (#1626)
@@ -81,9 +81,9 @@ Each Home figure has a test that computes it from a fixed set of accounts, trans
 
 ### Status on main, 2026-12-21
 
-The span (#1573) and book-window (#1574) findings are fixed (#1580, #1582), and their rows now pass. The one-path finding (#1577) is fixed too. One part of the audit is still open, so no test asserts the wrong value for it:
+The span (#1573) and book-window (#1574) findings are fixed (#1580, #1582), and their rows now pass. The since-inception gap (#1575) and the one-path finding (#1577) are fixed too. Nothing in the audit is open, so no test asserts a wrong value:
 
-- **Since inception (row 13, row A, #1575): still absent.** `BookPerformancePeriod` has `OneWeek`, `OneMonth`, `ThreeMonths` and `OneYear` only; the frontend reads a since-inception period (id 4) that the server never serves, so the card says it is not measured. The Home card has no since-inception figure to test until #1575 is rebuilt.
+- **Since inception (row 13, row A, #1575): fixed.** `BookPerformancePeriod.SinceInception` (value 4) is served by the API, the weekly brief and `get_book_performance`. It opens on the first close whose cash-inclusive brokerage total is above zero and compares with SPY over the same dates (money-semantics §10). `BookPerformanceServiceTests` pins it: `GetAsync_SinceInception_StartsAtTheFirstValuedClose_AndTakesOutADeposit`, `GetAsync_SinceInception_BridgesAProviderLinkedInsideTheSpan` and `GetAsync_SinceInception_IsLeftOut_WhenNoCloseEverHeldValue`. `HomeBookVsSpyKnownAnswerTests` still covers 1Y and 3M only.
 - **One path per figure (rows 3, 8, 10, 12 and the unread fields, #1577): fixed.** The "Why it moved" total is the Change line's own figure, not a second End - Start (`dashboard.computed.known-answer.spec.ts` rows 6 to 8). The savings rate has one definition (money-semantics §7). Typical spending is §15's burn, and Home's line under Spent names the month whose pace it compares with (row 10). The unread fields are gone from the response (`DashboardNetWorthTests` `Payload_CarriesOnlyWhatHomeReads`).
 - **Row 17 wording.** The top alert shows the newest unread alert, not the open alert with the highest severity as the trace row first said; it still calculates nothing of its own.
 
