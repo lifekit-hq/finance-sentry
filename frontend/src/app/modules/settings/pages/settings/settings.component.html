@@ -105,16 +105,6 @@
             label="Sync failure alerts"
           />
         </cmn-setting-row>
-        <cmn-setting-row
-          label="Watchlist analyst alerts"
-          description="Also alert on analyst upgrades and downgrades for watchlist names. Held names always alert."
-        >
-          <cmn-toggle
-            [checked]="profile.watchlistAnalystAlerts"
-            (toggled)="store.applyChange({watchlistAnalystAlerts: $event})"
-            label="Watchlist analyst alerts"
-          />
-        </cmn-setting-row>
       </div>
     </cmn-settings-section>
 

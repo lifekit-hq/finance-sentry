@@ -127,6 +127,9 @@ export const APP_ROUTES: Routes = [
           inject(Router).createUrlTree([AppRoute.Accounts], {queryParams}),
         pathMatch: 'full',
       },
+      // Removed pages: old links and bookmarks land on the dashboard.
+      {path: 'events', redirectTo: AppRoute.Dashboard, pathMatch: 'full'},
+      {path: 'construction', redirectTo: AppRoute.Dashboard, pathMatch: 'full'},
       {
         path: AppRoute.Budgets.slice(1),
         loadComponent: () =>
