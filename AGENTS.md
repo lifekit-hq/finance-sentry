@@ -75,5 +75,5 @@ The post-deploy live smoke in [`deploy.yml`](.github/workflows/deploy.yml) runs 
 - `dotnet tool restore` needs its manifest at the repo root `.config/dotnet-tools.json`, not under `backend/`.
 - The frontend `initial` bundle budget in `frontend/angular.json` is a ratchet: raise it deliberately, never to silence a warning. Changes to `docker/nginx.frontend.conf` or `Dockerfile.frontend.prod` trigger the Frontend CI LCP gate.
 - A PR title carries the highest-ranked commit type (`feat` > `fix` > `perf`/`refactor` > `docs` > `chore`): squash makes it main's only message. Release PR and version bumps go through the release bot app token, never by hand.
-- A contract-test `*Shape` record that gains a field needs the matching `*Result` field, or JSON deserializes it to null silently (`ConnectBinanceResult.Message`).
+- A contract-test `*Shape` record that gains a field needs the matching `*Result` field, or JSON deserializes the missing key to null silently; the test fails on a null assertion, not a compile error.
 - Migrations run module by module, not by timestamp: a cross-schema migration needs the split `Migrate(target)` pattern (details in app state).

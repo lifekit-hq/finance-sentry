@@ -5,17 +5,17 @@
 task_id: "T0.0"                       # e.g. T1.2
 feature: ""                            # e.g. 004-adopt-oauth
 reviewed_at: "YYYY-MM-DD"
-approved: false                        # true = Qwen output accepted as-is
+approved: false                        # true = implementer output accepted as-is
 
 # Files changed in this task (from git diff --name-only)
 files_changed: []
 
-# Violations found in Qwen's output
+# Violations found in the implementer's output
 violations:
   - rule_id: "ANG-001"                 # Existing rule ID from index.yaml
     file: ""                           # Relative path
     line: null                         # Line number or null
-    found: ""                          # What Qwen actually wrote
+    found: ""                          # What the implementer actually wrote
     fix: ""                            # What it should be
 
 # Rules that should be added to index.yaml based on this review
@@ -35,7 +35,7 @@ new_anti_patterns:
     rule_ref: ""                       # Related rule ID
 
 # Examples to preserve (goes into examples/)
-# Use when Qwen produced a particularly clean implementation worth referencing
+# Use when the implementer produced a particularly clean implementation worth referencing
 new_examples:
   - id: ""                             # e.g. EX-001
     title: ""
@@ -43,5 +43,5 @@ new_examples:
     file: ""                           # File path in codebase
     rule_ref: ""                       # Related rule ID
 
-# Notes for the next task brief (injected into QWEN.md before next task)
+# Notes for the next task brief
 next_task_notes: ""

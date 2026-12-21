@@ -1,11 +1,11 @@
 # Knowledge Store Index
 # Machine-readable index of all rules.
-# Used by inject-knowledge script to populate QWEN.md before task execution.
+# Read by people and agents; no script injects it into another tool any more (#1627).
 #
 # Fields:
 #   id:           Unique rule identifier
 #   category:     One or more of: angular, backend, testing, versioning, architecture, security
-#   text:         One-line summary injected into QWEN.md
+#   text:         One-line summary of the rule
 #   source_file:  Path to full rule definition (relative to .specify/knowledge/)
 #   added:        ISO date rule was created
 #   enabled:      Set to false to disable without deleting
