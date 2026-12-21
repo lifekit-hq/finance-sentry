@@ -14,7 +14,8 @@ public sealed class ConnectionHealthShadowRecorder(
     IOptionsMonitor<ConnectionHealthSourceOptions> sourceOptions,
     TimeProvider time,
     ILogger<ConnectionHealthShadowRecorder> logger,
-    IEnumerable<ISyncDayRecorder>? syncDayRecorders = null) : IConnectionHealthShadow
+    IEnumerable<ISyncDayRecorder>? syncDayRecorders = null,
+    IEnumerable<ISyncFailureReporter>? failureReporters = null) : IConnectionHealthShadow
 {
     public Task<ConnectionHealthEvaluation?> RecordSuccessAsync(
         ConnectionHealthSubject subject,
@@ -106,6 +107,8 @@ public sealed class ConnectionHealthShadowRecorder(
                 await persist(evaluation.Health, ct);
 
             await RecordSyncDayAsync(subject, evaluation, failure, countsAsSync, ct);
+            // After the day is recorded, so a report carries the streak including this attempt.
+            await ReportFailureAsync(subject, evaluation, ct);
             return evaluation;
         }
         catch (Exception ex)
@@ -117,6 +120,27 @@ public sealed class ConnectionHealthShadowRecorder(
                 subject.Kind,
                 subject.Id);
             return null;
+        }
+    }
+
+    private async Task ReportFailureAsync(
+        ConnectionHealthSubject subject, ConnectionHealthEvaluation evaluation, CancellationToken ct)
+    {
+        foreach (var reporter in failureReporters ?? [])
+        {
+            try
+            {
+                await reporter.ReportAsync(subject, evaluation, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Sync failure report: could not report {Provider} {SubjectKind} {SubjectId}",
+                    subject.Provider,
+                    subject.Kind,
+                    subject.Id);
+            }
         }
     }
 

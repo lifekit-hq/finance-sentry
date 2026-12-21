@@ -35,4 +35,11 @@ grep -q SEC_EDGAR_CONTACT "$work/out.env" && fail "empty contact: must be left o
 run
 grep -q SEC_EDGAR_CONTACT "$work/out.env" && fail "unset contact: must be left out"
 
+# The repository failing syncs are filed in (#1630) is optional the same way.
+rm -f "$work/out.env"
+( cd "$work" && env -i PATH="$PATH" JWT_ISSUER=i FRONTEND_BASE_URL=f TRUELAYER_FRONTEND_REDIRECT_BASE=t \
+    EDGE_SUBNET=s EDGE_IP_RANGE=r EDGE_BRIDGE_IP=b EDGE_GATEWAY_IP=g SYNC_ISSUES_REPOSITORY=example/app \
+    bash -euo pipefail -c 'sed "s#^DEPLOY_ENV_FILE=.*#DEPLOY_ENV_FILE=out.env#" block.sh > b.sh; . b.sh' > /dev/null )
+grep -qx 'SYNC_ISSUES_REPOSITORY=example/app' "$work/out.env" || fail "issues repository: not persisted"
+
 echo "deploy.sh deploy env persistence: ok"

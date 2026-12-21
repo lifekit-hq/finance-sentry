@@ -107,6 +107,9 @@ services:
       TrueLayer__CallbackPath: /api/v1/accounts/truelayer/callback
       AnalystSources__Finnhub__ApiKey: ${FINNHUB_API_KEY:-}
       SecEdgar__Contact: ${SEC_EDGAR_CONTACT:-}
+      # A sync that keeps failing is filed as an issue; either value blank = off.
+      SyncFailureIssues__Token: ${SYNC_ISSUES_GITHUB_TOKEN:-}
+      SyncFailureIssues__Repository: ${SYNC_ISSUES_REPOSITORY:-}
       Regime__Fred__ApiKey: ${FRED_API_KEY:-}
       # In-app finance agent / browser Ledger (feature 040). Empty = agent disabled (keyless-graceful).
       Agent__Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
