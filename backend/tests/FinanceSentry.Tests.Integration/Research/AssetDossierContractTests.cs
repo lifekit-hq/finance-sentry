@@ -7,7 +7,6 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Interfaces;
-using FinanceSentry.Modules.Agent.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
@@ -298,7 +297,6 @@ public class AssetDossierApiFactory : WebApplicationFactory<Program>
     public Mock<IBrokerageHoldingsReader> BrokerageHoldingsReaderMock { get; } = new(MockBehavior.Loose);
     public Mock<IValuationHistoryService> ValuationHistoryMock { get; } = new(MockBehavior.Loose);
     public Mock<ILedgerNarrator> NarratorMock { get; } = new(MockBehavior.Loose);
-    public Mock<IAgentConversationService> AgentConversationMock { get; } = new(MockBehavior.Loose);
     public Mock<IPriceHistoryService> PriceHistoryMock { get; } = new(MockBehavior.Loose);
     public Mock<IPriceBarService> PriceBarsMock { get; } = new(MockBehavior.Loose);
     public Mock<IPositionLedgerSource> PositionLedgerMock { get; } = new(MockBehavior.Loose);
@@ -325,7 +323,6 @@ public class AssetDossierApiFactory : WebApplicationFactory<Program>
             ReplaceService(services, EarningsCalendarMock.Object);
             ReplaceService(services, BrokerageHoldingsReaderMock.Object);
             ReplaceService(services, NarratorMock.Object);
-            ReplaceService(services, AgentConversationMock.Object);
             ReplaceService(services, PriceHistoryMock.Object);
             ReplaceService(services, PriceBarsMock.Object);
             ReplaceService(services, PositionLedgerMock.Object);

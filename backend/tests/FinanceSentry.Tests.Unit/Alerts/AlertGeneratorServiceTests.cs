@@ -1048,7 +1048,7 @@ public class AlertGeneratorServiceTests
         var retired = new[]
         {
             AlertType.UnusualSpend, AlertType.MarketStructure, AlertType.NewsCluster, AlertType.AnalystRatingChange,
-            AlertType.MacroEventAhead, AlertType.MacroEventReleased,
+            AlertType.MacroEventAhead, AlertType.MacroEventReleased, AlertType.BudgetBreach,
         };
         // Raised once per observed change by its caller, so the change is the dedup and no window applies.
         var perObservedChange = new[] { AlertType.PriceHike };
