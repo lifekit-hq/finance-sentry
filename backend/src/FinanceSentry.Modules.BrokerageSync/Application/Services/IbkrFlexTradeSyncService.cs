@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync.Domain;
 using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.IBKR.Flex;
@@ -48,9 +49,9 @@ public sealed class IbkrFlexTradeSyncService(
             return IbkrFlexTradeSyncResult.NoCredential;
         }
 
-        var instrumentByConid = await UpsertInstrumentsAsync(userId, statement, ct);
-        var tradesUpserted = await UpsertTradesAsync(userId, statement.Trades, instrumentByConid, ct);
-        var cashTransactionsUpserted = await UpsertCashTransactionsAsync(userId, statement.CashTransactions, ct);
+        var instrumentByConid = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertInstrumentsAsync(userId, statement, ct));
+        var tradesUpserted = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertTradesAsync(userId, statement.Trades, instrumentByConid, ct));
+        var cashTransactionsUpserted = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertCashTransactionsAsync(userId, statement.CashTransactions, ct));
 
         await holdingsSyncService.ApplyAsync(userId, statement, ct);
 

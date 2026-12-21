@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Connections;
@@ -47,9 +48,17 @@ public sealed class ExchangeCredentialRepository(CryptoSyncDbContext context) : 
             .ExecuteUpdateAsync(s => s.SetConnectionHealth(c => c.Health, health), ct);
     }
 
+    public Task<bool> WriteWhileConnectedUnscopedAsync(Guid userId, string provider, Func<Task> write, CancellationToken ct = default) =>
+        _context.WriteWhileHeldAsync(
+            _context.ExchangeCredentials.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(c => c.UserId == userId && c.Provider == provider && c.IsActive),
+            (row, token) => row.ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, true), token),
+            write,
+            ct);
+
     public void Update(ExchangeCredential credential)
     {
-        _context.ExchangeCredentials.Update(credential);
+        _context.ExchangeCredentials.UpdateChangedColumns(credential);
     }
 
     public void Delete(ExchangeCredential credential)
@@ -132,6 +141,34 @@ public sealed class CryptoHoldingRepository(CryptoSyncDbContext context) : ICryp
             .ToListAsync(ct);
     }
 
+    // The stamp doubles as the marker of which rows this call closed: the WHERE keeps only open rows, so every row
+    // carrying it was closed here. The columns mirror CryptoHolding.Close.
+    public async Task<IReadOnlySet<string>> CloseMissingUnscopedAsync(
+        Guid userId, string provider, IReadOnlyCollection<string> freshAssets, DateTime notRefreshedAfter, CancellationToken ct = default)
+    {
+        var fresh = freshAssets.ToList();
+        var stamp = DateTime.UtcNow;
+        var holdings = _context.CryptoHoldings.IgnoreQueryFilters([OwnerQueryFilter.Name]);
+
+        await holdings
+            .Where(h => h.UserId == userId && h.Provider == provider && h.ClosedAt == null
+                && h.SyncedAt <= notRefreshedAfter && !fresh.Contains(h.Asset))
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(h => h.FreeQuantity, 0m)
+                    .SetProperty(h => h.LockedQuantity, 0m)
+                    .SetProperty(h => h.UsdValue, 0m)
+                    .SetProperty(h => h.SyncedAt, stamp)
+                    .SetProperty(h => h.ClosedAt, (DateTime?)stamp),
+                ct);
+
+        var closed = await holdings
+            .AsNoTracking()
+            .Where(h => h.UserId == userId && h.Provider == provider && h.ClosedAt == stamp)
+            .Select(h => h.Asset)
+            .ToListAsync(ct);
+        return closed.ToHashSet(StringComparer.Ordinal);
+    }
+
     public void RemoveRange(IEnumerable<CryptoHolding> holdings)
     {
         _context.CryptoHoldings.RemoveRange(holdings);
@@ -154,29 +191,26 @@ public sealed class CryptoTradeRepository(CryptoSyncDbContext context) : ICrypto
 {
     private readonly CryptoSyncDbContext _context = context;
 
+    // One INSERT ... ON CONFLICT DO NOTHING per fill on the unique (UserId, Provider, TradeId) index, with no read
+    // before it: two overlapping walks of one venue record each fill once instead of the loser failing the sync's
+    // whole save on the index. It runs at once rather than at SaveChanges.
     public async Task AddNewAsync(
         Guid userId, string provider, IReadOnlyList<CryptoTrade> trades, CancellationToken ct = default)
     {
-        if (trades.Count == 0)
+        foreach (var trade in trades.DistinctBy(t => t.TradeId, StringComparer.Ordinal))
         {
-            return;
-        }
-
-        var tradeIds = trades.Select(t => t.TradeId).Distinct(StringComparer.Ordinal).ToList();
-        var existingTradeIds = await _context.CryptoTrades.IgnoreQueryFilters([OwnerQueryFilter.Name])
-            .Where(t => t.UserId == userId && t.Provider == provider && tradeIds.Contains(t.TradeId))
-            .Select(t => t.TradeId)
-            .ToListAsync(ct);
-        var existing = existingTradeIds.ToHashSet(StringComparer.Ordinal);
-
-        var toAdd = trades
-            .Where(t => existing.Add(t.TradeId))
-            .Select(t => CryptoTradeRecord.Create(userId, provider, t))
-            .ToList();
-
-        if (toAdd.Count > 0)
-        {
-            await _context.CryptoTrades.AddRangeAsync(toAdd, ct);
+            var t = CryptoTradeRecord.Create(userId, provider, trade);
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO crypto_sync."CryptoTrades"
+                    ("Id", "UserId", "Provider", "TradeId", "Asset", "QuoteAsset", "Quantity", "PriceUsd",
+                     "QuoteQuantityUsd", "IsBuyer", "Fee", "FeeAsset", "FeeUsd", "Timestamp", "RecordedAt")
+                VALUES
+                    ({t.Id}, {t.UserId}, {t.Provider}, {t.TradeId}, {t.Asset}, {t.QuoteAsset}, {t.Quantity}, {t.PriceUsd},
+                     {t.QuoteQuantityUsd}, {t.IsBuyer}, {t.Fee}, {t.FeeAsset}, {t.FeeUsd}, {t.Timestamp}, {t.RecordedAt})
+                ON CONFLICT ("UserId", "Provider", "TradeId") DO NOTHING
+                """,
+                ct);
         }
     }
 }
@@ -185,29 +219,25 @@ public sealed class CryptoFlowEventRepository(CryptoSyncDbContext context) : ICr
 {
     private readonly CryptoSyncDbContext _context = context;
 
+    // As CryptoTradeRepository.AddNewAsync, on the unique (UserId, Provider, ProviderType, EventId) index.
     public async Task AddNewUnscopedAsync(
         Guid userId, string provider, IReadOnlyList<CryptoFlow> flows, DateTime recordedAt, CancellationToken ct = default)
     {
-        if (flows.Count == 0)
+        foreach (var flow in flows.DistinctBy(f => (f.ProviderType, f.EventId)))
         {
-            return;
-        }
-
-        var eventIds = flows.Select(f => f.EventId).Distinct(StringComparer.Ordinal).ToList();
-        var existingKeys = await _context.CryptoFlowEvents.IgnoreQueryFilters([OwnerQueryFilter.Name])
-            .Where(e => e.UserId == userId && e.Provider == provider && eventIds.Contains(e.EventId))
-            .Select(e => new { e.ProviderType, e.EventId })
-            .ToListAsync(ct);
-        var existing = existingKeys.Select(k => (k.ProviderType, k.EventId)).ToHashSet();
-
-        var toAdd = flows
-            .Where(f => existing.Add((f.ProviderType, f.EventId)))
-            .Select(f => CryptoFlowEvent.Create(userId, provider, f, recordedAt))
-            .ToList();
-
-        if (toAdd.Count > 0)
-        {
-            await _context.CryptoFlowEvents.AddRangeAsync(toAdd, ct);
+            var e = CryptoFlowEvent.Create(userId, provider, flow, recordedAt);
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO crypto_sync."CryptoFlowEvents"
+                    ("Id", "UserId", "Provider", "EventId", "ProviderType", "OccurredAt", "Amount", "Unit", "IsFiat",
+                     "UnitPriceUsd", "Fee", "FeeUnit", "CounterpartyRef", "Status", "TxRef", "Network", "RecordedAt")
+                VALUES
+                    ({e.Id}, {e.UserId}, {e.Provider}, {e.EventId}, {e.ProviderType}, {e.OccurredAt}, {e.Amount}, {e.Unit},
+                     {e.IsFiat}, {e.UnitPriceUsd}, {e.Fee}, {e.FeeUnit}, {e.CounterpartyRef}, {e.Status}, {e.TxRef},
+                     {e.Network}, {e.RecordedAt})
+                ON CONFLICT ("UserId", "Provider", "ProviderType", "EventId") DO NOTHING
+                """,
+                ct);
         }
     }
 }

@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.Infrastructure.Persistence.Repositories;
 
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Domain;
 using FinanceSentry.Core.Connections;
@@ -97,7 +98,7 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
     public async Task<BankAccount> UpdateAsync(BankAccount account, CancellationToken cancellationToken = default)
     {
         account.ValidateInvariants();
-        _context.BankAccounts.Update(account);
+        _context.BankAccounts.UpdateChangedColumns(account);
         await _context.SaveChangesAsync(cancellationToken);
         return account;
     }
@@ -157,7 +158,7 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
             return false;
 
         account.IsActive = false;
-        _context.BankAccounts.Update(account);
+        _context.BankAccounts.UpdateChangedColumns(account);
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -206,12 +207,14 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
                 cancellationToken);
     }
 
-    public async Task<IEnumerable<BankAccount>> GetBySyncStatusUnscopedAsync(string status, CancellationToken cancellationToken = default)
-    {
-        return await AllUsers
-            .Where(ba => ba.SyncStatus == status)
-            .ToListAsync(cancellationToken);
-    }
+    public Task<int> ReleaseSyncClaimsUnscopedAsync(DateTime claimedBefore, CancellationToken cancellationToken = default) =>
+        AllUsers
+            .Where(ba => ba.SyncStatus == "syncing" && (ba.UpdatedAt == null || ba.UpdatedAt < claimedBefore))
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(ba => ba.SyncStatus, "active")
+                    .SetProperty(ba => ba.LastSyncError, (string?)null)
+                    .SetProperty(ba => ba.UpdatedAt, DateTime.UtcNow),
+                cancellationToken);
 
     public async Task<IEnumerable<BankAccount>> GetAllActiveUnscopedAsync(CancellationToken cancellationToken = default)
     {
@@ -242,6 +245,15 @@ public class TransactionRepository(BankSyncDbContext context) : ITransactionRepo
 
     private IQueryable<Transaction> AllUsersIncludingArchived => _context.Transactions
         .IgnoreQueryFilters([OwnerQueryFilter.Name, BankSyncDbContext.ActiveFilterName]);
+
+    public async Task<bool> TryMoveCategoryAsync(
+        Guid transactionId, string? from, string to, CancellationToken cancellationToken = default) =>
+        await _context.Transactions
+            .Where(t => t.Id == transactionId && t.MerchantCategory == from)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.MerchantCategory, to), cancellationToken) == 1;
+
+    public Task ReloadAsync(Transaction transaction, CancellationToken cancellationToken = default) =>
+        _context.Entry(transaction).ReloadAsync(cancellationToken);
 
     public async Task<Transaction> AddAsync(Transaction transaction, CancellationToken cancellationToken = default)
     {
@@ -520,17 +532,20 @@ public class SyncJobRepository(BankSyncDbContext context) : ISyncJobRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IEnumerable<SyncJob>> GetByStatusUnscopedAsync(string status, CancellationToken cancellationToken = default)
-    {
-        return await AllUsers
-            .Where(sj => sj.Status == status)
-            .OrderByDescending(sj => sj.CreatedAt)
-            .ToListAsync(cancellationToken);
-    }
+    public Task<int> FailRunningUnscopedAsync(
+        DateTime startedBefore, string errorMessage, string errorCode, CancellationToken cancellationToken = default) =>
+        AllUsers
+            .Where(sj => sj.Status == "running" && sj.StartedAt < startedBefore)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(sj => sj.Status, "failed")
+                    .SetProperty(sj => sj.CompletedAt, DateTime.UtcNow)
+                    .SetProperty(sj => sj.ErrorMessage, errorMessage)
+                    .SetProperty(sj => sj.ErrorCode, errorCode),
+                cancellationToken);
 
     public async Task<SyncJob> UpdateAsync(SyncJob job, CancellationToken cancellationToken = default)
     {
-        _context.SyncJobs.Update(job);
+        _context.SyncJobs.UpdateChangedColumns(job);
         await _context.SaveChangesAsync(cancellationToken);
         return job;
     }
@@ -647,7 +662,7 @@ public class MonobankCredentialRepository(BankSyncDbContext context) : IMonobank
 
     public async Task<MonobankCredential> UpdateAsync(MonobankCredential credential, CancellationToken cancellationToken = default)
     {
-        _context.MonobankCredentials.Update(credential);
+        _context.MonobankCredentials.UpdateChangedColumns(credential);
         await _context.SaveChangesAsync(cancellationToken);
         return credential;
     }
@@ -753,7 +768,7 @@ public class TrueLayerConnectionRepository(BankSyncDbContext context) : ITrueLay
 
     public async Task<TrueLayerConnection> UpdateAsync(TrueLayerConnection connection, CancellationToken cancellationToken = default)
     {
-        _context.TrueLayerConnections.Update(connection);
+        _context.TrueLayerConnections.UpdateChangedColumns(connection);
         await _context.SaveChangesAsync(cancellationToken);
         return connection;
     }

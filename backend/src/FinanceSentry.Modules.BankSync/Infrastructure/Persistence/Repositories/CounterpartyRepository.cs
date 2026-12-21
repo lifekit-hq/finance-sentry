@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.Infrastructure.Persistence.Repositories;
 
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
@@ -37,7 +38,7 @@ public class CounterpartyRepository(BankSyncDbContext context) : ICounterpartyRe
     /// <inheritdoc />
     public async Task<Counterparty> UpdateAsync(Counterparty counterparty, CancellationToken cancellationToken = default)
     {
-        _context.Counterparties.Update(counterparty);
+        _context.Counterparties.UpdateChangedColumns(counterparty);
         await _context.SaveChangesAsync(cancellationToken);
         return counterparty;
     }

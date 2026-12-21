@@ -89,31 +89,32 @@ public sealed class SyncExchangeHoldingsCommandHandler(
                     b.IsFiat))
                 .ToList();
 
-            await holdingRepository.UpsertRangeAsync(holdings, ct);
-            await holdingRepository.SaveChangesAsync(ct);
-
-            // Reconcile: the adapter only returns assets the user still holds on this venue (dust
-            // and zero balances are already dropped), so anything this venue held but did not
-            // return was sold out — soft-close it (#435 S2) so its cursor and realized totals
-            // survive; a later reappearance reopens the same row via the upsert above.
-            var freshAssets = holdings
-                .Select(h => h.Asset)
-                .ToHashSet(StringComparer.Ordinal);
-            var persisted = await holdingRepository.GetByUserAndProviderUnscopedAsync(request.UserId, request.Provider, ct);
-            var stale = persisted
-                .Where(h => !freshAssets.Contains(h.Asset))
-                .ToList();
-            foreach (var holding in stale)
+            // A disconnect that landed while the venue was being read removed this venue's holdings; storing them now
+            // would bring them back.
+            IReadOnlySet<string> justClosed = new HashSet<string>();
+            var connected = await credentialRepository.WriteWhileConnectedUnscopedAsync(request.UserId, request.Provider, async () =>
             {
-                holding.Close();
-            }
-
-            if (stale.Count > 0)
-            {
+                await holdingRepository.UpsertRangeAsync(holdings, ct);
                 await holdingRepository.SaveChangesAsync(ct);
-            }
 
-            var justClosed = stale.Select(h => h.Asset).ToHashSet(StringComparer.Ordinal);
+                // Reconcile: the adapter only returns assets the user still holds on this venue (dust
+                // and zero balances are already dropped), so anything this venue held but did not
+                // return was sold out — soft-close it (#435 S2) so its cursor and realized totals
+                // survive; a later reappearance reopens the same row via the upsert above.
+                var freshAssets = holdings
+                    .Select(h => h.Asset)
+                    .ToHashSet(StringComparer.Ordinal);
+
+                // Conditional on the row not having been refreshed since this run read the venue: a sync that read the
+                // venue after this one and still saw the asset must not have it closed under it.
+                var readAt = holdings.Count > 0 ? holdings.Min(h => h.SyncedAt) : DateTime.UtcNow;
+                justClosed = await holdingRepository.CloseMissingUnscopedAsync(
+                    request.UserId, request.Provider, freshAssets, readAt, ct);
+            }, ct);
+            if (!connected)
+            {
+                return new SyncExchangeHoldingsResult(0, DateTime.UtcNow);
+            }
 
             await WalkFlowsAsync(adapter, credential, apiKey, apiSecret, walk.AsOf, ct);
             if (adapter.WalksChainFlows)

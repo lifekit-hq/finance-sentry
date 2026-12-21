@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Wealth.Infrastructure.Persistence.Repositories;
 
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
@@ -47,11 +48,8 @@ public class CareerEventRepository(WealthDbContext db) : ICareerEventRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task RemoveAsync(CareerEvent career, CancellationToken ct = default)
-    {
-        db.CareerEvents.Remove(career);
-        await db.SaveChangesAsync(ct);
-    }
+    public Task RemoveAsync(CareerEvent career, CancellationToken ct = default)
+        => db.RemoveIfPresentAsync(career, ct);
 
     public Task SaveAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }

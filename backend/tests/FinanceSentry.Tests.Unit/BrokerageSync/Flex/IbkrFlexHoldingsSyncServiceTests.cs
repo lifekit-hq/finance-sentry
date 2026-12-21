@@ -62,8 +62,11 @@ public class IbkrFlexHoldingsSyncServiceTests
                 .Returns(Task.CompletedTask);
             holdings.Setup(h => h.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(() => Persisted.ToList());
-            holdings.Setup(h => h.RemoveRange(It.IsAny<IEnumerable<BrokerageHolding>>()))
-                .Callback<IEnumerable<BrokerageHolding>>(rs => Persisted.RemoveAll(rs.Contains));
+            holdings.Setup(h => h.RemoveStaleUnscopedAsync(
+                    It.IsAny<IReadOnlyCollection<BrokerageHolding>>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+                .Callback<IReadOnlyCollection<BrokerageHolding>, DateTime, CancellationToken>(
+                    (rs, _, _) => Persisted.RemoveAll(rs.Contains))
+                .Returns(Task.CompletedTask);
 
             var instruments = new Mock<IBrokerageInstrumentRepository>();
             instruments.Setup(i => i.GetByConidUnscopedAsync(UserId, "ibkr", It.IsAny<long>(), It.IsAny<CancellationToken>()))

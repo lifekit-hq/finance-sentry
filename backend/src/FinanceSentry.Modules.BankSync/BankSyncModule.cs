@@ -136,7 +136,7 @@ public static class BankSyncModule
             var jobs = sp.GetRequiredService<IBackgroundJobClient>();
 
             jobs.Enqueue<StaleSyncReaperJob>(
-                job => job.ExecuteAsync(CancellationToken.None));
+                job => job.ExecuteAsync(DateTime.UtcNow, CancellationToken.None));
 
             jobs.Enqueue<SyncScheduler>(
                 s => s.ScheduleAllActiveAccounts(CancellationToken.None));

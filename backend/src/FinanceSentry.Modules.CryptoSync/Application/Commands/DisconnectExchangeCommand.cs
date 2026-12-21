@@ -27,18 +27,16 @@ public sealed class DisconnectExchangeCommandHandler(
             throw new ExchangeAccountNotFoundException(command.Provider);
         }
 
+        // The credential goes first: a sync that is storing holdings holds it until it commits, so the delete below
+        // sees them, and one that asks afterwards stores nothing.
         if (hasActiveCredential)
         {
             credential!.Deactivate();
             credentialRepository.Update(credential);
+            await credentialRepository.SaveChangesAsync(cancellationToken);
         }
 
         await holdingRepository.DeleteByUserAndProviderAsync(command.UserId, command.Provider, cancellationToken);
-
-        if (hasActiveCredential)
-        {
-            await credentialRepository.SaveChangesAsync(cancellationToken);
-        }
 
         return Unit.Value;
     }

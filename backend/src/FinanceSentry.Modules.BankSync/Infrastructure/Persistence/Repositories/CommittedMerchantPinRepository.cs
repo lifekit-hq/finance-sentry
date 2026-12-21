@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.Infrastructure.Persistence.Repositories;
 
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
@@ -85,8 +86,6 @@ public class CommittedMerchantPinRepository(BankSyncDbContext context) : ICommit
         if (pin is null)
             return false;
 
-        _context.CommittedMerchantPins.Remove(pin);
-        await _context.SaveChangesAsync(cancellationToken);
-        return true;
+        return await _context.RemoveIfPresentAsync(pin, cancellationToken);
     }
 }

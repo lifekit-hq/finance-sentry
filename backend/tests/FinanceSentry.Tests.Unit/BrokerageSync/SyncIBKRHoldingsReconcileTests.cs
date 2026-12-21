@@ -42,6 +42,12 @@ public class SyncIBKRHoldingsReconcileTests
         var credential = CredentialWithAccount();
 
         var credentialRepo = new Mock<IIBKRCredentialRepository>(MockBehavior.Loose);
+        credentialRepo.Setup(r => r.WriteWhileConnectedUnscopedAsync(UserId, It.IsAny<Func<Task>>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, Func<Task>, CancellationToken>(async (_, write, _) =>
+            {
+                await write();
+                return true;
+            });
         credentialRepo.Setup(r => r.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(credential);
 
@@ -71,8 +77,10 @@ public class SyncIBKRHoldingsReconcileTests
             .Returns(Task.CompletedTask);
 
         List<BrokerageHolding>? removed = null;
-        holdingRepo.Setup(r => r.RemoveRange(It.IsAny<IEnumerable<BrokerageHolding>>()))
-            .Callback<IEnumerable<BrokerageHolding>>(h => removed = h.ToList());
+        holdingRepo.Setup(r => r.RemoveStaleUnscopedAsync(
+                It.IsAny<IReadOnlyCollection<BrokerageHolding>>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Callback<IReadOnlyCollection<BrokerageHolding>, DateTime, CancellationToken>((h, _, _) => removed = h.ToList())
+            .Returns(Task.CompletedTask);
 
         var instrumentRepo = new Mock<IBrokerageInstrumentRepository>(MockBehavior.Loose);
 

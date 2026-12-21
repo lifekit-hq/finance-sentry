@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.Persistence;
 using System.Globalization;
 using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.BrokerageSync.Domain;
@@ -41,6 +42,8 @@ public sealed class IbkrFlexHoldingsSyncService(
 
     public async Task<int> ApplyAsync(Guid userId, FlexStatementXml statement, CancellationToken ct = default)
     {
+        // Rows another apply refreshes from here on are left alone by this one's reconcile.
+        var readAt = DateTime.UtcNow;
         var positionsPresent = statement.OpenPositions is not null;
         var cashPresent = statement.CashReport is not null;
 
@@ -102,7 +105,7 @@ public sealed class IbkrFlexHoldingsSyncService(
 
         var brokerPositions = rows.GroupBy(r => r.Symbol, StringComparer.Ordinal).Select(Aggregate).ToList();
 
-        var instrumentByConid = await UpsertInstrumentsAsync(userId, brokerPositions, ExchangeByConid(statement), ct);
+        var instrumentByConid = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertInstrumentsAsync(userId, brokerPositions, ExchangeByConid(statement), ct));
 
         var holdings = brokerPositions
             .Select(p => new BrokerageHolding(
@@ -124,7 +127,7 @@ public sealed class IbkrFlexHoldingsSyncService(
                 && (h.InstrumentType == CashInstrumentType ? cashPresent : positionsPresent))
             .ToList();
         if (stale.Count > 0)
-            holdingRepository.RemoveRange(stale);
+            await holdingRepository.RemoveStaleUnscopedAsync(stale, readAt, ct);
 
         foreach (var h in persisted.Where(h => keys.Contains(h.Symbol)))
         {

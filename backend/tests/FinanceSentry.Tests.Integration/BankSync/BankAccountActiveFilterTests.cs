@@ -209,7 +209,7 @@ public sealed class BankAccountActiveFilterTests : IAsyncLifetime
 
         (await accounts.TryClaimSyncUnscopedAsync(removed.Id)).Should().BeFalse();
         await new StaleSyncReaperJob(new SyncJobRepository(ctx), accounts, Microsoft.Extensions.Logging.Abstractions.NullLogger<StaleSyncReaperJob>.Instance)
-            .ExecuteAsync();
+            .ExecuteAsync(DateTime.UtcNow);
 
         (await ReloadAsync(removed.Id)).SyncStatus.Should().Be("syncing");
     }

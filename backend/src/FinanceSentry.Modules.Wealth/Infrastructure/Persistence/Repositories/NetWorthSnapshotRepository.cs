@@ -5,7 +5,6 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 // Reads run under the Owner filter. The snapshot job, the startup catch-up and the cross-module brokerage history
 // reader run with no person in scope, so they call the <c>…Unscoped…</c> methods, which opt out explicitly and keep
@@ -22,7 +21,9 @@ public class NetWorthSnapshotRepository(WealthDbContext db) : INetWorthSnapshotR
 
     // One INSERT ... ON CONFLICT on the unique (UserId, SnapshotDate) index: the day's row is refreshed in place, so
     // two snapshots of one day leave one row instead of the loser failing on the index, and no read precedes it. The
-    // row keeps its Id. It runs at once and the snapshot is not tracked by this context.
+    // row keeps its Id, and a snapshot taken before the one already stored leaves it as it is, so a slow writer
+    // finishing last cannot put an older reading over a newer one. It runs at once and the snapshot is not tracked
+    // by this context.
     public async Task UpsertAsync(NetWorthSnapshot snapshot, CancellationToken ct = default)
         => await UpsertSnapshotAsync(snapshot, ct);
 
@@ -33,7 +34,12 @@ public class NetWorthSnapshotRepository(WealthDbContext db) : INetWorthSnapshotR
         NetWorthSnapshot snapshot, IReadOnlyList<NetWorthSnapshotSource> sources, CancellationToken ct = default)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-        await UpsertSnapshotAsync(snapshot, ct);
+        if (await UpsertSnapshotAsync(snapshot, ct) == 0)
+        {
+            // A newer snapshot of the day is stored; its sources stay with it.
+            await transaction.CommitAsync(ct);
+            return;
+        }
 
         // The row keeps the Id of the day's first write, so the children hang off whichever Id the table holds now.
         var snapshotId = (await _db.Database.SqlQuery<Guid>(
@@ -61,7 +67,7 @@ public class NetWorthSnapshotRepository(WealthDbContext db) : INetWorthSnapshotR
         await transaction.CommitAsync(ct);
     }
 
-    private async Task UpsertSnapshotAsync(NetWorthSnapshot snapshot, CancellationToken ct)
+    private async Task<int> UpsertSnapshotAsync(NetWorthSnapshot snapshot, CancellationToken ct)
         => await _db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO public.net_worth_snapshots
@@ -86,6 +92,7 @@ public class NetWorthSnapshotRepository(WealthDbContext db) : INetWorthSnapshotR
                 brokerage_invested = EXCLUDED.brokerage_invested,
                 crypto_invested = EXCLUDED.crypto_invested,
                 fx_status = EXCLUDED.fx_status
+            WHERE public.net_worth_snapshots."TakenAt" <= EXCLUDED."TakenAt"
             """,
             ct);
 
@@ -175,43 +182,29 @@ public class NetWorthSnapshotRepository(WealthDbContext db) : INetWorthSnapshotR
         return inserted;
     }
 
+    // One UPDATE per day, each column set only where it is still null: a snapshot refreshed between the caller's read
+    // of the splits and this write keeps the split it was refreshed with instead of getting an older one.
     public async Task<int> FillMissingSplitAsync(Guid userId, IReadOnlyCollection<NetWorthSplit> splits, CancellationToken ct = default)
     {
-        if (splits.Count == 0)
-            return 0;
-
-        var byDate = splits.ToDictionary(s => s.SnapshotDate);
-        var from = byDate.Keys.Min();
-        var to = byDate.Keys.Max();
-        var rows = await _db.NetWorthSnapshots.IgnoreQueryFilters([OwnerQueryFilter.Name])
-            .Where(s => s.UserId == userId && s.SnapshotDate >= from && s.SnapshotDate <= to)
-            .ToListAsync(ct);
-
         var changed = 0;
-        foreach (var row in rows)
+        foreach (var split in splits)
         {
-            if (!byDate.TryGetValue(row.SnapshotDate, out var split))
-                continue;
-
-            var entry = _db.Entry(row);
-            var touched = FillIfNull(entry.Property(s => s.CashTotal), split.CashTotal)
-                | FillIfNull(entry.Property(s => s.BrokerageInvested), split.BrokerageInvested)
-                | FillIfNull(entry.Property(s => s.CryptoInvested), split.CryptoInvested);
-            if (touched)
-                changed++;
+            var date = split.SnapshotDate;
+            var cash = split.CashTotal;
+            var brokerage = split.BrokerageInvested;
+            var crypto = split.CryptoInvested;
+            var updated = await _db.NetWorthSnapshots.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(s => s.UserId == userId && s.SnapshotDate == date
+                    && (s.CashTotal == null || s.BrokerageInvested == null || s.CryptoInvested == null))
+                .ExecuteUpdateAsync(
+                    u => u.SetProperty(s => s.CashTotal, s => s.CashTotal ?? cash)
+                        .SetProperty(s => s.BrokerageInvested, s => s.BrokerageInvested ?? brokerage)
+                        .SetProperty(s => s.CryptoInvested, s => s.CryptoInvested ?? crypto),
+                    ct);
+            changed += updated;
         }
 
-        if (changed > 0)
-            await _db.SaveChangesAsync(ct);
         return changed;
-    }
-
-    private static bool FillIfNull(PropertyEntry<NetWorthSnapshot, decimal?> property, decimal value)
-    {
-        if (property.CurrentValue is not null)
-            return false;
-        property.CurrentValue = value;
-        return true;
     }
 
     private static Task<NetWorthSnapshot?> LatestByUserId(
