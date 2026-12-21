@@ -247,10 +247,24 @@ public class TransactionRepository(BankSyncDbContext context) : ITransactionRepo
         .IgnoreQueryFilters([OwnerQueryFilter.Name, BankSyncDbContext.ActiveFilterName]);
 
     public async Task<bool> TryMoveCategoryAsync(
-        Guid transactionId, string? from, string to, CancellationToken cancellationToken = default) =>
-        await _context.Transactions
-            .Where(t => t.Id == transactionId && t.MerchantCategory == from)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.MerchantCategory, to), cancellationToken) == 1;
+        Guid transactionId, string? from, string to, CancellationToken cancellationToken = default)
+    {
+        var matching = _context.Transactions.Where(t => t.Id == transactionId && t.MerchantCategory == from);
+
+        // The in-memory provider the API contract tests run on has no set-based UPDATE.
+        if (!_context.Database.IsRelational())
+        {
+            var row = await matching.FirstOrDefaultAsync(cancellationToken);
+            if (row is null)
+                return false;
+
+            row.MerchantCategory = to;
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        return await matching.ExecuteUpdateAsync(s => s.SetProperty(t => t.MerchantCategory, to), cancellationToken) == 1;
+    }
 
     public Task ReloadAsync(Transaction transaction, CancellationToken cancellationToken = default) =>
         _context.Entry(transaction).ReloadAsync(cancellationToken);

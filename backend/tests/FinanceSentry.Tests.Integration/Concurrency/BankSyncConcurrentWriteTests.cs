@@ -164,8 +164,13 @@ public sealed class BankSyncConcurrentWriteTests : IAsyncLifetime
         await trueLayerSync.UpdateAsync(readTrueLayer);
 
         await using var verify = CreateContext(null);
-        (await new MonobankCredentialRepository(verify).GetByIdUnscopedAsync(monobank.Id))!.Health.State.Should().Be(health.State);
-        (await new TrueLayerConnectionRepository(verify).GetByIdUnscopedAsync(trueLayer.Id))!.Health.State.Should().Be(health.State);
+        health.ConsecutiveFailures.Should().Be(1);
+        var storedMonobank = (await new MonobankCredentialRepository(verify).GetByIdUnscopedAsync(monobank.Id))!.Health;
+        var storedTrueLayer = (await new TrueLayerConnectionRepository(verify).GetByIdUnscopedAsync(trueLayer.Id))!.Health;
+        storedMonobank.ConsecutiveFailures.Should().Be(1);
+        storedMonobank.LastFailureCode.Should().Be("PROVIDER_ERROR");
+        storedTrueLayer.ConsecutiveFailures.Should().Be(1);
+        storedTrueLayer.LastFailureCode.Should().Be("PROVIDER_ERROR");
     }
 
     [DockerRequiredFact]
