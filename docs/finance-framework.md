@@ -232,7 +232,7 @@ return, the residual and the tolerance flag; `GET /api/v1/net-worth/bridge?from=
 beside `/net-worth/history`) serves it in the person's base currency with the quality and reasons every headline
 carries. Where each line comes from, and what still lands in the residual, is money-semantics §8 (*Net-worth bridge*). The P4
 waterfall (3.7) shows it on Breakdown. Home shows it as two lines - you saved (savings), markets (investment
-return) - and the Change total: the currency effect (FX translation, which only Breakdown names), revaluation,
+return) - and the page's own Change figure as the total: the currency effect (FX translation, which only Breakdown names), revaluation,
 newly linked, unlinked and the residual fold into that total, named in one note under it when they reach 1 unit
 of the currency. This is presentation only: the stored data and the computed lines are the same, and the two
 lines plus the note still add to End − Start (money-semantics §8, *Home's two lines*).
@@ -428,7 +428,7 @@ reason (`NOT_MEASURABLE` when nothing else explains it). It is an additive field
 
 | Surface | Field | What it describes |
 |---|---|---|
-| Dashboard (`GET /dashboard/aggregated`) | `netWorthHeadline`, `cashHeadline`, `investedHeadline` | the hero (`umbrella`) and the C5 split lines (`sleeve:cash`, `sleeve:invested`; `NO_SPLIT` when withheld) |
+| Dashboard (`GET /dashboard/aggregated`) | `netWorthHeadline` | the hero (`umbrella`) |
 | Wealth summary | `headline` | the accounts header total; `source:<provider>` / `sleeve:<category>` when filtered |
 | Crypto and brokerage holdings | `headline` | the investments headers' sleeve totals |
 | Net-worth history | `changeHeadline` | first to last point of the window, M1 (`SCOPE_CHANGED` from R3 withholds the percent; a window with one point is UNAVAILABLE with `SHORT_HISTORY`, not a zero change) |

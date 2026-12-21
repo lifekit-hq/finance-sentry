@@ -19,22 +19,18 @@ public sealed class DashboardBaseCurrencyTests : IDisposable
 
     public void Dispose() => CurrencyConverter.UpdateRates(CurrencyConverter.FallbackRates);
 
-    private static DashboardData UsdData(decimal? cashUsd = 540m, decimal? investedUsd = 540m) => new(
-        new Dictionary<string, decimal> { ["EUR"] = 1000m },
+    private static DashboardData UsdData() => new(
         TotalNetWorthUsd: 1080m,
         AccountCount: 1,
-        AccountsByType: new Dictionary<string, int> { ["checking"] = 1 },
-        MonthlyFlow: [new MonthlyFlow("2026-10", "EUR", 3000m, 3100m, -100m, 3240m, 3348m, -108m, 0m, 0m, 108m, 0m)],
-        TopCategories: [new CategoryStat("GROCERIES", 108m, 100m)],
+        MonthlyFlow: [new DashboardFlow("2026-10", 3240m, 3348m)],
         LastSyncTimestamp: null,
-        CashUsd: cashUsd,
-        InvestedUsd: investedUsd);
+        WindowFlow: [new DashboardFlow("2026-10", 1080m, 540m)]);
 
-    private static async Task<DashboardData> Get(string? profileCurrency, DashboardData? usdData = null)
+    private static async Task<DashboardData> Get(string? profileCurrency)
     {
         var dashboard = new Mock<IDashboardQueryService>();
-        dashboard.Setup(d => d.GetDashboardDataAsync(UserId, It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(usdData ?? UsdData());
+        dashboard.Setup(d => d.GetDashboardDataAsync(UserId, It.IsAny<int>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UsdData());
         var reader = new Mock<IUserBaseCurrencyReader>();
         reader.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(profileCurrency!);
 
@@ -64,25 +60,7 @@ public sealed class DashboardBaseCurrencyTests : IDisposable
         data.MonthlyFlow[0].OutflowUsd.Should().Be(3100m);
         data.MonthlyFlow[0].InflowUsd.Should().Be(3000m);
         data.TotalNetWorthUsd.Should().Be(1000m);
-        data.TopCategories[0].TotalSpend.Should().Be(100m);
-    }
-
-    [Fact]
-    public async Task EuroBase_ConvertsTheCashAndInvestedSplit_WithTheSameRateAsTheTotal()
-    {
-        var data = await Get("EUR");
-
-        data.CashUsd.Should().Be(500m);
-        data.InvestedUsd.Should().Be(500m);
-    }
-
-    [Fact]
-    public async Task EuroBase_KeepsAWithheldSplitNull()
-    {
-        var data = await Get("EUR", UsdData(cashUsd: null, investedUsd: null));
-
-        data.CashUsd.Should().BeNull();
-        data.InvestedUsd.Should().BeNull();
+        data.WindowFlow.Should().Equal(new DashboardFlow("2026-10", 1000m, 500m));
     }
 
     [Theory]
@@ -95,7 +73,5 @@ public sealed class DashboardBaseCurrencyTests : IDisposable
         data.BaseCurrency.Should().Be("USD");
         data.MonthlyFlow[0].OutflowUsd.Should().Be(3348m);
         data.TotalNetWorthUsd.Should().Be(1080m);
-        data.CashUsd.Should().Be(540m);
-        data.InvestedUsd.Should().Be(540m);
     }
 }

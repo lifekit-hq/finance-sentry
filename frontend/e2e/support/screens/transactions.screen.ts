@@ -61,13 +61,10 @@ export const TRANSACTIONS_SCREEN: VisualScreen = {
     await mockGet(page, 'accounts/transactions**', LEDGER);
     await mockGet(page, 'dashboard/spending-summary**', SPENDING_SUMMARY);
     await mockGet(page, 'dashboard/aggregated**', {
-      aggregatedBalance: {USD: 50000},
       totalNetWorthUsd: 50000,
       baseCurrency: 'USD',
       accountCount: 1,
-      accountsByType: {banking: 1},
       monthlyFlow: [],
-      topCategories: [],
       lastSyncTimestamp: '2026-09-15T10:30:00Z',
     });
   },

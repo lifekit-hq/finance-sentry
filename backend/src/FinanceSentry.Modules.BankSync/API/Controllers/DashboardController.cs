@@ -33,12 +33,11 @@ public class DashboardController(
     [HttpGet("aggregated")]
     public async Task<IActionResult> GetAggregated(
         [FromQuery] int months = 6,
-        [FromQuery] int? windowMonths = null,
         [FromQuery] DateOnly? windowFrom = null,
         CancellationToken ct = default)
     {
         var userId = User.RequireUserId();
-        var data = await _dashboard.GetDashboardDataAsync(userId, months, windowMonths, windowFrom, ct);
+        var data = await _dashboard.GetDashboardDataAsync(userId, months, windowFrom, ct);
         var baseCurrency = CurrencyConverter.ResolveBase(await _baseCurrencyReader.GetAsync(userId, ct));
         return Ok(InBaseCurrency(data, baseCurrency));
     }
@@ -51,30 +50,16 @@ public class DashboardController(
             return data with { BaseCurrency = baseCurrency };
 
         decimal Fx(decimal usd) => CurrencyConverter.FromUsd(usd, baseCurrency);
-        MonthlyFlow Flow(MonthlyFlow f) => f with
-        {
-            InflowUsd = Fx(f.InflowUsd),
-            OutflowUsd = Fx(f.OutflowUsd),
-            NetUsd = Fx(f.NetUsd),
-            CommittedOutflowUsd = Fx(f.CommittedOutflowUsd),
-            DiscretionaryOutflowUsd = Fx(f.DiscretionaryOutflowUsd),
-            FamilySupportOutflowUsd = Fx(f.FamilySupportOutflowUsd),
-            InvestedOutflowUsd = Fx(f.InvestedOutflowUsd),
-        };
-        // The headlines are point-in-time values dated the service's today: their window end is that day.
+        DashboardFlow Flow(DashboardFlow f) => f with { InflowUsd = Fx(f.InflowUsd), OutflowUsd = Fx(f.OutflowUsd) };
+        // The headline is a point-in-time value dated the service's today: its window end is that day.
         Headline? Hl(Headline? h) => h is null ? null : HeadlineFactory.InBaseCurrency(h, baseCurrency, h.Window.To);
 
         return data with
         {
             TotalNetWorthUsd = Fx(data.TotalNetWorthUsd),
-            CashUsd = data.CashUsd is { } cash ? Fx(cash) : null,
-            InvestedUsd = data.InvestedUsd is { } invested ? Fx(invested) : null,
             NetWorthHeadline = Hl(data.NetWorthHeadline),
-            CashHeadline = Hl(data.CashHeadline),
-            InvestedHeadline = Hl(data.InvestedHeadline),
             MonthlyFlow = [.. data.MonthlyFlow.Select(Flow)],
             WindowFlow = data.WindowFlow?.Select(Flow).ToList(),
-            TopCategories = [.. data.TopCategories.Select(c => c with { TotalSpend = Fx(c.TotalSpend) })],
             BaseCurrency = baseCurrency,
         };
     }

@@ -300,7 +300,11 @@ const HISTORY_RANGES: ChipRowOption[] = [
             Why the hero's change happened over the same range, in two lines: what you saved and what
             markets did. The full statement (M5) is on Breakdown.
           -->
-          <fns-net-worth-why-moved [period]="tileHeading()" [detailsParams]="breakdownParams()" />
+          <fns-net-worth-why-moved
+            [period]="tileHeading()"
+            [change]="store.isHistoryFirstLoad() ? null : store.windowChangeAmount()"
+            [detailsParams]="breakdownParams()"
+          />
 
           <!--
             Where the money is now (or at the scrubbed point): the chart's bands as shares of the
@@ -341,7 +345,7 @@ const HISTORY_RANGES: ChipRowOption[] = [
           <fns-book-vs-spy [card]="true" class="block" />
 
           <!--
-            Spending first, against the usual pace of the closed months, then income with the share of
+            Spending first, against the pace of an earlier month, then income with the share of
             it kept. Totals for the selected range, in-progress month included, so the tiles tell the
             same story as the hero.
           -->
@@ -366,8 +370,12 @@ const HISTORY_RANGES: ChipRowOption[] = [
               >
                 <cmn-stat-card
                   [value]="store.isFirstLoad() ? '—' : store.windowSpendingFormatted()"
-                  [delta]="store.isFirstLoad() || store.windowSpendingVsUsual() === null ? null : 0"
-                  [deltaLabel]="store.isFirstLoad() ? '' : (store.windowSpendingVsUsual() ?? '')"
+                  [delta]="
+                    store.isFirstLoad() || store.windowSpendingVsMonthPace() === null ? null : 0
+                  "
+                  [deltaLabel]="
+                    store.isFirstLoad() ? '' : (store.windowSpendingVsMonthPace() ?? '')
+                  "
                   [loading]="tilesLoading()"
                   label="Spent"
                 />

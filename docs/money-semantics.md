@@ -562,15 +562,14 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   from a single day.)
 - **Day-level windows (1W, MTD, 1M, 3M, 1Y)**: the presets follow IBKR's set (1W, MTD, 1M, 3M,
   YTD, 1Y, ALL). The day-level ones start on a day, often mid-month, so `GET /dashboard/aggregated` takes an
-  optional `windowFrom` (a `yyyy-MM-dd` UTC day, clamped to `[history start, today]`) beside
-  `windowMonths`; with it the response also carries `windowFlow` — the same monthly buckets
-  with only the movements on/after that day (`GetWindowFlowAsync`) — which the tiles total, and
-  the top categories and counterparty movements are cut at the same day. `monthlyFlow` stays
-  whole-month so the charts never plot a fragment. Every window is anchored on **UTC calendar
-  days**, like the rest of the dashboard: 1W = today and the 6 days before it, MTD = the 1st of
-  the UTC month, **1M, 3M and 1Y = rolling** (the same day one, three or twelve months back,
-  clamped to that month's last day — so 1M differs from MTD), YTD = 1 January UTC (month-level,
-  via `windowMonths`). The
+  optional `windowFrom` (a `yyyy-MM-dd` UTC day, clamped to `[history start, today]`); with it the
+  response also carries `windowFlow` — the same monthly buckets with only the movements on/after
+  that day (`GetWindowFlowAsync`) — which the tiles total. `monthlyFlow` stays whole-month. Each
+  bucket is one row per month, `inflowUsd` and `outflowUsd` in the base currency. Every window is
+  anchored on **UTC calendar days**, like the rest of the dashboard: 1W = today and the 6 days
+  before it, MTD = the 1st of the UTC month, **1M, 3M and 1Y = rolling** (the same day one, three
+  or twelve months back, clamped to that month's last day — so 1M differs from MTD), YTD =
+  1 January UTC (month-level: the tiles sum the `monthlyFlow` buckets from January). The
   Savings drill-down (`GET /dashboard/flow-breakdown?from=&to=`) takes the same days
   (inclusive; `to` defaults to today) instead of a month. The Transactions ledger's summary
   line (`GET /dashboard/spending-summary?accountId=&from=&to=`, all optional, open ends reach
@@ -868,21 +867,13 @@ the total.
 
 `MerchantCategoryStatisticsService`: same filters as monthly flow (active, pending
 included, transfers excluded, debits only, USD-converted) over the same month-aligned
-window (`MonthWindow.StartOfMonthsAgo`), but **flat — not month-bucketed**. Displayed as
-"Top Spending Categories (3M)" etc., following the dashboard's selected range. The dashboard
-endpoint takes an optional `windowMonths` (calendar months, in-progress one included, clamped
-to `1..months+1`) that moves the window start to the first of that month, so the donut covers
-exactly the range the tiles total (§7) while the charts still get their `months` of closed
-history (the day-level presets also pass `windowFrom`, which cuts the donut at that day — §5). Family-support outflow is narrowed to the same start month.
+window (`MonthWindow.StartOfMonthsAgo`), but **flat — not month-bucketed**. The window includes
+the in-progress month. No endpoint or screen reads these statistics: Home shows no category
+breakdown, and the dashboard payload carries none.
 
-Unlike the bar charts (§7) this **includes the in-progress month**. A composition is not a
-period-over-period comparison, so a partial month does not distort it the way it distorts
-a bar sitting next to complete ones — and dropping the freshest spending from "where does
-my money go" would be a real loss.
-
-**Every row drills into its own transactions.** The ledger's category filter
-(`GetAllTransactionsQuery`, `category=` on `GET /accounts/transactions`) uses the same keys
-the statistics group by, including the two that no stored column holds as such:
+**The ledger's category filter** (`GetAllTransactionsQuery`, `category=` on
+`GET /accounts/transactions`) uses the same keys the statistics group by, including the two that
+no stored column holds as such:
 
 - `UNCATEGORIZED` matches a null `MerchantCategory` as well as the stored key, because the
   statistics group a null category under it.
@@ -890,25 +881,20 @@ the statistics group by, including the two that no stored column holds as such:
   classification (§5) over the window and matches the debits a `family_support`
   counterparty claimed, whatever their stored category (usually `TRANSFER_OUT`).
 
-With the row's `type=debit` and window (§7), the ledger lists the debits the row totals. It
-can list a few more: the statistics also set aside own-account transfer pairs and debits
-claimed by a `self_routing`, `investment` or `household` counterparty, and the ledger's
-category filter still matches those on their stored category.
+A category filter can list a few more debits than the statistics total: the statistics also set
+aside own-account transfer pairs and debits claimed by a `self_routing`, `investment` or
+`household` counterparty, and the ledger's filter still matches those on their stored category.
 
-## 7. Month-bucketed charts vs. range-total tiles
+## 7. Range totals on Home
 
-Frontend (`dashboard.computed.ts`; the day-level `windowFlow` it totals comes from the backend, §5). The in-progress month is kept out of the bar
-charts and included in the range-total tiles, and the split is deliberate.
-
-**Charts plot complete calendar months only** — the *Income vs Spending* chart reads the
-`completeMonths` window. A partial month as a bar next to complete ones is an
-apples-to-oranges comparison: income reads as collapsing, and a savings rate would swing to
-absurd magnitudes (the since-removed savings-rate chart read -500,000%), because salary posts
-once — often on the last day — so until then the month holds a full run of spending against
-stray small credits.
+Frontend (`dashboard.computed.ts`; the day-level `windowFlow` it totals comes from the backend,
+§5). Home plots no month-bucketed spending or savings chart: its flow figures are range totals.
+A per-month savings rate is never shown, because salary posts once — often on the last day — so
+a month in progress holds a full run of spending against stray small credits (the removed
+savings-rate chart read -500,000%).
 
 **The Income / Spending / Savings card totals the selected range, in-progress month
-included** — one range, one story across the hero, tiles, charts and top categories. The
+included** — one range, one story across the hero, chart and tiles. The
 heading names the window (`HISTORY_RANGE_TILE_HEADINGS`: "Last 7 days", "Month to date",
 "Past month", "Last 3 months", "Year to date", … "All time").
 
@@ -933,60 +919,41 @@ response's `windowFlow` (§5), the movements from that exact day; for YTD and AL
 `monthlyFlow` buckets from `windowStartKey` on.
 
 - *Income* / *Spending*: the summed USD inflow / outflow over the window.
-- *Spending against your normal* ("€X above/below your normal" under Spent): the window's
-  spending against what the same number of days cost at the usual pace. The usual pace is the
-  spending per day of the **closed months that end before the window starts**, among the
-  months the response loaded; a month the window reaches into is never part of it, or the
-  window would be compared with itself. When no such month is loaded the label is withheld,
-  not computed. With the history the dashboard loads (§5 `months`), only MTD and a 1W inside
-  the current month have one (the previous month); a 1W reaching into the previous month, 1M,
-  3M, 1Y, YTD and ALL load no closed month before their window and show no label.
-- *Savings*: `(inflow − outflow) / inflow` over the window, `—` when the window has no
-  inflow. On the ranges of a month or less (1W / MTD / 1M) only, it is also withheld until
-  inflow reaches `INCOME_LANDED_FRACTION` (50%) of outflow: salary posts once, often on the
-  last day, so early in the month the raw rate is technically correct and completely
-  misleading. Longer windows hold whole months of income and need no gate.
+- *Spending against a month's pace* ("$X above/below July's pace" under Spent): the window's
+  spending less what the same number of days cost at the pace of one named month — the latest
+  closed month before the window starts, among the months the response loaded. A month the
+  window reaches into is never that month, or the window would be compared with itself; with
+  none loaded the label is withheld. With the history the dashboard loads (§5 `months`), only
+  MTD and a 1W inside the current month have one (the previous month). It is **not** typical
+  spending: the one typical-spending figure is the **burn** of §15, the median complete month.
+- *Savings* — **savings rate**, one definition: the money kept over the money that came in,
+  Σ(inflow − outflow) / Σ inflow over a named window of honest flow (§5), never an average of
+  monthly ratios. Home's window is the selected range and it reads as a percentage, `—` when
+  the window has no inflow. The cashflow profile (§15) pools the same ratio over the complete
+  months and returns a fraction. On Home's ranges of a month or less (1W / MTD / 1M) only, the
+  figure is also withheld until inflow reaches `INCOME_LANDED_FRACTION` (50%) of outflow:
+  early in the month the raw rate is technically correct and completely misleading. Longer
+  windows hold whole months of income and need no gate.
 
-**Drill-downs carry the window.** Clicking the Income / Spending tile or a top-category row
-opens Transactions with `type` / `category` (a top-category row sends `type=debit` too, since
-it totals debits only) plus `from` / `to` (`DashboardRangeUtils.windowDates`):
-inclusive `YYYY-MM-DD` bounds — the range's first day from the table above — through today
-for the day-level ranges and the last day of the current month for YTD, so the list covers
-what the tile totals. The ledger's 3M period chip is the same window, so a 3M drill-down
-lands on it.
-`All` is unbounded and sends no bounds. The Savings tile and the "Breakdown →" link open
-the breakdown page on the same window (`DashboardRangeUtils.breakdownParams`: `from` / `to`
-through today, plus the `months` of history the dashboard loaded so transfer pairs resolve the
-same way; `All` sends only `to`). The ledger shows the active bounds as a removable
-"Dates" chip and ignores malformed values. The charts drill the same way: a Top spendings
-donut slice behaves as its category row (the folded "Other categories" slice opens nothing),
-and an Income-vs-Spending bar opens that one calendar month's credits or debits
-(`DashboardRangeUtils.monthDates`, not the selected window, since the bars are closed months).
-
-This is the same split Binance and IBKR use: the current period feeds the tiles; the bars
-are closed periods.
+**Drill-downs carry the window.** Clicking the Income / Spending tile opens Transactions with
+`type` plus `from` / `to` (`DashboardRangeUtils.windowDates`): inclusive `YYYY-MM-DD` bounds —
+the range's first day from the table above — through today for the day-level ranges and the last
+day of the current month for YTD, so the list covers what the tile totals. The ledger's 3M
+period chip is the same window, so a 3M drill-down lands on it. `All` is unbounded and sends no
+bounds. The Savings tile and the "Breakdown →" link open the breakdown page on the same window
+(`DashboardRangeUtils.breakdownParams`: `from` / `to` through today, plus the `months` of history
+the dashboard loaded so transfer pairs resolve the same way; `All` sends only `to`). The ledger
+shows the active bounds as a removable "Dates" chip and ignores malformed values.
 
 ## 8. Net worth
 
 - **Headline stat** ("Net Worth" card): computed **live** per request —
   banking (signed per §2, USD per §3) + crypto holdings + brokerage holdings
   (`DashboardQueryService`).
-- **Cash / invested sub-line** ("invested X · cash Y" under the headline): `cashUsd` and
-  `investedUsd` on the dashboard payload are `IBookFiguresService`'s `CashUsd` and
-  `InvestedValueUsd` (bank + broker + venue cash vs everything else), converted to the
-  profile base currency at the controller like the headline. Credit-card debt nets against
-  cash (§2: cash is what you would have after paying the cards, so it can be negative), and
-  USDT/USDC are crypto positions, not cash. The split is presentation only: the headline
-  total stays the live sum above and is not derived from the two figures. When a book source
-  was stale (`BookFigures.IsStale`) both are null and the sub-line is hidden rather than
-  showing a partial split; it is also hidden while the chart is being scrubbed, as the split
-  is live only.
-- **Headline records** (finance-framework §3.6): the dashboard payload carries the total, cash and invested
-  figures a second time as typed records (`netWorthHeadline`, `cashHeadline`, `investedHeadline`), computed
-  in USD and converted to the base currency at the controller with the same rate. A stale book source makes
-  them DEGRADED with `STALE_SOURCE` per source (a brokerage provider past its freshness window counts too); a
-  withheld split makes the cash and invested records UNAVAILABLE with `NO_SPLIT` (amount null, not 0); the
-  worst FX status behind the total becomes `FX_TODAY_RATE` / `FX_UNKNOWN_1TO1`. The wealth summary, the
+- **Headline record** (finance-framework §3.6): the dashboard payload carries the total a second time as a
+  typed record (`netWorthHeadline`), computed in USD and converted to the base currency at the controller with
+  the same rate. A stale book source makes it DEGRADED with `STALE_SOURCE` per source (a brokerage provider
+  past its freshness window counts too); the worst FX status behind the total becomes `FX_TODAY_RATE` / `FX_UNKNOWN_1TO1`. The wealth summary, the
   crypto and brokerage holdings and net-worth history (`changeHeadline`, first to last point, percent
   withheld with `SCOPE_CHANGED` when an account was linked or removed inside the window; a window with a
   single point is UNAVAILABLE with `SHORT_HISTORY`, never a zero change) carry the same record. A Dormant
@@ -1037,11 +1004,12 @@ are closed periods.
   `/net-worth/history` and the MCP `get_net_worth_history` tool): `brokerageInvested` and
   `cryptoInvested` are the invested positions of each sleeve (the `brokerage` and `crypto` sources'
   readings, crypto by `AssetClassNormalizer.Crypto`, everything else brokerage; stablecoins stay
-  crypto, §8 sub-line), `otherInvested` is the sum of every other source's per-source invested
+  crypto, `CashUsd` below), `otherInvested` is the sum of every other source's per-source invested
   value, and `cashTotal` is the sum of every source's own cash - so the four always add up to the
-  stored total, including after a carry-forward. For the three original sources that equals
+  stored total, including after a carry-forward. Stablecoins are crypto positions, not cash, and card
+  debt nets against cash (§2, so cash can be negative). For the three original sources that equals
   `totalNetWorth - brokerageInvested - cryptoInvested`, and on a fresh capture it is exactly the
-  dashboard's `cashUsd` (bank + broker + venue cash, card debt netted, §2). A carried-forward brokerage or crypto sleeve
+  book's `CashUsd` (`IBookFiguresService`: bank + broker + venue cash, card debt netted, §2). A carried-forward brokerage or crypto sleeve
   carries that sleeve's invested value forward with it; a book source that was stale at capture
   (`BookFigures.IsStale`) leaves the whole split **null**. Null means "no split", never zero:
   the columns are nullable and additive, `totalNetWorth` and the sleeve totals are untouched.
@@ -1115,8 +1083,10 @@ are closed periods.
   carrying the day's total (its sleeves summed, with the carry-forward below), so the stack top is the
   total on every day and a long range shows the split only where it exists. A window with no split
   day at all keeps the old Banking / Brokerage / Crypto sleeve stack. The figure under the headline
-  is labelled **Change** (last minus first `totalNetWorth` in the range, in amount and percent): it
-  is a change in net worth, savings and cash included, not a return. There is no separate
+  is labelled **Change** (last minus first `totalNetWorth` in the range, days with no total above zero
+  skipped, in amount and percent): it is a change in net worth, savings and cash included, not a
+  return. It is the one change figure on Home: the "Why it moved" total is this same amount (while the
+  chart is scrubbed the headline reads the held day; the card keeps the range's). There is no separate
   invested-change line: the chart's bands carry the split instead, named in the chart's legend
   (Home's "Where it is" bar: each band holding money with its value and its share of the money held -
   the bands above zero - on the day shown; a band below zero has no segment and is listed under the
@@ -1340,12 +1310,15 @@ tolerance flag stays the USD one.
 
 **Home's two lines** (`NetWorthBridgeUtils.summary`, presentation only): Home reads the same response as
 two lines and a total - *You saved* (savings) and *Markets* (investment return, without the currency effect) -
-and *Change*, End − Start. The currency effect (FX translation), revaluation, newly linked, unlinked and the
+and *Change*, the page's own Change figure (above). The bridge's End − Start is the same number unless an end
+of the window has no total above zero, which the Change line skips and the bridge keeps (an account removal can
+empty the book); the difference then sits in the note. The note's amount is Change − savings − investment return; while there is no
+Change figure the total reads "—" and there is no note. The currency effect (FX translation), revaluation, newly linked, unlinked and the
 residual are not lines there: they stay inside the Change total, and when together they are 1 unit of the
 currency or more a note under it names them ("Includes +$350 from currency moves, accounts linked or removed,
 revaluations and moves not yet explained."). The currency effect is visible on Breakdown only, as its own
-*Currency moves* row. Nothing is recomputed or stored: the lines are the bridge's own amounts, so the two lines
-plus the note still add to the Change. Home carries no badge for the bridge: when its
+*Currency moves* row. Nothing is stored: the two lines are the bridge's own amounts, so they and the note
+add to the Change. Home carries no badge for the bridge: when its
 quality is not complete or the residual is above tolerance it shows one sentence that the figures are estimates, with
 a link to Breakdown, where the waterfall says why. The full statement, every line and the
 residual's own row, is the waterfall on Breakdown (`/dashboard/breakdown`); Home's "Full statement" link opens
@@ -1950,9 +1923,10 @@ already reads, through the same `ProjectionInputsReader`.
 - **Income** = a month's `NetUsd + OutflowUsd` (net is inflow less outflow, so this is the month's honest inflow:
   counterparty and transfer corrected, §5). `incomeMonthlyMedian` is the median over the window
   (`Projection.Median`).
-- **Burn** = `burnMonthlyMedian`, the median of the months' honest `OutflowUsd`. It is the figure FIRE multiplies by
+- **Burn** = `burnMonthlyMedian`, the median of the months' honest `OutflowUsd`. It is the one definition of
+  **typical spending**; Home's line under Spent compares against one named month's pace instead (§7). It is the figure FIRE multiplies by
   twelve for its annual spend (§11), so the two cannot disagree.
-- **Savings rate** is **pooled**: the sum of the months' `NetUsd` over the sum of their income, a fraction rounded to
+- **Savings rate** (the one definition of §7, over the complete months) is **pooled**: the sum of the months' `NetUsd` over the sum of their income, a fraction rounded to
   four decimals (0.25 is 25%). It is negative while spending exceeds income (dissaving). A **per-month ratio is never
   returned**, and there is no chart of it: the per-month savings-rate chart was removed after it read -500,000% in a
   month whose income was near zero (§7), and pooling is what keeps one thin month from doing that. When the pooled

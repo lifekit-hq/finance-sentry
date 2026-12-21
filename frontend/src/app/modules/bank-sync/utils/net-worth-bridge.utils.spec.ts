@@ -193,11 +193,14 @@ describe('NetWorthBridgeUtils', () => {
 
   describe('summary', () => {
     it('is null when the bridge has no figures', () => {
-      expect(NetWorthBridgeUtils.summary(unavailable())).toBeNull();
+      expect(NetWorthBridgeUtils.summary(unavailable(), null)).toBeNull();
     });
 
     it('reads two lines and the change, with no note when they add up', () => {
-      const summary = NetWorthBridgeUtils.summary(bridge({fxTranslation: 0, endValue: 10_900}));
+      const summary = NetWorthBridgeUtils.summary(
+        bridge({fxTranslation: 0, endValue: 10_900}),
+        900
+      );
 
       expect(summary?.lines.map(l => [l.key, l.label, l.amount])).toEqual([
         ['savings', 'You saved', 600],
@@ -216,7 +219,8 @@ describe('NetWorthBridgeUtils', () => {
           newlyLinked: 400,
           unlinked: -100,
           residual: -100,
-        })
+        }),
+        1_350
       );
 
       expect(summary?.change).toBe(1_350);
@@ -227,13 +231,25 @@ describe('NetWorthBridgeUtils', () => {
 
     it('leaves a move under one unit out of the note', () => {
       expect(
-        NetWorthBridgeUtils.summary(bridge({fxTranslation: 0, endValue: 10_900.4}))?.changeNote
+        NetWorthBridgeUtils.summary(bridge({fxTranslation: 0, endValue: 10_900.4}), 900.4)
+          ?.changeNote
       ).toBeNull();
+    });
+
+    // Issue 1577: the total is the page's one net worth change, never a second End − Start of the bridge's.
+    it('totals the change it is given, and states no total or note without one', () => {
+      expect(NetWorthBridgeUtils.summary(bridge(), 800)?.change).toBe(800);
+
+      const without = NetWorthBridgeUtils.summary(bridge(), null);
+      expect(without?.change).toBeNull();
+      expect(without?.changeNote).toBeNull();
+      expect(without?.lines.map(l => l.amount)).toEqual([600, 300]);
     });
 
     it('reads a missing line as zero', () => {
       const summary = NetWorthBridgeUtils.summary(
-        bridge({savings: null, fxTranslation: 0, endValue: 10_300})
+        bridge({savings: null, fxTranslation: 0, endValue: 10_300}),
+        300
       );
 
       expect(summary?.lines[0].amount).toBe(0);
@@ -241,7 +257,10 @@ describe('NetWorthBridgeUtils', () => {
     });
 
     it('folds the currency effect into the change and names it in the note, not in Markets', () => {
-      const summary = NetWorthBridgeUtils.summary(bridge({fxTranslation: -100, endValue: 10_800}));
+      const summary = NetWorthBridgeUtils.summary(
+        bridge({fxTranslation: -100, endValue: 10_800}),
+        800
+      );
 
       expect(summary?.lines.map(l => [l.key, l.amount])).toEqual([
         ['savings', 600],

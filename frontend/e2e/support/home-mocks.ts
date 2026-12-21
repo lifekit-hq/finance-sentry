@@ -6,13 +6,10 @@ import {API, AUTH_RESPONSE, mockApis as mockDossierApis} from './dossier-mocks';
 import {json} from './visual-baseline';
 
 const DASHBOARD = {
-  aggregatedBalance: {USD: 50_000},
   totalNetWorthUsd: 50_000,
   baseCurrency: 'USD',
   accountCount: 3,
-  accountsByType: {banking: 2, brokerage: 1},
   monthlyFlow: [],
-  topCategories: [],
   lastSyncTimestamp: null,
 };
 

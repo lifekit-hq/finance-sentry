@@ -28,7 +28,6 @@ import {
   type NetWorthSplit,
 } from '../../models/dashboard/dashboard.model';
 import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
-import {MonthKeyUtils} from '../../utils/month-key.utils';
 import {NetWorthSplitUtils} from '../../utils/net-worth-split.utils';
 
 interface StateSignals {
@@ -47,6 +46,10 @@ interface StateSignals {
 }
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {month: 'short'});
+const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {
+  month: 'long',
+  timeZone: 'UTC',
+});
 const DAY_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {month: 'short', day: 'numeric'});
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {
   month: 'short',
@@ -124,49 +127,23 @@ function daysInMonth(key: string): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-interface MonthTotals {
+interface FlowTotals {
   inflow: number;
   outflow: number;
-  familySupportOutflow: number;
-  invested: number;
 }
 
-/** Collapse the per-currency monthly rows into one USD inflow/outflow per month, sorted. */
-function groupMonthly(rows: MonthlyFlow[]): [string, MonthTotals][] {
-  const byMonth = new Map<string, MonthTotals>();
-  for (const r of rows) {
-    const cur = byMonth.get(r.month) ?? {
-      inflow: 0,
-      outflow: 0,
-      familySupportOutflow: 0,
-      invested: 0,
-    };
-    cur.inflow += r.inflowUsd;
-    cur.outflow += r.outflowUsd;
-    cur.familySupportOutflow += r.familySupportOutflowUsd ?? 0;
-    cur.invested += r.investedOutflowUsd ?? 0;
-    byMonth.set(r.month, cur);
-  }
-  return [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b));
-}
-
-function sumTotals(rows: [string, MonthTotals][]): Nullable<MonthTotals> {
+function sumFlow(rows: MonthlyFlow[]): Nullable<FlowTotals> {
   if (rows.length === 0) {
     return null;
   }
-  return rows.reduce<MonthTotals>(
-    (acc, [, v]) => ({
-      inflow: acc.inflow + v.inflow,
-      outflow: acc.outflow + v.outflow,
-      familySupportOutflow: acc.familySupportOutflow + v.familySupportOutflow,
-      invested: acc.invested + v.invested,
-    }),
-    {inflow: 0, outflow: 0, familySupportOutflow: 0, invested: 0}
+  return rows.reduce<FlowTotals>(
+    (acc, r) => ({inflow: acc.inflow + r.inflowUsd, outflow: acc.outflow + r.outflowUsd}),
+    {inflow: 0, outflow: 0}
   );
 }
 
-/** Savings rate for one month, as a percentage. */
-function savingsRateOf(totals: MonthTotals): number {
+/** Savings rate over a window: everything kept over everything that came in, as a percentage. */
+function savingsRateOf(totals: FlowTotals): number {
   return ((totals.inflow - totals.outflow) / totals.inflow) * PERCENT;
 }
 
@@ -178,19 +155,8 @@ export function dashboardComputed(store: StateSignals) {
   // render as a cliff down to the axis, reading as if net worth briefly vanished.
   const validHistory = computed(() => store.netWorthHistory().filter(s => s.totalNetWorth > 0));
 
-  // Every month-bucketed CHART plots complete calendar months only. The in-progress month
-  // is a fragment: as a bar it reads as income collapsing, and as a savings rate it swings
-  // to absurd magnitudes. It belongs on the month-to-date tiles instead, where a partial
-  // figure is exactly what the reader expects — the same split Binance and IBKR use, where
-  // the current period is a tile and the bars are closed periods.
-  const completeMonths = computed(() =>
-    groupMonthly(store.data()?.monthlyFlow ?? []).filter(
-      ([key]) => key !== MonthKeyUtils.currentUtc()
-    )
-  );
-
   // The tiles total the selected window, in-progress month included: one range, one story across
-  // the whole dashboard. (The charts still plot closed months only.) A day-resolution window
+  // the whole dashboard. A day-resolution window
   // (1W, MTD, 1M, 3M, 1Y) starts on the same day as the net worth change and bridge, often
   // mid-month, so the backend totals exactly its days into `windowFlow` and the tiles read that
   // instead of whole-month buckets. YTD and ALL sum the month buckets from the window's first
@@ -199,10 +165,10 @@ export function dashboardComputed(store: StateSignals) {
   const windowTotals = computed(() => {
     const data = store.data();
     if (DashboardRangeUtils.isDayWindow(store.historyRange()) && data?.windowFlow) {
-      return sumTotals(groupMonthly(data.windowFlow));
+      return sumFlow(data.windowFlow);
     }
     const start = DashboardRangeUtils.windowStartKey(store.historyRange());
-    return sumTotals(groupMonthly(data?.monthlyFlow ?? []).filter(([key]) => key >= start));
+    return sumFlow((data?.monthlyFlow ?? []).filter(r => r.month >= start));
   });
 
   const windowSavingsRate = computed((): number | null => {
@@ -356,17 +322,21 @@ export function dashboardComputed(store: StateSignals) {
     return index === null || scrubbed() === null ? null : chartedTotals()[index];
   });
 
-  // Net-worth change from the window start to the figure shown: while scrubbing, both ends come
-  // off the charted series; at rest, off the snapshots. Null until there are two usable snapshots.
-  const netWorthChange = computed((): Change | null => {
+  // The window's one net worth change: the hero's Change line and the "Why it moved" total both
+  // read it. Null until there are two usable snapshots.
+  const windowChange = computed((): Change | null => {
     const history = validHistory();
     if (history.length < MIN_POINTS_FOR_DELTA) {
       return null;
     }
+    return changeOf(history[0].totalNetWorth, history[history.length - 1].totalNetWorth);
+  });
+
+  // The change the hero shows: while scrubbing, both ends come off the charted series.
+  const netWorthChange = computed((): Change | null => {
+    const change = windowChange();
     const held = scrubbedTotal();
-    const start = held === null ? history[0].totalNetWorth : chartedTotals()[0];
-    const end = held ?? history[history.length - 1].totalNetWorth;
-    return changeOf(start, end);
+    return change === null || held === null ? change : changeOf(chartedTotals()[0], held);
   });
 
   // Which kinds of scope change (accounts linked or removed) fall inside the change's window: from
@@ -443,27 +413,31 @@ export function dashboardComputed(store: StateSignals) {
       .map(row => ({...row, route: NET_WORTH_SERIES_ROUTES.get(row.label) ?? null}));
   });
 
-  // Spending over the window so far at the pace of the closed months loaded that end before the
-  // window starts (their spending per day, times the window's days to today): what the window
-  // would have cost in a usual stretch. A month overlapping the window is never the baseline, or
-  // the window would be compared with itself. Null over ALL, which has no start, and when no
-  // loaded closed month ends before the window's first day.
-  const usualWindowSpending = computed((): Nullable<number> => {
+  // Spending over the window so far at the pace of the latest closed month loaded that ends before
+  // the window starts (its spending per day, times the window's days to today). It is a one-month
+  // comparison, not the typical spending of money-semantics §15, so the label names the month. A
+  // month overlapping the window is never the baseline, or the window would be compared with itself.
+  // Null over ALL, which has no start, and when no loaded month ends before the window's first day.
+  const monthPaceSpending = computed((): Nullable<{month: string; spending: number}> => {
     const {from} = DashboardRangeUtils.windowDates(store.historyRange());
     if (!from) {
       return null;
     }
     const windowStartMonth = DateUtils.monthKeyUtc(new Date(from));
-    const closed = completeMonths().filter(([key]) => key < windowStartMonth);
-    if (closed.length === 0) {
+    const rows = store.data()?.monthlyFlow ?? [];
+    const month = rows
+      .map(r => r.month)
+      .filter(key => key < windowStartMonth)
+      .sort()
+      .at(-1);
+    if (!month) {
       return null;
     }
-    const closedDays = closed.reduce((sum, [key]) => sum + daysInMonth(key), 0);
-    const closedSpending = closed.reduce((sum, [, totals]) => sum + totals.outflow, 0);
+    const spent = sumFlow(rows.filter(r => r.month === month))?.outflow ?? 0;
     const windowDays =
       Math.round((Date.parse(DateUtils.isoDateUtc(new Date())) - Date.parse(from)) / MS_PER_DAY) +
       1;
-    return (closedSpending / closedDays) * windowDays;
+    return {month, spending: (spent / daysInMonth(month)) * windowDays};
   });
 
   const isFirstLoad = computed(() =>
@@ -512,6 +486,8 @@ export function dashboardComputed(store: StateSignals) {
       netWorthScopeNote() ? '' : formatPercent(netWorthChange()?.percent)
     ),
     netWorthScopeNote,
+    // The window's change in money, whatever the pointer holds: the "Why it moved" total.
+    windowChangeAmount: computed((): Nullable<number> => windowChange()?.delta ?? null),
     // Sign of the change, for colouring: 1 up, -1 down, 0 flat or unknown.
     netWorthChangeDirection: computed(() => Math.sign(netWorthChange()?.delta ?? 0)),
 
@@ -525,17 +501,18 @@ export function dashboardComputed(store: StateSignals) {
       return totals ? MoneyUtils.format(totals.inflow, baseCurrency()) : '—';
     }),
 
-    // How far the window's spending sits from the usual pace, in words; null with no usual to
-    // compare against.
-    windowSpendingVsUsual: computed((): Nullable<string> => {
-      const usual = usualWindowSpending();
+    // How far the window's spending sits from the earlier month's pace, in words; null with no month
+    // to compare against.
+    windowSpendingVsMonthPace: computed((): Nullable<string> => {
+      const pace = monthPaceSpending();
       const totals = windowTotals();
-      if (usual === null || !totals) {
+      if (pace === null || !totals) {
         return null;
       }
-      const gap = totals.outflow - usual;
+      const gap = totals.outflow - pace.spending;
       const amount = MoneyUtils.format(Math.abs(gap), baseCurrency(), WHOLE_DOLLARS);
-      return `${amount} ${gap > 0 ? 'above' : 'below'} your normal`;
+      const month = MONTH_NAME_FORMATTER.format(new Date(`${pace.month}-01T00:00:00Z`));
+      return `${amount} ${gap > 0 ? 'above' : 'below'} ${month}'s pace`;
     }),
     // The window's savings rate, rounded, for the income tile's "Saved N%"; null as the tiles show "—".
     windowSavingsRatePercent: computed((): Nullable<number> => {

@@ -18,16 +18,7 @@ import {build, dashboardFor, type Fixture, snapshot} from './dashboard.computed.
 const NOW = new Date('2026-08-12T00:00:00.000Z');
 
 function flow(month: string, inflow: number, outflow: number): MonthlyFlow {
-  return {
-    month,
-    currency: 'USD',
-    inflow,
-    outflow,
-    net: inflow - outflow,
-    inflowUsd: inflow,
-    outflowUsd: outflow,
-    netUsd: inflow - outflow,
-  };
+  return {month, inflowUsd: inflow, outflowUsd: outflow};
 }
 
 function computedFor(monthlyFlow: MonthlyFlow[], range: HistoryRange = '3m') {
@@ -213,17 +204,17 @@ describe('dashboardComputed', () => {
     });
   });
 
-  describe('spending against your normal', () => {
-    it('compares the window with the pace of the closed months before it', () => {
+  describe('spending against the pace of an earlier month', () => {
+    it('compares the window with the pace of the latest closed month before it, and names it', () => {
       // July spent 2,000 over 31 days; August 1 to 12 is 12 days at that pace (~774).
       const c = computedFor([flow('2026-07', 4000, 2000), flow('2026-08', 500, 900)], 'mtd');
 
-      expect(c.windowSpendingVsUsual()).toBe('$126 above your normal');
+      expect(c.windowSpendingVsMonthPace()).toBe("$126 above July's pace");
     });
 
     it('leaves a closed month the window reaches into out of the baseline', () => {
       // 1W on 1 October runs from 25 September. September overlaps it, so only August
-      // (3,100 over 31 days, 700 a week) is the usual; the window spent 400.
+      // (3,100 over 31 days, 700 a week) is compared against; the window spent 400.
       vi.setSystemTime(new Date('2026-10-01T09:00:00.000Z'));
       const c = computedForWindow(
         [flow('2026-08', 4000, 3100), flow('2026-09', 4000, 9000), flow('2026-10', 0, 100)],
@@ -231,7 +222,7 @@ describe('dashboardComputed', () => {
         '1w'
       );
 
-      expect(c.windowSpendingVsUsual()).toBe('$300 below your normal');
+      expect(c.windowSpendingVsMonthPace()).toBe("$300 below August's pace");
     });
 
     it('never reads November against November on 1M on 1 December (#1573)', () => {
@@ -244,7 +235,7 @@ describe('dashboardComputed', () => {
         '1m'
       );
 
-      expect(c.windowSpendingVsUsual()).toBeNull();
+      expect(c.windowSpendingVsMonthPace()).toBeNull();
     });
 
     it.each(['3m', '1y'] as const)(
@@ -256,22 +247,22 @@ describe('dashboardComputed', () => {
           range
         );
 
-        expect(c.windowSpendingVsUsual()).toBeNull();
+        expect(c.windowSpendingVsMonthPace()).toBeNull();
       }
     );
 
-    it('reads below when the window spent less than usual', () => {
+    it('reads below when the window spent less than that pace', () => {
       const c = computedFor([flow('2026-07', 4000, 2000), flow('2026-08', 500, 169.42)], 'mtd');
 
-      expect(c.windowSpendingVsUsual()).toBe('$605 below your normal');
+      expect(c.windowSpendingVsMonthPace()).toBe("$605 below July's pace");
     });
 
     it('has no comparison before a month has closed', () => {
-      expect(computedFor([flow('2026-08', 500, 900)]).windowSpendingVsUsual()).toBeNull();
+      expect(computedFor([flow('2026-08', 500, 900)]).windowSpendingVsMonthPace()).toBeNull();
     });
 
     it('has no comparison over all time, which has no start', () => {
-      expect(computedFor(steadyHistory(500, 900), 'all').windowSpendingVsUsual()).toBeNull();
+      expect(computedFor(steadyHistory(500, 900), 'all').windowSpendingVsMonthPace()).toBeNull();
     });
   });
 
