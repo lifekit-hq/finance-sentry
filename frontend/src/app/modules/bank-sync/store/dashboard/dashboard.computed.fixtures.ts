@@ -82,8 +82,8 @@ export function build(
   };
 }
 
-export function dashboardFor(fixture: Fixture) {
-  return TestBed.runInInjectionContext(() => dashboardComputed(build(fixture)));
+export function dashboardFor(fixture: Fixture, historyRange: HistoryRange = '3m') {
+  return TestBed.runInInjectionContext(() => dashboardComputed(build(fixture, historyRange)));
 }
 
 export function snapshot(banking: number, brokerage: number, crypto: number): NetWorthSnapshotDto {
