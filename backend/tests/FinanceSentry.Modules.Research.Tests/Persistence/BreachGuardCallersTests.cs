@@ -127,6 +127,7 @@ public sealed class BreachGuardCallersTests
             Mock.Of<ICommandHandler<PromoteCandidateCommand, PromoteCandidateResult>>(),
             RealSave(ctx),
             Mock.Of<ICommandHandler<DeleteThesisCommand, bool>>(),
+            Mock.Of<ICommandHandler<DismissThesisBreakCommand, DismissThesisBreakResult>>(),
             Mock.Of<IThesisEventRecorder>(),
             audit.Object);
 

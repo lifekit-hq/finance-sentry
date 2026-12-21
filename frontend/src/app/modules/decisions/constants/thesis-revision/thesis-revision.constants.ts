@@ -12,6 +12,7 @@ export const THESIS_REVISION_KIND_LABEL: Readonly<Record<ThesisRevisionKind, str
   NarrativeUpdate: 'Update thesis',
   TriggerChange: 'Change triggers',
   Close: 'Close thesis',
+  DismissBreak: 'Dismiss break',
 };
 
 export const THESIS_REVISION_KIND_VARIANT: Readonly<Record<ThesisRevisionKind, TagVariant>> = {
@@ -19,6 +20,7 @@ export const THESIS_REVISION_KIND_VARIANT: Readonly<Record<ThesisRevisionKind, T
   NarrativeUpdate: 'neutral',
   TriggerChange: 'neutral',
   Close: 'warning',
+  DismissBreak: 'neutral',
 };
 
 export const THESIS_REVISION_STATUS_LABEL: Readonly<Record<ThesisRevisionStatus, string>> = {
@@ -44,6 +46,7 @@ export const THESIS_REVISION_CHANGE_LABEL: Readonly<Record<ThesisRevisionChangeF
   catalysts: 'Catalysts',
   falsifiers: 'Narrative falsifiers',
   entryPrice: 'Entry price',
+  break: 'Break',
 };
 
 /** The no-position wall: confirming writes the thesis only. */
@@ -55,6 +58,8 @@ export const THESIS_REVISION_PROMOTE_DEFAULTS_TEXT =
   "No text or triggers proposed: the promotion uses the scorecard's text and the standard trigger set.";
 export const THESIS_REVISION_CLOSE_TEXT =
   'Ledger proposes retiring this thesis. Its monitoring stops; the journal keeps the history.';
+export const THESIS_REVISION_DISMISSED_BREAK_TEXT =
+  'Ruled invalid. Raised again only if the evidence changes.';
 export const THESIS_REVISION_NO_BEFORE_TEXT = 'No thesis yet';
 export const THESIS_REVISION_UNCHANGED_TEXT = 'Unchanged';
 

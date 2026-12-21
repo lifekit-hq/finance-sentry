@@ -25,6 +25,7 @@ export class ThesisRevisionFixtures {
       invalidationTriggers: null,
       narrativeFalsifiers: null,
       entryPrice: null,
+      dismissedBreak: null,
       ...overrides,
     };
   }

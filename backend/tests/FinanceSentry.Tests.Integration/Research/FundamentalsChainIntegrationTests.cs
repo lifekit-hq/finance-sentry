@@ -142,6 +142,7 @@ public sealed class FundamentalsChainIntegrationTests
             Mock.Of<IMarketDataService>(),
             Mock.Of<IAlertGeneratorService>(),
             Mock.Of<IThesisEventRecorder>(),
+            Mock.Of<IThesisEventRepository>(),
             NullLogger<RunThesisMonitorCommandHandler>.Instance);
         return await handler.Handle(new RunThesisMonitorCommand(Guid.NewGuid()), CancellationToken.None);
     }

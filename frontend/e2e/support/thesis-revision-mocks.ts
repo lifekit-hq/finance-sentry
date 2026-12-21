@@ -22,6 +22,7 @@ const EMPTY_CONTENT = {
   invalidationTriggers: null,
   narrativeFalsifiers: null,
   entryPrice: null,
+  dismissedBreak: null,
 };
 
 /** A narrative update on the AAPL thesis the dossier mock carries, so the card has a real "before". */

@@ -48,7 +48,7 @@ public class ThesisEventRecorder(
             }
         }
 
-        var stamped = eventType is not (ThesisEventType.Revised or ThesisEventType.Reverted);
+        var stamped = eventType is not (ThesisEventType.Revised or ThesisEventType.Reverted or ThesisEventType.BreakDismissed);
         var (subjectPrice, benchmarkPrice, pricesPending) = stamped
             ? await TryGetPricesAsync(ticker, ct)
             : (null, null, false);

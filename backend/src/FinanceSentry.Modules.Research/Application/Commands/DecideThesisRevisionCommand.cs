@@ -56,6 +56,7 @@ public sealed class DecideThesisRevisionCommandHandler(
     ICommandHandler<PromoteCandidateCommand, PromoteCandidateResult> promote,
     ICommandHandler<SaveThesisCommand, ThesisDto> saveThesis,
     ICommandHandler<DeleteThesisCommand, bool> deleteThesis,
+    ICommandHandler<DismissThesisBreakCommand, DismissThesisBreakResult> dismissBreak,
     IThesisEventRecorder recorder,
     IAuditActor actor)
     : ICommandHandler<DecideThesisRevisionCommand, DecideThesisRevisionResult>
@@ -118,6 +119,7 @@ public sealed class DecideThesisRevisionCommandHandler(
             {
                 ThesisRevisionKind.Promote => await ConfirmPromoteAsync(command, revision, ct),
                 ThesisRevisionKind.Close => await ConfirmCloseAsync(command, revision, ct),
+                ThesisRevisionKind.DismissBreak => await ConfirmDismissBreakAsync(command, revision, ct),
                 _ => await ConfirmReviseAsync(command, revision, ct),
             };
             if (result.Outcome == ThesisRevisionOutcome.Confirmed)
@@ -217,6 +219,24 @@ public sealed class DecideThesisRevisionCommandHandler(
 
         await Finish(revision, thesis.Id, ct);
         return new DecideThesisRevisionResult(ThesisRevisionOutcome.Confirmed, ThesisRevisionDto.From(revision));
+    }
+
+    private async Task<DecideThesisRevisionResult> ConfirmDismissBreakAsync(
+        DecideThesisRevisionCommand command, ThesisRevision revision, CancellationToken ct)
+    {
+        var thesis = await theses.FindAsync(command.UserId, revision.SubjectId, ct)
+            ?? throw new InvalidThesisRevisionException("the thesis no longer exists; reject this proposal.");
+        if (thesis.BrokenReason != revision.Proposed.DismissedBreak)
+        {
+            throw new InvalidThesisRevisionException(
+                "the break changed since this was proposed; reject this proposal and rule on the current evidence.");
+        }
+
+        await dismissBreak.Handle(
+            new DismissThesisBreakCommand(command.UserId, thesis.Id, ConfirmedRationale(revision)), ct);
+
+        await Finish(revision, thesis.Id, ct);
+        return new DecideThesisRevisionResult(ThesisRevisionOutcome.Confirmed, ThesisRevisionDto.From(revision), ToDto(thesis));
     }
 
     private async Task Finish(ThesisRevision revision, Guid resultThesisId, CancellationToken ct)

@@ -16,6 +16,9 @@ public enum ThesisRevisionKind
 
     /// <summary>Retire a thesis (the same removal as deleting it, journalled as Closed).</summary>
     Close,
+
+    /// <summary>Rule the thesis's current break invalid (#1612): confirming clears it and keeps it cleared on the same evidence.</summary>
+    DismissBreak,
 }
 
 public enum ThesisRevisionStatus
@@ -37,11 +40,13 @@ public sealed record ThesisRevisionContent(
     IReadOnlyList<ThesisCatalyst>? Catalysts = null,
     IReadOnlyList<ThesisInvalidationTrigger>? InvalidationTriggers = null,
     IReadOnlyList<string>? NarrativeFalsifiers = null,
-    decimal? EntryPrice = null)
+    decimal? EntryPrice = null,
+    // DismissBreak only, filled by the server from the thesis: the break text (trigger and evidence) the owner rules on.
+    string? DismissedBreak = null)
 {
     public bool IsEmpty =>
         ThesisText is null && KeyDataPoints is null && Catalysts is null && InvalidationTriggers is null
-        && NarrativeFalsifiers is null && EntryPrice is null;
+        && NarrativeFalsifiers is null && EntryPrice is null && DismissedBreak is null;
 }
 
 /// <summary>

@@ -116,6 +116,21 @@ describe('ThesisRevisionUtils.changes', () => {
     expect(change.removed).toEqual([]);
   });
 
+  // Issue #1612: the owner sees which break they are ruling invalid before confirming.
+  it('shows the break a dismissal rules on', () => {
+    const [change] = ThesisRevisionUtils.changes(
+      revision({
+        kind: 'DismissBreak',
+        proposed: content({dismissedBreak: 'gross_margin lessThan 0.35 — observed [0.3]'}),
+      }),
+      thesis()
+    );
+
+    expect(change.label).toBe('Break');
+    expect(change.before).toBe('gross_margin lessThan 0.35 — observed [0.3]');
+    expect(change.after).toBe('Ruled invalid. Raised again only if the evidence changes.');
+  });
+
   it('lists nothing for a close, which proposes no content', () => {
     expect(
       ThesisRevisionUtils.changes(revision({kind: 'Close', proposed: content()}), thesis())

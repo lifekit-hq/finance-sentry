@@ -169,6 +169,30 @@ public sealed class ProposeThesisRevisionCommandTests
         ok.Kind.Should().Be("Close");
     }
 
+    // Issue #1612: the proposal pins the break (trigger and evidence) the owner is asked to rule on.
+    [Fact]
+    public async Task DismissBreak_CarriesTheThesissCurrentBreak()
+    {
+        var thesis = Thesis();
+        thesis.BrokenAt = DateTimeOffset.UtcNow;
+        thesis.BrokenReason = "gross_margin lessThan 0.35 — observed [0.3] over [2026Q2]";
+
+        var proposal = await Handler().Handle(Propose(ThesisRevisionKind.DismissBreak, thesis.Id), CancellationToken.None);
+
+        proposal.Proposed.DismissedBreak.Should().Be("gross_margin lessThan 0.35 — observed [0.3] over [2026Q2]");
+    }
+
+    [Fact]
+    public async Task DismissBreak_OnAThesisThatIsNotBroken_IsRefused()
+    {
+        var thesis = Thesis();
+
+        var act = () => Handler().Handle(Propose(ThesisRevisionKind.DismissBreak, thesis.Id), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ThesisNotBrokenException>();
+        _revisions.Rows.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AThesisThatDoesNotExist_IsRefused()
     {

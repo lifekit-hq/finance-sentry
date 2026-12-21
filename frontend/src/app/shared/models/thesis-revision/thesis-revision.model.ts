@@ -8,8 +8,9 @@ import {
 } from '../thesis/thesis.model';
 import {type Timestamped} from '../timestamped/timestamped.model';
 
-/** What a proposal asks the owner to do: promote a candidate, change a thesis's narrative or triggers, or retire it. */
-export type ThesisRevisionKind = 'Promote' | 'NarrativeUpdate' | 'TriggerChange' | 'Close';
+/** What a proposal asks the owner to do: promote a candidate, change a thesis's narrative or triggers, retire it, or rule its break invalid. */
+export type ThesisRevisionKind =
+  'Promote' | 'NarrativeUpdate' | 'TriggerChange' | 'Close' | 'DismissBreak';
 
 export type ThesisRevisionStatus = 'Pending' | 'Confirmed' | 'Rejected' | 'Expired' | 'Superseded';
 
@@ -21,6 +22,8 @@ export interface ThesisRevisionContent {
   invalidationTriggers: Nullable<ThesisInvalidationTrigger[]>;
   narrativeFalsifiers: Nullable<string[]>;
   entryPrice: Nullable<number>;
+  /** DismissBreak only: the break (trigger and evidence) being ruled invalid. */
+  dismissedBreak: Nullable<string>;
 }
 
 /** References into the stored research the proposal rests on. */
@@ -107,7 +110,7 @@ export interface ThesisRevisionSheetData {
 
 /** How a card field changes; lists carry what is added, removed and kept, text the two versions side by side. */
 export type ThesisRevisionChangeField =
-  'text' | 'triggers' | 'dataPoints' | 'catalysts' | 'falsifiers' | 'entryPrice';
+  'text' | 'triggers' | 'dataPoints' | 'catalysts' | 'falsifiers' | 'entryPrice' | 'break';
 
 export interface ThesisRevisionChange {
   field: ThesisRevisionChangeField;

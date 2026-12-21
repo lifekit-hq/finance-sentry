@@ -54,8 +54,12 @@ public sealed class ProposeThesisRevisionCommandHandler(
             throw new InvalidThesisRevisionException("proposedUsd cannot be negative.");
         }
 
-        var content = Normalize(command.Content);
-        var (subjectType, ticker) = await ValidateSubjectAsync(command, content, ct);
+        var content = Normalize(command.Content) with { DismissedBreak = null };
+        var (subjectType, ticker, currentBreak) = await ValidateSubjectAsync(command, content, ct);
+        if (command.Kind == ThesisRevisionKind.DismissBreak)
+        {
+            content = content with { DismissedBreak = currentBreak };
+        }
 
         var now = DateTimeOffset.UtcNow;
         var days = Math.Clamp(command.ExpiresInDays ?? ThesisRevision.DefaultExpiryDays, 1, ThesisRevision.MaxExpiryDays);
@@ -121,7 +125,7 @@ public sealed class ProposeThesisRevisionCommandHandler(
         };
     }
 
-    private async Task<(ThesisSubjectType SubjectType, string Ticker)> ValidateSubjectAsync(
+    private async Task<(ThesisSubjectType SubjectType, string Ticker, string? CurrentBreak)> ValidateSubjectAsync(
         ProposeThesisRevisionCommand command, ThesisRevisionContent content, CancellationToken ct)
     {
         if (command.Kind == ThesisRevisionKind.Promote)
@@ -132,7 +136,7 @@ public sealed class ProposeThesisRevisionCommandHandler(
                 throw new InvalidThesisRevisionException("the candidate does not exist or is no longer active.");
             }
 
-            return (ThesisSubjectType.Candidate, candidate.Ticker);
+            return (ThesisSubjectType.Candidate, candidate.Ticker, null);
         }
 
         var thesis = await theses.FindAsync(command.UserId, command.SubjectId, ct)
@@ -169,9 +173,21 @@ public sealed class ProposeThesisRevisionCommandHandler(
 
                 RequireChange(thesis, content);
                 break;
+            case ThesisRevisionKind.DismissBreak:
+                if (!content.IsEmpty)
+                {
+                    throw new InvalidThesisRevisionException("a DismissBreak proposal carries no content, only a rationale.");
+                }
+
+                if (thesis.BrokenAt is null || string.IsNullOrWhiteSpace(thesis.BrokenReason))
+                {
+                    throw new ThesisNotBrokenException();
+                }
+
+                break;
         }
 
-        return (ThesisSubjectType.Thesis, thesis.Ticker);
+        return (ThesisSubjectType.Thesis, thesis.Ticker, thesis.BrokenReason);
     }
 
     private static void RequireChange(InvestmentThesis thesis, ThesisRevisionContent content)

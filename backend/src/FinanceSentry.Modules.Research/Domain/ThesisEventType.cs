@@ -29,4 +29,10 @@ public enum ThesisEventType
     /// <see cref="ThesisEvent.Audit"/> the reasoning and evidence. Price-stamped, so the review can be graded later.
     /// </summary>
     Reviewed,
+    /// <summary>
+    /// The owner ruled a thesis break invalid (#1612). <see cref="ThesisEvent.DecisionNote"/> holds the break text the
+    /// monitor stored (the trigger and the evidence), which is what the monitor matches a later breach against; the
+    /// audit holds the owner's reason. Not price-stamped: it is a ruling, not a point on the track-record curve.
+    /// </summary>
+    BreakDismissed,
 }
