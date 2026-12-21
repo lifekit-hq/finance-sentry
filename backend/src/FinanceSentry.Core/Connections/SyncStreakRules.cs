@@ -7,13 +7,17 @@ public static class SyncStreakRules
     public const int TargetDays = 14;
 
     /// <summary>
-    /// Failure codes of a required open-banking re-consent with a one-tap reconnect (TrueLayer's lost consent). The owner
-    /// taps once and the sync resumes where it stopped, so these days neither count nor reset the streak.
+    /// Failure codes of a lost open-banking consent (TrueLayer's). When the owner was warned it was expiring, it is the
+    /// periodic re-consent with a one-tap reconnect (VISION.md): those days neither count nor reset the streak. An
+    /// unwarned loss is owner action like any other.
     /// </summary>
     public static readonly IReadOnlySet<string> ReconsentCodes = new HashSet<string>(StringComparer.Ordinal)
     {
         "ITEM_LOGIN_REQUIRED",
     };
+
+    /// <summary>How long before the lapse the expiry warning may have been raised and still count as this lapse's.</summary>
+    public const int ReconsentWarningDays = 14;
 
     /// <summary>Reset reason: a day with no successful sync and no excuse.</summary>
     public const string MissedSyncReason = "missed_sync";

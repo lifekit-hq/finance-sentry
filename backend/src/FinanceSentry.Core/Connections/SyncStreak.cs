@@ -6,10 +6,12 @@ namespace FinanceSentry.Core.Connections;
 /// <param name="LastResetReason">Why the streak last ended (<see cref="SyncStreakRules"/>); null if it never has.</param>
 /// <param name="LastResetOn">The day it last ended; null if it never has.</param>
 /// <param name="TrackedSince">The first day with a record; null if there is none.</param>
+/// <param name="AwaitingReconsent">The consent lapsed and no sync has succeeded since: the run is held, not running.</param>
 public sealed record SyncStreak(
-    int CurrentDays, int LongestDays, string? LastResetReason, DateOnly? LastResetOn, DateOnly? TrackedSince)
+    int CurrentDays, int LongestDays, string? LastResetReason, DateOnly? LastResetOn, DateOnly? TrackedSince,
+    bool AwaitingReconsent = false)
 {
     public static readonly SyncStreak None = new(0, 0, null, null, null);
 
-    public bool MeetsTarget => CurrentDays >= SyncStreakRules.TargetDays;
+    public bool MeetsTarget => CurrentDays >= SyncStreakRules.TargetDays && !AwaitingReconsent;
 }

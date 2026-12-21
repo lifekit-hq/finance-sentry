@@ -11,8 +11,9 @@ public sealed class GetSyncStreaksTool(IIdentityResolver identity, SyncStreakSer
     [McpServerTool(Name = "get_sync_streaks")]
     [Description("Per connected account (bank, brokerage, crypto, Inzhur): currentDays, the run of consecutive UTC days it synced " +
         "with no owner action, and longestDays, the best run so far, with lastResetReason (missed_sync, or owner_action:<provider " +
-        "code>) and lastResetOn. A required open-banking re-consent (ITEM_LOGIN_REQUIRED) does not reset it: those days are not " +
-        "counted. allMeetTarget is true when every account has currentDays of at least targetDays (14), which is Done measure 1.")]
+        "code>) and lastResetOn. A periodic open-banking re-consent the owner was warned about does not reset it: those days are " +
+        "not counted, and awaitingReconsent is true until a sync succeeds again (the account then does not meet the target). " +
+        "allMeetTarget is true when every account has currentDays of at least targetDays (14), which is Done measure 1.")]
     public async Task<SyncStreaksResult> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         var userId = identity.GetUserId();

@@ -9,7 +9,8 @@ namespace FinanceSentry.Core.Connections;
 /// <item>excused (<see cref="SyncDay.ConsentLapse"/> and no success): the streak holds, the day is not counted;</item>
 /// <item>anything else, including a day with no record at all: missed, the streak ends.</item>
 /// </list>
-/// A day asked about that has no success yet is not judged: the day is still open.
+/// A lapse or an owner action lasts until the next success, not just its own day: a parked account is not synced and so
+/// records nothing while it waits for the owner. A day asked about that has no success yet is not judged: it is still open.
 /// </summary>
 public static class SyncStreakCalculator
 {
@@ -23,22 +24,39 @@ public static class SyncStreakCalculator
         int current = 0, longest = 0;
         string? reason = null;
         DateOnly? resetOn = null;
+        bool awaitingReconsent = false, awaitingOwner = false;
 
         for (var day = first; day <= today; day = day.AddDays(1))
         {
             byDay.TryGetValue(day, out var record);
 
-            if (record?.OwnerActionCode is { } code)
-                Reset(day, SyncStreakRules.OwnerActionReasonPrefix + code);
+            // A failure repeated under a lapse already excused is the same lapse, however it was judged that day.
+            var ownerAction = record?.OwnerActionCode;
+            if (awaitingReconsent && SyncStreakRules.IsReconsent(ownerAction))
+                ownerAction = null;
+
+            if (ownerAction is not null)
+            {
+                Reset(day, SyncStreakRules.OwnerActionReasonPrefix + ownerAction);
+                awaitingOwner = record is not { Succeeded: true };
+                awaitingReconsent = false;
+            }
             else if (record is { Succeeded: true })
+            {
                 longest = Math.Max(longest, ++current);
-            else if (record is { ConsentLapse: true })
-                continue;
-            else if (day < today)
+                awaitingReconsent = awaitingOwner = false;
+            }
+            else if (record is { ConsentLapse: true } || awaitingReconsent)
+            {
+                awaitingReconsent = true;
+            }
+            else if (day < today && !awaitingOwner)
+            {
                 Reset(day, SyncStreakRules.MissedSyncReason);
+            }
         }
 
-        return new SyncStreak(current, longest, reason, resetOn, first);
+        return new SyncStreak(current, longest, reason, resetOn, first, awaitingReconsent);
 
         void Reset(DateOnly day, string why)
         {

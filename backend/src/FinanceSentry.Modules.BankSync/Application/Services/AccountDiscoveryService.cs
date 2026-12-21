@@ -87,7 +87,7 @@ public class AccountDiscoveryService(
             {
                 // Recorded first: the expiry below saves the tracked row, which then carries the new health too.
                 await connectionHealth.RecordConnectionFailureAsync(health, ex, ct);
-                await ExpireConnectionAsync(connection.Id, ct);
+                await ExpireConnectionAsync(connection.Id, ex, ct);
             }
             catch (Exception ex)
             {
@@ -108,7 +108,7 @@ public class AccountDiscoveryService(
 
     // Applies the credential-expiry policy: the connection leaves LINKED (so discovery stops retrying
     // it) and its accounts go to reauth_required, which the existing reconnect prompt keys on.
-    private async Task ExpireConnectionAsync(Guid connectionId, CancellationToken ct)
+    private async Task ExpireConnectionAsync(Guid connectionId, TrueLayerException cause, CancellationToken ct)
     {
         try
         {
@@ -124,6 +124,7 @@ public class AccountDiscoveryService(
                 .Where(a => a.TrueLayerConnectionId == connectionId);
             foreach (var account in connectionAccounts)
             {
+                await connectionHealth.RecordConsentLostAsync(account, cause, ct);
                 account.MarkReauthRequired();
                 await accounts.UpdateAsync(account, ct);
             }

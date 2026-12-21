@@ -12,6 +12,7 @@ public sealed record SyncStreakAccount(
     string? LastResetReason,
     DateOnly? LastResetOn,
     DateOnly? TrackedSince,
+    bool AwaitingReconsent,
     bool MeetsTarget);
 
 /// <summary>Every connected account's streak and whether all of them reach the target (Done measure 1).</summary>
@@ -40,7 +41,8 @@ public sealed class SyncStreakService(
             .OrderBy(e => e.Provider, StringComparer.Ordinal).ThenBy(e => e.Id)
             .Select(e => new SyncStreakAccount(
                 e.Provider, e.Kind, e.Id, e.Streak.CurrentDays, e.Streak.LongestDays, e.Streak.LastResetReason,
-                e.Streak.LastResetOn, e.Streak.TrackedSince, e.Streak.MeetsTarget))
+                e.Streak.LastResetOn, e.Streak.TrackedSince, e.Streak.AwaitingReconsent,
+                e.Streak.MeetsTarget))
             .ToList();
 
         return new SyncStreaksResult(SyncStreakRules.TargetDays, accounts.Count > 0 && accounts.All(a => a.MeetsTarget), accounts);

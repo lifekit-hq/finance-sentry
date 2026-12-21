@@ -87,6 +87,37 @@ public class SyncStreakCalculatorTests
     }
 
     [Fact]
+    public void ParkedAccountRecordsNothingAfterTheLapse_TheStreakIsStillHeld()
+    {
+        // Synced Dec 1..8 (8); the lapse is recorded on Dec 9 only, the parked account is not synced on Dec 10..12;
+        // re-consented and synced Dec 13..20 (8): 16.
+        List<SyncDay> history = [.. Synced(1, 8), .. Lapsed(9, 9), .. Synced(13, 20)];
+
+        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(16, 16, null, null, Dec(1)));
+    }
+
+    [Fact]
+    public void LapseNeverReconsented_HoldsTheCount_ButDoesNotMeetTheTarget()
+    {
+        // Synced Dec 1..15 (15), lapsed on Dec 16, still waiting on the 20th.
+        List<SyncDay> history = [.. Synced(1, 15), .. Lapsed(16, 16)];
+
+        var streak = SyncStreakCalculator.Compute(history, Today);
+
+        streak.Should().Be(new SyncStreak(15, 15, null, null, Dec(1), AwaitingReconsent: true));
+        streak.MeetsTarget.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ParkedAfterALostKey_KeepsTheOwnerActionReason()
+    {
+        // Synced Dec 1..10, key revoked on Dec 11, nothing recorded since.
+        List<SyncDay> history = [.. Synced(1, 10), new SyncDay(Dec(11), false, false, "HTTP_401")];
+
+        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(0, 10, "owner_action:HTTP_401", Dec(11), Dec(1)));
+    }
+
+    [Fact]
     public void DayWithNoRecord_IsAMissedSync_ThatResetsTheStreak()
     {
         // Synced Dec 1..5 (5), nothing recorded Dec 6 and 7, synced Dec 8..20 (13).

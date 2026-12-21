@@ -7,7 +7,7 @@ namespace FinanceSentry.Core.Connections;
 /// <param name="Day">The UTC date.</param>
 /// <param name="Succeeded">A scheduled sync ended in a success that day.</param>
 /// <param name="ConsentLapse">
-/// The provider reported the consent lost on a re-consent path (<see cref="SyncStreakRules.ReconsentCodes"/>) that day.
+/// The provider reported a warned consent lapse (<see cref="SyncStreakRules.ReconsentCodes"/>) that day.
 /// </param>
 /// <param name="OwnerActionCode">
 /// The provider's code when the connection stood at <see cref="ConnectionHealthState.ActionRequired"/> for a reason other

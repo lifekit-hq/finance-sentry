@@ -29,7 +29,7 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         if (failure is not null && evaluation.Health.State == ConnectionHealthState.ActionRequired)
         {
             var code = failure.Code ?? evaluation.Health.LastFailureCode ?? "UNKNOWN";
-            if (SyncStreakRules.IsReconsent(code))
+            if (SyncStreakRules.IsReconsent(code) && await WasWarnedAsync(subject, at, ct))
                 consentLapse = true;
             else
                 ownerAction = code;
@@ -70,5 +70,17 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
                 // Another attempt of the same subject created the day's row first; fold into it on the next pass.
             }
         }
+    }
+
+    private async Task<bool> WasWarnedAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+        var connectionId = subject.ConnectionId ?? subject.Id;
+        var since = at.AddDays(-SyncStreakRules.ReconsentWarningDays);
+        return await db.Alerts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking().AnyAsync(
+            a => a.UserId == subject.UserId && a.Type == AlertType.ConsentExpiring && a.ReferenceId == connectionId
+                && a.CreatedAt >= since,
+            ct);
     }
 }

@@ -3,6 +3,7 @@ namespace FinanceSentry.Tests.Unit.Alerts;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Connections;
+using FinanceSentry.Modules.Alerts.Domain;
 using FinanceSentry.Modules.Alerts.Application.Services;
 using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
 using FluentAssertions;
@@ -84,30 +85,60 @@ public class SyncStreakRecordingTests
             NextDay();
         }
 
+        // The expiry reminder warned the owner on day 3.
+        await Warn(trueLayer.Id, day: 3);
+
         // Day 6: Binance's key is revoked; TrueLayer's consent lapses (a re-consent ask). Neither syncs.
         await Fail(binance, ProviderFailure.CredentialDefinitive("HTTP_401"));
         await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
         NextDay();
 
-        // Days 7..9: both owners act on day 7; syncs succeed from then on.
-        for (var day = 7; day <= 9; day++)
+        // Day 7: the owner has not acted yet; the parked accounts are not synced at all.
+        NextDay();
+
+        // Days 8..9: both reconnected on day 8; syncs succeed from then on.
+        for (var day = 8; day <= 9; day++)
         {
             await Success(binance);
             await Success(trueLayer);
             NextDay();
         }
 
-        // Today is day 10, not yet synced. Binance: days 1..5 = 5, reset on 6, days 7..9 = 3.
-        // TrueLayer: days 1..5 = 5, day 6 excused, days 7..9 = 3 more = 8.
+        // Today is day 10, not yet synced. Binance: days 1..5 = 5, reset on 6, days 8..9 = 2.
+        // TrueLayer: days 1..5 = 5, days 6..7 excused, days 8..9 = 2 more = 7.
         var b = await StreakOf(binance);
-        b.CurrentDays.Should().Be(3);
+        b.CurrentDays.Should().Be(2);
         b.LongestDays.Should().Be(5);
         b.LastResetReason.Should().Be("owner_action:HTTP_401");
 
         var t = await StreakOf(trueLayer);
-        t.CurrentDays.Should().Be(8);
-        t.LongestDays.Should().Be(8);
+        t.CurrentDays.Should().Be(7);
+        t.LongestDays.Should().Be(7);
         t.LastResetReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ConsentLostWithoutAWarning_ResetsTheStreak()
+    {
+        var trueLayer = Subject("truelayer", "BankAccount", Guid.NewGuid());
+        await Success(trueLayer);
+        NextDay();
+        await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+
+        var s = await StreakOf(trueLayer);
+        s.CurrentDays.Should().Be(0);
+        s.LastResetReason.Should().Be("owner_action:ITEM_LOGIN_REQUIRED");
+    }
+
+    private async Task Warn(Guid referenceId, int day)
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+        db.Alerts.Add(new Alert
+        {
+            UserId = _user, Type = AlertType.ConsentExpiring, ReferenceId = referenceId, CreatedAt = Dec1.AddDays(day - 1),
+        });
+        await db.SaveChangesAsync();
     }
 
     [Fact]

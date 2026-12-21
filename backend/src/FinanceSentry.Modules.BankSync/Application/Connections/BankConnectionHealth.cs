@@ -68,6 +68,9 @@ public interface IBankConnectionHealth
     Task<BankHealthVerdict> RecordSyncFailureAsync(
         BankAccount account, Exception exception, bool cancelledByCaller, CancellationToken ct = default);
 
+    /// <summary>Puts a lost consent on an account that will be parked without ever failing a sync of its own.</summary>
+    Task RecordConsentLostAsync(BankAccount account, Exception exception, CancellationToken ct = default);
+
     /// <summary>Records a successful connection-level call (the discovery pass's account listing) and resolves the connection's alert.</summary>
     Task RecordConnectionSuccessAsync(BankConnectionRef connection, CancellationToken ct = default);
 
@@ -246,6 +249,9 @@ public sealed class BankConnectionHealth(
     private Task<ConnectionHealthEvaluation?> RecordOnAccountAsync(BankAccount account, ProviderFailure failure, CancellationToken ct) =>
         recorder.RecordFailureAsync(
             AccountSubject(account), account.Health, failure, (health, c) => SaveAccountHealthAsync(account, health, c), ct);
+
+    public Task RecordConsentLostAsync(BankAccount account, Exception exception, CancellationToken ct = default) =>
+        RecordOnAccountAsync(account, Classify(account.Provider, exception, time.GetUtcNow(), null), ct);
 
     public async Task RecordConnectionSuccessAsync(BankConnectionRef connection, CancellationToken ct = default)
     {
@@ -520,7 +526,7 @@ public sealed class BankConnectionHealth(
     };
 
     private static ConnectionHealthSubject AccountSubject(BankAccount account) =>
-        new(account.Provider, nameof(BankAccount), account.Id, account.UserId);
+        new(account.Provider, nameof(BankAccount), account.Id, account.UserId, ConnectionId: ConnectionOf(account)?.Id);
 
     private static ConnectionHealthSubject ConnectionSubject(BankConnectionRef connection) =>
         new(
