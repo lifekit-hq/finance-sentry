@@ -4,7 +4,7 @@ using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Exceptions;
-using FinanceSentry.Modules.Research.Domain.Fundamentals;
+using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 using FinanceSentry.Modules.Research.Tests.Persistence;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
