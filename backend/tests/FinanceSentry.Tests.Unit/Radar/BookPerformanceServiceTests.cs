@@ -795,6 +795,11 @@ public sealed class BookPerformanceServiceTests
         period.Book!.Percent.Should().Be(20.00m);
     }
 
+    // The served number of the since-inception period, which the web client reads
+    // (BOOK_PERFORMANCE_SINCE_INCEPTION). Written as a number so these tests also compile without the period,
+    // which the new-tests-fail-without-their-change gate needs.
+    private const BookPerformancePeriod SinceInception = (BookPerformancePeriod)4;
+
     private void SetupInception(DateOnly today, DailyBar[] spy, params DailyPortfolioValue[] values)
     {
         _bars.Setup(r => r.GetSinceAsync("SPY", It.IsAny<DateOnly>(), default)).ReturnsAsync(spy);
@@ -820,9 +825,9 @@ public sealed class BookPerformanceServiceTests
             [("ibkr", today.AddDays(-300), true)],
             [new SourceFlow("ibkr", new ClassifiedFlow(today, FlowClass.ExternalInflow, 1_000m), FxStatus.Exact)]);
 
-        var period = (await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception])).Periods.Single();
+        var period = (await CreateSut().GetAsync(UserId, [SinceInception])).Periods.Single();
 
-        period.Period.Should().Be(BookPerformancePeriod.SinceInception);
+        period.Period.Should().Be(SinceInception);
         period.Since.Should().Be(first);
         period.BookTwrFrom.Should().Be(first);
         period.BookTwrTo.Should().Be(today);
@@ -847,7 +852,7 @@ public sealed class BookPerformanceServiceTests
             Total(linked.AddDays(1), 152_000m), Total(today, 155_040m));
         SetupFlows(("ibkr", first.AddDays(-30), true), ("inzhur", linked, true));
 
-        var period = (await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception])).Periods.Single();
+        var period = (await CreateSut().GetAsync(UserId, [SinceInception])).Periods.Single();
 
         period.BookTwr.Should().Be(0.0404m);
         period.SpyTwr.Should().Be(0.1m);
@@ -865,7 +870,7 @@ public sealed class BookPerformanceServiceTests
             [Bar("SPY", today.AddDays(-100), 400m), Bar("SPY", today, 440m)],
             Total(today.AddDays(-100), 0m), new DailyPortfolioValue(today, null, null, null));
 
-        var result = await CreateSut().GetAsync(UserId, [BookPerformancePeriod.SinceInception]);
+        var result = await CreateSut().GetAsync(UserId, [SinceInception]);
 
         result.Periods.Should().BeEmpty();
     }
