@@ -136,13 +136,15 @@ public sealed class FundamentalsChainIntegrationTests
     {
         var repo = new Mock<IThesisRepository>();
         repo.Setup(r => r.ListUnscopedAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(theses);
+        var journal = new Mock<IThesisEventRepository>();
+        journal.Setup(r => r.ListUnscopedAsync(It.IsAny<Guid>(), null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var handler = new RunThesisMonitorCommandHandler(
             repo.Object,
             BuildChain(),
             Mock.Of<IMarketDataService>(),
             Mock.Of<IAlertGeneratorService>(),
             Mock.Of<IThesisEventRecorder>(),
-            Mock.Of<IThesisEventRepository>(),
+            journal.Object,
             NullLogger<RunThesisMonitorCommandHandler>.Instance);
         return await handler.Handle(new RunThesisMonitorCommand(Guid.NewGuid()), CancellationToken.None);
     }
