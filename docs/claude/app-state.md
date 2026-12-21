@@ -276,7 +276,7 @@ Backlog planning happens in dedicated sessions (plan-backlog skill); every issue
 
 #### Gold-standard divergences
 
-Audited against [REPO-STANDARD.md](https://github.com/lifekit-hq/.github/blob/main/REPO-STANDARD.md) (issue #470, 2026-08-29). Where this repo deliberately differs:
+Audited against [REPO-STANDARD.md](https://github.com/lifekit-hq/.github/blob/main/REPO-STANDARD.md) (issue #470, 2026-08-29; version 4 adoption, 2026-12-21, keeps these divergences). Where this repo deliberately differs:
 
 - **Root files beyond README/AGENTS**: `CLAUDE.md` (one-line `@AGENTS.md` import), `CHANGELOG.md` + `version.txt` (release-please-owned — `release-type: simple` versions `version.txt`), `devclaw.json` / `global.json` / dotfiles (tool configs). All load-bearing; none are session artifacts.
 - **Deploy is continuous, not release-gated**: every merge to main deploys to the VPS (`deploy.yml`). The weekly release cadence governs versioning/CHANGELOG/tags, not shipping — there is no package publishing in this repo, so "publishing hangs off release-created" has nothing to attach to.

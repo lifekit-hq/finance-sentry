@@ -1,0 +1,30 @@
+name: Health
+
+# The health items of the repository gold standard (lifekit-hq/.github, REPO-STANDARD.md A1 and A9):
+# the community profile and the OpenSSF Scorecard threshold. Both read the repository as GitHub sees
+# it, so they run on main and weekly, never on a pull request. The shared workflow holds the logic.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1" # Mondays 05:23 UTC, off the hour to avoid GitHub's :00 schedule pile-up
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      id-token: write
+      issues: read
+      pull-requests: read
+    uses: lifekit-hq/.github/.github/workflows/health.yml@v4

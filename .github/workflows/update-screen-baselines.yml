@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   render:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-baselines'
@@ -26,7 +29,7 @@ jobs:
       actions: write
       pull-requests: write
       packages: read # the install step reads the private @lifekit-hq/* packages
-    uses: lifekit-hq/lifekit-common/.github/workflows/screen-baselines.yml@v4.8.0
+    uses: lifekit-hq/lifekit-common/.github/workflows/screen-baselines.yml@c555e5412a19215afb546a17563c2d6ca245ebbc # v4.8.0
     with:
       lifekit-common-ref: v4.4.2
       working-directory: frontend

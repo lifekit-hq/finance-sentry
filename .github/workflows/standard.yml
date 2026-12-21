@@ -1,6 +1,6 @@
 name: Standard
 
-# The repository gold standard v2 (lifekit-hq/.github, REPO-STANDARD.md): the machine-held items on
+# The repository gold standard v4 (lifekit-hq/.github, REPO-STANDARD.md): the machine-held items on
 # every pull request. Waivers are inputs with a reason; the run prints each one.
 
 on:
@@ -11,14 +11,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   standard:
     permissions:
       contents: read
       pull-requests: read
-    uses: lifekit-hq/.github/.github/workflows/standard.yml@v2
+    uses: lifekit-hq/.github/.github/workflows/standard.yml@v4
     with:
       # K3: these files were over 1,000 lines when the standard was adopted; they may not grow.
       k3-exceptions: |

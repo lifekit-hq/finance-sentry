@@ -12,14 +12,15 @@ concurrency:
   group: release-please-caller-${{ github.repository }}
   cancel-in-progress: false
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   release-please:
     permissions:
       contents: write
       pull-requests: write
-    uses: lifekit-hq/.github/.github/workflows/release-please.yml@v2
+    uses: lifekit-hq/.github/.github/workflows/release-please.yml@v4
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
