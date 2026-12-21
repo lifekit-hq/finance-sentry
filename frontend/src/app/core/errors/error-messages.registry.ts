@@ -70,10 +70,6 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   EVENTS_WINDOW_INVALID: 'That events window is not allowed. Pick a range of at most a year.',
   EVENTS_KINDS_INVALID: 'One of the requested event kinds is not recognised.',
   MACRO_STATUS_INVALID: 'Unknown macro event status. Use scheduled or released.',
-  MANUAL_HOLDING_NOT_FOUND: 'That value is no longer there. Refresh to see your current list.',
-  INCOME_SOURCE_NOT_FOUND:
-    'That income source is no longer there. Refresh to see your current list.',
-  CAREER_EVENT_NOT_FOUND: 'That career event is no longer there. Refresh to see your current list.',
   BUDGET_INVALID_PERIOD: 'That budget month is not allowed. Pick a month from 2020 onward.',
   SUBSCRIPTION_NOT_FOUND: 'Subscription not found.',
   FORBIDDEN: 'This feature is not available for your account.',
