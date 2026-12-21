@@ -1,7 +1,6 @@
 namespace FinanceSentry.Tests.Integration.Research;
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.Auth.Domain.Entities;
@@ -107,6 +106,4 @@ public class AiUseAgentFeatureTests(AssetDossierApiFactory factory) : IClassFixt
         var result = await change(users, (await users.FindByIdAsync(userId.ToString()))!);
         result.Succeeded.Should().BeTrue();
     }
-
-    private sealed record ErrorShape(string Error, string ErrorCode);
 }
