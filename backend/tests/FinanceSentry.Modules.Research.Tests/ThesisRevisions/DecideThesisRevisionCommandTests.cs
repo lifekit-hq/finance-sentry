@@ -30,13 +30,14 @@ public sealed class DecideThesisRevisionCommandTests
     private readonly Mock<ICommandHandler<SaveThesisCommand, ThesisDto>> _save = new();
     private readonly Mock<ICommandHandler<DeleteThesisCommand, bool>> _delete = new();
     private readonly Mock<IThesisEventRecorder> _recorder = new();
+    private readonly Mock<ICommandHandler<DismissThesisBreakCommand, DismissThesisBreakResult>> _dismiss = new();
 
     private DecideThesisRevisionCommandHandler Handler(AuditActorKind actor = AuditActorKind.OwnerSession)
     {
         var audit = new Mock<IAuditActor>();
         audit.SetupGet(a => a.Kind).Returns(actor);
         return new DecideThesisRevisionCommandHandler(
-            _revisions, _theses.Object, _promote.Object, _save.Object, _delete.Object, _recorder.Object, audit.Object);
+            _revisions, _theses.Object, _promote.Object, _save.Object, _delete.Object, _dismiss.Object, _recorder.Object, audit.Object);
     }
 
     private ThesisRevision Pending(
@@ -283,7 +284,7 @@ public sealed class DecideThesisRevisionCommandTests
         var audit = new Mock<IAuditActor>();
         audit.SetupGet(a => a.Kind).Returns(AuditActorKind.OwnerSession);
         var handler = new DecideThesisRevisionCommandHandler(
-            repo.Object, _theses.Object, _promote.Object, _save.Object, _delete.Object, _recorder.Object, audit.Object);
+            repo.Object, _theses.Object, _promote.Object, _save.Object, _delete.Object, _dismiss.Object, _recorder.Object, audit.Object);
 
         var act = () => handler.Handle(new DecideThesisRevisionCommand(User, revision.Id, verdict, "ok"), CancellationToken.None);
 
@@ -304,6 +305,41 @@ public sealed class DecideThesisRevisionCommandTests
         await act.Should().ThrowAsync<InvalidOperationException>();
         revision.Status.Should().Be(ThesisRevisionStatus.Pending);
         revision.DecidedAt.Should().BeNull();
+    }
+
+    // Issue #1612: the owner's confirm is what records the ruling that a break is invalid.
+    [Fact]
+    public async Task ConfirmDismissBreak_RulesOnTheBreakTheProposalNamed()
+    {
+        const string breakText = "gross_margin lessThan 0.35 — observed [0.3] over [2026Q2]";
+        var revision = Pending(ThesisRevisionKind.DismissBreak, content: new ThesisRevisionContent(DismissedBreak: breakText));
+        var thesis = Thesis(revision.SubjectId);
+        thesis.BrokenAt = DateTimeOffset.UtcNow;
+        thesis.BrokenReason = breakText;
+
+        var result = await Handler().Handle(Confirm(revision), CancellationToken.None);
+
+        result.Outcome.Should().Be(ThesisRevisionOutcome.Confirmed);
+        _dismiss.Verify(
+            h => h.Handle(It.Is<DismissThesisBreakCommand>(c => c.ThesisId == thesis.Id && c.UserId == User), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ConfirmDismissBreak_OnEvidenceThatChangedSinceTheProposal_IsRefused_AndStaysPending()
+    {
+        var revision = Pending(
+            ThesisRevisionKind.DismissBreak,
+            content: new ThesisRevisionContent(DismissedBreak: "gross_margin lessThan 0.35 — observed [0.3] over [2026Q2]"));
+        var thesis = Thesis(revision.SubjectId);
+        thesis.BrokenAt = DateTimeOffset.UtcNow;
+        thesis.BrokenReason = "gross_margin lessThan 0.35 — observed [0.25] over [2026Q3]";
+
+        var act = () => Handler().Handle(Confirm(revision), CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidThesisRevisionException>();
+        revision.Status.Should().Be(ThesisRevisionStatus.Pending);
+        _dismiss.Verify(h => h.Handle(It.IsAny<DismissThesisBreakCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

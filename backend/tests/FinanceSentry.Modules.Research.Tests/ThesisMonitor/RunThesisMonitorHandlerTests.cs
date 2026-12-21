@@ -13,7 +13,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
-public class RunThesisMonitorHandlerTests
+public partial class RunThesisMonitorHandlerTests
 {
     private static readonly Guid UserId = Guid.NewGuid();
 
@@ -35,10 +35,10 @@ public class RunThesisMonitorHandlerTests
         FakeThesisRepository repo,
         StubFundamentalsService fundamentals,
         FakeAlertGeneratorService alerts,
-        FakeMarketDataService? marketData = null)
+        FakeMarketDataService? marketData = null, Persistence.InMemoryThesisEventRepository? journal = null)
         => new(
             repo, fundamentals, marketData ?? new FakeMarketDataService(), alerts, new FakeThesisEventRecorder(),
-            NullLogger<RunThesisMonitorCommandHandler>.Instance);
+            journal ?? new Persistence.InMemoryThesisEventRepository(), NullLogger<RunThesisMonitorCommandHandler>.Instance);
 
     [Fact]
     public async Task StillBroken_RaisesNoNewAlert_AndLeavesBrokenAtUnchanged()

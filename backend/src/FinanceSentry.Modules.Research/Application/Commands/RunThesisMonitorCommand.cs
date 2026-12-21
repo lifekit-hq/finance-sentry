@@ -27,6 +27,7 @@ public class RunThesisMonitorCommandHandler(
     IMarketDataService marketData,
     IAlertGeneratorService alertGenerator,
     IThesisEventRecorder eventRecorder,
+    IThesisEventRepository thesisEvents,
     ILogger<RunThesisMonitorCommandHandler> logger)
     : ICommandHandler<RunThesisMonitorCommand, ThesisMonitorRunSummary>
 {
@@ -49,6 +50,8 @@ public class RunThesisMonitorCommandHandler(
 
         // One per run: every thesis sharing a subject ticker shares its fundamentals and price reads.
         var evaluator = new LiveThesisTriggerEvaluator(fundamentals, marketData);
+
+        var dismissedBreaks = await DismissedBreakReader.ReadAsync(thesisEvents, cmd.UserId, ct);
 
         foreach (var thesis in theses)
         {
@@ -103,7 +106,10 @@ public class RunThesisMonitorCommandHandler(
 
                 // A price or relative-return breach opens a review; it never breaks the thesis, so it can never become
                 // a rules Exit. Only a fundamentals trigger breach marks the thesis broken.
-                var firstBreach = breaches.FirstOrDefault(b => ThesisMetric.CanBreakThesis(b.Metric));
+                // A breach the owner already ruled invalid, on this same trigger and evidence, is not a break: it is
+                // raised again only when the evidence differs (#1612).
+                var firstBreach = breaches.FirstOrDefault(
+                    b => ThesisMetric.CanBreakThesis(b.Metric) && !dismissedBreaks.Covers(thesis.Id, b));
                 var allNonEvaluable = verdicts.Count > 0 && verdicts.All(v => v is TriggerVerdict.NonEvaluable);
 
                 var alreadyBroken = thesis.BrokenAt is not null && !ThesisMetric.IsNonBreakingReason(thesis.BrokenReason);

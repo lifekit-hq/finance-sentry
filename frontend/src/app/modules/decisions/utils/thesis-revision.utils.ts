@@ -12,7 +12,10 @@ import {
 } from '../../../shared/models/thesis-revision/thesis-revision.model';
 import {MoneyUtils} from '../../../shared/utils/money.utils';
 import {ThesisTriggerUtils} from '../../../shared/utils/thesis-trigger.utils';
-import {THESIS_REVISION_CHANGE_LABEL} from '../constants/thesis-revision/thesis-revision.constants';
+import {
+  THESIS_REVISION_CHANGE_LABEL,
+  THESIS_REVISION_DISMISSED_BREAK_TEXT,
+} from '../constants/thesis-revision/thesis-revision.constants';
 
 const LESS_THAN = 'lessThan';
 
@@ -75,6 +78,15 @@ export class ThesisRevisionUtils {
           'entryPrice',
           thesis?.entryPrice == null ? null : MoneyUtils.format(thesis.entryPrice),
           MoneyUtils.format(proposed.entryPrice)
+        )
+      );
+    }
+    if (proposed.dismissedBreak != null) {
+      changes.push(
+        ThesisRevisionUtils.textChange(
+          'break',
+          proposed.dismissedBreak,
+          THESIS_REVISION_DISMISSED_BREAK_TEXT
         )
       );
     }

@@ -103,6 +103,7 @@ public sealed class ThesisRevisionConditionalWriteTests : IAsyncLifetime
                 Mock.Of<ICommandHandler<PromoteCandidateCommand, PromoteCandidateResult>>(MockBehavior.Strict),
                 save.Object,
                 Mock.Of<ICommandHandler<DeleteThesisCommand, bool>>(MockBehavior.Strict),
+                Mock.Of<ICommandHandler<DismissThesisBreakCommand, DismissThesisBreakResult>>(MockBehavior.Strict),
                 Mock.Of<IThesisEventRecorder>(MockBehavior.Strict),
                 owner.Object)
             .Handle(new DecideThesisRevisionCommand(_user, revisionId, ThesisRevisionVerdict.Confirm, "Agreed."), default);
@@ -172,6 +173,7 @@ public sealed class ThesisRevisionConditionalWriteTests : IAsyncLifetime
             Mock.Of<ICommandHandler<PromoteCandidateCommand, PromoteCandidateResult>>(MockBehavior.Strict),
             Mock.Of<ICommandHandler<SaveThesisCommand, ThesisDto>>(MockBehavior.Strict),
             Mock.Of<ICommandHandler<DeleteThesisCommand, bool>>(MockBehavior.Strict),
+            Mock.Of<ICommandHandler<DismissThesisBreakCommand, DismissThesisBreakResult>>(MockBehavior.Strict),
             Mock.Of<IThesisEventRecorder>(MockBehavior.Strict),
             owner.Object);
 
