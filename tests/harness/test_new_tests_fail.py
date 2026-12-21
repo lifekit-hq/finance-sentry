@@ -160,6 +160,36 @@ class Check(unittest.TestCase):
             code, verdicts, _ = check.check(root, base, head, "backend/FinanceSentry.sln", two_projects)
         self.assertEqual((code, verdicts), (0, {"AddsTwoPlusThree": "fails"}))
 
+    def test_project_that_does_not_compile_is_build_broken_beside_one_that_ran(self):
+        # PR #1655: the unit project needed new types, the integration project built and ran its own test.
+        def one_project_broken(tree, solution, names, results_dir):
+            write_trx(results_dir, "results_db.trx",
+                      ['<UnitTestResult testName="Db.UndoTests.UndoDropsTheTable" outcome="Failed"/>'])
+            return 1, ("  Db -> /src/backend/tests/Db/bin/Release/net10.0/Db.dll\n"
+                       "CalcTests.cs(6,49): error CS0246: The type 'Wallet' could not be found [Calc.csproj]\n")
+        undo = "public class UndoTests\n{\n    [Fact]\n    public void UndoDropsTheTable() { }\n}\n"
+        with tempfile.TemporaryDirectory() as root:
+            base, head = make_repo(root, {
+                "backend/src/Calc/Calc.cs": CALC_HEAD,
+                "backend/tests/Calc/CalcTests.cs": TESTS_ADDS_ONLY,
+                "backend/tests/Db/UndoTests.cs": undo,
+            })
+            code, verdicts, _ = check.check(root, base, head, "backend/FinanceSentry.sln", one_project_broken)
+        self.assertEqual((code, verdicts), (0, {"AddsTwoPlusThree": "build-broken", "UndoDropsTheTable": "fails"}))
+
+    def test_test_missing_from_a_project_that_built_still_fails_the_check(self):
+        def built_but_silent(tree, solution, names, results_dir):
+            write_trx(results_dir, "results_calc.trx", [])
+            return 1, ("  Calc -> /src/backend/tests/Calc/bin/Release/net10.0/Calc.dll\n"
+                       "OtherTests.cs(3,9): error CS0103: The name 'Wallet' does not exist [Other.csproj]\n")
+        with tempfile.TemporaryDirectory() as root:
+            base, head = make_repo(root, {
+                "backend/src/Calc/Calc.cs": CALC_HEAD,
+                "backend/tests/Calc/CalcTests.cs": TESTS_ADDS_ONLY,
+            })
+            code, verdicts, _ = check.check(root, base, head, "backend/FinanceSentry.sln", built_but_silent)
+        self.assertEqual((code, verdicts), (1, {"AddsTwoPlusThree": "not-run"}))
+
     def test_no_production_change_has_nothing_to_put_back(self):
         with tempfile.TemporaryDirectory() as root:
             base, head = make_repo(root, {"backend/tests/Calc/CalcTests.cs": TESTS_HEAD})
