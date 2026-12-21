@@ -82,9 +82,11 @@ with `set-password`). It reads the smoke email from the running `finance-sentry-
 password, sets and verifies it in Logto, then writes the same value to `E2E_LIVE_LOGTO_PASSWORD`; the value is never
 printed, stored on disk or passed as a command argument, so nobody reads it. Its exit status names the step that stopped
 it (listed at the top of the script); a failed secret write after the Logto change is fixed by running it again. Rotate
-only while `deploy.yml` calls a shared smoke workflow that drops failed results holding a smoke secret before upload
-(lifekit-hq/.github `smoke.yml` at v3 has that step); an older one publishes the new password with the first failed
-smoke. The next deploy's smoke signing in proves both sides hold the same value.
+only while `deploy.yml` calls a shared smoke workflow whose failed results cannot carry a smoke secret into an upload:
+the browser writes them as the runner's user, a scrub drops every file holding the email or password, and the upload
+runs only after that scrub succeeded (lifekit-hq/.github `smoke.yml` at v4 from f7bc95a, v3 from 180b56e). An older one
+publishes the new password with the first failed smoke. A deploy run created before the rotation keeps the old secret
+value and fails its sign-in; the first deploy created after it signing in proves both sides hold the same value.
 
 **Steps:**
 1. Navigate to `/hangfire` in browser (see *Dashboard access* above).

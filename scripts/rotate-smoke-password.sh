@@ -12,8 +12,8 @@
 # Management API app) in the environment, docker, openssl, python3, and gh signed in with admin rights
 # on the repository.
 #
-# Rotate only while deploy.yml calls a smoke workflow that drops failed results holding a smoke secret
-# before upload; an older one publishes the new password with the first failed smoke.
+# Rotate only while the smoke workflow deploy.yml calls meets runbook §4's precondition; otherwise the
+# first failed smoke publishes the new password.
 #
 # Run through a secrets tool that keeps output private, it may show nothing but its exit status, so each
 # step has its own:
