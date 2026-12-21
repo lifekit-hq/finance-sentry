@@ -16,6 +16,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: pull + deploy by commit SHA
@@ -91,7 +94,7 @@ jobs:
       # redeploys older images under the current config.
       - name: Checkout
         if: steps.target.outputs.stale != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Log in to ghcr
         if: steps.target.outputs.stale != 'true'
@@ -127,7 +130,7 @@ jobs:
   smoke:
     needs: deploy
     if: needs.deploy.outputs.stale != 'true'
-    uses: lifekit-hq/.github/.github/workflows/smoke.yml@v3
+    uses: lifekit-hq/.github/.github/workflows/smoke.yml@v4
     with:
       base-url: ${{ vars.FRONTEND_BASE_URL }}
       directory: frontend

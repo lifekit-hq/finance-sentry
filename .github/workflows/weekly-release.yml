@@ -9,7 +9,8 @@ on:
     - cron: "7 0 * * 1" # Mondays 00:07 UTC, off the top of the hour to avoid GitHub's :00 schedule pile-up
   workflow_dispatch: # manual "release now"
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: weekly-release
@@ -20,7 +21,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: lifekit-hq/.github/.github/workflows/weekly-release.yml@v2
+    uses: lifekit-hq/.github/.github/workflows/weekly-release.yml@v4
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:

@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   # Always runs so the required check below always reports; classifies the PR diff so
   # the image jobs only run for the images whose inputs changed (see
@@ -28,7 +31,7 @@ jobs:
       images: ${{ steps.matrix.outputs.images }}
     steps:
     - name: Checkout code
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 2
 
@@ -90,7 +93,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
     - name: Checkout code
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Build and scan
       uses: ./.github/actions/build-image
@@ -115,7 +118,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
     - name: Checkout code
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Build, scan and push
       uses: ./.github/actions/build-image
