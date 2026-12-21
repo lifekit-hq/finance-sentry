@@ -26,7 +26,7 @@ public sealed class BankConnectionHealthReader(
             .. trueLayer.Select(c => new ConnectionHealthEntry(
                 TrueLayerFailureClassifier.ProviderName, nameof(TrueLayerConnection), c.Id, c.Health)),
             .. owned.Select(a => new ConnectionHealthEntry(
-                a.Provider, nameof(BankAccount), a.Id, a.Health, IsAccount: true, ConnectionId: a.ConnectionId)),
+                a.Provider, nameof(BankAccount), a.Id, a.Health, IsAccount: true, ConnectionId: a.ConnectionId, Retired: a.Retired)),
         ];
     }
 }

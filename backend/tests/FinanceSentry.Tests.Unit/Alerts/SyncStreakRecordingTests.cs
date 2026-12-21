@@ -168,7 +168,7 @@ public class SyncStreakRecordingTests
     }
 
     [Fact]
-    public async Task ConnectionWithAccounts_IsCountedThroughItsAccountsOnly_AndAClosedAccountDropsOut()
+    public async Task BankIsCountedThroughItsOpenAccountsOnly()
     {
         var connectionId = Guid.NewGuid();
         var account = Subject("monobank", "BankAccount", Guid.NewGuid());
@@ -182,6 +182,8 @@ public class SyncStreakRecordingTests
         [
             new ConnectionHealthEntry("monobank", "MonobankCredential", connectionId, new ConnectionHealth()),
             new ConnectionHealthEntry("monobank", "BankAccount", account.Id, Health(account), IsAccount: true, ConnectionId: connectionId),
+            new ConnectionHealthEntry("monobank", "BankAccount", closed.Id, Health(closed), IsAccount: true, Retired: true),
+            new ConnectionHealthEntry("monobank", "MonobankCredential", Guid.NewGuid(), new ConnectionHealth()),
         ]);
         var service = new SyncStreakService(
             [roster], new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()), _time);
