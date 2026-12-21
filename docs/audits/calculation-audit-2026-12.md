@@ -20,25 +20,25 @@ The audit changed no code and no data. Production was read through `BEGIN READ O
 
 ## Trace table
 
-| # | Home number | Formula | Inputs | Model statement | Verdict |
-|---|---|---|---|---|---|
-| 1 | Net worth (hero) | `DashboardQueryService.GetDashboardDataAsync`: bank + crypto + brokerage + other sources, live; `DashboardController` converts to base currency | `IAggregationService` (bank accounts), crypto and brokerage holdings, manual sources; `CurrencyConverter` | Overall wealth in one place (§8) | ok. Oracle cases 01-07, 13 |
-| 2 | Net worth quality badge | `HeadlineFactory` via `NetWorthHeadline` | Source staleness, FX status | Figures carry quality (finance-framework §3.6) | ok |
-| 3 | Change amount and % | `dashboard.computed.ts` `changeOf` over `validHistory` (first to last snapshot, total > 0) | `net_worth_snapshots.TotalNetWorth` via `/net-worth/history` (`fromRelativeRange`) | §8: change in net worth, not a return | wrong (span, #1573); redundant (#1577) |
-| 4 | Sparkline and stacked area chart | `netWorthAreaSeries`, `carryForward`, `chartedTotals` | `net_worth_snapshots` split columns (`cash_total`, `brokerage_invested`, `crypto_invested`) | §8 chart bands | ok. Oracle cases 17, 19, 23 |
-| 5 | "Where it is" allocation bar | `allocation`, `allocationSegments`, `allocationBelowZero` | Snapshot bands on the day shown | §8: share of money held, a band below zero listed | ok |
-| 6 | Why it moved: You saved | `GetNetWorthBridgeQuery` savings (`IHonestMonthlyFlowReader.GetWindowNetAsync`) | Bank transactions (honest flow §5) | §8 bridge | ok (window matches #3) |
-| 7 | Why it moved: Markets | Bridge `investmentReturn` (sleeve growth, §8) | Brokerage and crypto flows, snapshots | §8 bridge | ok. Oracle cases 24, 26, 27 |
-| 8 | Why it moved: change total and "Includes ..." note | `NetWorthBridgeUtils.summary`: End - Start, other = change - savings - return | Bridge `startValue` / `endValue` | §8 | redundant with #3 (#1577) |
-| 9 | Spent (tile) | `windowTotals` (`windowFlow` on day ranges, else `monthlyFlow` from `windowStartKey`) | `MoneyFlowStatisticsService` honest outflow (bank transactions, USD fields) | Overall spending in one place (§5, §7) | wrong (span differs from #3, #1573). Oracle case 08 |
-| 10 | "X above/below your normal" | `usualWindowSpending`, `windowSpendingVsUsual` | Closed months of the same `monthlyFlow` response | Insights without working anything out by hand | wrong (baseline overlaps the window, #1573); redundant with §15 burn (#1577) |
-| 11 | Income (tile) | `windowTotals` inflow | Honest inflow (§5) | Overall spending and income (§7) | wrong (span, #1573) |
-| 12 | Saved N% | `savingsRateOf` = (inflow - outflow) / inflow, gated on day ranges | Same as 9 and 11 | §7; §15 pooled rate | wrong (span, #1573); redundant with §15 (#1577) |
-| 13 | Book vs SPY, "since <date>" row | `book-performance.computed.ts` `comparison`: longest measured of 1W/1M/3M/1Y | `BookPerformanceService.ComputeBookTwr` over `net_worth_snapshots.BrokerageTotal`, broker flows, SPY bars | Outperform the S&P 500; headline windows rolling 12 months and since inception (ruled 2026-11-15) | wrong (#1574); since inception absent (#1575). Oracle case 25 |
-| 14 | Book vs SPY, 3 months row | `shortComparison` | Same as 13 | 3M is context only | wrong (duplicates 13 while 1Y is unmeasured, #1574) |
-| 15 | QQQ return | `comparison.qqqReturn` | QQQ bars | Context | ok |
-| 16 | Sustained underperformance flag | `sustained`, read as stored | `research.benchmark_relative_records` | §10 alert rule | ok |
-| 17 | Top alert | `fns-top-alert`, the open alert with the highest severity | Alerts module rows | Recommend-only, rules not headlines | ok (shows stored alert figures, no calculation of its own) |
+| # | Home number | Formula | Inputs | Model statement | Verdict | Known-answer test |
+|---|---|---|---|---|---|---|
+| 1 | Net worth (hero) | `DashboardQueryService.GetDashboardDataAsync`: bank + crypto + brokerage + other sources, live; `DashboardController` converts to base currency | `IAggregationService` (bank accounts), crypto and brokerage holdings, manual sources; `CurrencyConverter` | Overall wealth in one place (§8) | ok. Oracle cases 01-07, 13 | Oracle cases 07, 11, 13; `dashboard.computed.known-answer.spec.ts` row 1 |
+| 2 | Net worth quality badge | `HeadlineFactory` via `NetWorthHeadline` | Source staleness, FX status | Figures carry quality (finance-framework §3.6) | ok | `dashboard.computed.spec.ts` headline quality |
+| 3 | Change amount and % | `dashboard.computed.ts` `changeOf` over `validHistory` (first to last snapshot, total > 0) | `net_worth_snapshots.TotalNetWorth` via `/net-worth/history` (`fromRelativeRange`) | §8: change in net worth, not a return | wrong (span, #1573); redundant (#1577) | `dashboard.computed.known-answer.spec.ts` rows 3 and 8 |
+| 4 | Sparkline and stacked area chart | `netWorthAreaSeries`, `carryForward`, `chartedTotals` | `net_worth_snapshots` split columns (`cash_total`, `brokerage_invested`, `crypto_invested`) | §8 chart bands | ok. Oracle cases 17, 19, 23 | `dashboard.computed.known-answer.spec.ts` row 4; oracle cases 17, 19, 23 |
+| 5 | "Where it is" allocation bar | `allocation`, `allocationSegments`, `allocationBelowZero` | Snapshot bands on the day shown | §8: share of money held, a band below zero listed | ok | `dashboard.computed.known-answer.spec.ts` row 5 |
+| 6 | Why it moved: You saved | `GetNetWorthBridgeQuery` savings (`IHonestMonthlyFlowReader.GetWindowNetAsync`) | Bank transactions (honest flow §5) | §8 bridge | ok (window matches #3) | `HomeFlowFiguresKnownAnswerTests` `Bridge_YouSaved_...`; `dashboard.computed.known-answer.spec.ts` rows 6 to 8 |
+| 7 | Why it moved: Markets | Bridge `investmentReturn` (sleeve growth, §8) | Brokerage and crypto flows, snapshots | §8 bridge | ok. Oracle cases 24, 26, 27 | `dashboard.computed.known-answer.spec.ts` rows 6 to 8; oracle cases 24, 26, 27 |
+| 8 | Why it moved: change total and "Includes ..." note | `NetWorthBridgeUtils.summary`: End - Start, other = change - savings - return | Bridge `startValue` / `endValue` | §8 | redundant with #3 (#1577) | `dashboard.computed.known-answer.spec.ts` rows 6 to 8 |
+| 9 | Spent (tile) | `windowTotals` (`windowFlow` on day ranges, else `monthlyFlow` from `windowStartKey`) | `MoneyFlowStatisticsService` honest outflow (bank transactions, USD fields) | Overall spending in one place (§5, §7) | wrong (span differs from #3, #1573). Oracle case 08 | `HomeFlowFiguresKnownAnswerTests` `Home_Spent_Is474Usd_...`; `dashboard.computed.known-answer.spec.ts` row 9; oracle case 08 |
+| 10 | "X above/below your normal" | `usualWindowSpending`, `windowSpendingVsUsual` | Closed months of the same `monthlyFlow` response | Insights without working anything out by hand | wrong (baseline overlaps the window, #1573); redundant with §15 burn (#1577) | `dashboard.computed.known-answer.spec.ts` row 10 |
+| 11 | Income (tile) | `windowTotals` inflow | Honest inflow (§5) | Overall spending and income (§7) | wrong (span, #1573) | `HomeFlowFiguresKnownAnswerTests` `Home_Spent_Is474Usd_...`; `dashboard.computed.known-answer.spec.ts` row 11 |
+| 12 | Saved N% | `savingsRateOf` = (inflow - outflow) / inflow, gated on day ranges | Same as 9 and 11 | §7; §15 pooled rate | wrong (span, #1573); redundant with §15 (#1577) | `dashboard.computed.known-answer.spec.ts` row 12 |
+| 13 | Book vs SPY, "since <date>" row | `book-performance.computed.ts` `comparison`: longest measured of 1W/1M/3M/1Y | `BookPerformanceService.ComputeBookTwr` over `net_worth_snapshots.BrokerageTotal`, broker flows, SPY bars | Outperform the S&P 500; headline windows rolling 12 months and since inception (ruled 2026-11-15) | wrong (#1574); since inception absent (#1575). Oracle case 25 | `HomeBookVsSpyKnownAnswerTests` `OneYear_...`; oracle case 25. **Gap**: no since-inception figure to test (#1575) |
+| 14 | Book vs SPY, 3 months row | `shortComparison` | Same as 13 | 3M is context only | wrong (duplicates 13 while 1Y is unmeasured, #1574) | `HomeBookVsSpyKnownAnswerTests` `ThreeMonths_...`; `book-performance.store.spec.ts` |
+| 15 | QQQ return | `comparison.qqqReturn` | QQQ bars | Context | ok | `HomeBookVsSpyKnownAnswerTests` `OneYear_...` (QQQ) |
+| 16 | Sustained underperformance flag | `sustained`, read as stored | `research.benchmark_relative_records` | §10 alert rule | ok | `book-performance.store.spec.ts` (read as stored) |
+| 17 | Top alert | `fns-top-alert`, the open alert with the highest severity | Alerts module rows | Recommend-only, rules not headlines | ok (shows stored alert figures, no calculation of its own) | `top-alert.component.spec.ts` (reads the stored alert; shows the newest unread, not the highest severity) |
 
 ### Numbers the model names that Home or the API do not compute
 
@@ -71,6 +71,21 @@ Verdict: redundant (#1577).
 - **"Your normal" on 1M (#1573).** The window is 1 Nov to 1 Dec, and the only closed month loaded is November. The baseline is November's own spending, so the gap is about one day's spending.
 - **Book vs SPY (#1574, #1575).** Brokerage snapshots start on 2026-07-01, so 1Y has no close within 7 days of its start and stays null. Both card rows show the 3M pair.
 - **Drawdown (#1578).** Net worth is 14,680 against a peak of 20,402 on 2026-09-30, which is -28.0%. The IPS tolerance was null, so nothing would have fired at -40%; IPS v6 sets it to 40 (#1578).
+
+## Known-answer tests (#1626)
+
+Each Home figure has a test that computes it from a fixed set of accounts, transactions, snapshots or bars, with the expected value worked out by hand from [money-semantics](../money-semantics.md), never read back from the code. The test names are in the last column of the trace table.
+
+- Backend, `backend/tests/FinanceSentry.Tests.Unit/MoneySemantics`: `HomeFlowFiguresKnownAnswerTests` (two accounts, UAH and EUR, and eight transactions: Spent 474 USD, Income 2,670 USD, saved 2,196 USD, one internal transfer and one pre-window debit left out) and `HomeBookVsSpyKnownAnswerTests` (book, SPY and QQQ over 1Y and 3M).
+- Frontend, `frontend/src/app/modules/bank-sync/store/dashboard/dashboard.computed.known-answer.spec.ts`: the same flows and the audit's own production snapshots (15,311 to 14,680 on 3M) through `dashboardComputed` and the bridge summary.
+
+### Status on main, 2026-12-20
+
+The span (#1573) and book-window (#1574) findings are fixed (#1580, #1582), and their rows now pass. Two parts of the audit are still open, so no test asserts the wrong value for them:
+
+- **Since inception (row 13, row A, #1575): still absent.** `BookPerformancePeriod` has `OneWeek`, `OneMonth`, `ThreeMonths` and `OneYear` only; the frontend reads a since-inception period (id 4) that the server never serves, so the card says it is not measured. The Home card has no since-inception figure to test until #1575 is rebuilt.
+- **One path per figure (rows 3, 8, 10, 12 and the unread fields, #1577): still redundant.** The net worth change is computed twice (the Change line from snapshots and the bridge's End - Start), the savings rate and the "normal" baseline have their own definitions beside §15, and the API still computes the fields listed under "Computed by the Home API but read by nothing". Given the same start and end values, the bridge change and the Change line both read -631 in the tests, but the two paths remain and are #1577's to remove.
+- **Row 17 wording.** The top alert shows the newest unread alert, not the open alert with the highest severity as the trace row first said; it still calculates nothing of its own.
 
 ## Doc drift found on the way
 
