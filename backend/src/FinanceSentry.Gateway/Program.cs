@@ -22,9 +22,11 @@ const string MetricsPath = "/metrics";
 // the MCP write, so the box log agent reads every finance-sentry container the same way. Like the api,
 // it has no file or Loki sink of its own. `Serilog:` config sections still
 // apply through ReadFrom.Configuration.
-builder.Host.UseSerilog((context, loggerConfiguration) => loggerConfiguration
+builder.Host.UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
     .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .Filter.ByExcluding(GatewayLogging.IsSuccessfulHealthProbe)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("app", GatewayServiceName)
     .WriteTo.Console(new RenderedCompactJsonFormatter()));
@@ -121,6 +123,9 @@ builder.Services.AddOpenTelemetry()
     });
 
 var app = builder.Build();
+
+// Before everything else, so a request the rate limiter or the proxy ends is logged too.
+app.UseSerilogRequestLogging(options => options.GetLevel = GatewayLogging.RequestLevel);
 
 // Order matters: security headers first (registered before anything can end the response, so every
 // response carries them), forwarded headers next (so the rate-limiter partition and proxied

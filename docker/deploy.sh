@@ -190,7 +190,7 @@ echo "[deploy] ok — api reachable via gateway on 127.0.0.1:8080"
 # "Connection refused" during the api's startup, and keeps it so for the cluster's
 # ReactivationPeriod (1 minute, appsettings.json). The health wait above still passes (YARP
 # forwards when every destination is unhealthy), but /gateway/ready — the contract's ready item
-# for the gateway — answers 503 for that whole minute, longer than the contract's retries span.
+# for the gateway — answers 503 for that whole minute, and the contract probes it once.
 # So wait for it here, with a budget well past the reactivation period, before the contract runs.
 GATEWAY_READY_BUDGET_SECONDS=180
 echo "[deploy] wait for gateway ready (every cluster has an available destination)"
@@ -206,30 +206,9 @@ until curl -sf http://127.0.0.1:8080/gateway/ready >/dev/null 2>&1; do
 done
 echo "[deploy] ok — gateway ready"
 
-# Runtime gate: probe the running containers (health, ready, metrics, scraped, logs).
-# Bounded retry: the health wait above returns the moment the api answers, but the
-# `scraped` item reads Prometheus' LAST scrape of each target, and a container
-# recreated seconds ago is still `down` there until its next 15s scrape. Four
-# attempts a scrape interval apart; the last failure exits 1 at the end of the
-# script — the containers stay up (post-deploy
-# assertion model), the job goes red.
+# Runtime gate: probe the running containers (health, ready, metrics, scraped, logs). A failure
+# turns the job red and leaves the containers up (post-deploy assertion model). One run: the checker
+# itself waits for a fresh Prometheus scrape of a container this deploy just recreated.
 CONTRACT_PROJECT="$("${COMPOSE[@]}" config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])')"
 echo "[deploy] platform contract: running containers (project $CONTRACT_PROJECT)"
-contract_attempts=4
-contract_ok=false
-for ((attempt = 1; attempt <= contract_attempts; attempt++)); do
-  if python3 "$CONTRACT" --project "$CONTRACT_PROJECT"; then
-    contract_ok=true
-    break
-  fi
-  if [[ $attempt -eq $contract_attempts ]]; then
-    break
-  fi
-  echo "[deploy] platform contract: attempt $attempt failed — retrying in 15s"
-  sleep 15
-done
-
-if [[ $contract_ok != true ]]; then
-  echo "error: platform contract failed after $contract_attempts attempts (table above)" >&2
-  exit 1
-fi
+python3 "$CONTRACT" --project "$CONTRACT_PROJECT"
