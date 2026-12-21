@@ -51,7 +51,7 @@ while IFS= read -r f; do
     # The harness tests run in the frontend job (frontend-ci.yml); they also read the constitution and docs/harness/.
     .claude/hooks/*|.claude/settings.json|tests/harness/*|.specify/memory/constitution.md|docs/harness/*) frontend=true ;;
     # Files that no CI area builds or tests.
-    docs/*|specs/*|.specify/*|.claude/*|.qwen/*|.devclaw/*|.vscode/*|.husky/*|.github/*|*.md|LICENSE) ;;
+    docs/*|specs/*|.specify/*|.claude/*|.devclaw/*|.vscode/*|.husky/*|.github/*|*.md|LICENSE) ;;
     *) echo "unclassified path '$f': running everything"; backend=true frontend=true docker=true docker_frontend=true ;;
   esac
 done <<< "$files"

@@ -1,4 +1,7 @@
-# Speckit Agent Context (machine-maintained)
+# Speckit Agent Context (machine-maintained, history)
+
+> History only: these are per-feature technology notes from each speckit plan, many of them from .NET 9 and Angular 21 days. The current stack is in `docs/claude/app-state.md`.
+> Stale entries do not describe the code.
 
 > Maintained by `.specify/scripts/bash/update-agent-context.sh` — appended on each
 > speckit plan. Do not hand-edit between the markers; trim stale entries freely.

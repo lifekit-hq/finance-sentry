@@ -1,3 +1,14 @@
+<!-- SYNC IMPACT REPORT - Constitution 1.4.2
+Version: 1.4.1 → 1.4.2
+Bump Type: PATCH (truth pass, #1627: each claim checked against the code)
+Changed (1.4.2): the stack minimums (.NET 10, Angular 22, LLM and monitoring as built); the
+  Principle II gates per platform; Principle I (modules deploy together); Principle V (tokens are
+  HttpOnly cookies, not held in memory by the SPA); Principle VI (@lifekit-hq/ui); the Testing
+  coverage floor (a 25% ratchet, the 80% target not enforced); Versioning and Deployment (release-please
+  owns versions, one tag; deploys are continuous on merge to main). The Qwen and Copilot toolchains
+  were removed. Principle VI's ESLint list now names the repo's own rules.
+Sections kept: Principles III, IV, VII; Code Review CC1-CC12 (checked, unchanged).
+-->
 <!-- SYNC IMPACT REPORT - Constitution 1.4.1
 Version: 1.4.0 → 1.4.1
 Bump Type: PATCH (wording only; no principle changed, none removed)
@@ -32,7 +43,7 @@ Prior report (1.3.1, 1.3.0, 1.2.1 → 1.1.1 → 1.1.0) retained in git history.
 
 ### I. Modular Monolith Architecture
 
-All backend services MUST be organized as a modular monolith using ASP.NET 9+ with
+All backend services MUST be organized as a modular monolith using ASP.NET Core 10 with
 domain-driven design. Each financial integration (banks, brokers, crypto) is a distinct,
 self-contained module with clear contracts. Modules communicate through well-defined
 service boundaries, never coupling directly to external APIs.
@@ -44,43 +55,38 @@ are registered in Infrastructure and resolved via dependency injection. This ens
 each integration is independently swappable, mockable in tests, and replaceable without
 changing module business logic.
 
-Modules are independently deployable and testable.
+Modules are independently testable. They deploy together as one monolith.
 
 ### II. Code Quality Enforcement (NON-NEGOTIABLE)
 
-Strict code quality is non-negotiable. Backend: ESLint + Prettier (absolute enforcement),
-StyleCop + code analyzers, zero-warning builds. Frontend: Angular linting (strict mode),
-tsconfig strict: true, CSS linting. All commits fail pre-commit hooks if standards
-violated. No exceptions in pull requests—violations block merge until resolved.
+Strict code quality is non-negotiable. Backend: zero-warning builds
+(`TreatWarningsAsErrors` and `EnforceCodeStyleInBuild` in `backend/Directory.Build.props`), enforced
+by Backend CI. Frontend: ESLint and Prettier through `frontend/eslint.config.mjs` (the shared
+`@lifekit-hq/config` base plus this repository's rules), TypeScript strict mode from the same shared
+base config, enforced by Frontend CI. Staged frontend files are linted at commit (`.husky/pre-commit`);
+backend tests run in the pre-push hook and backend builds in CI. A violation blocks merge until fixed.
 
-**Frontend ESLint — mandatory before any code is committed:**
-Every Angular TypeScript file written or modified by the agent MUST pass `npx eslint <path>` with zero errors before the task is marked complete. Key rules enforced by `eslint.config.mjs`:
-- `@angular-eslint/prefer-inject` — use `inject()` function, never constructor parameter injection
-- `@angular-eslint/prefer-on-push-component-change-detection` — all components must set `ChangeDetectionStrategy.OnPush`
-- `@angular-eslint/component-selector` — selector prefix is `fns`, style is `kebab-case`
-- `@typescript-eslint/explicit-member-accessibility` — all class members need an explicit access modifier (`public`, `private`, `protected`); constructors use `no-public`
-- `@typescript-eslint/no-magic-numbers` — extract numeric literals to named constants (exceptions: 0, 1, -1, array indexes, readonly class properties)
-- `@typescript-eslint/naming-convention` — class properties: `camelCase` (no underscore prefix); static properties: `UPPER_CASE`; module-level variables: `UPPER_CASE` or `camelCase`
-- `@typescript-eslint/no-use-before-define` — declare module-level functions before they are referenced
-- `@typescript-eslint/no-unsafe-enum-comparison` — cast the non-enum side to the enum type before comparing
-- `@typescript-eslint/no-unsafe-member-access` — type-narrow or cast `unknown`/`any` before accessing properties
-- `simple-import-sort/imports` — run `eslint --fix` after writing imports to auto-sort; or order: third-party → `@angular/*` → project absolute → project relative
-- `prettier/prettier` — run `eslint --fix` to auto-apply formatting; do not hand-format multi-line ternaries
+**Frontend ESLint — mandatory before any code is committed:** every Angular TypeScript file written or
+modified passes `npx eslint <path>` with zero errors before the task is marked complete. This repository
+adds these rules on top of the shared base (`frontend/eslint.config.mjs`):
+- `structure/file-per-concept` — components and services hold no interface or constant definitions
+- `utils/utils-class` — `*.utils.ts` files are classes with `public static` methods
+- `providers/provider-extraction` — custom providers live in `core/providers/*.provider.ts`
+- `boundary/shared-boundary` — a module never imports a model, type, enum or utility from another module
+- `composition/no-component-state`, `composition/no-set-interval`, `composition/no-error-code-ladder` — Principle VI
+- `lifekit/no-local-currency-format`, `money/money-pipe-location`, `fns/money-inputmode` — money display and input
+- component selector prefix `fns`
+
+Run `eslint --fix` for import order and formatting; do not hand-format multi-line ternaries.
 
 **Workflow**: after writing each TypeScript file, run `npx eslint <file>` and fix all errors before proceeding.
 
 **Backend C# Quality — mandatory build gate:**
-Every C# file written or modified MUST produce zero `dotnet build` warnings before the
-task is marked complete. Key analyzer codes and their required fixes:
-- `IDE0005` — unused `using` directive → remove
-- `IDE0290` — primary constructor available → apply
-- `IDE0161` — block-scoped namespace → convert to file-scoped `namespace X;`
-- `CS8618`/`CS8600`–`CS8604` — nullable reference warnings → resolve; never suppress
-  with `!` without an explanatory comment
-- `IDE0028`, `IDE0059`, `CS0168`, `CS0219` — unnecessary code → remove
-
-`TreatWarningsAsErrors` is on in `backend/Directory.Build.props`, so any `dotnet build`
-warning fails the build and blocks the PR. Use the `csharp-quality` skill for batch cleanup.
+Every C# file written or modified MUST produce zero `dotnet build` warnings before the task is marked
+complete. `TreatWarningsAsErrors` is on in `backend/Directory.Build.props`, so any warning fails the build
+and blocks the PR. Nullable warnings are resolved, never suppressed with `!` without an explanatory
+comment. The repository has no `.editorconfig`: the analyzer severities are the .NET SDK defaults plus what
+the project sets. Use the `csharp-quality` skill for batch cleanup.
 
 **Workflow**: after writing each C# file, run `dotnet build backend/` and fix all
 warnings before proceeding.
@@ -108,14 +114,11 @@ API boundary and per-module. User data isolation is absolute—queries, caching,
 reports must be user-scoped. Secrets are never logged. Data access is observable through
 the application logs and metrics. No shortcuts on security—violations require explicit team lead approval.
 
-**Token storage (non-negotiable):** The access token MUST live only in application
-memory (the `AuthStore` signal). It MUST NOT be written to `localStorage`,
-`sessionStorage`, or any other JS-readable persistence. The refresh token MUST be
-delivered as an httpOnly, Secure, SameSite=Strict cookie set by the backend and
-never read by the frontend. App startup silently calls `/auth/refresh` to
-rehydrate the in-memory access token from the cookie. This is the minimum bar for
-XSS resistance on a financial app — any regression (e.g. reintroducing a
-`TOKEN_KEY` in `localStorage`) blocks merge.
+**Token storage (non-negotiable):** no token is readable by JavaScript. The backend sets the access
+and refresh tokens as HttpOnly, SameSite=Strict cookies (`AuthCookies`; `Secure` in production, where the
+name carries the `__Host-` prefix). The SPA holds no token. When a request is refused, the auth interceptor
+renews the session through `/api/v1/auth/refresh`. Any regression (a token written to `localStorage`,
+`sessionStorage` or a signal) blocks merge.
 
 ### VI. Frontend State & Composition Discipline (NON-NEGOTIABLE)
 
@@ -149,7 +152,7 @@ concern per file. `app.config.ts` lists `provide*()` calls only — no inline en
 Feature-scoped providers live under `modules/<feature>/providers/`.
 
 **3. Error-code → user-message resolution is centralized.**
-The library `@dsdevq-common/ui` owns the mechanism (`ERROR_MESSAGES` injection
+The library `@lifekit-hq/ui` owns the mechanism (`ERROR_MESSAGES` injection
 token + `ErrorMessageService.resolve(code)`). The app owns the data
 (`src/app/core/errors/error-messages.registry.ts`). Components and stores MUST
 NOT contain `if/else` ladders mapping `errorCode` to messages. A new backend
@@ -158,7 +161,7 @@ Store computeds delegate to `ErrorMessageService.resolve(code)` and fall back to
 a single feature-specific default string when the resolver returns `null`.
 
 **4. UI library discipline (existing, reinforced).**
-Any UI primitive used by the app MUST come from `@dsdevq-common/ui`. Raw `<input>`,
+Any UI primitive used by the app MUST come from `@lifekit-hq/ui`. Raw `<input>`,
 `<button>`, `<div class="error">` are forbidden when a `cmn-*` equivalent exists.
 New primitives are added to the library first, never directly to `frontend/`.
 
@@ -195,20 +198,18 @@ dependency is one-way and the boundary is fixed by three clauses:
 
 ## Tech Stack Minimums
 
-**Backend**: .NET Core 9+, ASP.NET with OpenAPI/Swagger documentation
-**Frontend**: Angular 21.2+, TypeScript with strict mode, standalone components,
-NgRx SignalStore (`@ngrx/signals`) for state, RxJS for async primitives,
-`@dsdevq-common/ui` as the sole UI primitive library
-**Database**: PostgreSQL 14+
-**Message Queue/Async**: RabbitMQ or built-in hosted service (if monolith only)
-**Containerization**: Docker for all services; Docker Compose for local development
-**AI/LLM**: OpenAI API or compatible; documented prompts and request patterns
-**Testing**: xUnit/.NET test framework for backend, Vitest + Playwright for frontend
-**Monitoring**: ELK (Elasticsearch, Logstash, Kibana) or Application Insights for
-structured logging
+**Backend**: .NET 10, ASP.NET Core with OpenAPI (Swagger UI at `/swagger`)
+**Frontend**: Angular 22, TypeScript with strict mode, standalone components, NgRx SignalStore
+(`@ngrx/signals`) for state, RxJS for async primitives, `@lifekit-hq/ui` as the UI primitive library
+**Database**: PostgreSQL 14
+**Background jobs**: Hangfire on PostgreSQL, hosted in the API process; no message broker
+**Containerization**: Docker for all services; Docker Compose for local development and the production stack
+**AI/LLM**: the Agent module's Anthropic loop; embeddings through a configured service; prompts and
+request patterns live in code and are documented where they are used
+**Testing**: xUnit for backend, Vitest and Playwright for frontend
+**Monitoring**: Serilog structured logs; Prometheus-format metrics at `/metrics` on the gateway and MCP host
 
-*Non-negotiable versions*: .NET 9+, Angular 20+, PostgreSQL 14+. Downgrades require
-team lead approval.
+*Non-negotiable versions*: .NET 10+, Angular 22+, PostgreSQL 14+. Downgrades require team lead approval.
 
 ## Development Workflow & Quality Gates
 
@@ -216,8 +217,8 @@ team lead approval.
 
 All work MUST follow per-task feature branching discipline:
 
-- **Branch Naming**: `<feature-id>-<description>` (e.g., `001-bank-account-sync`,
-  `T211-bank-account-tests`)
+- **Branch Naming**: `<type>/<issue#>-<slug>`, the type a conventional-commit type, created so the
+  branch links to its issue (see the naming table in `docs/claude/app-state.md`)
 - **Isolation**: Each task/story gets a dedicated branch from the current `main` or
   feature branch parent
 - **Per-Task Branching**: Do NOT commit multiple independent tasks to a single branch.
@@ -280,7 +281,9 @@ and version/tagging compliance.
 
 ### Testing Discipline
 
-- **Unit Tests**: Required for all business logic (>80% coverage target)
+- **Unit Tests**: Required for all business logic. Backend CI enforces a line-coverage ratchet floor
+  (`Enforce coverage ratchet floor` in `backend-ci.yml`, 25%), which only moves up; the 80% target in
+  Principle II is the destination and is not yet enforced. Frontend CI runs its coverage gate in `test:ci`.
 - **Integration Tests**: Required for inter-module contracts and API boundaries
 - **Contract Tests**: Two mandatory categories:
   1. **External API contracts**: Required for every integration with an external service
@@ -290,91 +293,27 @@ and version/tagging compliance.
      backend. Tests validate request/response schema and status codes independently
      of business logic. Each new endpoint MUST ship with a corresponding contract test
      in the same PR.
-- **Test-First**: Tests written and passing BEFORE feature implementation (TDD)
+- **Test-First** (Guidance): Tests written and passing BEFORE feature implementation (TDD)
 - All tests must run in CI/CD pipeline; red pipeline blocks merge
 
 ### Versioning & Tagging Policy
 
-#### Frontend (Angular SPA) Versioning
-
-- **Location**: `frontend/package.json` - `"version"` field
-- **Trigger**: Any change to Angular components, services, models, styling, or routing
-- **Semver Scheme**: MAJOR.MINOR.PATCH
-  - **MAJOR**: Breaking UI changes, major API contract change (requires backend
-    coordination)
-  - **MINOR**: New component/feature, new service method, non-breaking changes
-  - **PATCH**: Bug fixes, dependency updates, style refinements
-- **Requirement**: Version bump MUST be committed in the same PR as the feature/fix
-- **CI/CD Check**: Pipeline validates that version in `package.json` matches the commit
-  (MUST increment if any .ts/.html/.scss changed under `frontend/src/`)
-
-#### API (Backend) Versioning
-
-- **Location**: `FinanceSentry.API.csproj` - `<PropertyGroup><Version>` field, and
-  OpenAPI/Swagger documentation
-- **Trigger**: Any change to REST API contract (new endpoint, parameter addition,
-  response schema change, deprecation)
-- **Semver Scheme**: MAJOR.MINOR.PATCH
-  - **MAJOR**: Breaking endpoint changes (e.g., parameter removal, response structure
-    incompatible with clients)
-  - **MINOR**: New endpoints, new optional parameters, new response fields
-  - **PATCH**: Bug fixes, security updates, endpoint improvements (no client impact)
-- **Requirement**: Version bump MUST be committed in the same PR as the API change
-- **CI/CD Check**: Pipeline validates version increment on PR
-- **OpenAPI/Swagger Update**: API documentation in `docs/SWAGGER.md` (or
-  auto-generated) MUST reflect version
-
-#### GitHub Tags
-
-- **Naming Convention**: `v<MAJOR>.<MINOR>.<PATCH>` (e.g., `v0.2.0`, `v1.0.0-beta`)
-- **Scope**: Tags MUST be created for **both** frontend and backend version bumps
-  - If only frontend changes: tag as `frontend-v<VERSION>` (e.g., `frontend-v0.2.0`)
-  - If only backend changes: tag as `backend-v<VERSION>` (e.g., `backend-v0.1.0`)
-  - If both change in same PR: **coordination required**—create separate tags or single
-    tag if coordinated release
-- **Timing**: Tag MUST be created after merge to `main` (via GitHub release automation
-  or manual `git tag` + push)
-- **Release Notes**: Each tag MUST have release notes documenting changes (generated
-  from PR description + linked issues)
-- **Automation**: CI/CD SHOULD automatically create tag on merge if version detected
-  (recommended: GitHub Actions workflow `on: push to main`)
-
-#### Combined Example Workflow
-
-```
-1. Developer creates branch: git checkout -b T206-plaid-link-endpoint
-2. Implements POST /accounts/link REST endpoint
-3. Adds contract test for POST /accounts/link in same PR (mandatory per Testing
-   Discipline)
-4. Bumps backend version in FinanceSentry.API.csproj: 0.1.0 → 0.1.1
-5. Commits: "feat: implement POST /accounts/link endpoint (closes T206)"
-6. Pushes branch, opens PR
-7. CI/CD:
-   - ✅ Builds backend
-   - ✅ Runs tests (coverage >80%)
-   - ✅ Linting passes
-   - ✅ Contract test for POST /accounts/link passes
-   - ✅ Validates version bump: 0.1.0 → 0.1.1 detected in .csproj ✓
-8. Code review approves
-9. Merge to `main`
-10. GitHub Actions detects version bump → creates tag `backend-v0.1.1`
-11. Release notes auto-populated from PR
-12. Branch deleted (automatic)
-13. Developer creates new branch for next task: git checkout -b T207-get-accounts
-```
+release-please owns versions and tags (CC11, CC12). Its config is `release-please-config.json`, release
+type `simple`: one version for the repository, written to `version.txt`, `frontend/package.json`,
+`backend/src/FinanceSentry.API/FinanceSentry.API.csproj` and
+`frontend/src/app/shared/constants/version/version.constants.ts`, released as one `vX.Y.Z` tag. Authors do
+not bump versions by hand. The commit types decide the bump, and a pull request title carries the highest
+type among its commits (see `docs/claude/app-state.md`). The Weekly Release workflow merges the release PR.
 
 ### Deployment Process
 
-1. Feature branch → Pull Request (CI: build + lint + tests + version/tag validation)
-2. Code review approval (MUST verify compliance + version correctness)
-3. Merge to `main`
-4. **Automatic tag creation** (if version detected) or manual tag if required
-5. Automated deployment to staging (via Docker)
-6. Manual verification in staging
-7. Production deployment (manual gate—team lead approval)
+1. Feature branch → pull request. Checks: Frontend CI, Backend CI, the standard check and the secrets scan.
+2. Code review, then merge to `main` (squash).
+3. Docker Build publishes the images for that commit; Deploy to VPS deploys that commit's SHA on the
+   self-hosted runner. Every merge to `main` deploys.
+4. The post-deploy live smoke runs the journeys listed in `AGENTS.md`.
 
-Rollback procedure documented and tested monthly. **Rollback includes tag management**:
-if reverting commits, delete associated version tags and recreate if necessary.
+Rollback: run Deploy to VPS with the `sha` input set to the commit to restore.
 
 ## Governance
 
@@ -402,4 +341,4 @@ say what the author and reviewer confirm.
 - Each version change increments **Last Amended** date (ISO format)
 - Applies to both constitution versioning and feature versioning (frontend/backend)
 
-**Version**: 1.4.1 | **Ratified**: 2026-03-21 | **Last Amended**: 2026-11-19
+**Version**: 1.4.2 | **Ratified**: 2026-03-21 | **Last Amended**: 2026-12-21

@@ -215,7 +215,7 @@ Sole developer: Denys. Spec-driven development via the **speckit** toolchain (co
 | Frontend | Angular 22.2, TypeScript strict, standalone components, NgRx SignalStore (`@ngrx/signals`), lazy-loaded modules |
 | UI library | `@lifekit-hq/ui` + `@lifekit-hq/tokens` + `@lifekit-hq/core` + `@lifekit-hq/elements` (`lk-*` PWA prompt elements) — published from [lifekit-common](https://github.com/lifekit-hq/lifekit-common) (GitHub Packages; `NODE_AUTH_TOKEN` needed for installs). Components, `ToastService`, `ErrorMessageService`, `ThemeService`, `AppUpdateService` (PWA) |
 | Auth | Stock ASP.NET Core JwtBearer authentication with a default-deny fallback policy (backend; every endpoint declares `[Authorize]`, optionally with a permission policy, or `[AllowAnonymous]`); Owner/Member roles are bundles of `permission` claims in Identity's role-claim table, per-person grants are user claims, read per request + `AuthStore` signal store + functional `authInterceptor` (frontend). Access token lives **in memory only** (store signal); refresh token is an httpOnly/Secure/SameSite=Strict cookie set by the backend. Silent refresh fires on app init. |
-| Infra | Docker Compose (single file for full stack) |
+| Infra | Docker Compose: `docker/docker-compose.dev.yml` locally, `docker/docker-compose.prod.yml` for the VPS stack |
 
 ---
 
@@ -281,7 +281,7 @@ Audited against [REPO-STANDARD.md](https://github.com/lifekit-hq/.github/blob/ma
 - **Root files beyond README/AGENTS**: `CLAUDE.md` (one-line `@AGENTS.md` import), `CHANGELOG.md` + `version.txt` (release-please-owned — `release-type: simple` versions `version.txt`), `devclaw.json` / `global.json` / dotfiles (tool configs). All load-bearing; none are session artifacts.
 - **Deploy is continuous, not release-gated**: every merge to main deploys to the VPS (`deploy.yml`). The weekly release cadence governs versioning/CHANGELOG/tags, not shipping — there is no package publishing in this repo, so "publishing hangs off release-created" has nothing to attach to.
 - **Pre-commit hook covers the frontend only** (`.husky/pre-commit` via `core.hooksPath`, wired by `frontend`'s `prepare` script): lint-staged only (eslint --fix + prettier on staged files; full lint and format check run in CI). Backend gates (build, tests, `EnforceCodeStyleInBuild`) never run on commit — a `dotnet` build/test cycle is too slow for a commit hook; they run in CI, the Stop hook builds, and `.husky/pre-push` runs the tests.
-- **Coverage floors**: frontend ratchet floors live in `angular.json` (test → `ci` configuration) and gate CI; the backend 80% gate in `backend-ci.yml` is present but commented out (coverage is below the constitution's §II floor — re-enable when it ratchets up).
+- **Coverage floors**: the frontend ratchet floors live in `angular.json` (test → `ci` configuration) and gate CI. The backend line-coverage ratchet is active in `backend-ci.yml` (`Enforce coverage ratchet floor`, floor 25%, raised only upward); the constitution's 80% target is not yet met.
 - **Backend has no format-only lint step**: no `dotnet format --verify-no-changes` in CI or pre-commit; style is enforced at build time via `EnforceCodeStyleInBuild` in `backend/Directory.Build.props` instead.
 
 ### Infrastructure catalog (ecosystem rule)
@@ -308,7 +308,7 @@ Use the framework's or platform's standard mechanism before writing a bespoke on
 - One fix at a time. Diagnose before pivoting.
 - Never change `Host=postgres` to `localhost` to work around Docker issues — fix Docker instead.
 - Never modify connection strings or env config as workarounds — fix the root cause.
-- Do not create markdown files at the repo root. Only `README.md`, `AGENTS.md` and `CLAUDE.md` belong there. Session artifacts, debug notes, and how-to docs do not get their own files — put relevant content in `README.md` or the appropriate `.specify/` artifact.
+- Do not create markdown files at the repo root. Only `README.md`, `AGENTS.md`, `CLAUDE.md`, `VISION.md`, `CONTEXT.md` and `CHANGELOG.md` belong there. Session artifacts, debug notes, and how-to docs do not get their own files — put relevant content in `README.md` or the appropriate `.specify/` artifact.
 
 ### Project layout
 
@@ -319,7 +319,7 @@ backend/
     FinanceSentry.Core/              # CQRS interfaces (ICommand, IQuery, etc.), shared domain primitives
     FinanceSentry.Infrastructure/    # Encryption, cross-cutting infra
     FinanceSentry.Mcp/               # MCP server (tools over stdio or HTTP)
-    FinanceSentry.Modules.Auth/      # Auth module (JWT, Google OAuth, Identity)
+    FinanceSentry.Modules.Auth/      # Auth module (OIDC sign-in through Logto, Identity, cookies)
     FinanceSentry.Modules.BankSync/  # Monobank + TrueLayer adapters, accounts, transactions
     FinanceSentry.Modules.CryptoSync/# Binance + Revolut X adapters, crypto holdings
     FinanceSentry.Modules.BrokerageSync/ # IBKR adapter, brokerage holdings
@@ -351,7 +351,7 @@ never rely on it to keep a failing test out of CI.
 #### HTTP response shapes (contract tests drive these)
 Contract tests define `*Shape` records local to the test file and assert on them. If a new field is added to a test's response shape, the corresponding `*Result` record in the Application layer must gain that field too — mismatch causes a subtle null-deserialization failure, not a compile error.
 
-Example of such a mismatch that was fixed: `ConnectBinanceResult` was missing `Message`; the contract test expected `body.Message.Contains("connected")` but got null because JSON deserialised the missing key as null.
+Example: a contract test asserted `body.Message` on a `*Result` that lacked that field, and the JSON deserialised the missing key as null, so the assertion failed without a compile error.
 
 #### CQRS (MediatR-lite)
 - Commands: `ICommand<TResult>` → `ICommandHandler<TCommand, TResult>`
