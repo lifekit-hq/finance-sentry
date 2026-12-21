@@ -57,7 +57,7 @@ public class BookPerformanceContractTests(WealthApiFactory factory) : IClassFixt
         period.BookTwrReasons.Should().ContainSingle(r => r.Code == "UNKNOWN_FLOW" && r.Source == "ibkr");
         _performance.Verify(p => p.GetAsync(
             factory.TestUserId,
-            It.Is<IReadOnlyList<BookPerformancePeriod>>(ps => ps.Count == 4),
+            It.Is<IReadOnlyList<BookPerformancePeriod>>(ps => ps.Count == 5 && ps.Contains(BookPerformancePeriod.SinceInception)),
             It.IsAny<CancellationToken>()));
     }
 

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 /// <summary>
-/// Book vs SPY over the four standard lookback windows, the figures the MCP tool <c>get_book_performance</c>
+/// Book vs SPY over the standard lookback windows (1W, 1M, 3M, 1Y and since inception), the figures the MCP tool <c>get_book_performance</c>
 /// returns; its <c>income</c> sub-route serves the income-received tile. The investments tab reads it for the growth-of-10,000 chart (presentation pattern P2).
 /// </summary>
 [ApiController]

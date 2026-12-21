@@ -80,6 +80,20 @@ def outcomes(trx_text):
     return found
 
 
+def read_outcomes(results_dir):
+    """The outcomes of every TRX file in results_dir, one per test project, or None when the run wrote none."""
+    found = None
+    names = sorted(os.listdir(results_dir)) if os.path.isdir(results_dir) else []
+    for name in names:
+        if not name.endswith(".trx"):
+            continue
+        with open(os.path.join(results_dir, name), encoding="utf-8") as fh:
+            found = {} if found is None else found
+            for test, outs in outcomes(fh.read()).items():
+                found.setdefault(test, []).extend(outs)
+    return found
+
+
 def verdict(outs):
     """'fails' when any row fails (the test guards the change), 'passes' when every row passes, else 'not-run'."""
     if any(o in FAILED_OUTCOMES for o in outs):
@@ -105,11 +119,13 @@ def revert_production(tree, mb, paths):
         git(tree, "checkout", mb, "--", *back)
 
 
-def dotnet_test(tree, solution, names, trx):
+def dotnet_test(tree, solution, names, results_dir):
     flt = "|".join("FullyQualifiedName~" + n for n in names)
     proc = subprocess.run(
         ["dotnet", "test", solution, "-c", "Release", "--filter", flt,
-         "--logger", "trx;LogFileName=" + trx, "--verbosity", "minimal"],
+         # A prefix, not a file name: every test project of the solution writes its own TRX, and one name would
+         # leave only the last project's results.
+         "--logger", "trx;LogFilePrefix=results", "--results-directory", results_dir, "--verbosity", "minimal"],
         cwd=tree, capture_output=True, text=True)
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -132,15 +148,12 @@ def check(repo, base, head, solution, runner):
 
     scratch = tempfile.mkdtemp(prefix="new-tests-")
     tree = os.path.join(scratch, "tree")
-    trx = os.path.join(scratch, "results.trx")
+    results_dir = os.path.join(scratch, "results")
     try:
         git(repo, "worktree", "add", "--detach", tree, head_sha)
         revert_production(tree, mb, production)
-        rc, output = runner(tree, solution, names, trx)
-        results = None
-        if os.path.exists(trx):
-            with open(trx, encoding="utf-8") as fh:
-                results = outcomes(fh.read())
+        rc, output = runner(tree, solution, names, results_dir)
+        results = read_outcomes(results_dir)
     finally:
         subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", tree], capture_output=True)
         shutil.rmtree(scratch, ignore_errors=True)

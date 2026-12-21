@@ -1619,9 +1619,19 @@ return percentages, not money, but they sit next to cost basis, so their rules a
     dates when measured. While 1Y is not measured, the row reads "Not measured yet". For example, the
     brokerage history may be shorter than a year: `ComputeBookTwr` needs a close within 7 days of the period
     start. The row never falls back to a shorter period.
-  - **Since inception.** It is read from its own period. The server does not serve that period yet (issue
-    1575). The client expects it as `BookPerformancePeriod` value 4. The row is left out while the period is
-    absent, and reads "Not measured yet" when the period is served without a measured window.
+  - **Since inception.** It is read from its own period, `BookPerformancePeriod.SinceInception` (value 4, issue
+    1575). It opens on the first snapshot close whose cash-inclusive brokerage total is above zero: earlier
+    empty or unsplit days are not the book's start, because a return needs a base. It closes on the latest
+    close, and `since` is that opening date. The figure is the same M3 chain as every other period (flows taken
+    out, a provider's link day bridged, the same quality and reasons), against SPY's adjusted close between
+    the same two dates, so `delta` is like for like. The edge allowance is trivially met at the opening, since
+    the window is defined by it; the closing must still sit within the usual allowance of today. With no close
+    that ever held value, or only one, the period is left out or carries no `bookTwr`, and the row reads
+    "Not measured yet". Example: closes 10,000, 10,500, then 12,075 after a 1,000 deposit on the last day
+    give 1.05 x (12,075 / 11,500) - 1 = 10.25%, against SPY 400 to 440 = +10%, so `delta` is +0.25 points. The
+    window grows with the history, so it shows the same dates as 1Y once the book is exactly a year old.
+    Snapshots older than a year are kept weekly (Retention), so beyond a year the opening is the newest kept
+    close of the first valued week.
   - **3 months (context).** The `3M` period appears only when measured. It is context, not a headline window.
   Each headline row's badge is `bookTwrQuality`, the worst quality its `bookTwrReasons` imply
   (`HeadlineQualityMapper`), so the badge reads the same reasons the brief's "(est.)" does. A one-line basis

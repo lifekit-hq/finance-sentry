@@ -32,6 +32,7 @@ public sealed class BookPerformanceBriefJob(
         BookPerformancePeriod.OneMonth,
         BookPerformancePeriod.ThreeMonths,
         BookPerformancePeriod.OneYear,
+        BookPerformancePeriod.SinceInception,
     ];
 
     private static readonly TimeSpan SignalLookback = TimeSpan.FromDays(30);

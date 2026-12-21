@@ -9,6 +9,9 @@ public enum BookPerformancePeriod
     OneMonth,
     ThreeMonths,
     OneYear,
+
+    /// <summary>From the first close that holds value to now, the model's other headline window (appended last: the numbers are served).</summary>
+    SinceInception,
 }
 
 /// <summary>
@@ -64,7 +67,7 @@ public sealed record PeriodTwr(
     decimal? QqqDelta = null);
 
 /// <summary>
-/// Book-vs-SPY time-weighted scoreboard across the four standard lookback windows. <c>Income</c> is the book's
+/// Book-vs-SPY time-weighted scoreboard across the standard lookback windows (1W, 1M, 3M, 1Y and since inception). <c>Income</c> is the book's
 /// income received (dividends, interest, staking), a separate figure beside the returns: it is not part of any
 /// period's number and is null where the caller did not read it. <c>IncomeUnavailable</c> is true when the caller
 /// tried to read it and the read failed, so a null <c>Income</c> is told apart from a book with no income.

@@ -29,7 +29,7 @@ public sealed class GetBookPerformanceToolTests
 
         _performance.Setup(s => s.GetAsync(
                 UserId,
-                It.Is<IReadOnlyList<BookPerformancePeriod>>(l => l.Count == 4),
+                It.Is<IReadOnlyList<BookPerformancePeriod>>(l => l.Count == 5 && l.Contains(BookPerformancePeriod.SinceInception)),
                 default))
             .ReturnsAsync(expected);
 
