@@ -55,5 +55,6 @@ public interface IConnectionHealthShadow
 /// <param name="Id">That row's id.</param>
 /// <param name="UserId">Its owner.</param>
 /// <param name="ConnectedAt">When the connection was made, where the row records it; null where it does not.</param>
+/// <param name="ConnectionId">For an account, the connection it syncs through; null for a connection itself.</param>
 public sealed record ConnectionHealthSubject(
-    string Provider, string Kind, Guid Id, Guid UserId, DateTimeOffset? ConnectedAt = null);
+    string Provider, string Kind, Guid Id, Guid UserId, DateTimeOffset? ConnectedAt = null, Guid? ConnectionId = null);

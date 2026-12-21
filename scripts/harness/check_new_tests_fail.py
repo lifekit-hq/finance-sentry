@@ -103,6 +103,12 @@ def verdict(outs):
     return "not-run"
 
 
+def built(output, path):
+    """Whether dotnet reported an assembly for the test project that holds path (backend/tests/<name>/...)."""
+    project = path[len(TEST_ROOT):].split("/", 1)[0]
+    return re.search(r"-> .*[/\\]%s\.dll\s*$" % re.escape(project), output, re.MULTILINE) is not None
+
+
 def merge_base(repo, base, head):
     return git(repo, "merge-base", base, head).strip()
 
@@ -165,6 +171,11 @@ def check(repo, base, head, solution, runner):
         verdicts = {n: "build-broken" if rc != 0 else "not-run" for n in names}
     else:
         verdicts = {n: verdict(results.get(n, [])) for n in names}
+        # One project failing to compile leaves the others to run, so results exist and its tests are only absent.
+        if COMPILE_ERROR.search(output):
+            for name in names:
+                if name not in results and not built(output, where[name]):
+                    verdicts[name] = "build-broken"
 
     lines = []
     for name in names:

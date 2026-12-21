@@ -53,6 +53,9 @@ public static class AlertsModule
         services.AddScoped<IAlertFireHistoryReader, AlertFireHistoryReader>();
         // #673: published read port - the Integration adapter reaches Alerts only through it.
         services.AddScoped<IAlertsByTypeReader, AlertsByTypeReader>();
+        services.AddSingleton<FinanceSentry.Core.Connections.ISyncDayRecorder, SyncDayRecorder>();
+        services.AddScoped<FinanceSentry.Core.Connections.ISyncStreakReader, SyncStreakReader>();
+        services.AddScoped<SyncStreakService>();
         services.AddScoped<AlertPurgeJob>();
         services.AddScoped<AlertExpiryJob>();
         services.AddScoped<LiquiditySentinelJob>();

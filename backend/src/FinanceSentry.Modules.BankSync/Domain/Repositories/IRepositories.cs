@@ -429,7 +429,7 @@ public sealed record StoredConnectionHealth(ConnectionHealth Health, DateTime? E
 public sealed record StoredConnectionHealthRow(Guid Id, ConnectionHealth Health);
 
 /// <summary>One account's id, provider, own health and the connection it belongs to; see <see cref="IBankAccountRepository.GetHealthByUserUnscopedAsync"/>.</summary>
-public sealed record StoredAccountHealthRow(Guid Id, string Provider, ConnectionHealth Health, Guid? ConnectionId);
+public sealed record StoredAccountHealthRow(Guid Id, string Provider, ConnectionHealth Health, Guid? ConnectionId, bool Retired = false);
 
 /// <summary>How a provider's other connections stand in a recent window; see <see cref="IConnectionHealthStore"/>.</summary>
 public sealed record ProviderHealthSnapshot(int OtherConnectionsFailing, bool AnyOtherConnectionSucceeded);

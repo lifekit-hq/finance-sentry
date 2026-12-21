@@ -91,7 +91,8 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
             .AsNoTracking()
             .Where(ba => ba.UserId == userId)
             .Select(ba => new StoredAccountHealthRow(
-                ba.Id, ba.Provider, ba.Health, ba.MonobankCredentialId ?? ba.TrueLayerConnectionId))
+                ba.Id, ba.Provider, ba.Health, ba.MonobankCredentialId ?? ba.TrueLayerConnectionId,
+                !ba.IsActive || ba.ClosedAt != null))
             .ToListAsync(cancellationToken);
 
     public async Task<BankAccount> UpdateAsync(BankAccount account, CancellationToken cancellationToken = default)

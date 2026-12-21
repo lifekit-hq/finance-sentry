@@ -23,5 +23,7 @@ public interface IConnectionHealthReader
 /// <param name="Health">Its stored health.</param>
 /// <param name="IsAccount">An account's own sub-state rather than a connection's health.</param>
 /// <param name="ConnectionId">For an account, the connection row it belongs to, when it has one.</param>
+/// <param name="Retired">An account the person removed or the provider closed: no longer synced.</param>
 public sealed record ConnectionHealthEntry(
-    string Provider, string Kind, Guid Id, ConnectionHealth Health, bool IsAccount = false, Guid? ConnectionId = null);
+    string Provider, string Kind, Guid Id, ConnectionHealth Health, bool IsAccount = false, Guid? ConnectionId = null,
+    bool Retired = false);

@@ -49,6 +49,7 @@ public sealed class GetSyncHealthConnectionHealthTests
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
         services.AddScoped<IIBKRCredentialRepository, IBKRCredentialRepository>();
         services.AddScoped<IIBKRFlexCredentialRepository, IBKRFlexCredentialRepository>();
+        services.AddScoped<IInzhurCredentialRepository, InzhurCredentialRepository>();
         services.AddScoped<IExchangeCredentialRepository, ExchangeCredentialRepository>();
         services.AddScoped<IConnectionHealthReader, BankConnectionHealthReader>();
         services.AddScoped<IConnectionHealthReader, BrokerageConnectionHealthReader>();

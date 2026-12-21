@@ -13,14 +13,15 @@ public sealed class ConnectionHealthShadowRecorder(
     IOptionsMonitor<ConnectionHealthOptions> options,
     IOptionsMonitor<ConnectionHealthSourceOptions> sourceOptions,
     TimeProvider time,
-    ILogger<ConnectionHealthShadowRecorder> logger) : IConnectionHealthShadow
+    ILogger<ConnectionHealthShadowRecorder> logger,
+    IEnumerable<ISyncDayRecorder>? syncDayRecorders = null) : IConnectionHealthShadow
 {
     public Task<ConnectionHealthEvaluation?> RecordSuccessAsync(
         ConnectionHealthSubject subject,
         ConnectionHealth current,
         Func<ConnectionHealth, CancellationToken, Task> persist,
         CancellationToken ct = default) =>
-        RecordAsync(subject, null, () => ConnectionHealthPolicy.RecordSuccess(current, time.GetUtcNow()), persist, ct);
+        RecordAsync(subject, null, () => ConnectionHealthPolicy.RecordSuccess(current, time.GetUtcNow()), persist, ct, countsAsSync: true);
 
     public Task<ConnectionHealthEvaluation?> RecordProbeSuccessAsync(
         ConnectionHealthSubject subject,
@@ -75,7 +76,8 @@ public sealed class ConnectionHealthShadowRecorder(
         Func<ConnectionHealthEvaluation> evaluate,
         Func<ConnectionHealth, CancellationToken, Task> persist,
         CancellationToken ct,
-        string? attempt = null)
+        string? attempt = null,
+        bool countsAsSync = false)
     {
         try
         {
@@ -103,6 +105,7 @@ public sealed class ConnectionHealthShadowRecorder(
             if (evaluation.Health != evaluation.Previous)
                 await persist(evaluation.Health, ct);
 
+            await RecordSyncDayAsync(subject, evaluation, failure, countsAsSync, ct);
             return evaluation;
         }
         catch (Exception ex)
@@ -114,6 +117,35 @@ public sealed class ConnectionHealthShadowRecorder(
                 subject.Kind,
                 subject.Id);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Feeds the daily record behind the sync streak. Its own failure is logged and dropped: the streak is a measure, never
+    /// a reason for the health record or the sync to fail.
+    /// </summary>
+    private async Task RecordSyncDayAsync(
+        ConnectionHealthSubject subject,
+        ConnectionHealthEvaluation evaluation,
+        ProviderFailure? failure,
+        bool countsAsSync,
+        CancellationToken ct)
+    {
+        foreach (var recorder in syncDayRecorders ?? [])
+        {
+            try
+            {
+                await recorder.RecordAsync(subject, evaluation, failure, countsAsSync, time.GetUtcNow(), ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Sync streak: could not record the day for {Provider} {SubjectKind} {SubjectId}",
+                    subject.Provider,
+                    subject.Kind,
+                    subject.Id);
+            }
         }
     }
 }
