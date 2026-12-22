@@ -222,4 +222,23 @@ public sealed class GetAccountSummaryToolTests
         stock.Currency.Should().Be("USD");
         stock.Balance.Should().Be(1800m);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_ReportsAccountType_SoASavingsAccountIsToldApart()
+    {
+        _bankingReader.Setup(r => r.GetAccountSummariesAsync(UserId, default))
+            .ReturnsAsync([
+                new BankingAccountSummary(
+                    Guid.NewGuid(), "Instant Access Savings", "savings", "5678",
+                    "truelayer", "GBP", 4200m, 5300m, "synced", null)
+            ]);
+        _cryptoReader.Setup(r => r.GetHoldingsAsync(UserId, default)).ReturnsAsync([]);
+        _brokerageReader.Setup(r => r.GetHoldingsAsync(UserId, default)).ReturnsAsync([]);
+
+        var entry = (await CreateSut().ExecuteAsync()).Single();
+
+        entry.AccountType.Should().Be("savings");
+        entry.AccountNumberLast4.Should().Be("5678");
+        entry.Balance.Should().Be(4200m);
+    }
 }

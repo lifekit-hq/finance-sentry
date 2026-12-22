@@ -22,7 +22,7 @@ public sealed class GetCashflowReportTool(
     private readonly IIdentityResolver _identity = identity;
 
     [McpServerTool(Name = "get_cashflow_report")]
-    [Description("Returns a monthly cashflow report (inflow, outflow, net) from the classified money-flow statistics — internal transfers between the user's own accounts are excluded. A month with coverageGap true overlaps a period in which an account's spend stopped reaching the app, so its outflow is incomplete: read it as missing data, not as frugal spending.")]
+    [Description("Returns a monthly cashflow report (inflow, outflow, net) from the classified money-flow statistics — internal transfers between the user's own accounts are excluded. A month with coverageGap true overlaps a period in which an account's spend stopped reaching the app, so its outflow is incomplete: read it as missing data, not as frugal spending. outflow splits into essentialOutflow (committed: active subscriptions, instalment plans and the other committed-outflow rules) and otherOutflow (everything else); the two sum to outflow. essentialOutflow is a floor: a recurring cost the app has not detected sits in otherOutflow.")]
     public async Task<IReadOnlyList<CashflowReportEntry>> ExecuteAsync(
         [Description("Optional inclusive start date. Defaults to 6 months ago.")] DateOnly? fromDate = null,
         [Description("Optional inclusive end date. Defaults to today.")] DateOnly? toDate = null,
@@ -75,7 +75,9 @@ public sealed class GetCashflowReportTool(
                     outflow,
                     inflow - outflow,
                     0,
-                    IsInCoverageGap(g.Key, holes));
+                    IsInCoverageGap(g.Key, holes),
+                    g.Sum(f => f.CommittedOutflowUsd),
+                    g.Sum(f => f.DiscretionaryOutflowUsd));
             })
             .ToList();
     }
@@ -103,4 +105,6 @@ public sealed record CashflowReportEntry(
     decimal Outflow,
     decimal Net,
     int TransactionCount,
-    bool CoverageGap = false);
+    bool CoverageGap = false,
+    decimal EssentialOutflow = 0m,
+    decimal OtherOutflow = 0m);
