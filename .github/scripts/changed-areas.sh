@@ -50,8 +50,12 @@ while IFS= read -r f; do
     .github/workflows/"$own_workflow") backend=true frontend=true docker=true docker_frontend=true ;;
     .github/scripts/*) backend=true frontend=true docker=true docker_frontend=true ;;
     .github/actions/build-image/*) docker=true docker_frontend=true ;;
+    # Docs the backend tests read (FinanceFrameworkPrimerContractTests). The backend job's check-test-inputs.sh
+    # step fails when a backend test opens a tracked file that this script keeps out of the backend area.
+    docs/finance-framework.md|docs/money-semantics.md|specs/ROADMAP.md) backend=true ;;
     # The harness tests run in the frontend job (frontend-ci.yml); they also read the constitution and docs/harness/.
-    .claude/hooks/*|.claude/settings.json|tests/harness/*|.specify/memory/constitution.md|docs/harness/*) frontend=true ;;
+    .specify/memory/constitution.md) backend=true frontend=true ;;
+    .claude/hooks/*|.claude/settings.json|tests/harness/*|docs/harness/*) frontend=true ;;
     # Files that no CI area builds or tests.
     docs/*|specs/*|.specify/*|.claude/*|.devclaw/*|.vscode/*|.husky/*|.github/*|*.md|LICENSE) ;;
     *) echo "unclassified path '$f': running everything"; backend=true frontend=true docker=true docker_frontend=true ;;

@@ -1,11 +1,10 @@
 name: Backend CI
 
 on:
+  # No `paths:` filter on pushes either: changed-areas.sh runs every area on a push, and a second list of
+  # the backend tests' inputs here would drift from that script's.
   push:
     branches: [ main, 001-bank-account-sync ]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend-ci.yml'
   # No `paths:` filter on PRs: the required check must always report. Path filtering
   # happens inside the workflow instead (changes job + aggregate job below).
   pull_request:
@@ -83,17 +82,28 @@ jobs:
     - name: Build solution
       run: dotnet build backend/FinanceSentry.sln --configuration Release --no-restore
 
+    - name: Install strace
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends strace
+
     # 509: run the FULL solution — the old two-project shape silently skipped the 9
     # module test suites (~550 tests never ran in CI).
+    # strace records every file the run opens, for the test-input check below. With --seccomp-bpf the tests
+    # pause only on the traced open calls; strace exits with the test run's own status.
     - name: Run all tests with coverage
       env:
         ConnectionStrings__Default: "Host=localhost;Port=5432;Database=finance_sentry;Username=finance_user;Password=finance_password"
       run: |
+        strace -f --seccomp-bpf -qq -y -e trace='/^open(at2?)?$' -e status=successful -o "$RUNNER_TEMP/test-opens.log" \
         dotnet test backend/FinanceSentry.sln \
           --configuration Release --no-build --verbosity normal \
           --collect:"XPlat Code Coverage;Format=opencover" \
           --results-directory TestResults \
           --logger "trx"
+
+    # A pull request changing only a file the backend tests read must still run them: fail when the run above
+    # opened a tracked file that changed-areas.sh keeps out of the backend area.
+    - name: Check the backend area covers every file the tests read
+      run: .github/scripts/check-test-inputs.sh "$RUNNER_TEMP/test-opens.log" backend backend-ci.yml
 
     # #1615: a pull request's new backend tests must fail with its production code put back to the merge base.
     # The checker's own tests run here too, since this job runs on backend changes only. The step is

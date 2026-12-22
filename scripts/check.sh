@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The one local check (AGENTS.md, Commands). It runs the steps the pull request CI runs for the
 # harness, the backend and the frontend, in the same order and with the same flags. CI-only steps
-# (Docker image builds, the Playwright e2e and screen suites, the live smoke, the secrets scan and
-# the shared standard check) are not here: they need containers, a browser pass or the deployed stack.
+# (Docker image builds, the Playwright e2e and screen suites, the live smoke, the secrets scan, the
+# shared standard check and the backend test-input trace) are not here: they need containers, a
+# browser pass, the deployed stack or strace on Linux.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
