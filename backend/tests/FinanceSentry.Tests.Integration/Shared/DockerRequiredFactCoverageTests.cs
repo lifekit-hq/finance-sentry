@@ -6,7 +6,7 @@ using Xunit;
 
 /// <summary>
 /// Every test that needs a Postgres container is a <see cref="DockerRequiredFactAttribute"/>, so a run without a
-/// Docker socket (the 2 GB SDK container of <c>scripts/test-backend.sh</c> and the local gate) skips it instead of
+/// Docker socket, such as the 2 GB SDK container of <c>scripts/test-backend.sh</c>, skips it instead of
 /// failing with Testcontainers' <c>DockerUnavailableException</c>. CI has Docker, where a plain <c>[Fact]</c>
 /// passes, so this check is what catches the slip there.
 /// <para>
