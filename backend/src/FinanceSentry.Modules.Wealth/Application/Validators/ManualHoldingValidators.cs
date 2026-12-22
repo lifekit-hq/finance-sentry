@@ -11,7 +11,7 @@ using FluentValidation;
 /// </summary>
 public sealed class ManualHoldingInputValidator : AbstractValidator<ManualHoldingInput>
 {
-    public ManualHoldingInputValidator()
+    public ManualHoldingInputValidator(TimeProvider clock)
     {
         RuleFor(x => x.Label)
             .Must(l => !string.IsNullOrWhiteSpace(l))
@@ -33,7 +33,7 @@ public sealed class ManualHoldingInputValidator : AbstractValidator<ManualHoldin
         RuleFor(x => x.AsOf)
             .NotNull()
             .WithMessage("As-of date is required.")
-            .Must(d => d is null || d.Value <= DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1))
+            .Must(d => d is null || d.Value <= DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(1))
             .WithMessage("As-of date cannot be in the future.");
 
         RuleFor(x => x.Convertibility)
@@ -46,12 +46,12 @@ public sealed class ManualHoldingInputValidator : AbstractValidator<ManualHoldin
 
 public sealed class CreateManualHoldingCommandValidator : AbstractValidator<CreateManualHoldingCommand>
 {
-    public CreateManualHoldingCommandValidator()
-        => RuleFor(x => x.Input).NotNull().SetValidator(new ManualHoldingInputValidator());
+    public CreateManualHoldingCommandValidator(TimeProvider clock)
+        => RuleFor(x => x.Input).NotNull().SetValidator(new ManualHoldingInputValidator(clock));
 }
 
 public sealed class UpdateManualHoldingCommandValidator : AbstractValidator<UpdateManualHoldingCommand>
 {
-    public UpdateManualHoldingCommandValidator()
-        => RuleFor(x => x.Input).NotNull().SetValidator(new ManualHoldingInputValidator());
+    public UpdateManualHoldingCommandValidator(TimeProvider clock)
+        => RuleFor(x => x.Input).NotNull().SetValidator(new ManualHoldingInputValidator(clock));
 }
