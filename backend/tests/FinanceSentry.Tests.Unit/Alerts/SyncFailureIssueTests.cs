@@ -36,6 +36,7 @@ public class SyncFailureIssueTests
     private readonly Guid _user = Guid.NewGuid();
     private readonly FakeTimeProvider _time = new(Dec1);
     private readonly FakeGitHubIssues _github = new();
+    private readonly SyncFailureFilings _filings = new();
     private readonly SyncFailureIssueOptions _options = new() { Token = "test-token", Repository = "example/app" };
     private readonly Queue<SyncFailureReport> _queued = new();
     private readonly ServiceProvider _sp;
@@ -105,6 +106,7 @@ public class SyncFailureIssueTests
         var service = new SyncFailureIssueService(
             new GitHubSyncFailureIssueTracker(http, Mock.Of<IOptionsMonitor<SyncFailureIssueOptions>>(m => m.CurrentValue == _options)),
             new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()),
+            _filings,
             _time);
         await new SyncFailureIssueJob(service).ExecuteAsync(report, CancellationToken.None);
     }
@@ -261,5 +263,37 @@ public class SyncFailureIssueTests
         _github.Refusing = false;
         await File(report);
         _github.Issues.Should().ContainSingle();
+    }
+
+    // Found filing a real test issue: a repeat two seconds after the first opened a second issue, because GitHub's
+    // open-issues listing did not show the first yet.
+    [Fact]
+    public async Task ARepeatInsideTheListingLag_OpensNoSecondIssue_AndFindsTheIssueOnceItIsListed()
+    {
+        _github.ListingLags = true;
+        await FailHourly(Guid.NewGuid(), 3);
+        var report = _queued.Dequeue();
+        await File(report);
+
+        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<InvalidOperationException>();
+        _github.Issues.Should().ContainSingle();
+
+        _github.Settle();
+        await File(report);
+        _github.Issues.Should().ContainSingle().Which.Comments.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnIssueNeverListedAfterTheLagWindow_IsOpenedAgain()
+    {
+        _github.ListingLags = true;
+        await FailHourly(Guid.NewGuid(), 3);
+        var report = _queued.Dequeue();
+        await File(report);
+
+        _time.Advance(SyncFailureFilings.ListingLag + TimeSpan.FromMinutes(1));
+        await File(report);
+
+        _github.Issues.Should().HaveCount(2, "an issue that is still unlisted after the window was closed or never opened");
     }
 }

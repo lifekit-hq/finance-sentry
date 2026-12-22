@@ -17,6 +17,7 @@ internal static class SyncFailureIssuesRegistration
     {
         services.Configure<SyncFailureIssueOptions>(config.GetSection(SyncFailureIssueOptions.SectionName));
         services.AddSingleton<ISyncFailureReporter, SyncFailureReporter>();
+        services.AddSingleton<SyncFailureFilings>();
         services.AddScoped<SyncFailureIssueService>();
         services.AddScoped<SyncFailureIssueJob>();
         services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>((sp, client) =>

@@ -8,11 +8,12 @@ using FinanceSentry.Modules.Alerts.Domain.Ports;
 /// that. Running it twice for the same moment writes once, so a retried job is safe.
 /// </summary>
 public sealed class SyncFailureIssueService(
-    ISyncFailureIssueTracker tracker, ISyncStreakReader streaks, TimeProvider time)
+    ISyncFailureIssueTracker tracker, ISyncStreakReader streaks, SyncFailureFilings filings, TimeProvider time)
 {
     public async Task FileAsync(SyncFailureReport report, CancellationToken ct = default)
     {
-        var open = await tracker.FindOpenAsync(SyncFailureIssueText.SubjectMarker(report), ct);
+        var subject = SyncFailureIssueText.SubjectMarker(report);
+        var open = await tracker.FindOpenAsync(subject, ct);
         var occurrence = SyncFailureIssueText.OccurrenceMarker(report);
         if (open is not null
             && (open.Body.Contains(occurrence, StringComparison.Ordinal)
@@ -24,6 +25,11 @@ public sealed class SyncFailureIssueService(
         var streak = await ReadStreakAsync(report, ct);
         if (open is null)
         {
+            // Throwing makes the job retry later, by when the issue is listed and the report finds it.
+            if (filings.MayBeUnlisted(subject, time.GetUtcNow()))
+                throw new InvalidOperationException("An issue for this sync was just opened and is not listed yet; retrying later.");
+
+            filings.Attempting(subject, time.GetUtcNow());
             await tracker.OpenAsync(
                 SyncFailureIssueText.Title(report), SyncFailureIssueText.Body(report, streak), SyncFailureIssueText.Label, ct);
         }

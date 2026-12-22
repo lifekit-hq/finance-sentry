@@ -19,9 +19,19 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
 
     public bool Refusing { get; set; }
 
+    /// <summary>
+    /// As on the real API: an issue opened while this is set is missing from the open-issues listing until
+    /// <see cref="Settle"/>, though it can be commented on at once.
+    /// </summary>
+    public bool ListingLags { get; set; }
+
+    public void Settle() => Issues.ForEach(i => i.Listed = true);
+
     public sealed record FakeIssue(string Title, string Body, string[] Labels, string Creator)
     {
         public List<string> Comments { get; } = [];
+
+        public bool Listed { get; set; } = true;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -45,7 +55,7 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
                     json.RootElement.GetProperty("title").GetString()!,
                     body,
                     [.. json.RootElement.GetProperty("labels").EnumerateArray().Select(l => l.GetString()!)],
-                    TokenAccount));
+                    TokenAccount) { Listed = !ListingLags });
             }
             else
             {
@@ -62,7 +72,7 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
         var size = int.Parse(query["per_page"]);
         var items = path == "/repos/example/app/issues"
             ? Issues.Select((i, n) => (Issue: i, Number: n + 1))
-                .Where(i => i.Issue.Creator == query["creator"])
+                .Where(i => i.Issue.Listed && i.Issue.Creator == query["creator"])
                 .Select(i => (object)new { number = i.Number, body = i.Issue.Body })
             : Issues[Number(path) - 1].Comments.Select((c, n) => (object)new { number = n + 1, body = c });
         return Json(items.Skip((page - 1) * size).Take(size).ToList());

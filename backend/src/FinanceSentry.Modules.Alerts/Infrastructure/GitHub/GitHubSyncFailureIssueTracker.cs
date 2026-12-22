@@ -7,8 +7,9 @@ using FinanceSentry.Modules.Alerts.Domain.Ports;
 using Microsoft.Extensions.Options;
 
 /// <summary>
-/// GitHub issues over the REST API. Open issues are listed, not searched: GitHub's search index lags a new issue by up to
-/// a minute, which would file a duplicate.
+/// GitHub issues over the REST API. Open issues are listed, not searched, because the search index lags by up to a
+/// minute; the listing lags too, by seconds (a repeat two seconds after an issue was opened did not see it), so a miss
+/// here does not prove there is no issue. <see cref="Application.SyncFailures.SyncFailureFilings"/> covers that window.
 /// </summary>
 public sealed class GitHubSyncFailureIssueTracker(HttpClient http, IOptionsMonitor<SyncFailureIssueOptions> options)
     : ISyncFailureIssueTracker
