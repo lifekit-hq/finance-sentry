@@ -72,8 +72,8 @@ public sealed class EstimateHistoryTests
     [Fact]
     public void CoverageHole_SkipsEveryMonthItTouches_NotJustTheOnesItCovers()
     {
-        // A hole from 20 Jan to 3 Feb touches January and February.
-        var hole = new CoverageHoleSpan(Account, new DateOnly(2027, 1, 20), new DateOnly(2027, 2, 3));
+        // A hole from 20 Jan to 10 Feb holds 12 days of January and 10 of February.
+        var hole = new CoverageHoleSpan(Account, new DateOnly(2027, 1, 20), new DateOnly(2027, 2, 10));
 
         var history = Resolve(new DateOnly(2027, 4, 1), new DateOnly(2027, 4, 1), holes: hole);
 

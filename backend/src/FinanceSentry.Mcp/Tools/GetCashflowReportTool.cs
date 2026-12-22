@@ -87,7 +87,7 @@ public sealed class GetCashflowReportTool(
         if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", out var monthStart))
             return false;
         var monthEnd = monthStart.AddMonths(1).AddDays(-1);
-        return holes.Any(h => h.Overlaps(monthStart, monthEnd));
+        return CoverageGap.IsGap(holes, monthStart, monthEnd);
     }
 
     private static bool IsWithinRange(string month, DateOnly from, DateOnly to)

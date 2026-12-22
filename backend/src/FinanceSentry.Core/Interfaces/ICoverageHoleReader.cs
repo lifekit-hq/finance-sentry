@@ -15,6 +15,30 @@ public sealed record CoverageHoleSpan(Guid AccountId, DateOnly From, DateOnly? T
 }
 
 /// <summary>
+/// The one rule for when a period counts as a coverage gap, shared by every spend reader (cashflow report, budget
+/// estimates, projections): hole days inside it must total <see cref="MinGapDays"/> or more. A hole that touches only
+/// the edge of a month (August 2026: one day) leaves that month's spend whole, so it must not drop the month.
+/// </summary>
+public static class CoverageGap
+{
+    public const int MinGapDays = 7;
+
+    /// <summary>Whether the distinct days of <c>[from, to]</c> inside any hole total <see cref="MinGapDays"/> or more.</summary>
+    public static bool IsGap(IReadOnlyList<CoverageHoleSpan> holes, DateOnly from, DateOnly to)
+    {
+        var covered = new HashSet<DateOnly>();
+        foreach (var h in holes)
+        {
+            var start = h.From > from ? h.From : from;
+            var end = h.To is { } t && t < to ? t : to;
+            for (var d = start; d <= end; d = d.AddDays(1))
+                covered.Add(d);
+        }
+        return covered.Count >= MinGapDays;
+    }
+}
+
+/// <summary>
 /// The published read of the coverage sentinel's holes. A budget or an estimate that learns from past months reads it to
 /// skip the holes instead of treating a quiet period as a frugal one.
 /// </summary>

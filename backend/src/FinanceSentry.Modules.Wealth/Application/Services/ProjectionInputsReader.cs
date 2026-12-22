@@ -79,7 +79,7 @@ public class ProjectionInputsReader(
             return [];
 
         var holes = await _coverageHoles.GetHolesAsync(userId, spans.Min(s => s.From), spans.Max(s => s.To), ct);
-        return [.. spans.Where(s => holes.Any(h => h.Overlaps(s.From, s.To))).Select(s => s.Month)];
+        return [.. spans.Where(s => CoverageGap.IsGap(holes, s.From, s.To)).Select(s => s.Month)];
     }
 
     private static (DateOnly From, DateOnly To)? MonthSpan(string month)
