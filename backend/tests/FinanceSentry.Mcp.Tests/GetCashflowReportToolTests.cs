@@ -274,4 +274,22 @@ public sealed class GetCashflowReportToolTests
         captured.Should().NotBeNull();
         captured!.Months.Should().Be(6);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_SplitsOutflowIntoEssentialAndOther_SummingToOutflow()
+    {
+        // LIS-173: the report must carry HonestMonthlyFlow's committed/discretionary split as essential/other.
+        SetupHandler(
+            Flow("2024-01", "USD", 2000m, 700m) with { CommittedOutflowUsd = 400m, DiscretionaryOutflowUsd = 300m },
+            Flow("2024-01", "UAH", 0m, 100m) with { CommittedOutflowUsd = 60m, DiscretionaryOutflowUsd = 40m });
+
+        var result = await CreateSut().ExecuteAsync(
+            fromDate: new DateOnly(2024, 1, 1),
+            toDate: new DateOnly(2024, 1, 31));
+
+        var jan = result.Single();
+        jan.EssentialOutflow.Should().Be(460m);
+        jan.OtherOutflow.Should().Be(340m);
+        (jan.EssentialOutflow + jan.OtherOutflow).Should().Be(jan.Outflow);
+    }
 }

@@ -20,7 +20,7 @@ public sealed class GetAccountSummaryTool(
     private readonly IIdentityResolver _identity = identity;
 
     [McpServerTool(Name = "get_account_summary")]
-    [Description("Returns a consolidated account summary across banking, crypto, and brokerage providers. isCash is true for cash held (non-credit bank accounts, broker cash such as \"USD Cash\", and fiat held on a crypto venue) and false for invested positions and credit accounts, whose balance is the amount owed. Summing the isCash entries gives cash held; the cashUsd of get_portfolio_snapshot also nets owed credit balances.")]
+    [Description("Returns a consolidated account summary across banking, crypto, and brokerage providers. isCash is true for cash held (non-credit bank accounts, broker cash such as \"USD Cash\", and fiat held on a crypto venue) and false for invested positions and credit accounts, whose balance is the amount owed. For a bank account, accountType is the provider's type (such as checking, savings or credit) and accountNumberLast4 its last digits, so a savings account is told apart from a current account; both are null for crypto and brokerage entries. Summing the isCash entries gives cash held; the cashUsd of get_portfolio_snapshot also nets owed credit balances.")]
     public async Task<IReadOnlyList<AccountSummaryEntry>> ExecuteAsync(
         CancellationToken cancellationToken = default)
     {
@@ -38,7 +38,9 @@ public sealed class GetAccountSummaryTool(
             a.Provider,
             a.Currency,
             a.CurrentBalance ?? 0m,
-            IsCash: !AccountBalanceMath.IsLiability(a.AccountType))));
+            IsCash: !AccountBalanceMath.IsLiability(a.AccountType),
+            AccountType: a.AccountType,
+            AccountNumberLast4: a.AccountNumberLast4)));
 
         // Crypto holdings — each asset is one entry denominated in USD.
         var holdings = await _cryptoReader.GetHoldingsAsync(userIdVal, cancellationToken);
@@ -71,4 +73,6 @@ public sealed record AccountSummaryEntry(
     string Provider,
     string Currency,
     decimal Balance,
-    bool IsCash = false);
+    bool IsCash = false,
+    string? AccountType = null,
+    string? AccountNumberLast4 = null);
