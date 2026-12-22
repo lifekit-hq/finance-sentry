@@ -54,6 +54,17 @@ jobs:
     - name: Check deploy.sh deploy env persistence
       run: .github/scripts/test-deploy-env-persist.sh
 
+    # set-secret.sh publishes through sops; its test needs the same sops release the host runs.
+    - name: Install sops and age
+      run: |
+        sudo apt-get install -y --no-install-recommends age
+        curl -fsSL -o sops https://github.com/getsops/sops/releases/download/v3.9.1/sops-v3.9.1.linux.amd64
+        echo 'cd795109851c3a483bbaa66d15d19ddb2227ac0352b39e25d96b67d51edb6225  sops' | sha256sum -c -
+        sudo install -m 0755 sops /usr/local/bin/sops
+
+    - name: Check set-secret.sh publish and check modes
+      run: .github/scripts/test-set-secret.sh
+
     # deploy.sh must wait out the gateway's passive-health reactivation before the platform contract.
     - name: Check deploy.sh gateway readiness wait
       run: .github/scripts/test-deploy-gateway-wait.sh

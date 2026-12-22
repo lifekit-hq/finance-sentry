@@ -12,7 +12,7 @@
 # clone. You do NOT need it to edit secrets.
 #
 # Requires: sops, age, and the age private key whose public counterpart is in
-# .sops.yaml (default location ~/.config/sops/age/keys.txt).
+# .sops.yaml (default location ~/.config/sops/age/finance-sentry.agekey).
 
 set -euo pipefail
 
@@ -23,7 +23,7 @@ if ! command -v sops >/dev/null 2>&1; then
   exit 1
 fi
 
-KEYFILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+KEYFILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/finance-sentry.agekey}"
 if [[ ! -f "$KEYFILE" ]]; then
   echo "error: no age key at $KEYFILE — cannot decrypt for editing." >&2
   echo "Restore it from your password manager, or generate one with: age-keygen -o $KEYFILE" >&2

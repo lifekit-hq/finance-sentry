@@ -34,7 +34,8 @@ Only the latest release on `main` is supported.
   (see [`docs/DATABASE_BACKUP.md`](../docs/DATABASE_BACKUP.md)).
 - **Erasure**: closing an account starts a grace period, after which a purge job runs every module's data eraser.
 - **Secrets**: no plaintext secret is committed. The reference deployment keeps its environment in a sops + age
-  encrypted file; the CI check `check-sops-recipients.sh` verifies that file's recipients.
+  encrypted file; the CI check `check-sops-recipients.sh` verifies that file's recipients. The values live in the operator's secret store and reach the file through approved runs
+  ([`docs/secrets.md`](../docs/secrets.md)).
 - **Telemetry**: the frontend ships no analytics or tracking. The AI agent sends data to the configured model
   provider (Anthropic API or a self-hosted gateway); leave it unconfigured to send nothing.
 

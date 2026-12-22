@@ -1,6 +1,9 @@
 # Recipients of docker/.env.sops (age public keys), in order:
-#   1. captain   - ~/.config/sops/age/keys.txt; edits secrets by hand (docker/secrets-edit.sh).
-#   2. firstmate - ~/.config/sops/age/firstmate.agekey; docker/deploy.sh decrypts with it.
+#   1. captain - the key in the owner's password manager; edits secrets by hand
+#      (docker/secrets-edit.sh with SOPS_AGE_KEY_FILE pointing at a file that holds it).
+#   2. crew    - the crew key, kept in Infinitary Secrets on lifekit-vps; approved runs publish
+#      with it (docker/set-secret.sh), and the host keeps one copy at
+#      ~/.config/sops/age/finance-sentry.agekey for docker/deploy.sh.
 # Either key decrypts the file on its own. To add or remove a recipient, edit the list below,
 # re-key the file with a key that is already a recipient, and commit the re-keyed file in the same
 # change: .github/scripts/check-sops-recipients.sh fails CI when this list and the file's sops
