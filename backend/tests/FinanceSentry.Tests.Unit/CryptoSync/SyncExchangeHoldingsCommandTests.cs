@@ -844,7 +844,7 @@ file sealed class InMemoryUpsertHoldings(CryptoSyncDbContext db) : ICryptoHoldin
 
 /// <summary>
 /// The fills' <c>INSERT ... ON CONFLICT DO NOTHING</c> is raw SQL the in-memory provider cannot run (it is covered on
-/// Postgres by <c>CryptoTradeConcurrentWriteTests</c>); here it does the equivalent query-then-add.
+/// Postgres by <c>CryptoSyncConcurrentWriteTests</c>); here it does the equivalent query-then-add.
 /// </summary>
 file sealed class InMemoryNewTrades(CryptoSyncDbContext db) : ICryptoTradeRepository
 {

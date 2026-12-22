@@ -1,6 +1,5 @@
 namespace FinanceSentry.Modules.Wealth.Infrastructure.Persistence.Repositories;
 
-using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -33,8 +32,11 @@ public class IncomeSourceRepository(WealthDbContext db) : IIncomeSourceRepositor
         await db.SaveChangesAsync(ct);
     }
 
-    public Task RemoveAsync(IncomeSource source, CancellationToken ct = default)
-        => db.RemoveIfPresentAsync(source, ct);
+    public async Task RemoveAsync(IncomeSource source, CancellationToken ct = default)
+    {
+        db.IncomeSources.Remove(source);
+        await db.SaveChangesAsync(ct);
+    }
 
     public Task SaveAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }

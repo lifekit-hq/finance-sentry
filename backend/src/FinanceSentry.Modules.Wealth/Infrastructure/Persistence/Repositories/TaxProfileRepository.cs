@@ -1,6 +1,5 @@
 namespace FinanceSentry.Modules.Wealth.Infrastructure.Persistence.Repositories;
 
-using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -27,8 +26,11 @@ public class TaxProfileRepository(WealthDbContext db) : ITaxProfileRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public Task RemoveAsync(TaxProfile profile, CancellationToken ct = default)
-        => db.RemoveIfPresentAsync(profile, ct);
+    public async Task RemoveAsync(TaxProfile profile, CancellationToken ct = default)
+    {
+        db.TaxProfiles.Remove(profile);
+        await db.SaveChangesAsync(ct);
+    }
 
     public Task SaveAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }

@@ -117,6 +117,68 @@ public sealed class BrokerageSyncConcurrentWriteTests : IAsyncLifetime
         (await verify.BrokerageCashTransactions.IgnoreQueryFilters([OwnerQueryFilter.Name]).CountAsync()).Should().Be(1);
     }
 
+    [DockerRequiredFact]
+    public async Task Two_flex_pulls_that_both_found_no_trade_stored_leave_one_trade_row()
+    {
+        // The instrument is already stored, so the only race left is the one on the trade row.
+        await PullAsync(new FlexStatementXml { AccountId = "U0000001", Trades = [Trade("0000abcd.00000002.01")] });
+
+        await TwoPullsPausedOnAsync(
+            "BrokerageTrades",
+            new FlexStatementXml { AccountId = "U0000001", Trades = [Trade("0000abcd.00000001.01")] });
+
+        await using var verify = CreateContext();
+        (await verify.BrokerageTrades.IgnoreQueryFilters([OwnerQueryFilter.Name]).CountAsync(t => t.IbExecutionId == "0000abcd.00000001.01"))
+            .Should().Be(1);
+    }
+
+    [DockerRequiredFact]
+    public async Task Two_flex_pulls_that_both_found_no_cash_row_stored_leave_one_cash_row()
+    {
+        // The instrument and trade are already stored, so the only race left is the one on the cash row.
+        var statement = new FlexStatementXml
+        {
+            AccountId = "U0000001",
+            Trades = [Trade("0000abcd.00000001.01")],
+            CashTransactions = [new FlexCashTransactionXml { Conid = "900000001", Isin = "US0000000001" }],
+        };
+        await PullAsync(new FlexStatementXml { AccountId = "U0000001", Trades = [Trade("0000abcd.00000001.01")] });
+
+        await TwoPullsPausedOnAsync("BrokerageCashTransactions", statement);
+
+        await using var verify = CreateContext();
+        (await verify.BrokerageCashTransactions.IgnoreQueryFilters([OwnerQueryFilter.Name]).CountAsync()).Should().Be(1);
+    }
+
+    private async Task PullAsync(FlexStatementXml statement)
+    {
+        var fetcher = new Mock<IIbkrFlexStatementFetcher>();
+        fetcher.Setup(f => f.FetchAsync(_user, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(statement);
+        await using var context = CreateContext();
+        await ServiceOver(context, fetcher.Object).SyncAsync(_user);
+    }
+
+    private async Task TwoPullsPausedOnAsync(string table, FlexStatementXml statement)
+    {
+        var fetcher = new Mock<IIbkrFlexStatementFetcher>();
+        fetcher.Setup(f => f.FetchAsync(_user, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(statement);
+
+        var firstPause = new PauseAfterFirstCommand(table);
+        var secondPause = new PauseAfterFirstCommand(table);
+        await using var firstContext = CreateContext(firstPause);
+        await using var secondContext = CreateContext(secondPause);
+
+        var pullOne = Task.Run(() => ServiceOver(firstContext, fetcher.Object).SyncAsync(_user));
+        var pullTwo = Task.Run(() => ServiceOver(secondContext, fetcher.Object).SyncAsync(_user));
+
+        await Task.WhenAll(firstPause.Reached, secondPause.Reached);
+        firstPause.Release();
+        secondPause.Release();
+        await Task.WhenAll(pullOne, pullTwo);
+    }
+
     private static IbkrFlexTradeSyncService ServiceOver(BrokerageSyncDbContext context, IIbkrFlexStatementFetcher fetcher) =>
         new(fetcher, new BrokerageInstrumentRepository(context), new BrokerageTradeRepository(context),
             new BrokerageCashTransactionRepository(context), Mock.Of<IIbkrFlexHoldingsSyncService>(),

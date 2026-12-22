@@ -1,7 +1,6 @@
 namespace FinanceSentry.Modules.Wealth.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
-using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Modules.Wealth.Application.Queries;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
@@ -21,28 +20,25 @@ public record DeleteTaxProfileCommand(Guid UserId) : ICommand<Unit>;
 public class UpsertTaxProfileCommandHandler(ITaxProfileRepository profiles)
     : ICommandHandler<UpsertTaxProfileCommand, TaxProfileDto>
 {
-    // Two first saves of one person's profile (a double-clicked button) both read none and both add: the unique
-    // UserId index fails the loser, whose second run finds the winner's row and updates it.
-    public Task<TaxProfileDto> Handle(UpsertTaxProfileCommand command, CancellationToken cancellationToken)
-        => ConcurrentWrites.RetryOnUniqueViolationAsync(async () =>
+    public async Task<TaxProfileDto> Handle(UpsertTaxProfileCommand command, CancellationToken cancellationToken)
+    {
+        var i = command.Input;
+        var profile = await profiles.GetAsync(command.UserId, cancellationToken);
+        if (profile is null)
         {
-            var i = command.Input;
-            var profile = await profiles.GetAsync(command.UserId, cancellationToken);
-            if (profile is null)
-            {
-                profile = TaxProfile.Create(command.UserId, i.Jurisdiction, i.JurisdictionNotes, i.Caveat);
-                await profiles.AddAsync(profile, cancellationToken);
-            }
-            else
-            {
-                profile.Update(i.Jurisdiction, i.JurisdictionNotes, i.Caveat);
-                await profiles.SaveAsync(cancellationToken);
-            }
+            profile = TaxProfile.Create(command.UserId, i.Jurisdiction, i.JurisdictionNotes, i.Caveat);
+            await profiles.AddAsync(profile, cancellationToken);
+        }
+        else
+        {
+            profile.Update(i.Jurisdiction, i.JurisdictionNotes, i.Caveat);
+            await profiles.SaveAsync(cancellationToken);
+        }
 
-            return new TaxProfileDto(
-                true, profile.Jurisdiction, profile.JurisdictionNotes, profile.Caveat, profile.JurisdictionNotes is not null,
-                profile.Caveat is not null, profile.UpdatedAt);
-        });
+        return new TaxProfileDto(
+            true, profile.Jurisdiction, profile.JurisdictionNotes, profile.Caveat, profile.JurisdictionNotes is not null,
+            profile.Caveat is not null, profile.UpdatedAt);
+    }
 }
 
 /// <summary>Idempotent: deleting a profile that is not there is not an error.</summary>

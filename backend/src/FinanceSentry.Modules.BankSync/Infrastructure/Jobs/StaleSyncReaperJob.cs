@@ -9,8 +9,9 @@ using FinanceSentry.Modules.BankSync.Domain.Repositories;
 /// between the claim and completion leaves the account "syncing" and its <see cref="Domain.SyncJob"/>
 /// "running", and the claim would refuse every later sync for that account.
 ///
-/// No sync survives a process restart, so a sweep enqueued at startup (it runs on a Hangfire worker) fails
-/// every in-flight job and releases every "syncing" account.
+/// No sync survives a process restart, so a sweep enqueued at startup (it runs on a Hangfire worker) fails the
+/// jobs that started, and releases the accounts claimed, before this process started. A job or claim made
+/// since belongs to a sync of this process and is left alone.
 /// </summary>
 public class StaleSyncReaperJob(
     ISyncJobRepository syncJobs,

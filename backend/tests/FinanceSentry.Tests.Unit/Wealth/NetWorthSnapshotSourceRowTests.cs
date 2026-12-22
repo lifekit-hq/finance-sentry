@@ -95,6 +95,28 @@ public class NetWorthSnapshotSourceRowTests
     }
 
     [Fact]
+    public async Task Job_StampsTheSnapshotWithTheMomentBeforeItReadTheBook()
+    {
+        // Issue #1629: the repository keeps the newer of two snapshots of a day by TakenAt, so a run that read first and
+        // finished last must carry its read time, not the time the service wrote it.
+        var readAt = DateTimeOffset.MinValue;
+        var source = new Mock<IWealthSource>();
+        source.SetupGet(s => s.SourceId).Returns("banking");
+        source.SetupGet(s => s.Kind).Returns(EconomyKind.Bank);
+        source.Setup(s => s.ReadAsync(UserId, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                readAt = DateTimeOffset.UtcNow;
+                return Task.FromResult(Reading(cash: 100m));
+            });
+        NetWorthSnapshotData? captured = null;
+
+        await JobOver(CapturingService(d => captured = d).Object, source.Object).CaptureForUserAsync(UserId, Day);
+
+        captured!.TakenAt.Should().NotBeNull().And.Subject.Should().BeOnOrBefore(readAt);
+    }
+
+    [Fact]
     public async Task Job_ReadsEachSourceOnce_SoRowsAndColumnsComeFromTheSameRead()
     {
         var reads = 0;
