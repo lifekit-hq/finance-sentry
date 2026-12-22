@@ -7,8 +7,9 @@ The stack repository (lifekit-stack) uses the same store for its two files; its
 
 ## Where each value lives
 
-- The 31 names this repository does not share with the stack are kept under the place
-  `finance-sentry` (`infinitary-secrets-axi list` shows each reference). Three of them are
+- The 29 non-empty names this repository does not share with the stack are kept under the place
+  `finance-sentry` (`GOCARDLESS_SECRET_ID` and `GOCARDLESS_SECRET_KEY` are empty in the file, so
+  nothing is kept for them) (`infinitary-secrets-axi list` shows each reference). Three of them are
   unread leftovers that can be dropped from the file: `GRAFANA_ADMIN_PASSWORD` and
   `GRAFANA_ROOT_URL` (lifekit-stack owns Grafana now) and `MCP_TOKEN` (no compose file or code
   here has read it since the static MCP token gave way to OAuth). No tracked file reads
