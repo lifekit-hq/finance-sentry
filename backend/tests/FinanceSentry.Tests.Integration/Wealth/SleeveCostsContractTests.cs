@@ -10,18 +10,41 @@ using FinanceSentry.Modules.CryptoSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Infrastructure.Persistence;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 // ── Contract tests: GET /api/v1/wealth/{brokerage,crypto}/costs ──────────────
-// The real host, handlers and readers over the rows already collected; hand-computed expectations in USD.
+// The cost of investing (docs/finance-framework.md, measure 4c): the real host, handlers and readers over the rows
+// already collected; hand-computed expectations in USD.
 
-public class SleeveCostsContractTests(WealthApiFactory factory) : IClassFixture<WealthApiFactory>
+public class SleeveCostsContractTests(SleeveCostsContractTests.PinnedClockFactory factory)
+    : IClassFixture<SleeveCostsContractTests.PinnedClockFactory>
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = DateOnly.FromDateTime(PinnedClockFactory.Now.UtcDateTime);
     private static readonly DateOnly From = Today.AddDays(-10);
 
-    private readonly WealthApiFactory _factory = factory;
+    private readonly PinnedClockFactory _factory = factory;
+
+    /// <summary>
+    /// The Wealth host with its clock fixed. The costs count from January 1 of the host's day, so the seeded rows,
+    /// ten days back from it, must all fall in that day's calendar year.
+    /// </summary>
+    public sealed class PinnedClockFactory : WealthApiFactory
+    {
+        // In the past: the sleeve growth query closes its window on the wall clock's day, not this clock's, and that
+        // day must not come before the seeded closes.
+        public static readonly DateTimeOffset Now = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+                services.RemoveAll<TimeProvider>().AddSingleton<TimeProvider>(new FakeTimeProvider(Now)));
+        }
+    }
 
     [Fact]
     public async Task NoAuth_Returns401()
@@ -149,7 +172,7 @@ public class SleeveCostsContractTests(WealthApiFactory factory) : IClassFixture<
         var credential = ExchangeCredential.Create(user, CryptoExchangeProvider.RevolutX, [1], [1], [1], [1], [1], [1], 1);
         typeof(ExchangeCredential).GetProperty(nameof(ExchangeCredential.FirstLinkedAt))!
             .SetValue(credential, From.AddDays(-30).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        credential.MarkFlowsWalked(DateTime.UtcNow);
+        credential.MarkFlowsWalked(PinnedClockFactory.Now.UtcDateTime);
         crypto.ExchangeCredentials.Add(credential);
         var at = At(From.AddDays(1));
         crypto.CryptoFlowEvents.Add(CryptoFlowEvent.Create(user, CryptoExchangeProvider.RevolutX,
@@ -180,7 +203,7 @@ public class SleeveCostsContractTests(WealthApiFactory factory) : IClassFixture<
         BrokerageInvested = brokerage ? value : 0m,
         CryptoTotal = brokerage ? 0m : value,
         TotalNetWorth = value,
-        TakenAt = DateTimeOffset.UtcNow,
+        TakenAt = PinnedClockFactory.Now,
     };
 
     private sealed record CostsShape(
