@@ -1,8 +1,6 @@
 namespace FinanceSentry.Tests.Unit.MoneySemantics;
 
-using FinanceSentry.Core.Headlines;
 using FinanceSentry.Core.Interfaces;
-using FinanceSentry.Core.Services;
 using FinanceSentry.Modules.Wealth.Application.Services;
 using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
