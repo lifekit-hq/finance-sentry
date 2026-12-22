@@ -10,8 +10,8 @@ public static class ConcurrentWrites
 {
     /// <summary>
     /// Saves <paramref name="entity"/> without rewriting the columns its caller did not change. <c>DbSet.Update</c>
-    /// marks every column modified, so a row another writer changed after this one read it (a sync claim, a health
-    /// verdict, a disconnect) is put back to what this writer read. A tracked entity is left to change detection,
+    /// marks every column modified, so a row another writer changed after this one read it (a sync claim, a key
+    /// rotation, a reauth, a disconnect) is put back to what this writer read. A tracked entity is left to change detection,
     /// which writes only the properties that differ from the values read; one this context never loaded has no such
     /// baseline and is written whole, as <c>Update</c> would.
     /// </summary>

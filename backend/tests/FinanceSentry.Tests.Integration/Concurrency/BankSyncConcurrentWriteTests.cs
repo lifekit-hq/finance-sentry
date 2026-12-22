@@ -132,7 +132,7 @@ public sealed class BankSyncConcurrentWriteTests : IAsyncLifetime
         (await verify.CommittedMerchantPins.IgnoreQueryFilters([OwnerQueryFilter.Name]).CountAsync()).Should().Be(0);
     }
     [DockerRequiredFact]
-    public async Task A_sync_write_back_keeps_the_connection_health_recorded_meanwhile()
+    public async Task A_sync_write_back_keeps_a_key_rotation_and_a_reauth_that_landed_meanwhile()
     {
         var monobank = new MonobankCredential(_user, [1], [2], [3], 1);
         var trueLayer = new TrueLayerConnection(_user, "bank", "Bank", "reference");
@@ -142,35 +142,38 @@ public sealed class BankSyncConcurrentWriteTests : IAsyncLifetime
             await seed.SaveChangesAsync();
         }
 
-        var health = ConnectionHealthPolicy.RecordFailure(
-            new ConnectionHealth(), ProviderFailure.Transient("PROVIDER_ERROR"),
-            DateTimeOffset.UtcNow, new ConnectionHealthOptions()).Health;
-
         await using var syncContext = CreateContext(null);
         var monobankSync = new MonobankCredentialRepository(syncContext);
         var trueLayerSync = new TrueLayerConnectionRepository(syncContext);
         var readMonobank = (await monobankSync.GetByIdUnscopedAsync(monobank.Id))!;
         var readTrueLayer = (await trueLayerSync.GetByIdUnscopedAsync(trueLayer.Id))!;
 
-        await using (var healthContext = CreateContext(null))
+        await using (var otherContext = CreateContext(null))
         {
-            await new MonobankCredentialRepository(healthContext).SaveHealthUnscopedAsync(monobank.Id, health);
-            await new TrueLayerConnectionRepository(healthContext).SaveHealthUnscopedAsync(trueLayer.Id, health);
+            var rotating = (await new MonobankCredentialRepository(otherContext).GetByIdUnscopedAsync(monobank.Id))!;
+            rotating.RotateEncryption([4], [5], [6], 2);
+            await new MonobankCredentialRepository(otherContext).UpdateAsync(rotating);
+
+            var reauth = (await new TrueLayerConnectionRepository(otherContext).GetByIdUnscopedAsync(trueLayer.Id))!;
+            reauth.BeginReauth("next-reference");
+            await new TrueLayerConnectionRepository(otherContext).UpdateAsync(reauth);
         }
 
-        readMonobank.LastSyncAt = DateTime.UtcNow;
+        var syncedAt = DateTime.UtcNow;
+        readMonobank.LastSyncAt = syncedAt;
         await monobankSync.UpdateAsync(readMonobank);
-        readTrueLayer.BeginReauth("next-reference");
+        readTrueLayer.LastSyncAt = syncedAt;
         await trueLayerSync.UpdateAsync(readTrueLayer);
 
         await using var verify = CreateContext(null);
-        health.ConsecutiveFailures.Should().Be(1);
-        var storedMonobank = (await new MonobankCredentialRepository(verify).GetByIdUnscopedAsync(monobank.Id))!.Health;
-        var storedTrueLayer = (await new TrueLayerConnectionRepository(verify).GetByIdUnscopedAsync(trueLayer.Id))!.Health;
-        storedMonobank.ConsecutiveFailures.Should().Be(1);
-        storedMonobank.LastFailureCode.Should().Be("PROVIDER_ERROR");
-        storedTrueLayer.ConsecutiveFailures.Should().Be(1);
-        storedTrueLayer.LastFailureCode.Should().Be("PROVIDER_ERROR");
+        var storedMonobank = (await new MonobankCredentialRepository(verify).GetByIdUnscopedAsync(monobank.Id))!;
+        storedMonobank.KeyVersion.Should().Be(2);
+        storedMonobank.EncryptedToken.Should().Equal([4]);
+        storedMonobank.LastSyncAt.Should().NotBeNull();
+        var storedTrueLayer = (await new TrueLayerConnectionRepository(verify).GetByIdUnscopedAsync(trueLayer.Id))!;
+        storedTrueLayer.Reference.Should().Be("next-reference");
+        storedTrueLayer.Status.Should().Be("CREATED");
+        storedTrueLayer.LastSyncAt.Should().NotBeNull();
     }
 
     [DockerRequiredFact]
