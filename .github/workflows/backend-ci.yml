@@ -82,23 +82,25 @@ jobs:
     - name: Build solution
       run: dotnet build backend/FinanceSentry.sln --configuration Release --no-restore
 
-    - name: Install strace
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends strace
+    # trace-opens.sh records the files the tests open, for the test-input check after them.
+    - name: Start the file-open trace
+      run: .github/scripts/trace-opens.sh start "$RUNNER_TEMP/test-opens.log"
 
     # 509: run the FULL solution — the old two-project shape silently skipped the 9
     # module test suites (~550 tests never ran in CI).
-    # strace records every file the run opens, for the test-input check below. With --seccomp-bpf the tests
-    # pause only on the traced open calls; strace exits with the test run's own status.
     - name: Run all tests with coverage
       env:
         ConnectionStrings__Default: "Host=localhost;Port=5432;Database=finance_sentry;Username=finance_user;Password=finance_password"
       run: |
-        strace -f --seccomp-bpf -qq -y -e trace='/^open(at2?)?$' -e status=successful -o "$RUNNER_TEMP/test-opens.log" \
         dotnet test backend/FinanceSentry.sln \
           --configuration Release --no-build --verbosity normal \
           --collect:"XPlat Code Coverage;Format=opencover" \
           --results-directory TestResults \
           --logger "trx"
+
+    - name: Stop the file-open trace
+      if: always()
+      run: .github/scripts/trace-opens.sh stop "$RUNNER_TEMP/test-opens.log"
 
     # A pull request changing only a file the backend tests read must still run them: fail when the run above
     # opened a tracked file that changed-areas.sh keeps out of the backend area.

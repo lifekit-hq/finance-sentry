@@ -1,14 +1,10 @@
 name: Frontend CI
 
 on:
+  # No `paths:` filter on pushes either: changed-areas.sh runs every area on a push, and a second list of
+  # the frontend checks' inputs here would drift from that script's.
   push:
     branches: [ main ]
-    paths:
-      - 'frontend/**'
-      - 'docker/nginx.security-headers.conf'
-      - 'docker/nginx.frontend.conf'
-      - 'docker/Dockerfile.frontend.prod'
-      - '.github/workflows/frontend-ci.yml'
   # No `paths:` filter on PRs: the required check must always report. Path filtering
   # happens inside the workflow instead (changes job + aggregate job below).
   pull_request:
@@ -62,6 +58,11 @@ jobs:
         node-version: '22.x'
         cache: 'npm'
         cache-dependency-path: 'frontend/package-lock.json'
+
+    # trace-opens.sh records the files every step from here to the e2e tests opens, for the test-input check
+    # after them.
+    - name: Start the file-open trace
+      run: .github/scripts/trace-opens.sh start "$RUNNER_TEMP/test-opens.log"
 
     # Claude Code hooks (.claude/hooks): one blocked and one allowed case per hook; plain Python, no model call.
     - name: Harness hook tests
@@ -121,6 +122,15 @@ jobs:
         mkdir -p playwright-report
         npx playwright test --reporter=list,json
       working-directory: frontend
+
+    - name: Stop the file-open trace
+      if: always()
+      run: .github/scripts/trace-opens.sh stop "$RUNNER_TEMP/test-opens.log"
+
+    # A pull request or push changing only a file these checks read must still run them: fail when the steps
+    # above opened a tracked file that changed-areas.sh keeps out of the frontend area.
+    - name: Check the frontend area covers every file the checks read
+      run: .github/scripts/check-test-inputs.sh "$RUNNER_TEMP/test-opens.log" frontend frontend-ci.yml
 
     # Builds the production image (precompressed assets, the shipped nginx config) and loads
     # /login cold at 390px on Slow 4G with a 4x CPU slowdown. The median is reported against the
@@ -195,6 +205,10 @@ jobs:
       run: npm ci
       working-directory: frontend
 
+    # As in frontend-checks: trace-opens.sh records the files the build and both screen suites open.
+    - name: Start the file-open trace
+      run: .github/scripts/trace-opens.sh start "$RUNNER_TEMP/test-opens.log"
+
     - name: Build application
       run: npm run build
       working-directory: frontend
@@ -217,6 +231,13 @@ jobs:
     - name: Route scan
       run: npm run test:routes
       working-directory: frontend
+
+    - name: Stop the file-open trace
+      if: always()
+      run: .github/scripts/trace-opens.sh stop "$RUNNER_TEMP/test-opens.log"
+
+    - name: Check the frontend area covers every file the screen suites read
+      run: .github/scripts/check-test-inputs.sh "$RUNNER_TEMP/test-opens.log" frontend frontend-ci.yml
 
     - name: Upload the screen reports
       if: always()
