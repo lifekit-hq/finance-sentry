@@ -2,9 +2,11 @@ namespace FinanceSentry.Core.Connections;
 
 /// <summary>
 /// Shadow mode of the connection-health policy (Option B, slice S1): a sync path reports each attempt here,
-/// the policy's verdict is logged and the new health stored through <c>persist</c>, and nothing else
-/// happens here. A provider in <see cref="ConnectionHealthOptions.ActiveProviders"/> raises and resolves its
-/// alert from the returned evaluation; every other provider ignores it and keeps its own alerting.
+/// the policy's verdict is logged and the new health stored through <c>persist</c>. Recording also feeds the
+/// daily sync record (<see cref="ISyncDayRecorder"/>) and, when the policy judges the sync failing, the issue
+/// reporter (<see cref="ISyncFailureReporter"/>); neither changes an alert. A provider in
+/// <see cref="ConnectionHealthOptions.ActiveProviders"/> raises and resolves its alert from the returned
+/// evaluation; every other provider ignores it and keeps its own alerting.
 /// Best-effort: a failure here is logged and swallowed, never thrown into the sync.
 /// </summary>
 public interface IConnectionHealthShadow

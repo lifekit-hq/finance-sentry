@@ -36,8 +36,10 @@ public static partial class SyncFailureIssueText
         $"{OccurrenceMarker(report)}\nThe same sync is failing.\n\n{Facts(report, streak)}";
 
     /// <summary>
-    /// A code as it may be published: a short identifier with fewer than six digits in all, which an account number, card number,
-    /// IBAN or token would not pass. Anything else is withheld rather than cleaned up.
+    /// A code as it may be published: a short identifier of letters, digits and <c>_.:-</c> and spaces with fewer than six digits
+    /// in all, which an account number, card number or IBAN would not pass. It is a guard against numbers, not against text:
+    /// the provider classifiers only emit constants, status codes and exception type names, and a secret that happened to
+    /// look like one of those would pass. Anything that fails is withheld rather than cleaned up.
     /// </summary>
     public static string SafeCode(string? code) => code switch
     {

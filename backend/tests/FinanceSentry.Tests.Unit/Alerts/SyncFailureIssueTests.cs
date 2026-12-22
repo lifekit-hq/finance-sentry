@@ -201,7 +201,7 @@ public class SyncFailureIssueTests
     [InlineData("4111 1111 1111 1111")]
     [InlineData("account 26007233566001 rejected")]
     [InlineData("uN3xT-token/with+symbols==")]
-    public async Task ACodeThatCouldCarryAnAccountNumberOrToken_IsWithheld(string code)
+    public async Task ACodeWithLongNumbersOrOddCharacters_IsWithheld(string code)
     {
         var account = Guid.NewGuid();
         await FailHourly(account, 3, code);

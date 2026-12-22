@@ -22,6 +22,9 @@ internal static class SyncFailureIssuesRegistration
         services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptionsMonitor<SyncFailureIssueOptions>>().CurrentValue;
+            // The job holds a lock other sync-failure jobs wait on, so a stalled GitHub must fail fast and retry,
+            // not hold it for the 100-second default.
+            client.Timeout = TimeSpan.FromSeconds(30);
             client.BaseAddress = new Uri(options.ApiBaseUrl.TrimEnd('/') + "/");
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("finance-sentry");
