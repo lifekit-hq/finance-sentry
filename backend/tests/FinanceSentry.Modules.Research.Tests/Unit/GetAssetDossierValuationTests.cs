@@ -207,6 +207,7 @@ public class GetAssetDossierValuationTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            TimeProvider.System,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
         return handler.Handle(new GetAssetDossierQuery(Guid.NewGuid(), Symbol), CancellationToken.None);

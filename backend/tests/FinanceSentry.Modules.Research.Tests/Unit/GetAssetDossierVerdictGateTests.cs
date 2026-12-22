@@ -203,6 +203,7 @@ public class GetAssetDossierVerdictGateTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            TimeProvider.System,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
         return handler.Handle(query, CancellationToken.None);
