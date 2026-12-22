@@ -116,6 +116,18 @@ public sealed class InzhurConnector(
 
     public async Task DisconnectAsync(Guid userId, CancellationToken ct)
     {
+        // A read in flight stores what it fetched; taking its turn first means the delete below removes that too.
+        IDisposable turn;
+        try
+        {
+            turn = await gate.EnterAsync(userId, ct);
+        }
+        catch (InzhurApiException)
+        {
+            throw Error(StatusCodes.Status503ServiceUnavailable, InzhurErrorCodes.Unavailable, "Inzhur is unavailable right now. Try again later.");
+        }
+
+        using var held = turn;
         var credential = await credentialRepository.GetByUserIdAsync(userId, ct)
             ?? throw Error(StatusCodes.Status404NotFound, InzhurErrorCodes.NotConnected, "No Inzhur connection to remove.");
 

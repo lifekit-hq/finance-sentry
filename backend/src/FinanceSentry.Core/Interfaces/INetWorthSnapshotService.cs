@@ -29,6 +29,11 @@ public interface INetWorthSnapshotService
 /// Sleeve ids whose liquid quotes stopped moving between weekday syncs (see <c>FrozenQuoteDetector</c>). The figure
 /// is still recorded as measured, but the sleeve is flagged stale on the row so the history does not read it as real.
 /// </param>
+/// <param name="TakenAt">
+/// When the run began, before it read the book. The repository keeps the newer of two snapshots of one day by this
+/// stamp, so it has to be the moment the figures were read, not the moment they were written: a run that read first
+/// and finished last must not replace a newer reading. Null stamps the write time.
+/// </param>
 public record NetWorthSnapshotData(
     DateOnly SnapshotDate,
     decimal BankingTotal,
@@ -42,4 +47,5 @@ public record NetWorthSnapshotData(
     decimal? CryptoInvested = null,
     FxStatus FxStatus = FxStatus.Exact,
     IReadOnlyList<BookSourceReading>? Sources = null,
-    IReadOnlyCollection<string>? FrozenQuoteSleeves = null);
+    IReadOnlyCollection<string>? FrozenQuoteSleeves = null,
+    DateTimeOffset? TakenAt = null);

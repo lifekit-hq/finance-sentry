@@ -14,23 +14,36 @@ using Xunit;
 /// <summary>
 /// The cash/invested split backfill of net-worth snapshots from the invested positions <c>holding_snapshots</c>
 /// recorded. It runs with no person in scope (the worker's startup catch-up), against a real
-/// <see cref="NetWorthSnapshotRepository"/>.
+/// <see cref="NetWorthSnapshotRepository"/> on Postgres: the fill is an <c>UPDATE</c> the in-memory provider cannot run.
 /// </summary>
-public sealed class NetWorthSplitBackfillTests : IDisposable
+[Trait("Category", "Integration")]
+public sealed class NetWorthSplitBackfillTests : IAsyncLifetime
 {
     private static readonly Guid UserId = Guid.NewGuid();
     private static readonly DateOnly FirstCapturedDay = new(2026, 7, 8);
 
-    private readonly string _dbName = $"wealth-split-{Guid.NewGuid():N}";
-    private readonly WealthDbContext _db;
+    private TestDatabase? _database;
+    private WealthDbContext _db = null!;
 
-    public NetWorthSplitBackfillTests()
+    public async Task InitializeAsync()
     {
+        _database = await PostgresServer.Postgres16.CreateDatabaseAsync();
         _db = NewContext();
+        await _db.Database.EnsureCreatedAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_database is null)
+            return;
+
+        await _db.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     private WealthDbContext NewContext() => new(
-        new DbContextOptionsBuilder<WealthDbContext>().UseInMemoryDatabase(_dbName).Options, new FixedCurrentUser(null));
+        new DbContextOptionsBuilder<WealthDbContext>().UseNpgsql(_database!.ConnectionString).Options,
+        new FixedCurrentUser(null));
 
     private static NetWorthSnapshot Row(DateOnly date, decimal banking, decimal brokerage, decimal crypto, string? stale = null, bool approximate = false, decimal fourthSource = 0m) => new()
     {
@@ -69,7 +82,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         return new NetWorthSplitBackfillService(banking.Object, invested.Object, new NetWorthSnapshotRepository(NewContext()));
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_FillsCashAsTheTotalLessTheCapturedInvestedParts_AndLeavesDaysBeforeTheHistoryNull()
     {
         await SeedAsync(
@@ -100,7 +113,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
             (2_000m, 700m, 300m, 3_000m), (2_000m, 800m, 350m, 3_150m), (2_100m, 810m, 340m, 3_250m));
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_RunTwice_ChangesNothingTheSecondTime()
     {
         await SeedAsync(Row(FirstCapturedDay, 2_000m, 800m, 350m));
@@ -113,7 +126,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         (await StoredAsync()).Should().BeEquivalentTo(afterFirst);
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_NeverOverwritesAValueAlreadyOnTheRow_AndFillsTheRestOfAPartialRow()
     {
         await SeedAsync(Row(FirstCapturedDay, 2_000m, 800m, 350m));
@@ -132,7 +145,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         stored.CashTotal.Should().NotBeNull();
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_SkipsApproximateRows_AndRowsWhoseInvestedSleeveWasCarriedForward()
     {
         await SeedAsync(
@@ -151,7 +164,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         rows[2].CashTotal.Should().NotBeNull("a carried banking balance is cash and does not affect the invested parts");
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_FillsRowsWhoseCarriedSleeveIsEmpty()
     {
         await SeedAsync(Row(FirstCapturedDay, 2_000m, 800m, 0m, stale: "crypto"));
@@ -163,7 +176,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         stored.CashTotal.Should().Be(2_050m);
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_LeavesTheSplitNull_WhenASleeveHasStoredValueButNoInvestedPositions()
     {
         await SeedAsync(
@@ -184,7 +197,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         rows[2].BrokerageInvested.Should().Be(0m);
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_LeavesTheSplitNull_WhenASourceOutsideTheThreeSleevesIsInTheTotal()
     {
         var withFund = Row(FirstCapturedDay, 2_000m, 800m, 350m, fourthSource: 700m);
@@ -212,7 +225,7 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
         rows[1].CashTotal.Should().Be(2_100m);
     }
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task Backfill_WithNoHistory_TouchesNothing()
     {
         await SeedAsync(Row(FirstCapturedDay, 2_000m, 800m, 350m));
@@ -221,6 +234,4 @@ public sealed class NetWorthSplitBackfillTests : IDisposable
 
         (await StoredAsync()).Single().CashTotal.Should().BeNull();
     }
-
-    public void Dispose() => _db.Dispose();
 }

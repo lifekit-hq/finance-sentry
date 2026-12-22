@@ -225,6 +225,13 @@ public class CryptoControllerDisconnectContractTests(CryptoApiFactory factory) :
         _factory.CredentialRepoMock
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        _factory.CredentialRepoMock
+            .Setup(r => r.WriteWhileConnectedUnscopedAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Func<Task>>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, string, Func<Task>, CancellationToken>(async (_, _, write, _) =>
+            {
+                await write();
+                return true;
+            });
         _factory.HoldingRepoMock
             .Setup(r => r.GetByUserAndProviderUnscopedAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);

@@ -23,6 +23,12 @@ public interface IIBKRCredentialRepository
     /// </summary>
     Task SaveHealthUnscopedAsync(Guid credentialId, ConnectionHealth health, CancellationToken ct = default);
 
+    /// <summary>
+    /// Runs <paramref name="write"/> only while the user's IBKR connection is still active, and keeps a disconnect
+    /// waiting until it has committed; false, with nothing written, when it was disconnected meanwhile.
+    /// </summary>
+    Task<bool> WriteWhileConnectedUnscopedAsync(Guid userId, Func<Task> write, CancellationToken ct = default);
+
     void Update(IBKRCredential credential);
     void Delete(IBKRCredential credential);
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -96,6 +102,14 @@ public interface IBrokerageHoldingRepository
 
     /// <summary>Marks the given tracked holdings for deletion (used to reconcile sold-out positions).</summary>
     void RemoveRange(IEnumerable<BrokerageHolding> holdings);
+
+    /// <summary>
+    /// Deletes, at once, those of <paramref name="stale"/> not refreshed since <paramref name="notRefreshedAfter"/>,
+    /// the moment this sync read the broker: a sync that read it later and still saw a position keeps it, and a row
+    /// another sync already removed is no error. For the sync jobs; opts out of the Owner query filter.
+    /// </summary>
+    Task RemoveStaleUnscopedAsync(
+        IReadOnlyCollection<BrokerageHolding> stale, DateTime notRefreshedAfter, CancellationToken ct = default);
 
     /// <summary>Deletes one provider's holdings for the user — a disconnect never touches another provider's rows.</summary>
     Task DeleteByUserIdAndProviderAsync(Guid userId, string provider, CancellationToken ct = default);

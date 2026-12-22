@@ -81,7 +81,7 @@ public class NetWorthSnapshotService(INetWorthSnapshotRepository repository, ILo
             CryptoTotal = crypto,
             TotalNetWorth = total,
             Currency = data.Currency,
-            TakenAt = DateTimeOffset.UtcNow,
+            TakenAt = data.TakenAt ?? DateTimeOffset.UtcNow,
             StaleSleeves = stale.Count > 0 ? string.Join(',', stale) : null,
             // Cash is every source's cash: the banking balance, each of the two sleeves without its invested part
             // (carried with the sleeve when it was carried forward), and the cash of each other source as it read

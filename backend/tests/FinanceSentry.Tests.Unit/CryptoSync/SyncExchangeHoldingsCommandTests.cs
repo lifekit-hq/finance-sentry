@@ -68,8 +68,8 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
         new(
             new ExchangeCredentialRepository(_db),
             new InMemoryUpsertHoldings(_db),
-            new CryptoTradeRepository(_db),
-            new CryptoFlowEventRepository(_db),
+            new InMemoryNewTrades(_db),
+            new InMemoryNewFlows(_db),
             new CryptoExchangeAdapterRegistry([_binance.Object, _revolutX.Object]),
             _encryption.Object,
             new CostBasisCalculator(),
@@ -112,6 +112,33 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
             (CryptoExchangeProvider.Binance, "BTC", 0.5m, 30_000m),
             (CryptoExchangeProvider.RevolutX, "BTC", 0.15m, 9_000m),
             (CryptoExchangeProvider.RevolutX, "ETH", 2m, 6_000m));
+    }
+
+    [Fact]
+    public async Task AVenueReadThatReturnsNothing_LeavesARowAnotherSyncStoredWhileItWasReading()
+    {
+        // Issue #1629: the reconcile's cutoff is taken before the venue is read, also when the venue returns nothing.
+        await ConnectAsync(CryptoExchangeProvider.Binance);
+        _binance
+            .Setup(a => a.GetHoldingsAsync("api-key", "api-secret", It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                var startedAt = DateTime.UtcNow;
+                CryptoHolding stored;
+                do
+                {
+                    stored = CryptoHolding.Create(_userId, CryptoExchangeProvider.Binance, "ETH", 1m, 0m, 100m);
+                }
+                while (stored.SyncedAt <= startedAt);
+
+                _db.CryptoHoldings.Add(stored);
+                await _db.SaveChangesAsync();
+                return (IReadOnlyList<CryptoAssetBalance>)[];
+            });
+
+        await SyncAsync(CryptoExchangeProvider.Binance);
+
+        (await _db.CryptoHoldings.AsNoTracking().SingleAsync()).IsClosed.Should().BeFalse();
     }
 
     [Fact]
@@ -821,10 +848,63 @@ file sealed class InMemoryUpsertHoldings(CryptoSyncDbContext db) : ICryptoHoldin
         Guid userId, string provider, CancellationToken ct = default)
         => _inner.GetAllByUserAndProviderUnscopedAsync(userId, provider, ct);
 
+    public async Task<IReadOnlySet<string>> CloseMissingUnscopedAsync(
+        Guid userId, string provider, IReadOnlyCollection<string> freshAssets, DateTime notRefreshedAfter, CancellationToken ct = default)
+    {
+        var stale = await db.CryptoHoldings.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(h => h.UserId == userId && h.Provider == provider && h.ClosedAt == null
+                && h.SyncedAt <= notRefreshedAfter && !freshAssets.Contains(h.Asset))
+            .ToListAsync(ct);
+        foreach (var holding in stale)
+            holding.Close();
+
+        return stale.Select(h => h.Asset).ToHashSet(StringComparer.Ordinal);
+    }
+
     public void RemoveRange(IEnumerable<CryptoHolding> holdings) => _inner.RemoveRange(holdings);
 
     public Task DeleteByUserAndProviderAsync(Guid userId, string provider, CancellationToken ct = default)
         => _inner.DeleteByUserAndProviderAsync(userId, provider, ct);
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _inner.SaveChangesAsync(ct);
+}
+
+/// <summary>
+/// The fills' <c>INSERT ... ON CONFLICT DO NOTHING</c> is raw SQL the in-memory provider cannot run (it is covered on
+/// Postgres by <c>CryptoSyncConcurrentWriteTests</c>); here it does the equivalent query-then-add.
+/// </summary>
+file sealed class InMemoryNewTrades(CryptoSyncDbContext db) : ICryptoTradeRepository
+{
+    public async Task AddNewAsync(
+        Guid userId, string provider, IReadOnlyList<CryptoTrade> trades, CancellationToken ct = default)
+    {
+        var ids = trades.Select(t => t.TradeId).Distinct(StringComparer.Ordinal).ToList();
+        var existing = (await db.CryptoTrades.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(t => t.UserId == userId && t.Provider == provider && ids.Contains(t.TradeId))
+                .Select(t => t.TradeId)
+                .ToListAsync(ct))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var trade in trades.Where(t => existing.Add(t.TradeId)))
+            await db.CryptoTrades.AddAsync(CryptoTradeRecord.Create(userId, provider, trade), ct);
+    }
+}
+
+/// <summary>The in-memory stand-in for the movements' insert, as <see cref="InMemoryNewTrades"/>.</summary>
+file sealed class InMemoryNewFlows(CryptoSyncDbContext db) : ICryptoFlowEventRepository
+{
+    public async Task AddNewUnscopedAsync(
+        Guid userId, string provider, IReadOnlyList<CryptoFlow> flows, DateTime recordedAt, CancellationToken ct = default)
+    {
+        var ids = flows.Select(f => f.EventId).Distinct(StringComparer.Ordinal).ToList();
+        var existing = (await db.CryptoFlowEvents.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(e => e.UserId == userId && e.Provider == provider && ids.Contains(e.EventId))
+                .Select(e => new { e.ProviderType, e.EventId })
+                .ToListAsync(ct))
+            .Select(k => (k.ProviderType, k.EventId))
+            .ToHashSet();
+
+        foreach (var flow in flows.Where(f => existing.Add((f.ProviderType, f.EventId))))
+            await db.CryptoFlowEvents.AddAsync(CryptoFlowEvent.Create(userId, provider, flow, recordedAt), ct);
+    }
 }

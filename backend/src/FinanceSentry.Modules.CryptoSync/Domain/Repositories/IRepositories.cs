@@ -20,6 +20,13 @@ public interface IExchangeCredentialRepository
     /// </summary>
     Task SaveHealthUnscopedAsync(Guid credentialId, ConnectionHealth health, CancellationToken ct = default);
 
+    /// <summary>
+    /// Runs <paramref name="write"/> only while the venue is still connected, and keeps a disconnect waiting until
+    /// it has committed; false, with nothing written, when the venue was disconnected meanwhile. For the sync, which
+    /// stores what it read from the venue seconds after it read the credential.
+    /// </summary>
+    Task<bool> WriteWhileConnectedUnscopedAsync(Guid userId, string provider, Func<Task> write, CancellationToken ct = default);
+
     void Update(ExchangeCredential credential);
     void Delete(ExchangeCredential credential);
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -47,6 +54,14 @@ public interface ICryptoHoldingRepository
     /// <summary>One venue's holdings for the user, closed rows included, for the sync. Opts out of the Owner query filter.</summary>
     Task<IReadOnlyList<CryptoHolding>> GetAllByUserAndProviderUnscopedAsync(
         Guid userId, string provider, CancellationToken ct = default);
+
+    /// <summary>
+    /// Soft-closes this venue's open holdings that are not in <paramref name="freshAssets"/>, in one statement, and
+    /// returns the assets it closed. A row refreshed after <paramref name="notRefreshedAfter"/> is left open: a
+    /// concurrent sync read the venue later and still saw the asset. Opts out of the Owner query filter.
+    /// </summary>
+    Task<IReadOnlySet<string>> CloseMissingUnscopedAsync(
+        Guid userId, string provider, IReadOnlyCollection<string> freshAssets, DateTime notRefreshedAfter, CancellationToken ct = default);
 
     /// <summary>Marks the given tracked holdings for deletion (used to reconcile sold-out assets).</summary>
     void RemoveRange(IEnumerable<CryptoHolding> holdings);

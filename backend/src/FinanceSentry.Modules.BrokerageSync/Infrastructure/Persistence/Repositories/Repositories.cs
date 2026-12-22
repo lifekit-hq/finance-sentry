@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Connections;
@@ -57,9 +58,17 @@ public sealed class IBKRCredentialRepository : IIBKRCredentialRepository
             .ExecuteUpdateAsync(s => s.SetConnectionHealth(c => c.Health, health), ct);
     }
 
+    public Task<bool> WriteWhileConnectedUnscopedAsync(Guid userId, Func<Task> write, CancellationToken ct = default) =>
+        _context.WriteWhileHeldAsync(
+            _context.IBKRCredentials.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .Where(c => c.UserId == userId && c.IsActive),
+            (row, token) => row.ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, true), token),
+            write,
+            ct);
+
     public void Update(IBKRCredential credential)
     {
-        _context.IBKRCredentials.Update(credential);
+        _context.IBKRCredentials.UpdateChangedColumns(credential);
     }
 
     public void Delete(IBKRCredential credential)
@@ -108,7 +117,7 @@ public sealed class IBKRFlexCredentialRepository : IIBKRFlexCredentialRepository
 
     public void Update(IBKRFlexCredential credential)
     {
-        _context.IBKRFlexCredentials.Update(credential);
+        _context.IBKRFlexCredentials.UpdateChangedColumns(credential);
     }
 
     public async Task SaveChangesAsync(CancellationToken ct = default)
@@ -179,7 +188,7 @@ public sealed class InzhurCredentialRepository(BrokerageSyncDbContext context) :
 
     public void Update(InzhurCredential credential)
     {
-        context.InzhurCredentials.Update(credential);
+        context.InzhurCredentials.UpdateChangedColumns(credential);
     }
 
     public void Delete(InzhurCredential credential)
@@ -255,6 +264,19 @@ public sealed class BrokerageHoldingRepository : IBrokerageHoldingRepository
         _context.BrokerageHoldings.RemoveRange(holdings);
     }
 
+    public async Task RemoveStaleUnscopedAsync(
+        IReadOnlyCollection<BrokerageHolding> stale, DateTime notRefreshedAfter, CancellationToken ct = default)
+    {
+        var ids = stale.Select(h => h.Id).ToList();
+        await _context.BrokerageHoldings.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(h => ids.Contains(h.Id) && h.SyncedAt <= notRefreshedAfter)
+            .ExecuteDeleteAsync(ct);
+
+        // The rows are gone or another sync's: either way the next save must not write them.
+        foreach (var holding in stale)
+            _context.Entry(holding).State = EntityState.Detached;
+    }
+
     public async Task DeleteByUserIdAndProviderAsync(Guid userId, string provider, CancellationToken ct = default)
     {
         await _context.BrokerageHoldings
@@ -293,7 +315,7 @@ public sealed class BrokerageTradeRepository : IBrokerageTradeRepository
 
     public void Update(BrokerageTrade trade)
     {
-        _context.BrokerageTrades.Update(trade);
+        _context.BrokerageTrades.UpdateChangedColumns(trade);
     }
 
     public async Task<IReadOnlyList<BrokerageTrade>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
@@ -424,7 +446,7 @@ public sealed class BrokerageInstrumentRepository : IBrokerageInstrumentReposito
 
     public void Update(BrokerageInstrument instrument)
     {
-        _context.BrokerageInstruments.Update(instrument);
+        _context.BrokerageInstruments.UpdateChangedColumns(instrument);
     }
 
     public async Task SaveChangesAsync(CancellationToken ct = default)

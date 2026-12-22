@@ -47,6 +47,12 @@ public class SyncIBKRHoldingsInstrumentMasterTests
         var credential = CredentialWithAccount();
 
         var credentialRepo = new Mock<IIBKRCredentialRepository>(MockBehavior.Loose);
+        credentialRepo.Setup(r => r.WriteWhileConnectedUnscopedAsync(UserId, It.IsAny<Func<Task>>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, Func<Task>, CancellationToken>(async (_, write, _) =>
+            {
+                await write();
+                return true;
+            });
         credentialRepo.Setup(r => r.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(credential);
 

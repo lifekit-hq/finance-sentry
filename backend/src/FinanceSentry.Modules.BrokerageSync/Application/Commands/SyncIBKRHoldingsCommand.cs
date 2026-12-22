@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Modules.BrokerageSync.Domain;
 using FinanceSentry.Modules.BrokerageSync.Domain.Interfaces;
@@ -48,6 +49,7 @@ public sealed class SyncIBKRHoldingsCommandHandler : ICommandHandler<SyncIBKRHol
                 _credentialRepository.Update(credential);
             }
 
+            var readAt = DateTime.UtcNow;
             var positions = await _adapter.GetPositionsAsync(credential.Id, accountId, ct);
 
             var syncedAt = DateTime.UtcNow;
@@ -58,7 +60,7 @@ public sealed class SyncIBKRHoldingsCommandHandler : ICommandHandler<SyncIBKRHol
                 .Where(p => p.Quantity != 0m)
                 .ToList();
 
-            var instrumentByConid = await UpsertInstrumentsAsync(request.UserId, activePositions, ct);
+            var instrumentByConid = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertInstrumentsAsync(request.UserId, activePositions, ct));
 
             var holdings = activePositions
                 .Select(p => new BrokerageHolding(
@@ -73,34 +75,41 @@ public sealed class SyncIBKRHoldingsCommandHandler : ICommandHandler<SyncIBKRHol
                     instrumentId: p.Conid.HasValue ? instrumentByConid[p.Conid.Value].Id : null))
                 .ToList();
 
-            await _holdingRepository.UpsertRangeAsync(holdings, ct);
-            await _holdingRepository.SaveChangesAsync(ct);
-
-            var positionByKey = activePositions.ToDictionary(p => p.Symbol, StringComparer.Ordinal);
-            var persisted = await _holdingRepository.GetByUserIdUnscopedAsync(request.UserId, ct);
-
-            // Reconcile: drop persisted holdings the user no longer holds (sold out /
-            // no longer returned or now zero) so they leave the DB instead of lingering.
-            // The linked BrokerageInstrument row is never touched here — it survives
-            // a full exit so its human-set classification is not lost.
-            var stale = persisted
-                .Where(h => h.Provider == "ibkr" && !positionByKey.ContainsKey(h.Symbol))
-                .ToList();
-            if (stale.Count > 0)
+            // A disconnect that landed while the broker was being read removed the holdings; storing them now would
+            // bring them back.
+            var connected = await _credentialRepository.WriteWhileConnectedUnscopedAsync(request.UserId, async () =>
             {
-                _holdingRepository.RemoveRange(stale);
-            }
+                await _holdingRepository.UpsertRangeAsync(holdings, ct);
+                await _holdingRepository.SaveChangesAsync(ct);
 
-            foreach (var h in persisted)
-            {
-                if (positionByKey.TryGetValue(h.Symbol, out var pos))
+                var positionByKey = activePositions.ToDictionary(p => p.Symbol, StringComparer.Ordinal);
+                var persisted = await _holdingRepository.GetByUserIdUnscopedAsync(request.UserId, ct);
+
+                // Reconcile: drop persisted holdings the user no longer holds (sold out /
+                // no longer returned or now zero) so they leave the DB instead of lingering.
+                // The linked BrokerageInstrument row is never touched here — it survives
+                // a full exit so its human-set classification is not lost.
+                var stale = persisted
+                    .Where(h => h.Provider == "ibkr" && !positionByKey.ContainsKey(h.Symbol))
+                    .ToList();
+                if (stale.Count > 0)
                 {
-                    h.SetCostBasis(
-                        pos.AverageCostUsd,
-                        pos.AverageCostUsd.HasValue ? (h.AcquiredAt ?? syncedAt) : h.AcquiredAt);
+                    await _holdingRepository.RemoveStaleUnscopedAsync(stale, readAt, ct);
                 }
-            }
-            await _holdingRepository.SaveChangesAsync(ct);
+
+                foreach (var h in persisted)
+                {
+                    if (positionByKey.TryGetValue(h.Symbol, out var pos))
+                    {
+                        h.SetCostBasis(
+                            pos.AverageCostUsd,
+                            pos.AverageCostUsd.HasValue ? (h.AcquiredAt ?? syncedAt) : h.AcquiredAt);
+                    }
+                }
+                await _holdingRepository.SaveChangesAsync(ct);
+            }, ct);
+            if (!connected)
+                return new SyncIBKRHoldingsResult(0, DateTime.UtcNow);
 
             credential.RecordSyncSuccess();
             _credentialRepository.Update(credential);

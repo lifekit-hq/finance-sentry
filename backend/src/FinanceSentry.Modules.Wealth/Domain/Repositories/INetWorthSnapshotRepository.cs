@@ -8,6 +8,7 @@ public interface INetWorthSnapshotRepository
     /// Inserts the snapshot, or refreshes in place the existing row for the same (user, date) — a
     /// day's snapshot is refreshed throughout the day rather than frozen at first write.
     /// A single INSERT ... ON CONFLICT, which the Owner query filter does not touch: the snapshot job writes with no person in scope.
+    /// A snapshot whose <c>TakenAt</c> is older than the stored row's leaves that row as it is.
     /// </summary>
     Task UpsertAsync(NetWorthSnapshot snapshot, CancellationToken ct = default);
 
@@ -15,7 +16,8 @@ public interface INetWorthSnapshotRepository
     /// <see cref="UpsertAsync"/> plus the snapshot's per-source rows, in one transaction. The rows' <c>SnapshotId</c>
     /// is ignored: it is the Id the snapshot row has after the upsert, which an existing day keeps. They replace
     /// whatever rows that snapshot had, so a refresh never leaves a source from an earlier run beside the new
-    /// figures; an empty list leaves the snapshot with none.
+    /// figures; an empty list leaves the snapshot with none. A snapshot older than the stored one changes nothing, its
+    /// sources included: the stored row and its sources stay as they are.
     /// </summary>
     Task UpsertWithSourcesAsync(NetWorthSnapshot snapshot, IReadOnlyList<NetWorthSnapshotSource> sources, CancellationToken ct = default);
 

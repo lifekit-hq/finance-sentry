@@ -101,8 +101,13 @@ public sealed class RecategorizeTransactionCommandHandler(
             new AuditEntry(command.UserId, command.UserId, command.Actor, AuditAction.Update, ResourceType, transaction.Id, [FieldName]),
             ct);
 
-        transaction.MerchantCategory = category;
-        await transactions.SaveChangesAsync(ct);
+        // The category was judged safe to move from what it held then; a sync or a bulk pass that changed it
+        // meanwhile gets judged again.
+        if (!await transactions.TryMoveCategoryAsync(transaction.Id, previous, category, ct))
+        {
+            await transactions.ReloadAsync(transaction, ct);
+            return await Handle(command, ct);
+        }
 
         return new RecategorizeTransactionResult(RecategorizeOutcome.Changed, previous, category);
     }

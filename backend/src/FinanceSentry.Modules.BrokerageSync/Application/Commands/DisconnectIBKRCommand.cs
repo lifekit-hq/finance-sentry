@@ -25,17 +25,17 @@ public sealed class DisconnectIBKRCommandHandler(
             throw new BrokerAccountNotFoundException(
                 $"No active IBKR account found for user {command.UserId}.");
 
+        // The credential goes first: a sync that is storing holdings holds it until it commits, so the delete below
+        // sees them, and one that asks afterwards stores nothing.
         if (credential is not null)
         {
             credential.Deactivate();
             credentialRepository.Update(credential);
+            await credentialRepository.SaveChangesAsync(cancellationToken);
         }
 
         await holdingRepository.DeleteByUserIdAndProviderAsync(command.UserId, IbkrProvider, cancellationToken);
         await holdingRepository.SaveChangesAsync(cancellationToken);
-
-        if (credential is not null)
-            await credentialRepository.SaveChangesAsync(cancellationToken);
 
         return Unit.Value;
     }

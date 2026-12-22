@@ -976,8 +976,10 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   on its removal day (`ManualHoldingScopeChangeReader`), so the drop is not reported as a decline.
 - **History chart**: daily `net_worth_snapshots` rows, one per (user, UTC date),
   **upserted** — refreshed by every successful account sync (`FirstSyncSnapshotTrigger`)
-  and by the 01:00 UTC Hangfire backstop job (`NetWorthSnapshotJob`). The newest point
-  therefore tracks the live position through the day. Headline and last chart point can
+  and by the 01:00 UTC Hangfire backstop job (`NetWorthSnapshotJob`), each stamped with the
+  moment its run began reading the book. The newer reading is kept: a run that began
+  earlier but finished later is skipped, so the newest point tracks the live position
+  through the day. Headline and last chart point can
   still differ by minutes, not by a day.
 - **Carry-forward**: a sleeve (banking/brokerage/crypto) whose feed hasn't synced within
   36h, or that drops to exactly $0 from a positive value, is treated as a failed sync — the

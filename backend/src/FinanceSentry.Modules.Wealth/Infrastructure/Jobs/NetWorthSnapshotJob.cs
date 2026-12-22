@@ -127,6 +127,7 @@ public class NetWorthSnapshotJob(
             BrokerageInvested: brokerageInvested, CryptoInvested: cryptoInvested,
             FxStatus: fxStatus,
             Sources: book.Sources,
-            FrozenQuoteSleeves: frozenQuoteSleeves), ct);
+            FrozenQuoteSleeves: frozenQuoteSleeves,
+            TakenAt: new DateTimeOffset(now)), ct);
     }
 }

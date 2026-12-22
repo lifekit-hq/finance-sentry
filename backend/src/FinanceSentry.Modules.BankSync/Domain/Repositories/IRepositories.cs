@@ -109,9 +109,11 @@ public interface IBankAccountRepository
     Task ReleaseSyncUnscopedAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Get accounts of every user with specific sync status. Opts out of the Owner query filter.
+    /// Releases, in one conditional UPDATE, every account still claimed by a sync that last touched it before
+    /// <paramref name="claimedBefore"/>: back to "active" with no error, its connection health as it was. A sync that
+    /// finishes, or claims, meanwhile keeps what it wrote. Returns how many. Opts out of the Owner query filter.
     /// </summary>
-    Task<IEnumerable<BankAccount>> GetBySyncStatusUnscopedAsync(string status, CancellationToken cancellationToken = default);
+    Task<int> ReleaseSyncClaimsUnscopedAsync(DateTime claimedBefore, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get every user's active (IsActive=true) accounts regardless of sync status, except retired ones
@@ -132,6 +134,14 @@ public interface IBankAccountRepository
 /// </summary>
 public interface ITransactionRepository
 {
+    /// <summary>
+    /// Writes the category only while the row still holds <paramref name="from"/>; false when it moved meanwhile.
+    /// </summary>
+    Task<bool> TryMoveCategoryAsync(Guid transactionId, string? from, string to, CancellationToken cancellationToken = default);
+
+    /// <summary>Re-reads a transaction this context already holds, so a later read sees what another writer stored.</summary>
+    Task ReloadAsync(Transaction transaction, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Add a new transaction.
     /// </summary>
@@ -276,9 +286,12 @@ public interface ISyncJobRepository
     Task<SyncJob?> GetLatestByAccountIdAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Get every user's sync jobs with specific status. Opts out of the Owner query filter.
+    /// Marks failed, in one conditional UPDATE, every job still "running" that started before
+    /// <paramref name="startedBefore"/>. A job that completes meanwhile keeps its own outcome. Returns how many. Opts
+    /// out of the Owner query filter.
     /// </summary>
-    Task<IEnumerable<SyncJob>> GetByStatusUnscopedAsync(string status, CancellationToken cancellationToken = default);
+    Task<int> FailRunningUnscopedAsync(
+        DateTime startedBefore, string errorMessage, string errorCode, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Update sync job.

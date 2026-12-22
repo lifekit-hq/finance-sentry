@@ -125,9 +125,9 @@ public static class BankSyncModule
     }
 
     /// <summary>
-    /// Startup sweep: any job still "running"/account still "syncing" after a restart was orphaned
-    /// mid-sync and would otherwise stay claimed forever — reap them all first, then (re)schedule
-    /// the active accounts.
+    /// Startup sweep: a job still "running"/account still "syncing" from before this process started was
+    /// orphaned mid-sync and would otherwise stay claimed forever — reap those first, then (re)schedule
+    /// the active accounts. A sync begun since the process started is not touched.
     /// </summary>
     private sealed class StartupSweep : IStartupSweep
     {
@@ -136,7 +136,7 @@ public static class BankSyncModule
             var jobs = sp.GetRequiredService<IBackgroundJobClient>();
 
             jobs.Enqueue<StaleSyncReaperJob>(
-                job => job.ExecuteAsync(CancellationToken.None));
+                job => job.ExecuteAsync(DateTime.UtcNow, CancellationToken.None));
 
             jobs.Enqueue<SyncScheduler>(
                 s => s.ScheduleAllActiveAccounts(CancellationToken.None));

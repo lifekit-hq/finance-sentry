@@ -76,6 +76,7 @@ public sealed class SyncExchangeHoldingsCommandHandler(
             // Taken before the balances are read: the fills the ledger applies are then the ones
             // that snapshot already reflects.
             var walk = new CryptoTradeWalk(credential.CreatedAt, timeProvider.GetUtcNow().UtcDateTime);
+            var readAt = DateTime.UtcNow;
             var balances = await adapter.GetHoldingsAsync(apiKey, apiSecret, ct);
 
             var holdings = balances
@@ -89,31 +90,32 @@ public sealed class SyncExchangeHoldingsCommandHandler(
                     b.IsFiat))
                 .ToList();
 
-            await holdingRepository.UpsertRangeAsync(holdings, ct);
-            await holdingRepository.SaveChangesAsync(ct);
-
-            // Reconcile: the adapter only returns assets the user still holds on this venue (dust
-            // and zero balances are already dropped), so anything this venue held but did not
-            // return was sold out — soft-close it (#435 S2) so its cursor and realized totals
-            // survive; a later reappearance reopens the same row via the upsert above.
-            var freshAssets = holdings
-                .Select(h => h.Asset)
-                .ToHashSet(StringComparer.Ordinal);
-            var persisted = await holdingRepository.GetByUserAndProviderUnscopedAsync(request.UserId, request.Provider, ct);
-            var stale = persisted
-                .Where(h => !freshAssets.Contains(h.Asset))
-                .ToList();
-            foreach (var holding in stale)
+            // A disconnect that landed while the venue was being read removed this venue's holdings; storing them now
+            // would bring them back.
+            IReadOnlySet<string> justClosed = new HashSet<string>();
+            var connected = await credentialRepository.WriteWhileConnectedUnscopedAsync(request.UserId, request.Provider, async () =>
             {
-                holding.Close();
-            }
-
-            if (stale.Count > 0)
-            {
+                await holdingRepository.UpsertRangeAsync(holdings, ct);
                 await holdingRepository.SaveChangesAsync(ct);
-            }
 
-            var justClosed = stale.Select(h => h.Asset).ToHashSet(StringComparer.Ordinal);
+                // Reconcile: the adapter only returns assets the user still holds on this venue (dust
+                // and zero balances are already dropped), so anything this venue held but did not
+                // return was sold out — soft-close it (#435 S2) so its cursor and realized totals
+                // survive; a later reappearance reopens the same row via the upsert above.
+                var freshAssets = holdings
+                    .Select(h => h.Asset)
+                    .ToHashSet(StringComparer.Ordinal);
+
+                // Conditional on the row not having been refreshed since this run began reading the venue (the clock
+                // as of just before the read): a sync that read the venue after this one and still saw the asset must
+                // not have it closed under it.
+                justClosed = await holdingRepository.CloseMissingUnscopedAsync(
+                    request.UserId, request.Provider, freshAssets, readAt, ct);
+            }, ct);
+            if (!connected)
+            {
+                return new SyncExchangeHoldingsResult(0, DateTime.UtcNow);
+            }
 
             await WalkFlowsAsync(adapter, credential, apiKey, apiSecret, walk.AsOf, ct);
             if (adapter.WalksChainFlows)
@@ -147,9 +149,10 @@ public sealed class SyncExchangeHoldingsCommandHandler(
     }
 
     /// <summary>
-    /// Reads the venue's money movements since the last walk (since connect, the first time) and records them with
-    /// the new cursor in one save. Best-effort: a refused call leaves the cursor where it was and the holdings sync
-    /// carries on, so the movements are read again next run rather than lost.
+    /// Reads the venue's money movements since the last walk (since connect, the first time), records each at once
+    /// (insert, skipping one already stored) and then saves the new cursor. A failed cursor save leaves the movements
+    /// stored, and the next walk adds none of them twice. Best-effort: a refused call leaves the cursor where it was
+    /// and the holdings sync carries on, so the movements are read again next run rather than lost.
     /// </summary>
     private async Task WalkFlowsAsync(
         ICryptoExchangeAdapter adapter,
