@@ -19,4 +19,5 @@ creation_rules:
   - path_regex: docker/\.env(\.sops)?$
     age: >-
       age146hmku2m4667lmx63ysge7szjlyc48a6x7r5zg8ur56wxlq4t3pqsyv390,
-      age13jychju36cwhxh9lwtu0zd8kr08deqr25pnawu2639cfs6m7uaksdjkhrl
+      age13jychju36cwhxh9lwtu0zd8kr08deqr25pnawu2639cfs6m7uaksdjkhrl,
+      age14kvc5ngvkqaf9mle6w32wv2g5dl7djqk5d0xyx5x6gl3d8ped5es05s59n
