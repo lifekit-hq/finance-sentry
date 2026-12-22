@@ -3,8 +3,13 @@ namespace FinanceSentry.Modules.Alerts.Application.Services;
 using FinanceSentry.Core.Connections;
 
 /// <summary>One account's streak, as the API and the MCP tool return it.</summary>
+/// <param name="Institution">
+/// The institution the Accounts page shows the subject under (<see cref="ConnectionHealthSurface.InstitutionOf"/>: an IBKR
+/// Flex feed under <c>ibkr</c>), so a reader matches a connection's streak to its row without its own provider map.
+/// </param>
 public sealed record SyncStreakAccount(
     string Provider,
+    string Institution,
     string Kind,
     Guid Id,
     int CurrentDays,
@@ -16,7 +21,8 @@ public sealed record SyncStreakAccount(
     bool MeetsTarget);
 
 /// <summary>Every connected account's streak and whether all of them reach the target (Done measure 1).</summary>
-public sealed record SyncStreaksResult(int TargetDays, bool AllMeetTarget, IReadOnlyList<SyncStreakAccount> Accounts);
+/// <param name="AsOf">The UTC day the streaks were read for: a streak counts days up to and including it.</param>
+public sealed record SyncStreaksResult(DateOnly AsOf, int TargetDays, bool AllMeetTarget, IReadOnlyList<SyncStreakAccount> Accounts);
 
 /// <summary>
 /// The streaks of a person's connected accounts. The roster is what the sync modules report as currently connected
@@ -42,11 +48,11 @@ public sealed class SyncStreakService(
         var accounts = read
             .OrderBy(e => e.Provider, StringComparer.Ordinal).ThenBy(e => e.Id)
             .Select(e => new SyncStreakAccount(
-                e.Provider, e.Kind, e.Id, e.Streak.CurrentDays, e.Streak.LongestDays, e.Streak.LastResetReason,
+                e.Provider, ConnectionHealthSurface.InstitutionOf(e.Provider), e.Kind, e.Id, e.Streak.CurrentDays, e.Streak.LongestDays, e.Streak.LastResetReason,
                 e.Streak.LastResetOn, e.Streak.TrackedSince, e.Streak.AwaitingReconsent,
                 e.Streak.MeetsTarget))
             .ToList();
 
-        return new SyncStreaksResult(SyncStreakRules.TargetDays, accounts.Count > 0 && accounts.All(a => a.MeetsTarget), accounts);
+        return new SyncStreaksResult(today, SyncStreakRules.TargetDays, accounts.Count > 0 && accounts.All(a => a.MeetsTarget), accounts);
     }
 }

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Folds each evaluated sync attempt into its subject's row for the UTC day. A singleton because the connection-health
+/// Folds each evaluated sync attempt, and each manual data fix, into its subject's row for the UTC day. A singleton because the connection-health
 /// recorder is one; it opens its own scope, so its write never joins the sync's unit of work. Background syncs have no
 /// person in scope, so every read here opts out of the Owner filter and matches the row by its own owner.
 /// </summary>
@@ -38,7 +38,33 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         if (!succeeded && !consentLapse && ownerAction is null)
             return;
 
-        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        await FoldAsync(subject, DateOnly.FromDateTime(at.UtcDateTime), succeeded, consentLapse, ownerAction, ct);
+    }
+
+    public Task RecordDataFixAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct = default) =>
+        FoldAsync(subject, DateOnly.FromDateTime(at.UtcDateTime), false, false, SyncStreakRules.DataFixCode, ct);
+
+    public async Task<ConnectionHealthSubject?> RecordDataFixAsync(Guid subjectId, DateTimeOffset at, CancellationToken ct = default)
+    {
+        ConnectionHealthSubject? subject;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            subject = await db.SyncDays.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .Where(r => r.SubjectId == subjectId)
+                .OrderByDescending(r => r.Day)
+                .Select(r => new ConnectionHealthSubject(r.Provider, r.Kind, r.SubjectId, r.UserId, null, null))
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (subject is not null)
+            await RecordDataFixAsync(subject, at, ct);
+        return subject;
+    }
+
+    private async Task FoldAsync(
+        ConnectionHealthSubject subject, DateOnly day, bool succeeded, bool consentLapse, string? ownerAction, CancellationToken ct)
+    {
         for (var attempt = 0; ; attempt++)
         {
             await using var scope = scopes.CreateAsyncScope();

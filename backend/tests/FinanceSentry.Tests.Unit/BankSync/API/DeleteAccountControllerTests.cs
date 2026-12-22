@@ -1,6 +1,10 @@
 using System.Security.Claims;
+using FinanceSentry.Core.Auth;
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Modules.Alerts.Domain;
+using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
 using FinanceSentry.Modules.BankSync.API.Controllers;
 using FinanceSentry.Modules.BankSync.Application.Commands;
 using FinanceSentry.Modules.BankSync.Application.Queries;
@@ -11,8 +15,11 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 using Microsoft.Extensions.Options;
@@ -28,7 +35,7 @@ public class DeleteAccountControllerTests
     private readonly Mock<IAccountLifecycle> _lifecycle = new();
     private readonly Mock<IBackgroundJobClient> _jobs = new();
 
-    private BankSyncController Controller()
+    private BankSyncController Controller(ISyncDayRecorder? syncDays = null, TimeProvider? time = null)
     {
         var controller = new BankSyncController(
             new Mock<ICommandHandler<ConnectMonobankAccountCommand, ConnectMonobankResult>>().Object,
@@ -48,7 +55,9 @@ public class DeleteAccountControllerTests
             new Mock<ITransactionSyncCoordinator>().Object,
             new Mock<IAlertGeneratorService>().Object,
             _lifecycle.Object,
-            new Mock<IHostEnvironment>().Object);
+            new Mock<IHostEnvironment>().Object,
+            syncDays is null ? null : [syncDays],
+            time);
 
         controller.ControllerContext = new ControllerContext
         {
@@ -96,6 +105,47 @@ public class DeleteAccountControllerTests
         Assert.IsType<NoContentResult>(result);
         _lifecycle.Verify(l => l.ReopenAsync(account, It.IsAny<CancellationToken>()), Times.Once);
         _jobs.Verify(j => j.Create(It.IsAny<Hangfire.Common.Job>(), It.IsAny<Hangfire.States.IState>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Reopening_a_retired_account_is_a_data_fix_that_ends_its_sync_streak()
+    {
+        // VISION.md, Done measure 1: a manual data fix resets the count. Reopening says the sync was wrong to retire it.
+        var services = new ServiceCollection();
+        services.AddDbContext<AlertsDbContext>(o => o.UseInMemoryDatabase(Guid.NewGuid().ToString("N")));
+        services.AddSingleton(Mock.Of<ICurrentUser>());
+        await using var sp = services.BuildServiceProvider();
+        var account = new BankAccount { UserId = _userId, Provider = "monobank" };
+        account.Retire(new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero), AccountClosedReasons.AbsentFromList);
+        _accounts.Setup(a => a.GetByIdAsync(account.Id, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            // Synced every day Dec 1..9 before the sync retired it.
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            for (var day = 1; day <= 9; day++)
+            {
+                db.SyncDays.Add(new SyncDayRecord
+                {
+                    UserId = _userId, Provider = "monobank", Kind = nameof(BankAccount), SubjectId = account.Id,
+                    Day = new DateOnly(2026, 12, day), Succeeded = true,
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var reopenedAt = new FakeTimeProvider(new DateTimeOffset(2026, 12, 11, 9, 0, 0, TimeSpan.Zero));
+        var result = await Controller(new SyncDayRecorder(sp.GetRequiredService<IServiceScopeFactory>()), reopenedAt)
+            .ReopenAccount(account.Id, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        await using var read = sp.CreateAsyncScope();
+        var streaks = await new SyncStreakReader(read.ServiceProvider.GetRequiredService<AlertsDbContext>()).GetAsync(
+            _userId,
+            [new ConnectionHealthEntry("monobank", nameof(BankAccount), account.Id, new ConnectionHealth(), IsAccount: true)],
+            new DateOnly(2026, 12, 12));
+        // Dec 1..9 = 9 days; Dec 10 missed (retired), then the reopen on Dec 11 is the last reset; Dec 12 is still open.
+        Assert.Equal(new SyncStreak(0, 9, "data_fix", new DateOnly(2026, 12, 11), new DateOnly(2026, 12, 1)), streaks.Single().Streak);
     }
 
     [Fact]

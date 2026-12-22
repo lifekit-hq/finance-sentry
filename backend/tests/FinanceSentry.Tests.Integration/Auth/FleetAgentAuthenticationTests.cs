@@ -12,15 +12,20 @@ using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Domain;
 using FinanceSentry.Modules.Auth.API.Authentication;
 using FinanceSentry.Modules.Auth.Domain.Entities;
+using FinanceSentry.Modules.Alerts.Domain;
+using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
 using FinanceSentry.Modules.Auth.Infrastructure.Persistence;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Infrastructure.Persistence;
+using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
+using FinanceSentry.Modules.CryptoSync.Infrastructure.Persistence;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -57,6 +62,33 @@ public class FleetAgentAuthenticationTests : IClassFixture<FleetAgentApiFactory>
         var ids = (await Items(response)).Select(i => i.GetProperty("transactionId").GetGuid()).ToList();
         ids.Should().Contain(_factory.FoodTransactionId);
         ids.Should().NotContain(_factory.OtherUsersTransactionId);
+    }
+
+    // The weekly outcome-metrics run reads Done measure 1 here (issue #1623: the streak in the metrics data file).
+    [Fact]
+    public async Task SyncStreaks_WithReadScope_ReturnTheOwnersAccountsOnly()
+    {
+        var before = DateOnly.FromDateTime(DateTime.UtcNow);
+        var response = await Get("/api/v1/fleet/sync-streaks", _factory.Token(Read));
+        var after = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        // The weekly run files the reading under asOf's ISO week (scripts/harness/outcome_metrics.py).
+        DateOnly.Parse(body.GetProperty("asOf").GetString()!, System.Globalization.CultureInfo.InvariantCulture)
+            .Should().BeOneOf(before, after);
+        body.GetProperty("targetDays").GetInt32().Should().Be(14);
+        var account = body.GetProperty("accounts").EnumerateArray().Should().ContainSingle().Subject;
+        account.GetProperty("id").GetGuid().Should().Be(_factory.OwnerAccountId);
+        account.GetProperty("institution").GetString().Should().Be("truelayer");
+        // Seeded: yesterday and today synced (UTC), so two days whether or not the request crosses midnight.
+        account.GetProperty("currentDays").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SyncStreaks_WithoutTheReadScope_Return403()
+    {
+        (await Get("/api/v1/fleet/sync-streaks", _factory.Token(Recategorise))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -411,6 +443,12 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
     public Guid OutsideSetsTransactionId { get; } = Guid.NewGuid();
     public Guid TransferTransactionId { get; } = Guid.NewGuid();
     public Guid OtherUsersTransactionId { get; } = Guid.NewGuid();
+    public Guid OwnerAccountId { get; private set; }
+
+    // The sync-streak roster reads every sync module; these stores are per factory, so each host's roster is its own.
+    private readonly InMemoryDatabaseRoot _alertsDbRoot = new();
+    private readonly InMemoryDatabaseRoot _brokerageDbRoot = new();
+    private readonly InMemoryDatabaseRoot _cryptoDbRoot = new();
 
     private static readonly ECDsaSecurityKey SigningKey = new(ECDsa.Create(ECCurve.NamedCurves.nistP256)) { KeyId = "fleet-test" };
 
@@ -428,6 +466,12 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
 
         var configuration = new OpenIdConnectConfiguration { Issuer = Authority };
         configuration.SigningKeys.Add(SigningKey);
+        builder.ConfigureServices(services =>
+        {
+            ReplaceWithInMemory<AlertsDbContext>(services, "fleet-alerts", _alertsDbRoot);
+            ReplaceWithInMemory<BrokerageSyncDbContext>(services, "fleet-brokerage", _brokerageDbRoot);
+            ReplaceWithInMemory<CryptoSyncDbContext>(services, "fleet-crypto", _cryptoDbRoot);
+        });
         builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>(
             FleetAgentOptions.Scheme,
             options => options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration)));
@@ -500,6 +544,7 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
         var ownerAccount = new BankAccount(OwnerId, $"ext-{OwnerId:N}", "Fake Bank", "checking", "1111", "Fake Owner", "USD", OwnerId, "truelayer");
         var otherAccount = new BankAccount(OtherUserId, $"ext-{OtherUserId:N}", "Fake Bank", "checking", "2222", "Fake Other", "USD", OtherUserId, "truelayer");
         db.Set<BankAccount>().AddRange(ownerAccount, otherAccount);
+        OwnerAccountId = ownerAccount.Id;
         db.Set<Transaction>().AddRange(
             Fake(FoodTransactionId, OwnerId, ownerAccount.Id, CategoryKeys.FoodAndDrink),
             Fake(RecategorisedTransactionId, OwnerId, ownerAccount.Id, CategoryKeys.Entertainment),
@@ -510,6 +555,22 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
             Fake(OutsideSetsTransactionId, OwnerId, ownerAccount.Id, CategoryKeys.GeneralServices),
             Fake(OtherUsersTransactionId, OtherUserId, otherAccount.Id, CategoryKeys.FoodAndDrink));
         db.SaveChanges();
+
+        var alerts = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var account in new[] { ownerAccount, otherAccount })
+        {
+            foreach (var day in new[] { today.AddDays(-1), today })
+            {
+                alerts.SyncDays.Add(new SyncDayRecord
+                {
+                    UserId = account.UserId, Provider = account.Provider, Kind = nameof(BankAccount), SubjectId = account.Id,
+                    Day = day, Succeeded = true,
+                });
+            }
+        }
+
+        alerts.SaveChanges();
     }
 
     public string? CategoryOf(Guid transactionId)

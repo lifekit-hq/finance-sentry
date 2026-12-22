@@ -11,6 +11,7 @@ namespace FinanceSentry.Core.Connections;
 /// </param>
 /// <param name="OwnerActionCode">
 /// The provider's code when the connection stood at <see cref="ConnectionHealthState.ActionRequired"/> for a reason other
-/// than a re-consent that day (only the owner can fix it); null when no such failure happened.
+/// than a re-consent that day (only the owner can fix it), or <see cref="SyncStreakRules.DataFixCode"/> when a person fixed
+/// its data by hand; null when neither happened.
 /// </param>
 public sealed record SyncDay(DateOnly Day, bool Succeeded, bool ConsentLapse, string? OwnerActionCode);
