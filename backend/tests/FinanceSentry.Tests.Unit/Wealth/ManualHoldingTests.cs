@@ -13,6 +13,7 @@ using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -23,7 +24,11 @@ using Xunit;
 public sealed class ManualHoldingTests
 {
     private static readonly Guid UserId = Guid.Parse("77777777-7777-7777-7777-777777777777");
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // The validators take this clock, so Today and the validators' today are one reading: a row's distance from today
+    // holds however long the run takes, even across UTC midnight.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
     private static ManualWealthSource SourceOver(params ManualHolding[] holdings)
     {
@@ -130,7 +135,7 @@ public sealed class ManualHoldingTests
 
     [Fact]
     public void AValidEntry_Passes()
-        => new CreateManualHoldingCommandValidator().Validate(new CreateManualHoldingCommand(UserId, Valid()))
+        => new CreateManualHoldingCommandValidator(Clock).Validate(new CreateManualHoldingCommand(UserId, Valid()))
             .IsValid.Should().BeTrue();
 
     public static TheoryData<ManualHoldingInput, string> Invalid() => new()
@@ -152,11 +157,11 @@ public sealed class ManualHoldingTests
     [Theory]
     [MemberData(nameof(Invalid))]
     public void AnInvalidEntry_FailsOnItsField(ManualHoldingInput input, string property)
-        => new UpdateManualHoldingCommandValidator().Validate(new UpdateManualHoldingCommand(UserId, Guid.NewGuid(), input))
+        => new UpdateManualHoldingCommandValidator(Clock).Validate(new UpdateManualHoldingCommand(UserId, Guid.NewGuid(), input))
             .Errors.Select(e => e.PropertyName).Should().Contain(property);
 
     [Fact]
     public void AMissingBody_Fails()
-        => new CreateManualHoldingCommandValidator().Validate(new CreateManualHoldingCommand(UserId, null!))
+        => new CreateManualHoldingCommandValidator(Clock).Validate(new CreateManualHoldingCommand(UserId, null!))
             .IsValid.Should().BeFalse();
 }
