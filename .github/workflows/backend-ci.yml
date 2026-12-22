@@ -87,13 +87,12 @@ jobs:
 
     # 509: run the FULL solution — the old two-project shape silently skipped the 9
     # module test suites (~550 tests never ran in CI).
-    # strace records every file the run opens, for the test-input check below. With --seccomp-bpf the tests
-    # pause only on the traced open calls; strace exits with the test run's own status.
+    # trace-opens.sh records every file the run opens, for the test-input check below.
     - name: Run all tests with coverage
       env:
         ConnectionStrings__Default: "Host=localhost;Port=5432;Database=finance_sentry;Username=finance_user;Password=finance_password"
       run: |
-        strace -f --seccomp-bpf -qq -y -e trace='/^open(at2?)?$' -e status=successful -o "$RUNNER_TEMP/test-opens.log" \
+        .github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" \
         dotnet test backend/FinanceSentry.sln \
           --configuration Release --no-build --verbosity normal \
           --collect:"XPlat Code Coverage;Format=opencover" \

@@ -4,8 +4,7 @@
 # hand, says what the tests read, so a new test reading a new file is caught on its own pull request.
 #
 # Usage: check-test-inputs.sh <trace-log> <area> <own-workflow-file>
-#   <trace-log>  strace output of the test run, written with
-#                strace -f -y -e trace='/^open(at2?)?$' -e status=successful -o <trace-log> <test command>
+#   <trace-log>  strace output of the test run, written by trace-opens.sh <trace-log> <test command>
 #   <area>       the changed-areas.sh output that runs those tests, such as backend
 #   <own-workflow-file>  passed through to changed-areas.sh, as the job's changes step passes it
 set -euo pipefail
