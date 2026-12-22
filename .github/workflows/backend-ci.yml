@@ -87,8 +87,8 @@ jobs:
 
     # 509: run the FULL solution — the old two-project shape silently skipped the 9
     # module test suites (~550 tests never ran in CI).
-    # strace records every file the run opens, for the test-input check below. --seccomp-bpf stops only on the
-    # traced open calls, so the tests run at full speed; strace exits with the test run's own status.
+    # strace records every file the run opens, for the test-input check below. With --seccomp-bpf the tests
+    # pause only on the traced open calls; strace exits with the test run's own status.
     - name: Run all tests with coverage
       env:
         ConnectionStrings__Default: "Host=localhost;Port=5432;Database=finance_sentry;Username=finance_user;Password=finance_password"
