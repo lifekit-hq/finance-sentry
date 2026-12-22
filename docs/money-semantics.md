@@ -1460,7 +1460,9 @@ No new money math: the same percent-of-book to USD conversion and sleeve arithme
     default) prints old against new and writes nothing, not even the backup; `--apply` copies the original rows to
     `bank_sync.coverage_holes_backup_start` (a row already backed up is never copied again), then moves the starts in
     one transaction. A second apply changes nothing.
-  - **What reads holes (`ICoverageHoleReader.GetHolesAsync`).** A month a hole touches is *missing data*, never a
+  - **What reads holes (`ICoverageHoleReader.GetHolesAsync`).** A month is in a coverage gap when hole days inside it total 7 or more
+    (`CoverageGap.IsGap`, one rule for every reader below; a hole touching only a month's edge, such as one day, leaves
+    the month whole). A gap month is *missing data*, never a
     cheap month, wherever spend is read to learn something:
     - the monthly estimates (section 13) skip it from the history they learn from, and the month being viewed carries
       `spendIncomplete` when a hole touches it, so its spend reads as what reached the app, not as thrift;

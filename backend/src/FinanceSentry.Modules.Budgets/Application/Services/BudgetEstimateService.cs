@@ -99,7 +99,7 @@ public class BudgetEstimateService(
             history.UsedMonths.Count,
             Projection.MinCompleteMonths,
             [.. history.Skipped.Select(s => new SkippedEstimateMonthDto(s.Month, s.Reason))],
-            holes.Any(h => h.Overlaps(monthStart, monthEnd)));
+            CoverageGap.IsGap(holes, monthStart, monthEnd));
     }
 
     private BudgetSummaryItemDto ToItem(

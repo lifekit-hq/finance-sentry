@@ -57,7 +57,7 @@ public sealed record EstimateHistory(IReadOnlyList<string> UsedMonths, IReadOnly
             var end = start.AddMonths(1).AddDays(-1);
             if (options.IsExcluded(start))
                 skipped.Add(new SkippedMonth(key, SkipReasons.Excluded));
-            else if (holes.Any(h => h.Overlaps(start, end)))
+            else if (CoverageGap.IsGap(holes, start, end))
                 skipped.Add(new SkippedMonth(key, SkipReasons.CoverageGap));
             else
                 used.Add(key);
