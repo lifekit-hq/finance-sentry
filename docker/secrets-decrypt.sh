@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Decrypt docker/.env.sops → docker/.env using the age private key at
-# ~/.config/sops/age/keys.txt (the standard sops location).
+# SOPS_AGE_KEY_FILE, by default the host's key file ~/.config/sops/age/finance-sentry.agekey.
 #
 # RUNTIME materialization only: docker compose reads the plaintext docker/.env
 # via --env-file. Use this on a fresh clone (or the VPS, though deploy.sh does it
@@ -19,11 +19,11 @@ if [[ ! -f docker/.env.sops ]]; then
   exit 1
 fi
 
-KEYFILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+KEYFILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/finance-sentry.agekey}"
 if [[ ! -f "$KEYFILE" ]]; then
   echo "error: no age key at $KEYFILE." >&2
-  echo "Restore it from your password manager, or generate a new one with: age-keygen -o $KEYFILE" >&2
-  echo "If you generate a new key, you must re-encrypt docker/.env.sops with the new public key (see .sops.yaml)." >&2
+  echo "The host's key file comes from an approved run: see docs/secrets.md, \"The deploy key\"." >&2
+  echo "An operator with their own key sets SOPS_AGE_KEY_FILE to it (it must be a recipient in .sops.yaml)." >&2
   exit 1
 fi
 
@@ -36,6 +36,6 @@ if [[ -f docker/.env ]]; then
   echo "warning: docker/.env already exists — overwriting." >&2
 fi
 
-sops --decrypt --input-type dotenv --output-type dotenv docker/.env.sops > docker/.env
+SOPS_AGE_KEY_FILE="$KEYFILE" sops --decrypt --input-type dotenv --output-type dotenv docker/.env.sops > docker/.env
 chmod 600 docker/.env
 echo "wrote docker/.env"
