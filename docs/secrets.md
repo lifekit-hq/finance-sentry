@@ -69,7 +69,9 @@ Rotating it takes two merges, so the deploy that each merge starts can still ope
 
 1. Bring a new key into Secrets (a `bring` whose source runs
    `bash -c "age-keygen 2>/dev/null | grep '^AGE-SECRET-KEY-1'"`, `"reads":"value"`,
-   `"trim":"newline"`, a new name; reference `finance-sentry-deploy-age-key` is the current one).
+   `"trim":"newline"` and `"replace":"finance-sentry-deploy-age-key"`: the one name stays). The old
+   private half is then gone from Secrets, but the key file on the host still holds it, so the
+   deploy of this merge can open the file.
    Read its public half into a fresh file with an approved run
    (`bash -c 'printf %s "$KEY" | age-keygen -y > <fresh path>'`). Add it to `.sops.yaml` **beside**
    the old deploy recipient, re-key `docker/.env.sops` in an approved run with the crew key (the
@@ -77,7 +79,7 @@ Rotating it takes two merges, so the deploy that each merge starts can still ope
    the old key file.
 2. Write the new key into `~/.config/sops/age/finance-sentry.agekey` with an approved run, check
    that `docker/secrets-decrypt.sh` opens the file with it, then remove the old recipient in a
-   second change and re-key again. Have the owner forget the old secret in Secrets.
+   second change and re-key again.
 
 ## Editing by hand
 
