@@ -33,7 +33,7 @@ public sealed class SyncDaysMigrationTests : IAsyncLifetime
         new(new DbContextOptionsBuilder<AlertsDbContext>().UseNpgsql(_database!.ConnectionString).Options,
             new FixedCurrentUser(null));
 
-    [Fact]
+    [DockerRequiredFact]
     public async Task UndoDropsOnlyTheSyncDaysTable_AndItCanBeAppliedAgain()
     {
         await using var context = CreateContext();
