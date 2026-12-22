@@ -19,7 +19,12 @@
 #
 # The file keeps the recipients .sops.yaml names; this script never changes them.
 # Run it from the root of a checkout (an approved run starts from a private copy of the script,
-# so the working folder is the checkout, never the folder of $0). SET_SECRET_ROOT is a test hook.
+# so the working folder is the checkout, never the folder of $0).
+#
+# Checked first: lifekit-stack's scripts/set-secret.sh does this for its own two files and is the
+# source of this one, but it takes no other file; `sops set` takes the value as an argument, and
+# its --value-stdin needs sops 3.11 while the host runs 3.9.1. Open-source verdict: not a
+# candidate (test 4 fails: it is tied to this repository's file, names and docs).
 
 set -euo pipefail
 set +x
@@ -61,7 +66,6 @@ for name in "$@"; do
 done
 
 file=docker/.env.sops
-if [[ -n "${SET_SECRET_ROOT:-}" ]]; then cd "${SET_SECRET_ROOT}"; fi
 [[ -s "${file}" && -f .sops.yaml ]] || fail 16 "no ${file} here; run from the root of the checkout"
 PATH="${PATH}:${HOME:-}/.local/bin"
 command -v sops >/dev/null 2>&1 || fail 17 "sops not on PATH"

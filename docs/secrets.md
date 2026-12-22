@@ -7,22 +7,23 @@ The stack repository (lifekit-stack) uses the same store for its two files; its
 
 ## Where each value lives
 
-- The 30 names only this repository uses are kept under the place `finance-sentry`
-  (`infinitary-secrets-axi list` shows each reference). `GRAFANA_ADMIN_PASSWORD` and
-  `GRAFANA_ROOT_URL` are kept the same way; the prod compose file no longer reads them, so they
-  can be dropped from the file once nobody needs them.
-- Five values are held by both repositories. They are kept once, under the stack's reference, and
+- The 31 names this repository does not share with the stack are kept under the place
+  `finance-sentry` (`infinitary-secrets-axi list` shows each reference). Three of them are
+  unread leftovers that can be dropped from the file: `GRAFANA_ADMIN_PASSWORD` and
+  `GRAFANA_ROOT_URL` (lifekit-stack owns Grafana now) and `MCP_TOKEN` (no compose file or code
+  here has read it since the static MCP token gave way to OAuth). No tracked file reads
+  `DOCKER_GID` either.
+- Four values are held by both repositories. They are kept once, under the stack's reference, and
   written to both files:
 
 | This file | Stack's name | Reference |
 | --- | --- | --- |
 | `OPENCLAW_GATEWAY_TOKEN` | `OPENCLAW_GATEWAY_TOKEN` | `openclaw-gateway-token` |
-| `MCP_TOKEN` | `FINANCE_SENTRY_MCP_TOKEN` | `finance-sentry-mcp-token` |
 | `COMPANION_AGENT_TRIGGER_TOKEN` | `OPENCLAW_HOOK_TOKEN` | `openclaw-hook-token` |
 | `BACKUP_R2_ACCESS_KEY` | `OFFBOX_BACKUP_R2_ACCESS_KEY_ID` | `offbox-backup-r2-access-key-id` |
 | `BACKUP_R2_SECRET_KEY` | `OFFBOX_BACKUP_R2_SECRET_ACCESS_KEY` | `offbox-backup-r2-secret-access-key` |
 
-Rotating one of the five is one change in the store and one publish in each repository.
+Rotating one of the four is one change in the store and one publish in each repository.
 
 ## Replacing a value
 
@@ -42,7 +43,7 @@ The owner types the new value once, on Infinitary's own card; the crew never see
    ```
 
    For a shared value, give this file's name and the stack's reference
-   (`"MCP_TOKEN":"finance-sentry-mcp-token"`). `--add` appends a name the file does not hold yet.
+   (`"COMPANION_AGENT_TRIGGER_TOKEN":"openclaw-hook-token"`). `--add` appends a name the file does not hold yet.
 3. Commit the encrypted file, open the pull request, merge it once CI is green. The next deploy
    picks it up.
 

@@ -63,4 +63,12 @@ expect 2 "$work/a.key" MCP_TOKEN=x -- --publish
 expect 0 "$work/b.key" NEW_NAME=added -- --publish --add NEW_NAME
 reads "$work/a.key" | grep -qx 'NEW_NAME=added' || fail "--add: the new name is missing"
 
+# secrets-decrypt.sh opens the file with the host's key file alone: the home holds no other key.
+mkdir -p "$work/home/.config/sops/age" "$repo/docker"
+cp "$root/docker/secrets-decrypt.sh" "$repo/docker/"
+cp "$work/b.key" "$work/home/.config/sops/age/finance-sentry.agekey"
+( cd "$repo" && env -i PATH="$PATH" HOME="$work/home" bash docker/secrets-decrypt.sh >/dev/null 2>&1 ) \
+  || fail "secrets-decrypt.sh must decrypt with the key file at its default path"
+grep -qx 'NEW_NAME=added' "$repo/docker/.env" || fail "secrets-decrypt.sh wrote the wrong file"
+
 echo "docker/set-secret.sh: ok"
