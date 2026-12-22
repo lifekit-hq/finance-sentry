@@ -10,14 +10,19 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BankSync.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
-/// <summary>The honest day-window net behind the net-worth bridge's savings line.</summary>
+/// <summary>The honest day-window net behind the net-worth bridge's savings line (#1171).</summary>
 public class HonestMonthlyFlowReaderTests
 {
     private static readonly Guid UserId = Guid.NewGuid();
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // The reader takes this clock, so Today and the reader's today are one reading. The instant is a minute before a
+    // month ends: there, a second read of the wall clock after midnight would reach back one month more.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
     private readonly Mock<IFlowBreakdownService> _breakdown = new();
     private readonly BankSyncDbContext _db = new(
@@ -43,7 +48,7 @@ public class HonestMonthlyFlowReaderTests
     private static DateTime At(DateOnly day, int hour = 9) => day.ToDateTime(new TimeOnly(hour, 0), DateTimeKind.Utc);
 
     private HonestMonthlyFlowReader Reader() => new(
-        Mock.Of<IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>>>(), _breakdown.Object, _db);
+        Mock.Of<IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>>>(), _breakdown.Object, _db, Clock);
 
     private void Breakdown(params FlowBreakdownItem[] items)
         => _breakdown.Setup(b => b.GetRangeBreakdownAsync(

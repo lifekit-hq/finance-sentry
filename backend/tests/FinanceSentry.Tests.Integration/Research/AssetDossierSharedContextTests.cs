@@ -103,6 +103,7 @@ public sealed class AssetDossierSharedContextTests : IAsyncLifetime
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            TimeProvider.System,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
         for (var i = 0; i < Loads; i++)

@@ -20,12 +20,14 @@ using Microsoft.EntityFrameworkCore;
 public class HonestMonthlyFlowReader(
     IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>> handler,
     IFlowBreakdownService breakdown,
-    BankSyncDbContext db)
+    BankSyncDbContext db,
+    TimeProvider clock)
     : IHonestMonthlyFlowReader
 {
     private readonly IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>> _handler = handler;
     private readonly IFlowBreakdownService _breakdown = breakdown;
     private readonly BankSyncDbContext _db = db;
+    private readonly TimeProvider _clock = clock;
 
     public async Task<IReadOnlyList<HonestMonthlyFlow>> GetMonthlyFlowAsync(
         Guid userId, int months, CancellationToken ct = default)
@@ -46,7 +48,7 @@ public class HonestMonthlyFlowReader(
             return 0m;
 
         // The breakdown classifies over whole months back from today; reach back to the window's first month.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
         var months = Math.Max(1, ((today.Year - from.Year) * 12) + today.Month - from.Month);
         var range = await _breakdown.GetRangeBreakdownAsync(userId, from, to, months, ct);
 

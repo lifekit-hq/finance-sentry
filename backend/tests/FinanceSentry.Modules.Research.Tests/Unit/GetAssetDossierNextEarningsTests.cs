@@ -13,13 +13,18 @@ using FinanceSentry.Modules.Research.Domain.Repositories;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
+/// <summary>The dossier's next earnings is the next earnings event, never an ex-dividend or dividend date (#1072).</summary>
 public class GetAssetDossierNextEarningsTests
 {
     private const string Symbol = "AAPL";
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // The handler takes this clock, so an event's distance from Today is its distance from the handler's today.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
     [Fact]
     public async Task NextEarnings_ExDividendBeforeEarnings_ReturnsTheEarningsEvent()
@@ -76,6 +81,7 @@ public class GetAssetDossierNextEarningsTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            Clock,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
         return handler.Handle(new GetAssetDossierQuery(Guid.NewGuid(), Symbol), CancellationToken.None);

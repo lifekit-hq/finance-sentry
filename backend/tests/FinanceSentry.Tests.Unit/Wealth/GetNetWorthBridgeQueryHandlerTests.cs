@@ -347,7 +347,7 @@ public class GetNetWorthBridgeQueryHandlerTests
                 Close(10, banking: 1_650m),
             ]);
         var flow = new HonestMonthlyFlowReader(
-            Mock.Of<IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>>>(), breakdown.Object, db);
+            Mock.Of<IQueryHandler<GetMoneyFlowStatisticsQuery, IReadOnlyList<MonthlyFlow>>>(), breakdown.Object, db, TimeProvider.System);
 
         var result = await Handle(flow);
 

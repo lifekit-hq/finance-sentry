@@ -37,6 +37,7 @@ public sealed class GetAssetDossierQueryHandler(
     PositionReturnsReader returnsReader,
     DisposalTaxContextReader disposalTax,
     ScorecardReader scorecards,
+    TimeProvider clock,
     ILogger<GetAssetDossierQueryHandler> logger,
     IOptions<NotableMoveOptions>? moveOptions = null)
     : IQueryHandler<GetAssetDossierQuery, AssetDossierResult>
@@ -56,7 +57,8 @@ public sealed class GetAssetDossierQueryHandler(
     {
         var symbol = request.Symbol.Trim().ToUpperInvariant();
         var userId = request.UserId;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
         var failed = new List<string>();
 
         // Read the sources one after another: the theses, valuation, analyst and news handlers share this
@@ -151,7 +153,7 @@ public sealed class GetAssetDossierQueryHandler(
                 .OrderBy(e => e.EventDate)
                 .FirstOrDefault(),
             RadarSignals: signalResult ?? [],
-            GeneratedAt: DateTimeOffset.UtcNow,
+            GeneratedAt: now,
             Performance: yearHistory.Closes.Count > 0 ? performance : null,
             Checks: checks,
             UserTarget: userTarget is null

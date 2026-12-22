@@ -53,6 +53,7 @@ public class GetAssetDossierSafeLoggingTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            TimeProvider.System,
             logger.Object);
 
         var dossier = await handler.Handle(new GetAssetDossierQuery(Guid.NewGuid(), "ABCD"), CancellationToken.None);

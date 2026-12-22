@@ -13,6 +13,7 @@ using FinanceSentry.Modules.Research.Domain.Repositories;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -21,7 +22,11 @@ public class GetAssetDossierNotableMovesTests
 {
     private const string Symbol = "ABCD";
     private const string NoLinkMessage = "no linked news or signal found";
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // The handler takes this clock, so Today and the handler's today are one reading: a move's place in the visible
+    // window holds however long the run takes, even across UTC midnight.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
     private static readonly DateOnly MoveDay = Today.AddDays(-5);
 
     [Fact]
@@ -228,6 +233,7 @@ public class GetAssetDossierNotableMovesTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            Clock,
             NullLogger<GetAssetDossierQueryHandler>.Instance,
             Options.Create(options ?? new NotableMoveOptions()));
 
