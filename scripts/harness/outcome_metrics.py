@@ -16,15 +16,24 @@ week (UTC, by committer time), from git and gh and nothing else:
                    the pull request that closed it, attributed to the week of that deploy. Several
                    closing pull requests: the last deploy counts. A pull request that closes no issue
                    has no start time and is left out.
+  sync streak      the app's unattended sync streaks (Done measure 1, issue #1623), from the JSON
+                   `GET /api/v1/fleet/sync-streaks` answers (fleet:read, docs/OPERATIONS_RUNBOOK.md
+                   section 13), passed as --sync-streaks. Filed under the ISO week of the reading's
+                   asOf day as counts only: accounts, how many reached the target, the shortest current
+                   streak. No account, provider or id is written: the file is public. Git cannot
+                   recompute a past reading, so earlier weeks keep theirs from the file being replaced;
+                   a later reading in the same week replaces that week's.
 
 The file is docs/harness/outcome-metrics.json. It is the single source: the scorecard renders it and
 computes nothing itself. It carries no generation time, so a rerun on the same history is a clean diff.
 Bump SCHEMA_VERSION when a field changes meaning, and the scorecard's reader with it.
 
-No model call, no secrets. Needs git on PATH and an authenticated gh.
+No model call, no secrets: the streak reading is fetched by whoever holds the fleet identity. Needs git
+on PATH and an authenticated gh.
 
 Usage:
   outcome_metrics.py [--since 2026-09-01] [--out docs/harness/outcome-metrics.json] [--base main]
+                     [--sync-streaks sync-streaks.json]
 """
 import argparse
 import collections
@@ -157,8 +166,31 @@ def issue_to_deploy_hours(prs, issues, deploys, position):
             if done >= issues[number]]
 
 
-def build(repo, base, since, fetch):
-    """The data file as a dict. `fetch` is the gh side: fetch(since) -> (prs, issues, deploys)."""
+def sync_streak_reading(report):
+    """(ISO week, counts) of one sync-streaks answer."""
+    as_of = datetime.date.fromisoformat(report["asOf"])
+    accounts = report["accounts"]
+    year, week, _ = as_of.isocalendar()
+    return "%d-W%02d" % (year, week), {
+        "as_of": as_of.isoformat(),
+        "target_days": report["targetDays"],
+        "accounts": len(accounts),
+        "meeting_target": sum(1 for a in accounts if a["meetsTarget"]),
+        "shortest_days": min((a["currentDays"] for a in accounts), default=None),
+        "all_meet_target": report["allMeetTarget"],
+    }
+
+
+def kept_sync_streaks(previous):
+    """{week: sync_streak} from an earlier data file of this schema; {} when there is none."""
+    if not previous or previous.get("schema_version") != SCHEMA_VERSION:
+        return {}
+    return {w["week"]: w["sync_streak"] for w in previous.get("weeks", []) if w.get("sync_streak")}
+
+
+def build(repo, base, since, fetch, sync_streaks=None, previous=None):
+    """The data file as a dict. `fetch` is the gh side: fetch(since) -> (prs, issues, deploys).
+    `sync_streaks` is one sync-streaks answer or None; `previous` the data file being replaced, or None."""
     commits = main_commits(repo, base, since)
     fixes = [(sha, ts) for sha, ts, subject in commits if commit_type(subject) == "fix"]
     escaped = escaped_bugs(repo, fixes)
@@ -178,6 +210,14 @@ def build(repo, base, since, fetch):
                 w["escaped_bugs"] += 1
     for week, hours in issue_to_deploy_hours(prs, issues, deploys, position):
         weeks[week]["hours"].append(hours)
+    readings = kept_sync_streaks(previous)
+    if sync_streaks is not None:
+        week, counts = sync_streak_reading(sync_streaks)
+        readings[week] = counts
+    first_week = iso_week(parse_ts(since + "T00:00:00Z"))
+    for week in readings:
+        if week >= first_week:
+            weeks[week]  # a reading taken in a week with no commit on main still gets its row
 
     rows = []
     for week in sorted(weeks):
@@ -192,6 +232,7 @@ def build(repo, base, since, fetch):
                 "median_hours": round(percentile(hours, 0.5), 1) if hours else None,
                 "p90_hours": round(percentile(hours, 0.9), 1) if hours else None,
             },
+            "sync_streak": readings.get(week),
         })
     return {
         "schema_version": SCHEMA_VERSION,
@@ -230,8 +271,16 @@ def main(argv=None):
     ap.add_argument("--base", default="main")
     ap.add_argument("--repo", default=REPO_ROOT)
     ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--sync-streaks", help="a saved answer of GET /api/v1/fleet/sync-streaks, filed under its week")
     args = ap.parse_args(argv)
-    data = build(args.repo, args.base, args.since, gh_fetch(args.repo))
+    sync_streaks = previous = None
+    if args.sync_streaks:
+        with open(args.sync_streaks, encoding="utf-8") as fh:
+            sync_streaks = json.load(fh)
+    if os.path.exists(args.out):
+        with open(args.out, encoding="utf-8") as fh:
+            previous = json.load(fh)
+    data = build(args.repo, args.base, args.since, gh_fetch(args.repo), sync_streaks, previous)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
