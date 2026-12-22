@@ -84,11 +84,6 @@
         "resolved": "2.14.1",
         "contentHash": "lQKvtaTDOXnoVJ20ibTuSIOf2i0uO0MPbDhd1jm238I+U/2ZnRENj0cktKZhtchBMtCUSRQ5v4xBCUbKNmyVMw=="
       },
-      "Lib.Net.Http.EncryptedContentEncoding": {
-        "type": "Transitive",
-        "resolved": "2.1.1",
-        "contentHash": "n+CuGyBCZ9zLT3p39sab1bSL2FRCoXHXUM/T7jXwZlibOE+mASOqXcKD9LzNjH+VZTdA0mn02EdBww06DzD9IA=="
-      },
       "Microsoft.AspNetCore.Cryptography.Internal": {
         "type": "Transitive",
         "resolved": "10.0.16",
@@ -929,7 +924,6 @@
           "FinanceSentry.Modules.Companion": "[1.0.0, )",
           "FinanceSentry.Modules.CryptoSync": "[1.0.0, )",
           "FinanceSentry.Modules.Events": "[1.0.0, )",
-          "FinanceSentry.Modules.PortfolioConstruction": "[1.0.0, )",
           "FinanceSentry.Modules.Radar": "[1.0.0, )",
           "FinanceSentry.Modules.Research": "[1.0.0, )",
           "FinanceSentry.Modules.Retention": "[1.0.0, )",
@@ -994,7 +988,6 @@
           "FinanceSentry.Modules.BrokerageSync": "[1.0.0, )",
           "FinanceSentry.Modules.Companion": "[1.0.0, )",
           "FinanceSentry.Modules.Events": "[1.0.0, )",
-          "FinanceSentry.Modules.PortfolioConstruction": "[1.0.0, )",
           "FinanceSentry.Modules.Radar": "[1.0.0, )",
           "FinanceSentry.Modules.Research": "[1.0.0, )",
           "FinanceSentry.Modules.Risk": "[1.0.0, )",
@@ -1015,7 +1008,6 @@
           "FinanceSentry.Modules.Companion": "[1.0.0, )",
           "FinanceSentry.Modules.CryptoSync": "[1.0.0, )",
           "FinanceSentry.Modules.Events": "[1.0.0, )",
-          "FinanceSentry.Modules.PortfolioConstruction": "[1.0.0, )",
           "FinanceSentry.Modules.Radar": "[1.0.0, )",
           "FinanceSentry.Modules.Research": "[1.0.0, )",
           "FinanceSentry.Modules.Risk": "[1.0.0, )",
@@ -1123,7 +1115,6 @@
           "FinanceSentry.Infrastructure": "[1.0.0, )",
           "Hangfire.AspNetCore": "[1.8.25, )",
           "Hangfire.Core": "[1.8.25, )",
-          "Lib.Net.Http.WebPush": "[3.3.1, )",
           "Microsoft.EntityFrameworkCore": "[10.0.16, )",
           "Microsoft.EntityFrameworkCore.Design": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
@@ -1151,12 +1142,6 @@
           "Microsoft.EntityFrameworkCore": "[10.0.16, )",
           "Microsoft.EntityFrameworkCore.Design": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
-        }
-      },
-      "financesentry.modules.portfolioconstruction": {
-        "type": "Project",
-        "dependencies": {
-          "FinanceSentry.Core": "[1.0.0, )"
         }
       },
       "financesentry.modules.radar": {
@@ -1339,15 +1324,6 @@
           "Dapper.AOT": "1.0.48",
           "Hangfire.Core": "1.8.0",
           "Npgsql": "6.0.11"
-        }
-      },
-      "Lib.Net.Http.WebPush": {
-        "type": "CentralTransitive",
-        "requested": "[3.3.1, )",
-        "resolved": "3.3.1",
-        "contentHash": "5ByiHRcY3lF/4LA7ZbgzBEUmX6oYlPTS1NzXEom3uvT7wFHeZ8Q9DOQcPG6awFqS8yGUuyTvxrHyBzTOwe8Fpg==",
-        "dependencies": {
-          "Lib.Net.Http.EncryptedContentEncoding": "2.1.1"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
