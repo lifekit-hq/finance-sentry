@@ -76,6 +76,7 @@ public sealed class SyncExchangeHoldingsCommandHandler(
             // Taken before the balances are read: the fills the ledger applies are then the ones
             // that snapshot already reflects.
             var walk = new CryptoTradeWalk(credential.CreatedAt, timeProvider.GetUtcNow().UtcDateTime);
+            var readAt = DateTime.UtcNow;
             var balances = await adapter.GetHoldingsAsync(apiKey, apiSecret, ct);
 
             var holdings = balances
@@ -105,9 +106,9 @@ public sealed class SyncExchangeHoldingsCommandHandler(
                     .Select(h => h.Asset)
                     .ToHashSet(StringComparer.Ordinal);
 
-                // Conditional on the row not having been refreshed since this run read the venue: a sync that read the
-                // venue after this one and still saw the asset must not have it closed under it.
-                var readAt = holdings.Count > 0 ? holdings.Min(h => h.SyncedAt) : DateTime.UtcNow;
+                // Conditional on the row not having been refreshed since this run began reading the venue (the clock
+                // as of just before the read): a sync that read the venue after this one and still saw the asset must
+                // not have it closed under it.
                 justClosed = await holdingRepository.CloseMissingUnscopedAsync(
                     request.UserId, request.Provider, freshAssets, readAt, ct);
             }, ct);
@@ -148,9 +149,10 @@ public sealed class SyncExchangeHoldingsCommandHandler(
     }
 
     /// <summary>
-    /// Reads the venue's money movements since the last walk (since connect, the first time) and records them with
-    /// the new cursor in one save. Best-effort: a refused call leaves the cursor where it was and the holdings sync
-    /// carries on, so the movements are read again next run rather than lost.
+    /// Reads the venue's money movements since the last walk (since connect, the first time), records each at once
+    /// (insert, skipping one already stored) and then saves the new cursor. A failed cursor save leaves the movements
+    /// stored, and the next walk adds none of them twice. Best-effort: a refused call leaves the cursor where it was
+    /// and the holdings sync carries on, so the movements are read again next run rather than lost.
     /// </summary>
     private async Task WalkFlowsAsync(
         ICryptoExchangeAdapter adapter,

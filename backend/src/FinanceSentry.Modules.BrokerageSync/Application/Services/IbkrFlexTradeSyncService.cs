@@ -42,6 +42,7 @@ public sealed class IbkrFlexTradeSyncService(
 
     public async Task<IbkrFlexTradeSyncResult> SyncAsync(Guid userId, FlexStatementWindow? window = null, CancellationToken ct = default)
     {
+        var requestedAt = DateTime.UtcNow;
         var statement = await statementFetcher.FetchAsync(userId, window, ct);
         if (statement is null)
         {
@@ -53,7 +54,7 @@ public sealed class IbkrFlexTradeSyncService(
         var tradesUpserted = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertTradesAsync(userId, statement.Trades, instrumentByConid, ct));
         var cashTransactionsUpserted = await ConcurrentWrites.RetryOnUniqueViolationAsync(() => UpsertCashTransactionsAsync(userId, statement.CashTransactions, ct));
 
-        await holdingsSyncService.ApplyAsync(userId, statement, ct);
+        await holdingsSyncService.ApplyAsync(userId, statement, ct, requestedAt);
 
         logger.LogInformation(
             "Synced IBKR Flex statement for user {UserId}: {TradeCount} trades, {CashCount} cash transactions.",

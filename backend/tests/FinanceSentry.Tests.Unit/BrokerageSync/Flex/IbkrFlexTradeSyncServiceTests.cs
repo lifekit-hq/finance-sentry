@@ -196,6 +196,32 @@ public class IbkrFlexTradeSyncServiceTests
     }
 
     [Fact]
+    public async Task SyncAsync_HandsTheHoldingsReconcileTheMomentBeforeItFetchedTheStatement()
+    {
+        // Issue #1629: a position another sync stores while this one is fetching must survive this one's reconcile.
+        var fetchedAt = DateTime.MinValue;
+        var fetcher = new Mock<IIbkrFlexStatementFetcher>();
+        fetcher.Setup(f => f.FetchAsync(UserId, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                fetchedAt = DateTime.UtcNow;
+                return Task.FromResult<FlexStatementXml?>(new FlexStatementXml { AccountId = "U0000001" });
+            });
+        DateTime? received = null;
+        var holdings = new Mock<IIbkrFlexHoldingsSyncService>();
+        holdings.Setup(h => h.ApplyAsync(UserId, It.IsAny<FlexStatementXml>(), It.IsAny<CancellationToken>(), It.IsAny<DateTime?>()))
+            .Callback<Guid, FlexStatementXml, CancellationToken, DateTime?>((_, _, _, readAt) => received = readAt)
+            .ReturnsAsync(0);
+        var service = new IbkrFlexTradeSyncService(
+            fetcher.Object, new FakeInstrumentRepository(), new FakeTradeRepository(), new FakeCashTransactionRepository(),
+            holdings.Object, NullLogger<IbkrFlexTradeSyncService>.Instance);
+
+        await service.SyncAsync(UserId);
+
+        received.Should().NotBeNull().And.Subject.Should().BeOnOrBefore(fetchedAt);
+    }
+
+    [Fact]
     public async Task SyncAsync_LinksTradeToInstrumentByConid()
     {
         var (fetcher, instrumentRepo, tradeRepo, _, service) = Wiring();

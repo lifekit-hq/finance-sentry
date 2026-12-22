@@ -115,6 +115,33 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AVenueReadThatReturnsNothing_LeavesARowAnotherSyncStoredWhileItWasReading()
+    {
+        // Issue #1629: the reconcile's cutoff is taken before the venue is read, also when the venue returns nothing.
+        await ConnectAsync(CryptoExchangeProvider.Binance);
+        _binance
+            .Setup(a => a.GetHoldingsAsync("api-key", "api-secret", It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                var startedAt = DateTime.UtcNow;
+                CryptoHolding stored;
+                do
+                {
+                    stored = CryptoHolding.Create(_userId, CryptoExchangeProvider.Binance, "ETH", 1m, 0m, 100m);
+                }
+                while (stored.SyncedAt <= startedAt);
+
+                _db.CryptoHoldings.Add(stored);
+                await _db.SaveChangesAsync();
+                return (IReadOnlyList<CryptoAssetBalance>)[];
+            });
+
+        await SyncAsync(CryptoExchangeProvider.Binance);
+
+        (await _db.CryptoHoldings.AsNoTracking().SingleAsync()).IsClosed.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task SoldOutOnOneVenue_ClosesOnlyThatVenuesRow()
     {
         await ConnectAsync(CryptoExchangeProvider.Binance);

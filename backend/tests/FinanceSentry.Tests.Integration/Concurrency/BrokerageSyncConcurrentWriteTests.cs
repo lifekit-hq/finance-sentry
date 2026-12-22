@@ -251,6 +251,18 @@ public sealed class BrokerageSyncConcurrentWriteTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
+    public async Task A_flex_apply_does_not_remove_a_position_stored_after_its_statement_was_requested()
+    {
+        var requestedAt = DateTime.UtcNow;
+        await StoreHoldingAsync("NVDA");
+
+        await using var context = CreateContext();
+        await FlexHoldings(context).ApplyAsync(_user, FlexStatement("MSFT"), readAt: requestedAt);
+
+        (await StoredSymbolsAsync()).Should().BeEquivalentTo(["MSFT", "NVDA"]);
+    }
+
+    [DockerRequiredFact]
     public async Task Two_flex_applies_that_both_found_no_instrument_store_one()
     {
         var firstPause = new PauseAfterFirstCommand("BrokerageInstruments");

@@ -13,8 +13,10 @@ public interface IIbkrFlexHoldingsSyncService
     /// <summary>
     /// Publishes the statement's Open Positions and Cash Report as the user's holdings when no healthy
     /// live (OAuth) credential covers them. Returns the number of holdings written; 0 when skipped.
+    /// <paramref name="readAt"/> is when the statement was requested: a row another sync stored after it is not
+    /// removed by this one's reconcile. Defaults to the time of the call.
     /// </summary>
-    Task<int> ApplyAsync(Guid userId, FlexStatementXml statement, CancellationToken ct = default);
+    Task<int> ApplyAsync(Guid userId, FlexStatementXml statement, CancellationToken ct = default, DateTime? readAt = null);
 }
 
 /// <summary>
@@ -40,10 +42,10 @@ public sealed class IbkrFlexHoldingsSyncService(
     // The OAuth sync ticks every 15 minutes; a success within this window means live data is current.
     private static readonly TimeSpan OAuthHealthyWindow = TimeSpan.FromHours(2);
 
-    public async Task<int> ApplyAsync(Guid userId, FlexStatementXml statement, CancellationToken ct = default)
+    public async Task<int> ApplyAsync(Guid userId, FlexStatementXml statement, CancellationToken ct = default, DateTime? readAt = null)
     {
-        // Rows another apply refreshes from here on are left alone by this one's reconcile.
-        var readAt = DateTime.UtcNow;
+        // Rows another apply refreshes after the statement was requested are left alone by this one's reconcile.
+        var readTime = readAt ?? DateTime.UtcNow;
         var positionsPresent = statement.OpenPositions is not null;
         var cashPresent = statement.CashReport is not null;
 
@@ -127,7 +129,7 @@ public sealed class IbkrFlexHoldingsSyncService(
                 && (h.InstrumentType == CashInstrumentType ? cashPresent : positionsPresent))
             .ToList();
         if (stale.Count > 0)
-            await holdingRepository.RemoveStaleUnscopedAsync(stale, readAt, ct);
+            await holdingRepository.RemoveStaleUnscopedAsync(stale, readTime, ct);
 
         foreach (var h in persisted.Where(h => keys.Contains(h.Symbol)))
         {
