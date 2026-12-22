@@ -239,7 +239,6 @@ public static class BankSyncModule
         services.AddScoped<IAggregationService, AggregationService>();
         services.AddScoped<ICommittedOutflowPolicy, CommittedOutflowPolicy>();
         services.AddScoped<IMoneyFlowStatisticsService, MoneyFlowStatisticsService>();
-        services.AddScoped<IMerchantCategoryStatisticsService, MerchantCategoryStatisticsService>();
         services.AddScoped<IDashboardQueryService, DashboardQueryService>();
         services.AddScoped<IFlowBreakdownService, FlowBreakdownService>();
         services.AddScoped<ITransferDetectionService, TransferDetectionService>();
