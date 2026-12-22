@@ -3,14 +3,16 @@
 # backend=/frontend=/docker=/docker_frontend= (true|false) lines to $GITHUB_OUTPUT.
 # `docker` covers the .NET images (api, mcp, gateway); `docker_frontend` the frontend image.
 #
-# Usage: changed-areas.sh <own-workflow-file>
+# Usage: changed-areas.sh <own-workflow-file> [-]
+# With `-`, the paths come from stdin, one per line, instead of the pull request's diff: the new-test
+# check (scripts/harness/check_new_tests_fail.py) asks this way whether a change touches the backend.
 #
 # Fail-safe by design: anything outside the known areas, a non-PR event, or a
 # failed diff turns every area on, so a skip only happens for files that are
 # positively known not to affect that area.
 set -uo pipefail
 
-own_workflow="${1:?usage: changed-areas.sh <own-workflow-file>}"
+own_workflow="${1:?usage: changed-areas.sh <own-workflow-file> [-]}"
 out="${GITHUB_OUTPUT:-/dev/stdout}"
 
 emit() {
@@ -18,14 +20,14 @@ emit() {
   echo "areas: backend=$1 frontend=$2 docker=$3 docker_frontend=$4"
 }
 
-if [ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]; then
+if [ "${2:-}" = "-" ]; then
+  files=$(cat)
+elif [ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]; then
   echo "non-PR event (${GITHUB_EVENT_NAME:-unset}): running everything"
   emit true true true true
   exit 0
-fi
-
 # The PR checkout is the merge commit; its first parent is the current base tip.
-if ! files=$(git diff --name-only HEAD^1 HEAD) || [ -z "$files" ]; then
+elif ! files=$(git diff --name-only HEAD^1 HEAD) || [ -z "$files" ]; then
   echo "could not compute the changed-file list: running everything"
   emit true true true true
   exit 0
