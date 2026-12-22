@@ -59,14 +59,14 @@ jobs:
         cache: 'npm'
         cache-dependency-path: 'frontend/package-lock.json'
 
-    # Every step that reads the checkout, from the harness tests to the e2e tests, runs under trace-opens.sh,
-    # which records the files it opens for the test-input check after the e2e tests.
-    - name: Install strace
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends strace
+    # trace-opens.sh records the files every step from here to the e2e tests opens, for the test-input check
+    # after them.
+    - name: Start the file-open trace
+      run: .github/scripts/trace-opens.sh start "$RUNNER_TEMP/test-opens.log"
 
     # Claude Code hooks (.claude/hooks): one blocked and one allowed case per hook; plain Python, no model call.
     - name: Harness hook tests
-      run: .github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" tests/harness/run.sh
+      run: tests/harness/run.sh
 
     - name: Install dependencies
       env:
@@ -75,26 +75,26 @@ jobs:
       working-directory: frontend
 
     - name: Lint code
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run lint
+      run: npm run lint
       working-directory: frontend
 
     - name: Format check
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run format:check
+      run: npm run format:check
       working-directory: frontend
 
     # Source scan for what bypasses the @lifekit-hq/tokens contract (font, colour, text size, radius,
     # root font size, layout transitions); fails on any finding.
     - name: Design drift check
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run drift
+      run: npm run drift
       working-directory: frontend
 
     - name: Build application
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run build
+      run: npm run build
       working-directory: frontend
 
     # Built index.html theme-color pair and manifest fields against the lifekit browser-chrome standard.
     - name: Browser chrome check
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run chrome-check
+      run: npm run chrome-check
       working-directory: frontend
 
     # Vitest runs specs in a real Chromium via @vitest/browser-playwright.
@@ -109,7 +109,7 @@ jobs:
     # (exit 137); a healthy run finishes in well under a minute.
     - name: Run unit tests with coverage gate
       timeout-minutes: 10
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run test:ci
+      run: npm run test:ci
       working-directory: frontend
 
     - name: Run Playwright e2e tests
@@ -120,8 +120,12 @@ jobs:
         PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
       run: |
         mkdir -p playwright-report
-        ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npx playwright test --reporter=list,json
+        npx playwright test --reporter=list,json
       working-directory: frontend
+
+    - name: Stop the file-open trace
+      if: always()
+      run: .github/scripts/trace-opens.sh stop "$RUNNER_TEMP/test-opens.log"
 
     # A pull request or push changing only a file these checks read must still run them: fail when the steps
     # above opened a tracked file that changed-areas.sh keeps out of the frontend area.
@@ -201,12 +205,12 @@ jobs:
       run: npm ci
       working-directory: frontend
 
-    # The build and both screen suites run under trace-opens.sh, as in frontend-checks.
-    - name: Install strace
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends strace
+    # As in frontend-checks: trace-opens.sh records the files the build and both screen suites open.
+    - name: Start the file-open trace
+      run: .github/scripts/trace-opens.sh start "$RUNNER_TEMP/test-opens.log"
 
     - name: Build application
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run build
+      run: npm run build
       working-directory: frontend
 
     - name: Install Playwright Chromium
@@ -221,12 +225,16 @@ jobs:
         key: impeccable-${{ hashFiles('frontend/package-lock.json') }}
 
     - name: Screen check and baselines
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run test:screens
+      run: npm run test:screens
       working-directory: frontend
 
     - name: Route scan
-      run: ../.github/scripts/trace-opens.sh "$RUNNER_TEMP/test-opens.log" npm run test:routes
+      run: npm run test:routes
       working-directory: frontend
+
+    - name: Stop the file-open trace
+      if: always()
+      run: .github/scripts/trace-opens.sh stop "$RUNNER_TEMP/test-opens.log"
 
     - name: Check the frontend area covers every file the screen suites read
       run: .github/scripts/check-test-inputs.sh "$RUNNER_TEMP/test-opens.log" frontend frontend-ci.yml

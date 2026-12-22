@@ -4,7 +4,8 @@
 # hand, says what the tests read, so a new test reading a new file is caught on its own pull request.
 #
 # Usage: check-test-inputs.sh <trace-log> <area> <own-workflow-file>
-#   <trace-log>  strace output of the test run, written by trace-opens.sh <trace-log> <test command>
+#   <trace-log>  fatrace output of the test run, written by trace-opens.sh start <trace-log> before it and
+#                trace-opens.sh stop <trace-log> after it
 #   <area>       the changed-areas.sh output that runs those tests, such as backend
 #   <own-workflow-file>  passed through to changed-areas.sh, as the job's changes step passes it
 set -euo pipefail
@@ -16,9 +17,9 @@ own_workflow="${3:?$usage}"
 root=$(git rev-parse --show-toplevel)
 classifier="$root/.github/scripts/changed-areas.sh"
 
-# With -y strace prints the opened file's resolved path after the returned descriptor: `= 7</abs/path>`.
-# That covers relative and directory-relative opens alike, which the path argument alone would not.
-read_files=$(sed -nE 's/.* = [0-9]+<(.*)>$/\1/p' "$log" \
+# fatrace prints the opened file's resolved absolute path after the process and the event types, which it pads
+# with spaces: `dotnet(5394): RO  /abs/path`. A process name can hold spaces and parentheses.
+read_files=$(sed -nE 's/^.*\([0-9]+\): [A-Z+<>]+ +(\/.*)$/\1/p' "$log" \
   | awk -v p="$root/" 'index($0, p) == 1 { print substr($0, length(p) + 1) }' | sort -u)
 tracked=$(comm -12 <(printf '%s\n' "$read_files") <(git -C "$root" ls-files | sort -u))
 
