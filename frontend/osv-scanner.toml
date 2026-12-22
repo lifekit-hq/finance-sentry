@@ -1,0 +1,122 @@
+# Advisories in development tooling that never ships to users. Anything that ships is upgraded instead.
+# Revisit each by its ignoreUntil date: take the fixed version if the Angular or Storybook tooling allows it.
+
+# body-parser
+[[IgnoredVulns]]
+id = "GHSA-27r3-jxmh-p828"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# http-proxy-middleware
+[[IgnoredVulns]]
+id = "GHSA-hvp5-3mrg-q5hg"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# http-proxy-middleware
+[[IgnoredVulns]]
+id = "GHSA-vp89-2qrg-8fwc"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-7487-9gcw-9w8w"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-9g4r-f5gq-qjrr"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-c4gv-fww2-jp3r"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-j7r2-xppq-m353"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-mxfr-rg9v-vp3c"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-pgmr-8h6h-x8vv"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-v36f-rjg3-3v46"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# websocket-driver
+[[IgnoredVulns]]
+id = "GHSA-v674-7268-hvqh"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through the webpack dev server, which no builder in angular.json starts."
+
+# webpack-dev-middleware 6
+[[IgnoredVulns]]
+id = "GHSA-g84c-rxfj-3j2c"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: reached only through Storybook's webpack builder, and the repository has no Storybook configuration or script."
+
+# ws
+[[IgnoredVulns]]
+id = "GHSA-37g9-w4hg-h9qr"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: used by the unit-test browser server, whose peers are local, and by Storybook and webpack servers that nothing starts."
+
+# css-what
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: build tooling that parses selectors from this repository's own stylesheets and templates, never untrusted input."
+
+# css-what
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: build tooling that parses selectors from this repository's own stylesheets and templates, never untrusted input."
+
+# css-what
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: build tooling that parses selectors from this repository's own stylesheets and templates, never untrusted input."
+
+# minimatch
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: lint tooling that matches glob patterns from this repository's own configuration, never untrusted input."
+
+# minimatch
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: lint tooling that matches glob patterns from this repository's own configuration, never untrusted input."
+
+# semver
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: build and lint tooling that parses version ranges from installed package manifests, never from a request."
+
+# terser
+[[IgnoredVulns]]
+id = "GHSA-6jpm-p5cq-9q44"
+ignoreUntil = 2027-03-31
+reason = "Dev-only: the leak is through published source maps, and the production build emits none."
