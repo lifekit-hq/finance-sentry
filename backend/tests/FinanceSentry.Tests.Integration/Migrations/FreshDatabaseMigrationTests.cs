@@ -224,7 +224,7 @@ public sealed class FreshDatabaseMigrationTests : IAsyncLifetime
         var port = ReserveFreeTcpPort();
         var connectionString = new NpgsqlConnectionStringBuilder
         {
-            Host = "127.0.0.1",
+            Host = await PostgresServer.Postgres14.PublishedPortHostAsync(),
             Port = port,
             Database = "finance_sentry",
             Username = "postgres",

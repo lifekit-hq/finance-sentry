@@ -66,6 +66,15 @@ public sealed class PostgresServer
     }
 
     /// <summary>
+    /// The host at which this process reaches a port the Docker daemon publishes, as Testcontainers resolved it
+    /// for this server: 127.0.0.1 only when the tests run on the daemon's own machine. When the test process
+    /// itself runs in a container, its 127.0.0.1 is that container's loopback, and a published port is reached
+    /// at the daemon's gateway or at <c>TESTCONTAINERS_HOST_OVERRIDE</c>. For a test that publishes a container
+    /// on a host port it chose and must build the address itself.
+    /// </summary>
+    public async Task<string> PublishedPortHostAsync() => (await _started.Value).Container.Hostname;
+
+    /// <summary>
     /// Disposes every container this process started, which also removes it and its anonymous volume. A server
     /// that never started is left alone; one disposed here starts afresh if it is used again.
     /// </summary>
