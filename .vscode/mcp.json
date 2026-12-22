@@ -1,10 +1,18 @@
 {
+	"inputs": [
+		{
+			"type": "promptString",
+			"id": "stitch-api-key",
+			"description": "Google Stitch API key (Stitch, Settings, API keys)",
+			"password": true
+		}
+	],
 	"servers": {
 		"stitch": {
 			"type": "http",
 			"url": "https://stitch.googleapis.com/mcp",
 			"headers": {
-				"X-Goog-Api-Key": "AQ.Ab8RN6Jtg365TImhoN3wBq9XFRPUQdWWk6XRzDQQEELpQCm67Q"
+				"X-Goog-Api-Key": "${input:stitch-api-key}"
 			}
 		},
 		"github": {
