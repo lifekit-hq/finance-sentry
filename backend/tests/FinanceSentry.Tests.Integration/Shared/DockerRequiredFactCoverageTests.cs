@@ -10,7 +10,7 @@ using Xunit;
 /// failing with Testcontainers' <c>DockerUnavailableException</c>. CI has Docker, where a plain <c>[Fact]</c>
 /// passes, so this check is what catches the slip there.
 /// <para>
-/// A test class needs a container when a field of it, of a base class or of a nested type holds a
+/// A test class needs a container when a field of it, or of a base class or nested type in this assembly, holds a
 /// <see cref="TestDatabase"/> or a Testcontainers type, directly or as a generic argument. Nested types count
 /// because the compiler moves an async method's locals and awaiters into fields of its state machine: an
 /// <c>await using var database = await PostgresServer.Postgres14.CreateDatabaseAsync()</c> inside a test or a
@@ -42,17 +42,17 @@ public sealed class DockerRequiredFactCoverageTests
             "a test that needs a Postgres container must be [DockerRequiredFact], or a run without Docker fails it");
     }
 
-    private static bool NeedsAContainer(Type type)
-    {
-        for (Type? current = type; current is not null && current != typeof(object); current = current.BaseType)
-        {
-            if (current.GetFields(AllDeclaredFields).Any(field => IsContainerType(field.FieldType))
-                || current.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Any(NeedsAContainer))
-                return true;
-        }
+    private static bool NeedsAContainer(Type type) => HoldsAContainer(type, []);
 
-        return false;
-    }
+    // The walk stays in this assembly and visits each type once: a nested type may derive from the type it sits
+    // in, which sent an unguarded walk round that loop until the stack overflowed.
+    private static bool HoldsAContainer(Type type, HashSet<Type> seen) =>
+        type.Assembly == typeof(DockerRequiredFactCoverageTests).Assembly
+        && seen.Add(type)
+        && (type.GetFields(AllDeclaredFields).Any(field => IsContainerType(field.FieldType))
+            || (type.BaseType is { } baseType && HoldsAContainer(baseType, seen))
+            || type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+                .Any(nested => HoldsAContainer(nested, seen)));
 
     private static bool IsContainerType(Type type) =>
         type == typeof(TestDatabase)
