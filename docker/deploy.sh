@@ -2,9 +2,9 @@
 # Deploy finance-sentry on the VPS.
 #
 # - Decrypts docker/.env.sops → docker/.env with the age key at SOPS_AGE_KEY_FILE, by default
-#   ~/.config/sops/age/finance-sentry.agekey: the crew key, which is the second recipient in
-#   .sops.yaml, so the deploy never uses the captain's own key. The runner is no approved run,
-#   so this file is the one copy of the key the host keeps (docs/secrets.md, "The deploy key").
+#   ~/.config/sops/age/finance-sentry.agekey: the deploy-only key, the third recipient in
+#   .sops.yaml, so the deploy never uses the captain's or the crew's key. The runner is no
+#   approved run, so this file is the host's one copy of it (docs/secrets.md, "The deploy key").
 # - Persists the non-secret hostname/edge values (JWT_ISSUER, FRONTEND_BASE_URL,
 #   TRUELAYER_FRONTEND_REDIRECT_BASE, EDGE_SUBNET, EDGE_IP_RANGE, EDGE_BRIDGE_IP, EDGE_GATEWAY_IP)
 #   to the gitignored docker/.env.deploy. The deploy workflow supplies them from repository

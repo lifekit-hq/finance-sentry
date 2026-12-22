@@ -2,9 +2,11 @@
 #   1. captain - the key in the owner's password manager; edits secrets by hand
 #      (docker/secrets-edit.sh with SOPS_AGE_KEY_FILE pointing at a file that holds it).
 #   2. crew    - the crew key, kept in Infinitary Secrets on lifekit-vps; approved runs publish
-#      with it (docker/set-secret.sh), and the host keeps one copy at
-#      ~/.config/sops/age/finance-sentry.agekey for docker/deploy.sh.
-# Either key decrypts the file on its own. To add or remove a recipient, edit the list below,
+#      with it (lifekit-stack's scripts/set-secret.sh, docs/secrets.md).
+#   3. deploy  - a key made for docker/deploy.sh alone, kept in Infinitary Secrets as
+#      finance-sentry-deploy-age-key; the host keeps one copy at
+#      ~/.config/sops/age/finance-sentry.agekey. It opens no file of the stack's.
+# Any one of them decrypts the file on its own. To add or remove a recipient, edit the list below,
 # re-key the file with a key that is already a recipient, and commit the re-keyed file in the same
 # change: .github/scripts/check-sops-recipients.sh fails CI when this list and the file's sops
 # metadata disagree. sops 3.9 `updatekeys` ignores --input-type and parses a .sops-named file as

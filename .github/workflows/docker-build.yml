@@ -20,28 +20,6 @@ permissions:
   contents: read
 
 jobs:
-  # Its own job: a failed sops download or apt index must never stop the images from publishing
-  # or the deploy from running, so nothing depends on it.
-  secrets-script:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-    # set-secret.sh publishes through sops; its test needs the same sops release the host runs.
-    - name: Install sops and age
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends age
-        curl -fsSL -o sops https://github.com/getsops/sops/releases/download/v3.9.1/sops-v3.9.1.linux.amd64
-        echo 'cd795109851c3a483bbaa66d15d19ddb2227ac0352b39e25d96b67d51edb6225  sops' | sha256sum -c -
-        sudo install -m 0755 sops /usr/local/bin/sops
-
-    - name: Check set-secret.sh publish and check modes
-      run: .github/scripts/test-set-secret.sh
-
   # Always runs so the required check below always reports; classifies the PR diff so
   # the image jobs only run for the images whose inputs changed (see
   # .github/scripts/changed-areas.sh). Outputs the matrix of images to build.

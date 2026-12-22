@@ -32,53 +32,52 @@ The owner types the new value once, on Infinitary's own card; the crew never see
 1. `infinitary-secrets-axi ask --replace <reference> --reason '<why>' --id <id>` (a value the crew
    can generate comes from `bring` with `"source":{"run":["/usr/bin/openssl","rand","-hex","32"]}`,
    `"reads":"value"`, `"trim":"newline"` and `"replace":"<reference>"`).
-2. From the root of a clean checkout on a new branch, publish in one approved run. The crew key is
-   the reference `crew-age-key`:
+2. Publish in one approved run **from a lifekit-stack checkout**, which holds the one copy of the
+   publish script (`scripts/set-secret.sh`, its `--repo` flag points it at this checkout). The crew
+   key is the reference `crew-age-key`:
 
    ```bash
    infinitary-secrets-axi inject \
      --env '{"SOPS_AGE_KEY":"crew-age-key","JWT_SECRET":"<reference>"}' \
-     --reason 'Write the new JWT secret into docker/.env.sops' --id <id> \
-     -- bash docker/set-secret.sh --publish JWT_SECRET
+     --reason 'Write the new JWT secret into finance-sentry docker/.env.sops' --id <id> \
+     -- bash scripts/set-secret.sh --publish --repo <finance-sentry checkout> JWT_SECRET
    ```
 
    For a shared value, give this file's name and the stack's reference
-   (`"COMPANION_AGENT_TRIGGER_TOKEN":"openclaw-hook-token"`). `--add` appends a name the file does not hold yet.
+   (`"COMPANION_AGENT_TRIGGER_TOKEN":"openclaw-hook-token"`). `--add` appends a name the file does
+   not hold yet. `--check` compares without writing. The exit-code table is the stack's
+   (`docs/secrets-runbook.md` in lifekit-stack): an approved run's output never reaches the crew,
+   so the exit code is the answer.
 3. Commit the encrypted file, open the pull request, merge it once CI is green. The next deploy
    picks it up.
 
-`docker/set-secret.sh --check [--names-to <fresh path>] <NAME>...` compares without writing.
-The run's output never reaches the crew, so the exit code is the answer:
-
-| Exit | Meaning |
-| --- | --- |
-| 0 | written (`--check`: every named value equals the file) |
-| 2 | usage |
-| 10 | no `SOPS_AGE_KEY` in the run |
-| 11 | a named value is unset or empty |
-| 12 | a value has a line break |
-| 13 | a name is not in the file (a new secret: `--add`) |
-| 14 | the key in `SOPS_AGE_KEY` does not open the file |
-| 15 | the re-encrypted file failed its read-back; nothing was written |
-| 16 | no `docker/.env.sops` in the working folder |
-| 17 | `sops` is not installed |
-| 18 | `--names-to` path already exists |
-| 20 | `--check`: a value differs |
-
-The file keeps its two recipients (`.sops.yaml`): the owner's key and the crew key. Publishing
-never changes them, and CI's `check-sops-recipients.sh` fails when they and the file disagree.
+The file keeps three recipients (`.sops.yaml`): the owner's key, the crew key and the deploy key.
+Publishing never changes them, and CI's `check-sops-recipients.sh` fails when they and the file
+disagree.
 
 ## The deploy key
 
 The deploy runs on a self-hosted runner, not in an approved run, so it reads a key file:
 `~/.config/sops/age/finance-sentry.agekey` on the runner's account (`docker/deploy.sh`,
-`docker/secrets-decrypt.sh`, `docker/secrets-edit.sh` all default to it; `SOPS_AGE_KEY_FILE`
-overrides it). It holds the crew key, mode 0600, and is the one copy the host keeps of it. The
-owner's own key file is not read by anything in this repository.
+`docker/secrets-decrypt.sh`, `docker/secrets-edit.sh` default to it; `SOPS_AGE_KEY_FILE` overrides
+it). It holds a key made for this one job: a recipient of `docker/.env.sops` alone, so it opens no
+file of the stack's. The key itself is kept in Infinitary Secrets as
+`finance-sentry-deploy-age-key`; the file is a copy written by an approved run, mode 0600. The
+owner's key file is not read by anything in this repository.
 
-Placing or replacing the file is an approved run that writes it from `crew-age-key`.
-Rotating the crew key means re-keying `docker/.env.sops` (the `.sops.yaml` header has the
-command) and replacing that file.
+Rotating it takes two merges, so the deploy that each merge starts can still open the file:
+
+1. Bring a new key into Secrets (a `bring` whose source runs
+   `bash -c "age-keygen 2>/dev/null | grep '^AGE-SECRET-KEY-1'"`, `"reads":"value"`,
+   `"trim":"newline"`, a new name; reference `finance-sentry-deploy-age-key` is the current one).
+   Read its public half into a fresh file with an approved run
+   (`bash -c 'printf %s "$KEY" | age-keygen -y > <fresh path>'`). Add it to `.sops.yaml` **beside**
+   the old deploy recipient, re-key `docker/.env.sops` in an approved run with the crew key (the
+   `.sops.yaml` header has the command), and merge. That merge's deploy still opens the file with
+   the old key file.
+2. Write the new key into `~/.config/sops/age/finance-sentry.agekey` with an approved run, check
+   that `docker/secrets-decrypt.sh` opens the file with it, then remove the old recipient in a
+   second change and re-key again. Have the owner forget the old secret in Secrets.
 
 ## Editing by hand
 
