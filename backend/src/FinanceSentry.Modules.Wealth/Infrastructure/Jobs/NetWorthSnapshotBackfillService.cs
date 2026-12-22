@@ -6,19 +6,21 @@ using FinanceSentry.Modules.Wealth.Domain.Repositories;
 public sealed class NetWorthSnapshotBackfillService(
     IBankingTotalsReader bankingTotalsReader,
     INetWorthSnapshotRepository snapshotRepository,
-    NetWorthSnapshotJob snapshotJob)
+    NetWorthSnapshotJob snapshotJob,
+    TimeProvider clock)
 {
     private static readonly TimeSpan StaleSnapshotThreshold = TimeSpan.FromHours(20);
 
     private readonly IBankingTotalsReader _bankingTotalsReader = bankingTotalsReader ?? throw new ArgumentNullException(nameof(bankingTotalsReader));
     private readonly INetWorthSnapshotRepository _snapshotRepository = snapshotRepository ?? throw new ArgumentNullException(nameof(snapshotRepository));
     private readonly NetWorthSnapshotJob _snapshotJob = snapshotJob ?? throw new ArgumentNullException(nameof(snapshotJob));
+    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     public async Task BackfillAsync(CancellationToken ct = default)
     {
         var activeUserIds = await _bankingTotalsReader.GetActiveUserIdsAsync(ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
 
         foreach (var userId in activeUserIds)
             await BackfillUserAsync(userId, today, now, ct);

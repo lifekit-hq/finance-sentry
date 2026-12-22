@@ -10,6 +10,7 @@ using FinanceSentry.Modules.Wealth.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -22,7 +23,10 @@ using Xunit;
 [Trait("Category", "Integration")]
 public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    // The startup catch-up takes this clock, so Today and the catch-up's today are one reading: the days it fills
+    // hold however long the run takes, even across UTC midnight.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
     private readonly Guid _userA = Guid.NewGuid();
     private readonly Guid _userB = Guid.NewGuid();
@@ -308,7 +312,7 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
             var repo = new NetWorthSnapshotRepository(asNoOne);
             var job = new NetWorthSnapshotJob(banking.Object, crypto.Object, brokerage.Object, new NetWorthSnapshotService(repo),
                 Mock.Of<IBookFiguresService>(b => b.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()) == Task.FromResult(BookFigures.Empty)));
-            await new NetWorthSnapshotBackfillService(banking.Object, repo, job).BackfillAsync();
+            await new NetWorthSnapshotBackfillService(banking.Object, repo, job, Clock).BackfillAsync();
         }
 
         (await RowsOfAsync(_userA)).Select(s => s.SnapshotDate).Should().Equal(

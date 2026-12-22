@@ -5,12 +5,19 @@ using FinanceSentry.Modules.Wealth.Domain;
 using FinanceSentry.Modules.Wealth.Domain.Repositories;
 using FinanceSentry.Modules.Wealth.Infrastructure.Jobs;
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
+/// <summary>The startup snapshot catch-up (#254): it fills each day since the latest snapshot and refreshes a stale one for today.</summary>
 public class NetWorthSnapshotBackfillServiceTests
 {
     private static readonly Guid UserId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    // The backfill takes this clock, so the dates a test expects and the backfill's today are one reading, even when
+    // a run crosses UTC midnight.
+    private static readonly TimeProvider Clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero));
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
     private static NetWorthSnapshotJob BuildJob(List<DateOnly> capturedDates)
     {
@@ -45,7 +52,6 @@ public class NetWorthSnapshotBackfillServiceTests
     [Fact]
     public async Task BackfillAsync_FillsMissingDates_AndRefreshesStaleTodaySnapshot()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var capturedDates = new List<DateOnly>();
         var job = BuildJob(capturedDates);
         var snapshotRepositoryMock = new Mock<INetWorthSnapshotRepository>();
@@ -55,8 +61,8 @@ public class NetWorthSnapshotBackfillServiceTests
             {
                 Id = Guid.NewGuid(),
                 UserId = UserId,
-                SnapshotDate = today.AddDays(-3),
-                TakenAt = DateTimeOffset.UtcNow.AddHours(-48),
+                SnapshotDate = Today.AddDays(-3),
+                TakenAt = Clock.GetUtcNow().AddHours(-48),
             });
 
         var bankingTotalsMock = new Mock<IBankingTotalsReader>();
@@ -66,14 +72,15 @@ public class NetWorthSnapshotBackfillServiceTests
         var sut = new NetWorthSnapshotBackfillService(
             bankingTotalsMock.Object,
             snapshotRepositoryMock.Object,
-            job);
+            job,
+            Clock);
 
         await sut.BackfillAsync();
 
         capturedDates.Should().Equal(
-            today.AddDays(-2),
-            today.AddDays(-1),
-            today);
+            Today.AddDays(-2),
+            Today.AddDays(-1),
+            Today);
     }
 
     [Fact]
@@ -88,8 +95,8 @@ public class NetWorthSnapshotBackfillServiceTests
             {
                 Id = Guid.NewGuid(),
                 UserId = UserId,
-                SnapshotDate = DateOnly.FromDateTime(DateTime.UtcNow),
-                TakenAt = DateTimeOffset.UtcNow,
+                SnapshotDate = Today,
+                TakenAt = Clock.GetUtcNow(),
             });
 
         var bankingTotalsMock = new Mock<IBankingTotalsReader>();
@@ -99,7 +106,8 @@ public class NetWorthSnapshotBackfillServiceTests
         var sut = new NetWorthSnapshotBackfillService(
             bankingTotalsMock.Object,
             snapshotRepositoryMock.Object,
-            job);
+            job,
+            Clock);
 
         await sut.BackfillAsync();
 
