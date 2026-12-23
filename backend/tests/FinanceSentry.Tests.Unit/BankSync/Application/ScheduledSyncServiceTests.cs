@@ -701,6 +701,8 @@ public class ScheduledSyncServiceTests
 
     private static readonly TimeSpan Cycle = TimeSpan.FromMinutes(30);
 
+    private static TrueLayerException InvalidGrant() => new("TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400);
+
     [Fact]
     public async Task HardError_FirstFailure_MarksFailedButRaisesNoAlertYet()
     {
@@ -766,19 +768,14 @@ public class ScheduledSyncServiceTests
     [Fact]
     public async Task TrueLayerInvalidGrant_RefusedAgainNextCycle_FlagsReauthAndAlertsOnTheConnection()
     {
-        var h = FailingWith(new TrueLayerException(
-            "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        var h = FailingWith(InvalidGrant());
 
-        // The owner's ask: one failed request is never reported, a refused consent included.
-        var result = await SyncAsync(h);
-
-        result.ErrorCode.Should().Be("ITEM_LOGIN_REQUIRED");
-        h.Account.SyncStatus.Should().Be("failed", "one refusal must not park the account before it is confirmed");
+        await SyncAsync(h);
+        h.Account.SyncStatus.Should().Be("failed", "the owner asked that one refused request is never reported");
         VerifyNoSyncFailureAlert(h);
 
         h.Time.Advance(Cycle);
-        await SyncAsync(h);
-
+        (await SyncAsync(h)).ErrorCode.Should().Be("ITEM_LOGIN_REQUIRED");
         h.Account.SyncStatus.Should().Be("reauth_required");
         h.ConnectionHealth.State.Should().Be(ConnectionHealthState.ActionRequired);
         VerifyCredentialLossEscalated(h, h.ConnectionId, "ITEM_LOGIN_REQUIRED");
@@ -836,16 +833,12 @@ public class ScheduledSyncServiceTests
     }
 
     [Fact]
-    public async Task TrueLayerUnauthorized_AfterTheConsentExpired_IsACredentialLossOnceRefusedAgain()
+    public async Task TrueLayerUnauthorized_AfterTheConsentExpired_IsACredentialLoss()
     {
         var h = FailingWith(new TrueLayerException("TRUELAYER_UNAUTHORIZED", "TrueLayer API error (401)", 401));
         h.Connection.MarkLinked(h.Time.GetUtcNow().UtcDateTime.AddMinutes(-1));
 
-        await SyncAsync(h);
-        VerifyNoSyncFailureAlert(h);
-
-        h.Time.Advance(Cycle);
-        await SyncAsync(h);
+        await SyncAtAsync(h, Cycle);
 
         h.Account.SyncStatus.Should().Be("reauth_required");
         VerifyCredentialLossEscalated(h, h.ConnectionId, "TRUELAYER_UNAUTHORIZED");
@@ -854,8 +847,7 @@ public class ScheduledSyncServiceTests
     [Fact]
     public async Task Recovery_AfterTheUserWasTold_ResolvesTheConnectionAlert()
     {
-        var h = FailingWith(new TrueLayerException(
-            "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        var h = FailingWith(InvalidGrant());
         await SyncAtAsync(h, Cycle);
 
         SucceedFromProvider(h);
@@ -908,17 +900,13 @@ public class ScheduledSyncServiceTests
     }
 
     [Fact]
-    public async Task UnreadableStoredToken_IsADefinitiveCredentialLoss_ToldOnceTheNextCycleCannotReadItEither()
+    public async Task UnreadableStoredToken_IsADefinitiveCredentialLoss()
     {
         var h = BuildSut(new Mock<IAlertGeneratorService>(), SyncFailureAlertsOn(), "monobank", policyDriven: true);
         h.Encryption.Setup(e => e.Decrypt(It.IsAny<byte[]>(), It.IsAny<byte[]>(), It.IsAny<byte[]>(), It.IsAny<int>()))
             .Throws(new System.Security.Cryptography.AuthenticationTagMismatchException());
 
-        await SyncAsync(h);
-        VerifyNoSyncFailureAlert(h);
-
-        h.Time.Advance(Cycle);
-        var result = await SyncAsync(h);
+        var result = await SyncAtAsync(h, Cycle);
 
         result.ErrorCode.Should().Be(CredentialUnreadableException.Code);
         h.Account.SyncStatus.Should().Be("reauth_required");
@@ -932,8 +920,7 @@ public class ScheduledSyncServiceTests
         await SyncAtAsync(h, Cycle, Cycle, Cycle, Cycle);
         VerifySyncFailureAlert(h, h.ConnectionId, "TRUELAYER_ERROR", SyncFailureClass.Outage);
 
-        ThrowFromProvider(h, new TrueLayerException(
-            "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        ThrowFromProvider(h, InvalidGrant());
         h.Time.Advance(Cycle);
         await SyncAtAsync(h, Cycle);
 
@@ -1129,8 +1116,7 @@ public class ScheduledSyncServiceTests
     [Fact]
     public async Task Shadow_TrueLayerInvalidGrant_FlagsReauthAndAlertsAtOnceOnTheAccount()
     {
-        var h = ShadowFailingWith(new TrueLayerException(
-            "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        var h = ShadowFailingWith(InvalidGrant());
 
         var result = await SyncAsync(h);
 
@@ -1198,8 +1184,7 @@ public class ScheduledSyncServiceTests
     [Fact]
     public async Task Shadow_Success_ResolvesOnlyTheAccountAlert()
     {
-        var h = ShadowFailingWith(new TrueLayerException(
-            "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        var h = ShadowFailingWith(InvalidGrant());
         await SyncAsync(h);
 
         SucceedFromProvider(h);

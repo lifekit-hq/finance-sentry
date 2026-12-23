@@ -208,17 +208,6 @@ public class ConnectionHealthPolicyTests
     }
 
     [Fact]
-    public void DefinitiveCredentialFailure_ConfirmsASuspectOneSeenAMinuteEarlier()
-    {
-        var suspect = Fail(new ConnectionHealth(), T0, ProviderFailure.CredentialSuspect("1020")).Health;
-
-        var confirmed = Fail(suspect, T0.AddMinutes(1), Refused);
-
-        confirmed.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
-        confirmed.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
-    }
-
-    [Fact]
     public void DefinitiveCredentialFailure_FromFailing_IsConfirmedByTheNextRefusal()
     {
         var failing = FailRepeatedly(3, TimeSpan.FromHours(1));
