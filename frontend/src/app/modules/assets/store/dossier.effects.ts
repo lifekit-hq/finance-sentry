@@ -1,5 +1,5 @@
 import {DOCUMENT} from '@angular/common';
-import {afterNextRender, inject, Injector, type Signal} from '@angular/core';
+import {inject, Injector, type Signal} from '@angular/core';
 import {ActivatedRoute, type ParamMap} from '@angular/router';
 import {type Nullable} from '@lifekit-hq/ui';
 import {rxMethod} from '@ngrx/signals/rxjs-interop';
@@ -29,6 +29,7 @@ import {
   type ThesisRevisionDto,
   type ThesisRevisionVerdict,
 } from '../../../shared/models/thesis-revision/thesis-revision.model';
+import {DeepLinkScrollService} from '../../../shared/services/deep-link-scroll.service';
 import {AppPreferencesStore} from '../../../shared/store/preferences/app-preferences.store';
 import {StoreErrorUtils} from '../../../shared/utils/store-error.utils';
 import {AuthStore} from '../../auth/store/auth.store';
@@ -93,6 +94,7 @@ export function dossierEffects(store: StoreMethods) {
   const route = inject(ActivatedRoute);
   const document = inject(DOCUMENT);
   const injector = inject(Injector);
+  const deepLinkScroll = inject(DeepLinkScrollService);
   const decisionSheet = inject(DecisionSheetService);
   const revisions = inject(ThesisRevisionService);
   const revisionSheet = inject(ThesisRevisionSheetService);
@@ -101,8 +103,8 @@ export function dossierEffects(store: StoreMethods) {
   const preferences = inject(AppPreferencesStore);
 
   // An alert deep-links to a card (`/assets/NVDA#analyst-coverage`); the card only exists once the
-  // dossier has loaded, so the router's own fragment handling has nothing to land on. Scroll after
-  // the render that follows the dossier arriving.
+  // dossier has loaded, so the router's own fragment handling has nothing to land on. Scroll once the
+  // card is in the page.
   const scrollToFragment = () => {
     const fragment = route.snapshot.fragment;
     if (!fragment) {
@@ -110,9 +112,7 @@ export function dossierEffects(store: StoreMethods) {
     }
     // A card that became a tile has no element of its own: the grid opens it from the same fragment, so land on the grid.
     const targetId = DossierTilesUtils.isTileId(fragment) ? DOSSIER_FACTS_ID : fragment;
-    afterNextRender(() => document.getElementById(targetId)?.scrollIntoView({block: 'start'}), {
-      injector,
-    });
+    deepLinkScroll.scrollWhenAttached(() => document.getElementById(targetId), injector);
   };
 
   // Every per-symbol request ends when the symbol changes, so a late response never lands under the new header.

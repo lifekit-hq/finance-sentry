@@ -10,6 +10,7 @@ import {
   LEDGER_READ_NARRATIVE,
   mockApis,
 } from './support/dossier-mocks';
+import {holdGet} from './support/visual-baseline';
 
 // The facts grid: a tile is a button named by its label and headline; its panel draws only while it is open.
 const facts = (page: Page) => page.getByTestId('dossier-facts');
@@ -184,7 +185,12 @@ test.describe('Asset Dossier', () => {
   });
 
   test('an alert fragment opens the tile its card had', async ({page}) => {
+    // Held until the skeleton shows, as on a slow load: cmn-async-state then keeps the loaded dossier out of the
+    // page for the skeleton's minimum display, and the fragment must still land on the grid.
+    const dossier = await holdGet(page, 'research/assets/AAPL/dossier', DOSSIER_AAPL);
     await page.goto('/assets/AAPL#analyst-coverage');
+    await expect(page.getByTestId('dossier-skeleton')).toBeVisible();
+    dossier.release();
 
     await expect(tile(page, 'Analysts')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('recommendation-verdict')).toBeVisible();

@@ -64,6 +64,26 @@ export async function mockGet(page: Page, path: string, body: unknown): Promise<
   await page.route(`${API}/${path}`, route => route.fulfill(json(body)));
 }
 
+/**
+ * Registers a GET fixture that answers only once `release` is called: a spec lets the page show its loading
+ * skeleton first, the order a slow load takes, without waiting on a clock.
+ */
+export async function holdGet(
+  page: Page,
+  path: string,
+  body: unknown
+): Promise<{release: () => void}> {
+  let release = (): void => undefined;
+  const released = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route(`${API}/${path}`, async route => {
+    await released;
+    await route.fulfill(json(body));
+  });
+  return {release};
+}
+
 // What every shell-wrapped screen fetches around its own data: the signed-in person, the alerts
 // bell and its panel, the floating chat's conversation list, the watchlist and holdings the
 // sidebar reads.

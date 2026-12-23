@@ -1,7 +1,8 @@
 import {expect, test} from '@playwright/test';
 
-import {INSTITUTION_ROW, mockAccounts} from './support/accounts-mocks';
+import {INSTITUTION_ROW, mockAccounts, WEALTH_SUMMARY_FULL} from './support/accounts-mocks';
 import {mockApis} from './support/dossier-mocks';
+import {holdGet} from './support/visual-baseline';
 
 // The Investments tab is retired: Accounts is the one inventory, and old links land on it.
 const SHOTS_DIR = process.env['RETIRED_INVESTMENTS_SHOTS'];
@@ -24,7 +25,12 @@ test.describe('Retired Investments tab', () => {
   test('?provider= opens that institution accordion, scrolled into view, with P&L on its rows', async ({
     page,
   }) => {
+    // Held until the skeleton shows, as on a slow load: cmn-async-state then keeps the loaded rows out of the
+    // page for the skeleton's minimum display, and the link must still land on them.
+    const summary = await holdGet(page, 'wealth/summary', WEALTH_SUMMARY_FULL);
     await page.goto('/accounts/investments?provider=ibkr');
+    await expect(page.getByTestId('accounts-skeleton')).toBeVisible();
+    summary.release();
 
     await expect(page).toHaveURL(/\/accounts\/list\?provider=ibkr$/);
     const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
