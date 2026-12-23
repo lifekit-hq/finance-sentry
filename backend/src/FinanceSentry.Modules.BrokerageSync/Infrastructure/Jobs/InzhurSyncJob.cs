@@ -14,14 +14,16 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// <summary>
 /// The once-a-day read of each connected Inzhur cabinet (design report §4): refresh the session, read holdings and
 /// cash, store them. It never signs in — a broken refresh chain flips the connection to reauth_required and tells
-/// the owner, who reconnects from the app. Keeping the session alive between the reads is the hourly
-/// <see cref="InzhurKeepAliveJob"/>'s work, not this once-a-day run's. Inzhur being busy or down (429/5xx/network) is
-/// retried by Hangfire once after an hour and once more four hours later, then the day is skipped and the job fails;
-/// nothing else retries.
+/// the owner, who reconnects from the app, once the connection-health policy confirms it (a later refresh refused
+/// too, usually the next hourly keep-alive); one refusal alone tells nobody. Keeping the session alive between the
+/// reads is the hourly <see cref="InzhurKeepAliveJob"/>'s work, not this once-a-day run's. Inzhur being busy or down
+/// (429/5xx/network) is retried by Hangfire once after an hour and once more four hours later, then the day is
+/// skipped and the job fails; nothing else retries.
 /// </summary>
 public sealed class InzhurSyncJob(
     IInzhurCredentialRepository credentialRepository,
     IInzhurSyncService syncService,
+    IInzhurKeepAliveService sessions,
     IBackgroundJobClient backgroundJobs,
     IAlertGeneratorService alerts,
     IUserAlertPreferencesReader userPreferences,
@@ -95,6 +97,10 @@ public sealed class InzhurSyncJob(
                 "Inzhur sync failed for user {UserId}: {FailureKind} ({ErrorType})",
                 credential.UserId, failure?.Kind.ToString() ?? "Unexpected", ex.GetType().Name);
 
+            var providerFailure = ToProviderFailure(ex);
+            var evaluation = await connectionHealth.RecordFailureAsync(
+                HealthSubject(credential), credential.Health, providerFailure, (health, ct) => SaveHealthAsync(credential, health, ct));
+
             if (failure is { IsTransient: true })
             {
                 if (isLastAttempt)
@@ -109,15 +115,17 @@ public sealed class InzhurSyncJob(
             }
             else if (failure is { Kind: InzhurFailureKind.ReauthRequired })
             {
-                await TryGenerateSyncFailureAsync(credential.UserId, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential);
+                // One refusal keeps the session for the next refresh, which confirms or clears it.
+                if (!ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(providerFailure, evaluation?.Health))
+                {
+                    await sessions.EndSessionAsync(credential.UserId, ex.Message);
+                    await TryGenerateSyncFailureAsync(credential.UserId, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential);
+                }
             }
             else
             {
                 await TryGenerateSyncFailureAsync(credential.UserId, ex.GetType().Name, SyncFailureClass.Unknown);
             }
-
-            await connectionHealth.RecordFailureAsync(
-                HealthSubject(credential), credential.Health, ToProviderFailure(ex), (health, ct) => SaveHealthAsync(credential, health, ct));
         }
 
         // Rethrown outside the catch so the health record above is written first; Hangfire then schedules the retry

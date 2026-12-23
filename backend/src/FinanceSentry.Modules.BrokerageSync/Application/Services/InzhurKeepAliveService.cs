@@ -20,11 +20,18 @@ public interface IInzhurKeepAliveService
     /// <summary>
     /// One refresh of the user's cabinet session, stored; nothing is read. A refresh is not a sign-in: it is the same
     /// call the cabinet makes for its own tab, it sends no SMS and it spends nothing of any sign-in allowance. Throws
-    /// <see cref="InzhurApiException"/> when Inzhur fails: a dead session also flips the connection to
-    /// <see cref="InzhurConnectionStatus.ReauthRequired"/> first, while a busy or unreachable Inzhur leaves the
-    /// connection exactly as it was for the next run.
+    /// <see cref="InzhurApiException"/> when Inzhur fails, and leaves the connection active with its session for the next
+    /// run: a refused refresh only records its error, because one refusal is not yet a dead session
+    /// (<see cref="EndSessionAsync"/>), and a busy or unreachable Inzhur changes nothing.
     /// </summary>
     Task<InzhurKeepAliveOutcome> KeepAliveAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The connection-health policy confirmed the session is dead (a later refresh was refused too): flips the
+    /// connection to <see cref="InzhurConnectionStatus.ReauthRequired"/> and drops the session, within the user's turn,
+    /// so only the owner's reconnect revives it. A connection that is no longer active is left alone.
+    /// </summary>
+    Task EndSessionAsync(Guid userId, string reason, CancellationToken ct = default);
 }
 
 public sealed class InzhurKeepAliveService(
@@ -63,12 +70,28 @@ public sealed class InzhurKeepAliveService(
         {
             // How long this session lived and how long it sat unrefreshed is what the lifetime floor is tuned from.
             logger.LogWarning(
-                "Inzhur session for user {UserId} ended during keep-alive: started {SessionStartedAt:o}, last refreshed {SessionRefreshedAt:o} ({IdleFor} ago); reconnect needed",
+                "Inzhur refused the session refresh for user {UserId} during keep-alive: started {SessionStartedAt:o}, last refreshed {SessionRefreshedAt:o} ({IdleFor} ago)",
                 userId, credential.SessionStartedAt, credential.SessionRefreshedAt, IdleFor(credential));
-            credential.MarkReauthRequired(ex.Message);
+            credential.RecordSyncError(ex.Message);
             await credentialRepository.SaveChangesAsync(ct);
             throw;
         }
+    }
+
+    public async Task EndSessionAsync(Guid userId, string reason, CancellationToken ct = default)
+    {
+        // Within the turn, so a refresh or a reconnect of this user never interleaves with the jar being dropped.
+        using var turn = await gate.EnterAsync(userId, ct);
+
+        var credential = await credentialRepository.GetFreshByUserIdUnscopedAsync(userId, ct);
+        if (credential is null || credential.Status != InzhurConnectionStatus.Active)
+            return;
+
+        logger.LogWarning(
+            "Inzhur session for user {UserId} refused again: started {SessionStartedAt:o}, last refreshed {SessionRefreshedAt:o}; reconnect needed",
+            userId, credential.SessionStartedAt, credential.SessionRefreshedAt);
+        credential.MarkReauthRequired(reason);
+        await credentialRepository.SaveChangesAsync(ct);
     }
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;

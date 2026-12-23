@@ -264,15 +264,28 @@ public sealed class BankConnectionHealthPostgresTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Shadow_mode_keeps_todays_alert_and_reauth_while_the_credential_records_the_would_be_suspicion()
+    public async Task Shadow_mode_parks_and_alerts_the_card_only_once_the_next_cycle_is_refused_too()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either.
         _policyDriven = false;
         ProviderRejectsTheToken();
 
         await SyncAsync(_card);
 
+        var afterOne = await ReadBackAsync();
+        afterOne.Card.SyncStatus.Should().Be("active", "one rejection is retried on the next cycle");
+        afterOne.Card.LastSyncError.Should().BeNull();
+        afterOne.Card.Health.LastFailureCode.Should().Be("MONOBANK_TOKEN_INVALID");
+        afterOne.Credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
+        afterOne.Credential.Health.SuspectSince.Should().NotBeNull();
+        VerifyNoSyncFailureAlert();
+
+        _clock.Advance(Cycle);
+        await SyncAsync(_card);
+
         var read = await ReadBackAsync();
-        read.Card.SyncStatus.Should().Be("reauth_required", "today one rejection parks the card");
+        read.Credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        read.Card.SyncStatus.Should().Be("reauth_required", "confirmed, the card is parked as before the policy");
         read.Sibling.SyncStatus.Should().NotBe("reauth_required");
         _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
             _userId, "monobank", _card.Id, "Monobank", "MONOBANK_TOKEN_INVALID", SyncFailureClass.Credential,
@@ -281,10 +294,6 @@ public sealed class BankConnectionHealthPostgresTests : IAsyncLifetime
         _alerts.Verify(a => a.EscalateSyncFailureAlertAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<CancellationToken>()), Times.Never);
-
-        read.Credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
-        read.Credential.Health.SuspectSince.Should().NotBeNull();
-        read.Card.Health.LastFailureCode.Should().Be("MONOBANK_TOKEN_INVALID");
     }
 
     private void VerifyNoSyncFailureAlertOn(Guid referenceId) =>

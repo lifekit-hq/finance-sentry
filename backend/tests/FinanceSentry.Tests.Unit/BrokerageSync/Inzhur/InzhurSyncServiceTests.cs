@@ -270,17 +270,20 @@ public class InzhurSyncServiceTests
     }
 
     [Fact]
-    public async Task A_dead_session_flips_the_connection_to_reauth_required_and_drops_it()
+    public async Task A_refused_refresh_reads_nothing_and_keeps_the_connection_and_its_session_for_the_next_run()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either; the job
+        // ends the session once a later refresh is refused too.
         var credential = ActiveCredential();
         _cabinet.Then(InzhurFakes.Error(HttpStatusCode.Unauthorized, "Invalid or expired refresh token"));
 
         var act = () => Service().SyncAsync(_userId);
 
         (await act.Should().ThrowAsync<InzhurApiException>()).Which.Kind.Should().Be(InzhurFailureKind.ReauthRequired);
-        credential.Status.Should().Be(InzhurConnectionStatus.ReauthRequired);
-        credential.HasSession.Should().BeFalse();
-        _cabinet.Requests.Should().ContainSingle("nothing is read once the session is gone");
+        credential.Status.Should().Be(InzhurConnectionStatus.Active);
+        credential.HasSession.Should().BeTrue();
+        credential.LastSyncError.Should().Contain("401");
+        _cabinet.Requests.Should().ContainSingle("nothing is read on a refused session");
     }
 
     [Fact]

@@ -15,9 +15,11 @@ using Microsoft.Extensions.Options;
 /// connections show, and run through <see cref="ConnectionHealthPolicy"/>.
 /// <para>
 /// Shadow mode is the default: the verdict is recorded and logged and nothing else, so the sync keeps its own alert and
-/// account status. A provider listed in <see cref="ConnectionHealthOptions.ActiveProviders"/> is policy-driven: the
-/// verdict decides its <c>SyncFailure</c> alert, replacing the per-failure alert the sync raised before, and the sync
-/// parks an account (<c>reauth_required</c>) only on a confirmed credential loss.
+/// account status, which wait only for the verdict to confirm a credential refusal
+/// (<see cref="ConnectionHealthPolicy.IsUnconfirmedCredentialFailure"/>). A provider listed in
+/// <see cref="ConnectionHealthOptions.ActiveProviders"/> is policy-driven: the verdict decides its <c>SyncFailure</c>
+/// alert, replacing the per-failure alert the sync raised before, and the sync parks an account
+/// (<c>reauth_required</c>) only on a confirmed credential loss.
 /// </para>
 /// <list type="bullet">
 /// <item>The connection row (<see cref="MonobankCredential"/>: one token, many cards; <see cref="TrueLayerConnection"/>:

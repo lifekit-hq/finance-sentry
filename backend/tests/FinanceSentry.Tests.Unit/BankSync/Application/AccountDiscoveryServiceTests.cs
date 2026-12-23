@@ -254,13 +254,21 @@ public class AccountDiscoveryServiceTests
         h.AddedAccounts.Should().ContainSingle(a => a.ExternalAccountId == "new-acc-2");
     }
 
-    // ── A rejected refresh (invalid_grant) applies the credential-expiry policy ──
+    // ── A rejected refresh (invalid_grant) applies the credential-expiry policy once the loss is confirmed ──
+
+    private static void GivenRefusalVerdict(Harness h, Guid connectionId, ConnectionHealthState state) =>
+        h.ConnectionHealth
+            .Setup(c => c.RecordConnectionFailureAsync(
+                It.Is<BankConnectionRef>(r => r.Id == connectionId), It.IsAny<Exception>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BankHealthVerdict(
+                ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"), new ConnectionHealth { State = state }));
 
     [Fact]
-    public async Task DiscoverNewAccountsAsync_RefreshRejectedInvalidGrant_ExpiresConnectionAndFlagsItsAccountsReauthRequired()
+    public async Task DiscoverNewAccountsAsync_RefreshRejectedAndTheLossConfirmed_ExpiresConnectionAndFlagsItsAccountsReauthRequired()
     {
         var h = BuildSut();
         var deadConnection = MakeConnection();
+        GivenRefusalVerdict(h, deadConnection.Id, ConnectionHealthState.ActionRequired);
         var healthyConnection = MakeConnection();
         h.TrueLayerConnections.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([deadConnection, healthyConnection]);
@@ -305,6 +313,29 @@ public class AccountDiscoveryServiceTests
             It.Is<BankConnectionRef>(r => r.Id == healthyConnection.Id), It.IsAny<CancellationToken>()), Times.Once);
         h.ConnectionHealth.Verify(c => c.RecordConnectionSuccessAsync(
             It.Is<BankConnectionRef>(r => r.Id == deadConnection.Id), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DiscoverNewAccountsAsync_RefreshRejectedOnce_KeepsTheConnectionLinkedAndItsAccountsAsTheyWere()
+    {
+        // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either.
+        var h = BuildSut();
+        var connection = SetupTrueLayer(h);
+        h.TrueLayerConnections.Setup(r => r.GetByIdUnscopedAsync(connection.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(connection);
+        var account = new BankAccount { TrueLayerConnectionId = connection.Id, UserId = UserId, ExternalAccountId = "acc" };
+        h.Accounts.Setup(r => r.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([account]);
+        h.TrueLayerTokenRefresh
+            .Setup(s => s.AcquireAccessTokenAsync(connection.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TrueLayerException(
+                "TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+        GivenRefusalVerdict(h, connection.Id, ConnectionHealthState.Degraded);
+
+        await h.Sut.DiscoverNewAccountsAsync();
+
+        connection.Status.Should().NotBe("EXPIRED");
+        account.SyncStatus.Should().NotBe("reauth_required");
+        h.TrueLayerConnections.Verify(r => r.UpdateAsync(It.IsAny<TrueLayerConnection>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

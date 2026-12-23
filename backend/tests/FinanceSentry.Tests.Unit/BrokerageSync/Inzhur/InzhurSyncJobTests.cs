@@ -5,6 +5,7 @@ using FinanceSentry.Modules.BrokerageSync.Domain;
 using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Inzhur;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
+using FinanceSentry.Tests.Unit.Connections;
 using FluentAssertions;
 using Hangfire;
 using Hangfire.Common;
@@ -17,7 +18,7 @@ using Xunit;
 
 namespace FinanceSentry.Tests.Unit.BrokerageSync.Inzhur;
 
-/// <summary>Backoff and alerting of the daily read: busy/down is retried by Hangfire after 1 h then 4 h, a dead session asks the owner.</summary>
+/// <summary>Backoff and alerting of the daily read: busy/down is retried by Hangfire after 1 h then 4 h, a confirmed dead session asks the owner.</summary>
 public class InzhurSyncJobTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 7, 0, 0, TimeSpan.Zero);
@@ -28,6 +29,7 @@ public class InzhurSyncJobTests
     private readonly Mock<IBackgroundJobClient> _jobs = new(MockBehavior.Loose);
     private readonly Mock<IAlertGeneratorService> _alerts = new(MockBehavior.Loose);
     private readonly Mock<IUserAlertPreferencesReader> _prefs = new(MockBehavior.Loose);
+    private readonly Mock<IInzhurKeepAliveService> _sessions = new(MockBehavior.Loose);
     private readonly Mock<IConnectionHealthShadow> _health = new(MockBehavior.Loose);
     private readonly List<(Job Job, IState State)> _created = [];
     private readonly Mock<IStorageConnection> _connection = new();
@@ -47,10 +49,18 @@ public class InzhurSyncJobTests
         _jobs.Setup(j => j.Create(It.IsAny<Job>(), It.IsAny<IState>()))
             .Callback<Job, IState>((job, state) => _created.Add((job, state)))
             .Returns("job-id");
+
+        // The real policy judges each refusal, so a test sees what one refusal and a confirmed one each lead to.
+        var policy = ShadowRecorders.Create(new ManualClock(Now));
+        _health.Setup(h => h.RecordFailureAsync(
+                It.IsAny<ConnectionHealthSubject>(), It.IsAny<ConnectionHealth>(), It.IsAny<ProviderFailure>(),
+                It.IsAny<Func<ConnectionHealth, CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+            .Returns((ConnectionHealthSubject s, ConnectionHealth h, ProviderFailure f, Func<ConnectionHealth, CancellationToken, Task> p, CancellationToken ct)
+                => policy.RecordFailureAsync(s, h, f, p, ct));
     }
 
     private InzhurSyncJob Job() => new(
-        _credentials.Object, _sync.Object, _jobs.Object, _alerts.Object, _prefs.Object, _health.Object,
+        _credentials.Object, _sync.Object, _sessions.Object, _jobs.Object, _alerts.Object, _prefs.Object, _health.Object,
         new ManualClock(Now), NullLogger<InzhurSyncJob>.Instance);
 
     private void SyncFails(InzhurFailureKind kind)
@@ -147,18 +157,38 @@ public class InzhurSyncJobTests
     }
 
     [Fact]
-    public async Task A_dead_session_alerts_the_owner_and_is_never_retried()
+    public async Task One_dead_session_answer_is_recorded_tells_nobody_and_is_never_retried()
     {
+        // The owner's ask (FIS-32): one failed request is never reported.
         SyncFails(InzhurFailureKind.ReauthRequired);
 
         await Job().SyncUserAsync(_userId, Context(0));
 
-        _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
-            _userId, "inzhur", null, null, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential, It.IsAny<CancellationToken>()), Times.Once);
         _health.Verify(h => h.RecordFailureAsync(
             It.IsAny<ConnectionHealthSubject>(), It.IsAny<ConnectionHealth>(),
             It.Is<ProviderFailure>(f => f.Class == FailureClass.Credential && f.Strength == FailureStrength.Definitive),
             It.IsAny<Func<ConnectionHealth, CancellationToken, Task>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<SyncFailureClass>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.EndSessionAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_dead_session_answer_after_the_keep_alive_was_refused_too_ends_the_session_and_alerts_the_owner()
+    {
+        // The hourly keep-alive was refused at 06:17; the 07:00 read is the later refusal that confirms it.
+        _credential.ApplyHealth(ConnectionHealthPolicy.RecordFailure(
+            new ConnectionHealth(), ProviderFailure.CredentialDefinitive("SESSION_EXPIRED"), Now.AddMinutes(-43),
+            new ConnectionHealthOptions()).Health);
+        SyncFails(InzhurFailureKind.ReauthRequired);
+
+        await Job().SyncUserAsync(_userId, Context(0));
+
+        _credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        _sessions.Verify(s => s.EndSessionAsync(_userId, "fake failure", It.IsAny<CancellationToken>()), Times.Once);
+        _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
+            _userId, "inzhur", null, null, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

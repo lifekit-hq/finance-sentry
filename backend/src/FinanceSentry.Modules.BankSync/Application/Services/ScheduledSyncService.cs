@@ -135,12 +135,16 @@ public class ScheduledSyncService(
         {
             // Every failure is recorded with the connection-health policy (Option B). For a provider in
             // ConnectionHealth:ActiveProviders the policy also raises the alert it earns and decides reauth_required;
-            // for one still in shadow mode the sync's own classification decides both, exactly as before.
+            // for one still in shadow mode the sync's own classification decides both, as before, except that a
+            // credential refusal the policy has not confirmed is retried next cycle like a transient failure: one
+            // refused request neither alerts nor parks the account, and the later attempt that is refused too does.
             // A cancellation of ours says nothing about the provider.
             var cancelledByCaller = ex is OperationCanceledException && ct.IsCancellationRequested;
             var verdict = await _connectionHealth.RecordSyncFailureAsync(account, ex, cancelledByCaller, CancellationToken.None);
             var policyDriven = _connectionHealth.IsActive(account.Provider);
             var (legacyCode, legacyKind) = Classify(ex, account.Provider);
+            if (!policyDriven && ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(verdict.Failure, verdict.Connection))
+                legacyKind = FailureKind.Transient;
             var errorCode = policyDriven ? verdict.Failure.Code : legacyCode;
 
             var correlationId = job.CorrelationId ?? job.Id.ToString();
@@ -188,7 +192,8 @@ public class ScheduledSyncService(
             _logger.SyncFailed(correlationId, accountId, errorCode ?? "UNKNOWN", ex.Message, job.RetryCount);
 
             // Shadow mode: throttling, provider 5xx, network and timeout failures are self-healing — the next
-            // scheduled cycle retries — so only a genuine failure alerts, on the account, at once.
+            // scheduled cycle retries, as it does an unconfirmed credential refusal — so only a genuine failure
+            // alerts, on the account.
             if (!policyDriven && legacyKind != FailureKind.Transient)
             {
                 await EvaluateSyncFailureAlertAsync(

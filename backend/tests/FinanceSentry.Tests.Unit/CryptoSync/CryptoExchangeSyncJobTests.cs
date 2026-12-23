@@ -171,7 +171,7 @@ public class CryptoExchangeSyncJobTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_Failure_RaisesTheInAppSyncFailureAlertUnderTheVenueSlug()
+    public async Task ExecuteAsync_ConfirmedFailure_RaisesTheInAppSyncFailureAlertUnderTheVenueSlug()
     {
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.RevolutX, MakeCredential(userId, CryptoExchangeProvider.RevolutX));
@@ -184,7 +184,8 @@ public class CryptoExchangeSyncJobTests
                 "Revolut X rejected the key.",
                 new HttpRequestException("401", inner: null, HttpStatusCode.Unauthorized)));
 
-        await CreateRevolutXJob().Invoking(j => j.ExecuteAsync()).Should().ThrowAsync<AggregateException>();
+        // A 401 is a suspicion: the refusal 30 minutes later confirms it.
+        await RunShadowTicksAsync(CryptoExchangeProvider.RevolutX, 3);
 
         _alerts.Verify(
             a => a.GenerateSyncFailureAlertAsync(
@@ -226,6 +227,19 @@ public class CryptoExchangeSyncJobTests
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="count"/> 15-minute ticks of the venue's job in shadow mode with the real policy, the first one
+    /// now; a run where every user failed throws, as it does in production, and the next tick still runs.
+    /// </summary>
+    private async Task RunShadowTicksAsync(string provider, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0) _time.Advance(Tick);
+            await RunTicks(() => RunJobAsync(provider), 1);
+        }
+    }
+
     [Fact]
     public async Task ExecuteAsync_BinanceHttp500_IsTransient_AlertsOnlyAtThirdConsecutiveTick_WithOutageClass()
     {
@@ -259,7 +273,7 @@ public class CryptoExchangeSyncJobTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_BinanceTradeHistoryRejectedKey_AlertsImmediatelyWithCredentialClass()
+    public async Task ExecuteAsync_BinanceTradeHistoryRejectedKey_AlertsOnceTheNextTickIsRefusedTooWithCredentialClass()
     {
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
@@ -267,7 +281,7 @@ public class CryptoExchangeSyncJobTests
         GivenSyncFails(new CryptoTradeHistoryException(
             CryptoExchangeProvider.Binance, ["BTC"], new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401)));
 
-        await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 1);
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 2);
 
         VerifyAlerts(userId, CryptoExchangeProvider.Binance, SyncFailureClass.Credential, Times.Once());
     }
@@ -300,16 +314,39 @@ public class CryptoExchangeSyncJobTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_BinanceRejectedKey_AlertsImmediatelyWithReconnectClass()
+    public async Task ExecuteAsync_BinanceRejectedKey_TellsNobodyUntilTheNextTickIsRefusedToo_ThenAlertsWithReconnectClass()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, in shadow mode too.
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
         GivenSyncFails(new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401));
 
-        await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 1);
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
+        VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
 
+        _time.Advance(Tick);
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
         VerifyAlerts(userId, CryptoExchangeProvider.Binance, SyncFailureClass.Credential, Times.Once());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_BinanceRejectedKeyBetweenSuccesses_NeverAlerts()
+    {
+        // The confirmation is a refusal after a refusal, not a count: a success between two clears the first.
+        var userId = Guid.NewGuid();
+        GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
+        GivenAlertsOn(userId);
+        var rejected = new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401);
+        _syncHandler
+            .SetupSequence(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(rejected)
+            .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow))
+            .ThrowsAsync(rejected);
+
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 3);
+
+        VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
     }
 
     [Fact]

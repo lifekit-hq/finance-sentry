@@ -233,16 +233,16 @@ public class IBKRSyncJobTests
     {
         var userId = Guid.NewGuid();
         GivenOneCredential(userId);
-        GivenSyncFails(Ibkr401());
+        GivenSyncFails(new InvalidOperationException("Unexpected holdings payload."));
 
-        // Active: a bare 401 is only suspect, so the policy waits for its confirmation.
+        // Active: the policy holds an unknown failure until it has persisted.
         await CreatePolicyJob().ExecuteAsync();
         VerifyNoAlert();
 
-        // Shadow: the job's own streak raises the reconnect alert at once, as before the policy.
+        // Shadow: the job's own streak alerts a failure that is neither transient nor a credential refusal at once.
         GivenShadowMode();
         await CreatePolicyJob().ExecuteAsync();
-        VerifyAlerts(userId, SyncFailureClass.Credential, Times.Once());
+        VerifyAlerts(userId, SyncFailureClass.Unknown, Times.Once());
     }
 
     // ── Active: the policy drives the alert (Option B, S3) ───────────────────
@@ -391,7 +391,7 @@ public class IBKRSyncJobTests
             Times.Never);
     }
 
-    // ── Shadow: the job's own streak, exactly as before the policy ───────────
+    // ── Shadow: the job's own streak, waiting for the policy to confirm a credential refusal ──
 
     [Fact]
     public async Task Shadow_SingleTransientFailure_DoesNotAlert()
@@ -435,20 +435,25 @@ public class IBKRSyncJobTests
     }
 
     [Fact]
-    public async Task Shadow_Bare401_AlertsImmediatelyWithTheReconnectClass_WhileThePolicyOnlySuspects()
+    public async Task Shadow_Bare401_TellsNobodyUntilThePolicyConfirmsItThirtyMinutesLater_ThenAlertsWithTheReconnectClass()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, in shadow mode too.
         GivenShadowMode();
         var userId = Guid.NewGuid();
         var credential = GivenOneCredential(userId);
         GivenSyncFails(Ibkr401());
 
+        await RunTicksAsync(2);
+        VerifyNoAlert();
+        credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
+        credential.Health.SuspectSince.Should().Be(Start);
+
+        _time.Advance(Tick);
         await CreatePolicyJob().ExecuteAsync();
 
         VerifyAlerts(userId, SyncFailureClass.Credential, Times.Once());
         VerifyEscalated(userId, Times.Never());
-        credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
-        credential.Health.SuspectSince.Should().NotBeNull();
-        _credentialRepo.Verify(r => r.SaveHealthUnscopedAsync(credential.Id, It.IsAny<ConnectionHealth>(), It.IsAny<CancellationToken>()), Times.Once);
+        credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
     }
 
     [Fact]

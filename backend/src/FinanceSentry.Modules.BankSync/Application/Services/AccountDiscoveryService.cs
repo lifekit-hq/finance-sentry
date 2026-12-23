@@ -88,10 +88,10 @@ public class AccountDiscoveryService(
                 // Recorded first: the expiry below saves the tracked row, which then carries the new health too.
                 var verdict = await connectionHealth.RecordConnectionFailureAsync(health, ex, ct);
 
-                // Under the policy the expiry waits for the loss to be confirmed, as reauth_required does in the
-                // scheduled sync: an expired connection is never listed or probed again, so expiring it on the first
-                // refusal would leave it parked with nobody told. The probe or the next pass confirms it.
-                if (!connectionHealth.IsActive(health.Provider) || verdict.CredentialLost)
+                // The expiry waits for the loss to be confirmed, as reauth_required does in the scheduled sync, in
+                // shadow mode too: an expired connection is never listed or probed again, so expiring it on the first
+                // refusal would park it on one failed request. The probe or the next pass confirms it.
+                if (verdict.CredentialLost)
                     await ExpireConnectionAsync(connection.Id, ex, ct);
             }
             catch (Exception ex)
