@@ -28,8 +28,8 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// Each attempt is recorded with the connection-health policy (Option B), read by
 /// <see cref="IbkrFlexFailureClassifier"/>. With <c>ibkr-flex</c> in
 /// <see cref="ConnectionHealthOptions.ActiveProviders"/> the policy's verdict raises and resolves the in-app
-/// sync-failure alert (a rejected or expired token at once, anything else once it has persisted: by default
-/// 3 failures and 2 h without a success, three daily runs); otherwise (shadow mode) this job raises none,
+/// sync-failure alert (a rejected or expired token once a later attempt is refused too, anything else once it has
+/// persisted: by default 3 failures and 2 h without a success); otherwise (shadow mode) this job raises none,
 /// as before the policy existed. A "statement is not available" answer that survives the step-back is
 /// recorded as not ready: the policy does not count it while the last success (the credential's creation, before
 /// the first one) is younger than the source's
@@ -37,10 +37,12 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// than the next daily run (<see cref="ConnectionHealthSourceOptions.NotReadyRetryAfter"/>, 2 h by default),
 /// through <see cref="RetryUserAsync"/>, until the next daily run is due.
 ///
-/// A counted failure of a transient kind (transient, unclassified, or a suspect credential signal) on the daily
-/// run schedules an earlier re-check through <see cref="RecheckUserAsync"/>, one per entry of
+/// A counted failure that may still clear (transient, unclassified, or a credential refusal not yet confirmed) on the
+/// daily run schedules an earlier re-check through <see cref="RecheckUserAsync"/>, one per entry of
 /// <see cref="ConnectionHealthSourceOptions.EarlyRechecks"/> (1 h, then 4 h after that, by default), so a real
-/// outage reaches Failing within hours rather than on the third day. The chain ends with the list, and a re-check
+/// outage reaches Failing within hours rather than on the third day, and an expired token is confirmed and told
+/// within the hour rather than on the next day. Flex has no probe, so this re-check is the second attempt that
+/// confirms a refusal. The chain ends with the list, and a re-check
 /// never starts another chain beside it. It leaves a rate-limited answer to <see cref="ConnectionHealth.NotBefore"/>,
 /// a not-ready one to the retry above, and a confirmed credential loss to the pause; a re-check goes through the same
 /// gate, so it also waits out NotBefore and a pause, and it does nothing once the connection is healthy again.
@@ -203,11 +205,11 @@ public sealed class IbkrFlexIncrementalSyncJob(
         }
     }
 
-    // Transient kinds only: a rate limit waits for its NotBefore, a not-ready answer has its own retry, a definitive
-    // credential failure pauses, and a suspect one is worth a second sighting 30+ minutes on.
+    // A rate limit waits for its NotBefore and a not-ready answer has its own retry. A credential refusal is told only
+    // once a second attempt is refused too, so it is re-checked like an outage; once confirmed the connection is
+    // ActionRequired and the scheduled pause takes over.
     private static bool IsRecheckable(ProviderFailure failure) =>
-        failure.Class is FailureClass.Transient or FailureClass.Unknown
-        || (failure.Class == FailureClass.Credential && failure.Strength == FailureStrength.Suspect);
+        failure.Class is FailureClass.Transient or FailureClass.Unknown or FailureClass.Credential;
 
     // A statement IBKR has not generated yet is likely to be there within hours, so ask again sooner than the next
     // daily run. The chain is bounded: it ends where the next daily run would take over, and a failure to schedule

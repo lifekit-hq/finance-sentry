@@ -6,7 +6,8 @@ using Xunit;
 
 /// <summary>
 /// The connection-health state machine (Option B, report §7): thresholds 3 failures / 2 h without success /
-/// 7 d to Dormant, credential loss told at once, and every outcome fired once, on its transition.
+/// 7 d to Dormant, credential loss told once a later attempt confirms it, and every outcome fired once, on its
+/// transition.
 /// </summary>
 public class ConnectionHealthPolicyTests
 {
@@ -163,28 +164,85 @@ public class ConnectionHealthPolicyTests
         evaluation.Health.State.Should().Be(ConnectionHealthState.Failing);
     }
 
-    // ── Credential loss: told at once ───────────────────────────────────────
+    // ── Credential loss: told once a later attempt confirms it ──────────────
+    // The owner's ask: one failed request is never reported, a plain "token expired" included, since one refusal
+    // can be the provider's own glitch.
+
+    private static readonly ProviderFailure Refused = ProviderFailure.CredentialDefinitive("1012");
 
     [Fact]
-    public void DefinitiveCredentialFailure_GoesStraightToActionRequired_AndNotifies()
+    public void DefinitiveCredentialFailure_Alone_IsNotConfirmed_AndTellsNobody()
     {
-        var evaluation = Fail(new ConnectionHealth(), T0, ProviderFailure.CredentialDefinitive("MONOBANK_TOKEN_INVALID"));
+        var evaluation = Fail(new ConnectionHealth(), T0, Refused);
 
-        evaluation.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
-        evaluation.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        evaluation.Outcome.Should().Be(ConnectionHealthOutcome.None);
+        evaluation.Health.State.Should().Be(ConnectionHealthState.Degraded);
         evaluation.Health.LastFailureClass.Should().Be(FailureClass.Credential);
+        evaluation.Health.SuspectSince.Should().Be(T0);
     }
 
     [Fact]
-    public void DefinitiveCredentialFailure_FromFailing_StillNotifiesActionRequired()
+    public void DefinitiveCredentialFailure_RefusedAgainAMinuteLater_IsConfirmedOnce()
+    {
+        var first = Fail(new ConnectionHealth(), T0, Refused).Health;
+
+        var confirmed = Fail(first, T0.AddMinutes(1), Refused);
+        var thirdRefusal = Fail(confirmed.Health, T0.AddHours(1), Refused);
+
+        confirmed.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
+        confirmed.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        confirmed.Health.SuspectSince.Should().BeNull();
+        thirdRefusal.Outcome.Should().Be(ConnectionHealthOutcome.None);
+    }
+
+    [Fact]
+    public void DefinitiveCredentialFailure_RefusedAgainInsideTheMinute_IsTheSameMoment_AndStaysUnconfirmed()
+    {
+        var first = Fail(new ConnectionHealth(), T0, Refused).Health;
+
+        var second = Fail(first, T0.AddSeconds(59), Refused);
+
+        second.Outcome.Should().Be(ConnectionHealthOutcome.None);
+        second.Health.State.Should().Be(ConnectionHealthState.Degraded);
+        second.Health.SuspectSince.Should().Be(T0);
+    }
+
+    [Fact]
+    public void DefinitiveCredentialFailure_ConfirmsASuspectOneSeenAMinuteEarlier()
+    {
+        var suspect = Fail(new ConnectionHealth(), T0, ProviderFailure.CredentialSuspect("1020")).Health;
+
+        var confirmed = Fail(suspect, T0.AddMinutes(1), Refused);
+
+        confirmed.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
+        confirmed.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+    }
+
+    [Fact]
+    public void DefinitiveCredentialFailure_FromFailing_IsConfirmedByTheNextRefusal()
     {
         var failing = FailRepeatedly(3, TimeSpan.FromHours(1));
         failing.State.Should().Be(ConnectionHealthState.Failing);
 
-        var evaluation = Fail(failing, T0.AddHours(3), ProviderFailure.CredentialDefinitive("-2015"));
+        var firstRefusal = Fail(failing, T0.AddHours(3), ProviderFailure.CredentialDefinitive("-2015"));
+        var secondRefusal = Fail(firstRefusal.Health, T0.AddHours(4), ProviderFailure.CredentialDefinitive("-2015"));
 
-        evaluation.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
-        evaluation.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        firstRefusal.Outcome.Should().Be(ConnectionHealthOutcome.None);
+        firstRefusal.Health.State.Should().Be(ConnectionHealthState.Failing);
+        secondRefusal.Outcome.Should().Be(ConnectionHealthOutcome.NotifyActionRequired);
+        secondRefusal.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+    }
+
+    [Fact]
+    public void DefinitiveCredentialFailure_ThenASuccess_ClearsItWithoutAResolve()
+    {
+        var refused = Fail(new ConnectionHealth(), T0, Refused).Health;
+
+        var evaluation = ConnectionHealthPolicy.RecordSuccess(refused, T0.AddHours(1));
+
+        evaluation.Outcome.Should().Be(ConnectionHealthOutcome.None);
+        evaluation.Health.State.Should().Be(ConnectionHealthState.Healthy);
+        evaluation.Health.SuspectSince.Should().BeNull();
     }
 
     [Fact]
@@ -223,18 +281,19 @@ public class ConnectionHealthPolicyTests
     [Fact]
     public void ActionRequired_IsSticky_UntilASuccess_AndDoesNotNotifyAgain()
     {
-        var actionRequired = Fail(new ConnectionHealth(), T0, ProviderFailure.CredentialDefinitive("MONOBANK_TOKEN_INVALID")).Health;
+        var refused = Fail(new ConnectionHealth(), T0, Refused).Health;
+        var actionRequired = Fail(refused, T0.AddHours(1), Refused).Health;
 
         var transient = Fail(actionRequired, T0.AddHours(3));
-        var credentialAgain = Fail(transient.Health, T0.AddHours(4), ProviderFailure.CredentialDefinitive("MONOBANK_TOKEN_INVALID"));
+        var credentialAgain = Fail(transient.Health, T0.AddHours(4), Refused);
         var aWeekLater = Fail(credentialAgain.Health, T0.AddDays(8));
 
         transient.Outcome.Should().Be(ConnectionHealthOutcome.None);
         credentialAgain.Outcome.Should().Be(ConnectionHealthOutcome.None);
         aWeekLater.Outcome.Should().Be(ConnectionHealthOutcome.None);
         aWeekLater.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
-        aWeekLater.Health.ConsecutiveFailures.Should().Be(4);
-        aWeekLater.Health.StateChangedAt.Should().Be(T0);
+        aWeekLater.Health.ConsecutiveFailures.Should().Be(5);
+        aWeekLater.Health.StateChangedAt.Should().Be(T0.AddHours(1));
     }
 
     // ── Dormant: 7 days of failing ──────────────────────────────────────────

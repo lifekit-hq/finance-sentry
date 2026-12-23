@@ -9,8 +9,9 @@ using Microsoft.Extensions.Options;
 
 /// <summary>
 /// Queues an issue when the connection-health policy first judges a sync past retrying: Failing, ActionRequired, or
-/// Dormant after a week. A single blip the next run clears never gets there. The job client is resolved only when there is
-/// something to queue, so a process without Hangfire can still record health.
+/// Dormant after a week. One failed request never gets there, a refused credential included: the policy confirms a
+/// credential loss only when a later attempt is refused too. The job client is resolved only when there is something to
+/// queue, so a process without Hangfire can still record health.
 /// </summary>
 public sealed class SyncFailureReporter(IOptionsMonitor<SyncFailureIssueOptions> options, IServiceScopeFactory scopes)
     : ISyncFailureReporter

@@ -177,10 +177,28 @@ public class SyncFailureIssueTests
         var account = Guid.NewGuid();
         await FailHourly(account, 3);
         await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
+        _time.Advance(TimeSpan.FromHours(1));
+        await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
         await FailHourly(Guid.NewGuid(), 3);
         await RunJobs();
 
         _github.Issues.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task ARejectedKey_OpensNoIssueOnOneRequest_OnlyOnceTheNextAttemptIsRejectedToo()
+    {
+        // The owner's ask: one failed request is never reported, a rejected key included.
+        var account = Guid.NewGuid();
+        await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
+        await RunJobs();
+        _github.Issues.Should().BeEmpty();
+
+        _time.Advance(TimeSpan.FromHours(1));
+        await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
+        await RunJobs();
+
+        _github.Issues.Should().ContainSingle().Which.Title.Should().EndWith("(Credential)");
     }
 
     [Fact]

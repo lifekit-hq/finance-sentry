@@ -86,8 +86,13 @@ public class AccountDiscoveryService(
             catch (TrueLayerException ex) when (IsRefreshRejected(ex))
             {
                 // Recorded first: the expiry below saves the tracked row, which then carries the new health too.
-                await connectionHealth.RecordConnectionFailureAsync(health, ex, ct);
-                await ExpireConnectionAsync(connection.Id, ex, ct);
+                var verdict = await connectionHealth.RecordConnectionFailureAsync(health, ex, ct);
+
+                // Under the policy the expiry waits for the loss to be confirmed, as reauth_required does in the
+                // scheduled sync: an expired connection is never listed or probed again, so expiring it on the first
+                // refusal would leave it parked with nobody told. The probe or the next pass confirms it.
+                if (!connectionHealth.IsActive(health.Provider) || verdict.CredentialLost)
+                    await ExpireConnectionAsync(connection.Id, ex, ct);
             }
             catch (Exception ex)
             {

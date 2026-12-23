@@ -92,8 +92,9 @@ public class ConnectionHealthProbeTests
     public void Healthy_Failing_AndActionRequired_AreNeverProbed()
     {
         var failing = ConnectionHealthPolicy.RecordFailure(new ConnectionHealth(), ProviderFailure.Transient("503"), Now, _options).Health;
-        var lost = ConnectionHealthPolicy.RecordFailure(
-            new ConnectionHealth(), ProviderFailure.CredentialDefinitive("401"), Now, _options).Health;
+        var refused = ConnectionHealthPolicy.RecordFailure(
+            new ConnectionHealth(), ProviderFailure.CredentialDefinitive("401"), Now.AddMinutes(-1), _options).Health;
+        var lost = ConnectionHealthPolicy.RecordFailure(refused, ProviderFailure.CredentialDefinitive("401"), Now, _options).Health;
         lost.State.Should().Be(ConnectionHealthState.ActionRequired);
 
         foreach (var health in new[] { new ConnectionHealth(), failing, lost })

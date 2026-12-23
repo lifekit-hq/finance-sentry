@@ -336,12 +336,19 @@ public class IbkrFlexJobsTests
     }
 
     [Fact]
-    public async Task Active_InvalidToken_EscalatesAtOnce_WithTheReconnectAlert()
+    public async Task Active_ExpiredToken_EscalatesOnceTheEarlyRecheckIsRefusedToo_WithTheReconnectAlert()
     {
+        // The owner's ask: one failed request is never reported, IBKR's "Token has expired." included.
         var harness = new PolicyHarness().Active();
-        harness.GivenSyncFails(new IbkrFlexException("1015", "Token is invalid."));
+        harness.GivenSyncFails(new IbkrFlexException("1012", "Token has expired."));
 
         await harness.RunAsync();
+
+        harness.VerifyNoAlertCalls();
+        harness.Credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
+
+        harness.Time.Advance(TimeSpan.FromHours(1));
+        await harness.RecheckAsync(recheck: 1);
 
         harness.VerifyEscalated(Times.Once());
         harness.Credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
@@ -518,7 +525,6 @@ public class IbkrFlexJobsTests
     }
 
     [Theory]
-    [InlineData("1015")] // credential, definitive
     [InlineData("1018")] // rate limited
     public async Task OtherFailureClasses_ScheduleNoSoonerLook(string flexCode)
     {
@@ -561,16 +567,20 @@ public class IbkrFlexJobsTests
         harness.Scheduled.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task SuspectCredentialFailure_SchedulesAnEarlyRecheck_SoItIsConfirmedTheSameDay()
+    [Theory]
+    [InlineData("1012", "Token has expired.")] // credential, definitive
+    [InlineData("1020", "Request failed.")] // credential, suspect
+    public async Task CredentialRefusal_SchedulesAnEarlyRecheck_SoItIsConfirmedTheSameDay(string flexCode, string message)
     {
         var harness = new PolicyHarness().Active();
-        harness.GivenSyncFails(new IbkrFlexException("1020", "Request failed."));
+        harness.GivenSyncFails(new IbkrFlexException(flexCode, message));
 
         await harness.RunAsync();
 
-        harness.Scheduled.Should().ContainSingle().Which.Job.Method.Name
-            .Should().Be(nameof(IbkrFlexIncrementalSyncJob.RecheckUserAsync));
+        var (job, state) = harness.Scheduled.Should().ContainSingle().Subject;
+        job.Method.Name.Should().Be(nameof(IbkrFlexIncrementalSyncJob.RecheckUserAsync));
+        state.Should().BeOfType<ScheduledState>().Which.EnqueueAt
+            .Should().BeCloseTo(DateTime.UtcNow + TimeSpan.FromHours(1), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -816,7 +826,8 @@ public class IbkrFlexJobsTests
         // failure" would let the next daily run start just short of it and skip.
         var harness = new PolicyHarness().Active();
         harness.GivenSyncFails(new IbkrFlexException("1015", "Token is invalid."));
-        await harness.RunAsync();
+        await harness.RunDailyAsync(2);
+        harness.Credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
         harness.Time.Advance(TimeSpan.FromSeconds(20));
         harness.Credential.ApplyHealth(harness.Credential.Health with { LastFailureAt = harness.Time.GetUtcNow() });
 
@@ -827,7 +838,7 @@ public class IbkrFlexJobsTests
 
         harness.SyncService.Verify(
             s => s.SyncAsync(harness.UserId, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()),
-            Times.Exactly(3));
+            Times.Exactly(4));
         harness.VerifyEscalated(Times.Once());
     }
 
@@ -837,13 +848,16 @@ public class IbkrFlexJobsTests
         var harness = new PolicyHarness().Active();
         harness.GivenSyncFails(new IbkrFlexException("1013", "Invalid IP address."));
         await harness.RunAsync();
+        harness.Time.Advance(TimeSpan.FromHours(1));
+        await harness.RecheckAsync(recheck: 1);
+        harness.Credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
 
         harness.Time.Advance(TimeSpan.FromHours(6));
         await harness.RunAsync();
 
         harness.SyncService.Verify(
             s => s.SyncAsync(harness.UserId, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()),
-            Times.Once);
+            Times.Exactly(2));
     }
 
     [Fact]
@@ -854,9 +868,13 @@ public class IbkrFlexJobsTests
         harness.SyncService
             .SetupSequence(s => s.SyncAsync(harness.UserId, It.IsAny<FlexStatementWindow?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IbkrFlexException("1013", "Invalid IP address."))
+            .ThrowsAsync(new IbkrFlexException("1013", "Invalid IP address."))
             .ReturnsAsync(new IbkrFlexTradeSyncResult(0, 0));
 
         await harness.RunDailyAsync(2);
+        harness.Credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        harness.Time.Advance(TimeSpan.FromDays(1));
+        await harness.RunAsync();
 
         harness.Credential.Health.State.Should().Be(ConnectionHealthState.Healthy);
         harness.Alerts.Verify(a => a.ResolveSyncFailureAlertAsync(harness.UserId, "ibkr-flex", null, It.IsAny<CancellationToken>()), Times.Once);
