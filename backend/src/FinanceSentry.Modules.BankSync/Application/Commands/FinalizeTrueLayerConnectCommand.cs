@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.Application.Commands;
 
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BankSync.Application.Connections;
@@ -24,7 +25,9 @@ public class FinalizeTrueLayerConnectCommandHandler(
     IScheduledSyncService syncService,
     IBankConnectionHealth connectionHealth,
     IOptions<TrueLayerOptions> options,
-    ILogger<FinalizeTrueLayerConnectCommandHandler> logger)
+    ILogger<FinalizeTrueLayerConnectCommandHandler> logger,
+    IEnumerable<ISyncDayRecorder>? syncDays = null,
+    TimeProvider? time = null)
     : ICommandHandler<FinalizeTrueLayerConnectCommand, FinalizeTrueLayerConnectResult>
 {
     public async Task<FinalizeTrueLayerConnectResult> Handle(
@@ -72,6 +75,7 @@ public class FinalizeTrueLayerConnectCommandHandler(
                 // Re-point it at the freshly linked connection and clear reauth_required so the
                 // scheduler resumes syncing. A follow-up sync is enqueued below to backfill data.
                 NoteReplacedConnection(existing, connection.Id, replacedConnectionIds);
+                await RecordReconnectAsync(existing, cancellationToken);
                 existing.MarkReconnected(connection.Id, currentBalance ?? existing.CurrentBalance ?? 0m);
                 await accounts.UpdateAsync(existing, cancellationToken);
                 createdIds.Add(existing.Id);
@@ -118,6 +122,7 @@ public class FinalizeTrueLayerConnectCommandHandler(
             if (existing != null)
             {
                 NoteReplacedConnection(existing, connection.Id, replacedConnectionIds);
+                await RecordReconnectAsync(existing, cancellationToken);
                 existing.MarkReconnected(connection.Id, owed ?? existing.CurrentBalance ?? 0m);
                 existing.CreditLimit = creditLimit ?? existing.CreditLimit;
                 await accounts.UpdateAsync(existing, cancellationToken);
@@ -169,6 +174,14 @@ public class FinalizeTrueLayerConnectCommandHandler(
             UserId: connection.UserId,
             AccountsConnected: createdIds.Count,
             CreatedAccountIds: createdIds);
+    }
+
+    // Before the account moves: the consent it leaves is the one whose expiry warning makes this the warned re-consent.
+    private async Task RecordReconnectAsync(Domain.BankAccount account, CancellationToken ct)
+    {
+        var at = (time ?? TimeProvider.System).GetUtcNow();
+        foreach (var recorder in syncDays ?? [])
+            await recorder.RecordReconnectAsync(account.UserId, account.Id, account.TrueLayerConnectionId, at, ct);
     }
 
     private static void NoteReplacedConnection(Domain.BankAccount account, Guid newConnectionId, HashSet<Guid> replaced)

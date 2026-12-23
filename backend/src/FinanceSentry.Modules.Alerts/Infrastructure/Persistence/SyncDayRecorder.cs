@@ -7,9 +7,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Folds each evaluated sync attempt, and each manual data fix, into its subject's row for the UTC day. A singleton because the connection-health
-/// recorder is one; it opens its own scope, so its write never joins the sync's unit of work. Background syncs have no
-/// person in scope, so every read here opts out of the Owner filter and matches the row by its own owner.
+/// Folds each evaluated sync attempt, each manual data fix and each reconnect the owner made into its subject's row for
+/// the UTC day. A singleton because the connection-health recorder is one; it opens its own scope, so its write never
+/// joins the sync's unit of work. Background syncs have no person in scope, so every read here opts out of the Owner
+/// filter and matches the row by its own owner.
 /// </summary>
 public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecorder
 {
@@ -71,6 +72,35 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         if (subject is not null)
             await RecordDataFixAsync(subject, at, ct);
         return subject;
+    }
+
+    public async Task RecordReconnectAsync(
+        Guid userId, Guid subjectId, Guid? connectionId, DateTimeOffset at, CancellationToken ct = default)
+    {
+        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        List<SyncDayRecord> rows;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            rows = await db.SyncDays.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .Where(r => r.UserId == userId && r.SubjectId == subjectId && r.Day <= day)
+                .ToListAsync(ct);
+        }
+
+        if (rows.Count == 0)
+            return;
+
+        var streak = SyncStreakCalculator.Compute(
+            rows.Select(r => new SyncDay(r.Day, r.Succeeded, r.ConsentLapse, r.OwnerActionCode)), day);
+        if (streak.AwaitingOwner || streak.AwaitingReconsent)
+            return;
+
+        var latest = rows.OrderByDescending(r => r.Day).First();
+        var subject = new ConnectionHealthSubject(latest.Provider, latest.Kind, subjectId, userId, ConnectionId: connectionId);
+        if (await WasWarnedAsync(subject, at, ct))
+            return;
+
+        await FoldAsync(subject, day, false, false, SyncStreakRules.ReconnectCode, backdated: false, ct);
     }
 
     /// <param name="backdated">

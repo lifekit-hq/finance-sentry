@@ -1,3 +1,4 @@
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.CryptoSync.Application.Services;
@@ -45,7 +46,9 @@ public sealed class ConnectExchangeCommandHandler(
     IExchangeCredentialRepository credentialRepository,
     CryptoExchangeAdapterRegistry adapters,
     ICredentialEncryptionService encryption,
-    ICommandHandler<SyncExchangeHoldingsCommand, SyncExchangeHoldingsResult> syncHandler)
+    ICommandHandler<SyncExchangeHoldingsCommand, SyncExchangeHoldingsResult> syncHandler,
+    IEnumerable<ISyncDayRecorder>? syncDays = null,
+    TimeProvider? time = null)
     : ICommandHandler<ConnectExchangeCommand, ConnectExchangeResult>
 {
     public async Task<ConnectExchangeResult> Handle(ConnectExchangeCommand command, CancellationToken cancellationToken)
@@ -81,6 +84,10 @@ public sealed class ConnectExchangeCommandHandler(
         }
         else
         {
+            var at = (time ?? TimeProvider.System).GetUtcNow();
+            foreach (var recorder in syncDays ?? [])
+                await recorder.RecordReconnectAsync(command.UserId, existing.Id, null, at, cancellationToken);
+
             // A disconnected venue keeps its row (unique on UserId + Provider), so reconnecting
             // replaces that row's key pair rather than inserting a second one.
             existing.Reconnect(

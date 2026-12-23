@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BrokerageSync.Application.Services;
 using FinanceSentry.Modules.BrokerageSync.Domain;
@@ -14,7 +15,9 @@ public sealed class IbkrFlexConnector(
     ICredentialEncryptionService encryption,
     IIbkrFlexClient flexClient,
     IBackgroundJobClient backgroundJobs,
-    ILogger<IbkrFlexConnector> logger) : IIbkrFlexConnector
+    ILogger<IbkrFlexConnector> logger,
+    IEnumerable<ISyncDayRecorder>? syncDays = null,
+    TimeProvider? time = null) : IIbkrFlexConnector
 {
     private const string WireDateFormat = "yyyyMMdd";
     private const string WireDateTimeFormat = "yyyyMMdd;HHmmss";
@@ -28,6 +31,10 @@ public sealed class IbkrFlexConnector(
 
         if (existing is not null)
         {
+            var at = (time ?? TimeProvider.System).GetUtcNow();
+            foreach (var recorder in syncDays ?? [])
+                await recorder.RecordReconnectAsync(userId, existing.Id, null, at, ct);
+
             existing.Replace(artifacts.QueryId, token.Ciphertext, token.Iv, token.AuthTag, token.KeyVersion);
             credentialRepository.Update(existing);
         }

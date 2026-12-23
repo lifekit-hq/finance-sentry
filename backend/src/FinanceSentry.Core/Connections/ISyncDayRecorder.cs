@@ -3,8 +3,9 @@ namespace FinanceSentry.Core.Connections;
 /// <summary>
 /// Keeps the daily sync record <see cref="SyncStreakCalculator"/> reads. The connection-health recorder calls
 /// <see cref="RecordAsync"/> once per attempt it evaluates, so every module that reports its syncs there is counted
-/// without a change of its own; it catches a failure there, so a sync never fails for its record. The data-fix members
-/// let their failure through: a reopen whose fix went unrecorded fails rather than leave the streak counting.
+/// without a change of its own; it catches a failure there, so a sync never fails for its record. The data-fix and
+/// reconnect members let their failure through: a reopen or reconnect that went unrecorded fails rather than leave the
+/// streak counting.
 /// </summary>
 public interface ISyncDayRecorder
 {
@@ -32,6 +33,20 @@ public interface ISyncDayRecorder
     /// for a fix made outside the app. Returns the subject, or null when the record holds no day of it.
     /// </summary>
     Task<ConnectionHealthSubject?> RecordDataFixAsync(Guid subjectId, DateTimeOffset at, CancellationToken ct = default);
+
+    /// <summary>
+    /// Records that the owner reconnected <paramref name="userId"/>'s subject <paramref name="subjectId"/> at
+    /// <paramref name="at"/>: new credentials or a new consent on a connection that keeps its rows, so the streak goes on
+    /// under the same id. Its streak ends that day (<see cref="SyncStreakRules.ReconnectCode"/>), except when the
+    /// reconnect answers what already ended or held it (<see cref="SyncStreak.AwaitingOwner"/>,
+    /// <see cref="SyncStreak.AwaitingReconsent"/>), or renews a consent the owner was warned about in the
+    /// <see cref="SyncStreakRules.ReconsentWarningDays"/> before (VISION.md: a warned re-consent does not reset the count).
+    /// A subject the record holds no day of has no streak to end, and nothing is written. Call it before the reconnect's
+    /// first sync: a success recorded first would hide what the reconnect answered.
+    /// </summary>
+    /// <param name="connectionId">For an account, the connection it was reconnected from: its consent warnings count.</param>
+    Task RecordReconnectAsync(
+        Guid userId, Guid subjectId, Guid? connectionId, DateTimeOffset at, CancellationToken ct = default);
 }
 
 /// <summary>One roster entry's streak, as the read surfaces show it.</summary>

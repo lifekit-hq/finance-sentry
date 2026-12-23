@@ -149,8 +149,11 @@ public class DeleteAccountControllerTests
             _userId,
             [new ConnectionHealthEntry("monobank", nameof(BankAccount), account.Id, new ConnectionHealth(), IsAccount: true)],
             new DateOnly(2026, 12, 12));
-        // Dec 1..9 = 9 days; Dec 10 missed (retired), then the reopen on Dec 11 is the last reset; Dec 12 is still open.
-        Assert.Equal(new SyncStreak(0, 9, "data_fix", new DateOnly(2026, 12, 11), new DateOnly(2026, 12, 1)), streaks.Single().Streak);
+        // Dec 1..9 = 9 days; Dec 10 missed (retired), then the reopen on Dec 11 is the last reset, with no sync since;
+        // Dec 12 is still open.
+        Assert.Equal(
+            new SyncStreak(0, 9, "data_fix", new DateOnly(2026, 12, 11), new DateOnly(2026, 12, 1), AwaitingOwner: true),
+            streaks.Single().Streak);
     }
 
     [Fact]

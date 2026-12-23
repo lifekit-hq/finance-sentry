@@ -105,7 +105,9 @@ public class SyncStreakRecordingTests
         // Day 7: the owner has not acted yet; the parked accounts are not synced at all.
         NextDay();
 
-        // Days 8..9: both reconnected on day 8; syncs succeed from then on.
+        // Day 8: the owner reconnects both, answering the asks; syncs succeed from then on (days 8..9).
+        await _recorder.RecordReconnectAsync(_user, binance.Id, null, _time.GetUtcNow());
+        await _recorder.RecordReconnectAsync(_user, trueLayer.Id, null, _time.GetUtcNow());
         for (var day = 8; day <= 9; day++)
         {
             await Success(binance);

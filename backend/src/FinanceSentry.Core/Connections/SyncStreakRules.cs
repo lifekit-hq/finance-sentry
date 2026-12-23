@@ -35,6 +35,14 @@ public static class SyncStreakRules
     /// <summary>Reset reason: a manual data fix (<see cref="DataFixCode"/>).</summary>
     public const string DataFixReason = "data_fix";
 
+    /// <summary>
+    /// The owner-action code a reconnect the owner made is stored under (new credentials or a new consent on a connection
+    /// that keeps its rows), when no failure had already ended the streak and it renews no consent the owner was warned
+    /// about (<see cref="ReconsentWarningDays"/>). No provider reports this code; its reset reason is
+    /// <see cref="OwnerActionReasonPrefix"/> followed by it.
+    /// </summary>
+    public const string ReconnectCode = "RECONNECT";
+
     /// <summary>Whether <paramref name="code"/> is a re-consent, not a failure that needs the owner's own fix.</summary>
     public static bool IsReconsent(string? code) => code is not null && ReconsentCodes.Contains(code);
 

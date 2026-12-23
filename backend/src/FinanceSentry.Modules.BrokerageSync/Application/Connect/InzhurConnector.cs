@@ -1,3 +1,4 @@
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BrokerageSync.Application.Services;
@@ -53,7 +54,8 @@ public sealed class InzhurConnector(
     IAlertGeneratorService alerts,
     IOptions<InzhurOptions> options,
     TimeProvider clock,
-    ILogger<InzhurConnector> logger) : IInzhurConnector
+    ILogger<InzhurConnector> logger,
+    IEnumerable<ISyncDayRecorder>? syncDays = null) : IInzhurConnector
 {
     private const string Provider = InzhurHoldingsMapper.Provider;
 
@@ -102,6 +104,11 @@ public sealed class InzhurConnector(
             {
                 credential = new InzhurCredential(userId);
                 await credentialRepository.AddAsync(credential, ct);
+            }
+            else
+            {
+                foreach (var recorder in syncDays ?? [])
+                    await recorder.RecordReconnectAsync(userId, credential.Id, null, clock.GetUtcNow(), ct);
             }
 
             credential.StartSession(Encrypt(session.Serialize()), Now);
