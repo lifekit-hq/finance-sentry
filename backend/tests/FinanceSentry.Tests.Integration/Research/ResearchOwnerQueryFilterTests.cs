@@ -455,32 +455,6 @@ public sealed class ResearchOwnerQueryFilterTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Coverage_memos_follow_the_acting_person()
-    {
-        var at = DateTimeOffset.UtcNow;
-        var entryA = new CoverageJournalEntry { UserId = _userA, Ticker = "MU", Action = CoverageAction.Added, Rule = CoverageRuleIds.BuyTwice, Reason = CoverageReason.Screen, Detail = "x", At = at };
-        var entryB = new CoverageJournalEntry { UserId = _userB, Ticker = "MU", Action = CoverageAction.Added, Rule = CoverageRuleIds.BuyTwice, Reason = CoverageReason.Screen, Detail = "x", At = at };
-        await SeedAsync(
-            new CoverageMember { UserId = _userA, Ticker = "MU", AddedReason = CoverageReason.Screen },
-            new CoverageMember { UserId = _userB, Ticker = "MU", AddedReason = CoverageReason.Screen },
-            entryA, entryB,
-            new CoverageMemo { UserId = _userA, Ticker = "MU", JournalEntryId = entryA.Id, ModelId = "m", CostUsd = 0.05m, Body = "a", CreatedAt = at });
-
-        await using (var asA = CreateContext(_userA))
-        {
-            (await asA.CoverageMemos.Select(m => m.UserId).ToListAsync()).Should().Equal(_userA);
-        }
-
-        await using (var asB = CreateContext(_userB))
-        {
-            (await asB.CoverageMemos.AnyAsync()).Should().BeFalse("B has no memo and must not see A's");
-        }
-
-        await using var asNoOne = CreateContext();
-        (await asNoOne.CoverageMemos.AnyAsync()).Should().BeFalse("no person in scope matches no row");
-    }
-
-    [DockerRequiredFact]
     public async Task Coverage_events_follow_the_acting_person_and_the_review_writes_are_scoped_to_the_named_user()
     {
         var at = DateTimeOffset.UtcNow;

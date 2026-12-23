@@ -33,7 +33,7 @@ public sealed class UserDataErasureTests : IAsyncLifetime
     // Kept on purpose: the closure record is the audit trail and outlives the account (no foreign key to it).
     private static readonly string[] RetainedTables = ["auth.\"AccountClosures\""];
 
-    // What closing deletes at once, before the grace period: every stored provider key, push endpoint and sign-in link.
+    // What closing deletes at once, before the grace period: every stored provider key and sign-in link.
     private static readonly string[] CredentialTables =
     [
         "auth.\"AspNetUserLogins\"",
@@ -42,7 +42,6 @@ public sealed class UserDataErasureTests : IAsyncLifetime
         "brokerage_sync.\"IBKRCredentials\"",
         "brokerage_sync.\"IBKRFlexCredentials\"",
         "brokerage_sync.\"InzhurCredentials\"",
-        "companion.push_subscriptions",
         "crypto_sync.\"ExchangeCredentials\"",
     ];
 

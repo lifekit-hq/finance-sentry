@@ -49,10 +49,6 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
 
     public DbSet<ResearchDocument> ResearchDocuments { get; set; } = null!;
 
-    public DbSet<ResearchChunk> ResearchChunks { get; set; } = null!;
-
-    public DbSet<ResearchEmbedding> ResearchEmbeddings { get; set; } = null!;
-
     public DbSet<AssetLedgerRead> AssetLedgerReads { get; set; } = null!;
 
     public DbSet<AssetPriceTarget> AssetPriceTargets { get; set; } = null!;
@@ -77,8 +73,6 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
     public DbSet<CoverageVerdictObservation> CoverageVerdictObservations { get; set; } = null!;
 
     public DbSet<CoverageEvent> CoverageEvents { get; set; } = null!;
-
-    public DbSet<CoverageMemo> CoverageMemos { get; set; } = null!;
 
     public DbSet<CatalystEvent> CatalystEvents { get; set; } = null!;
 
@@ -461,23 +455,6 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
         cve.HasIndex(x => new { x.UserId, x.OccurredAt }).IsDescending(false, true)
             .HasDatabaseName("idx_coverage_events_user_occurred");
 
-        // Research memos on coverage entrants (discovery funnel stage 6): one per coverage add, logged only.
-        var cmm = modelBuilder.Entity<CoverageMemo>();
-        cmm.ToTable("coverage_memos");
-        cmm.HasKey(x => x.Id);
-        cmm.Property(x => x.UserId).IsRequired();
-        cmm.Property(x => x.Ticker).IsRequired().HasMaxLength(20);
-        cmm.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        cmm.Property(x => x.ModelId).IsRequired().HasMaxLength(60);
-        cmm.Property(x => x.CostUsd).HasPrecision(10, 4);
-        cmm.Property(x => x.Status).IsRequired().HasMaxLength(12);
-        cmm.Property(x => x.Verdict).HasMaxLength(10);
-        cmm.Property(x => x.Body).IsRequired();
-        cmm.HasIndex(x => new { x.UserId, x.JournalEntryId }).IsUnique().HasDatabaseName("ux_coverage_memos_entry");
-        cmm.HasIndex(x => new { x.UserId, x.Ticker, x.CreatedAt }).IsDescending(false, false, true)
-            .HasDatabaseName("idx_coverage_memos_user_ticker_created");
-        cmm.HasIndex(x => x.CreatedAt).HasDatabaseName("idx_coverage_memos_created");
-
         // Catalyst detection (discovery funnel stage 7): one row per 8-K filing handled for a user, once ever.
         var cat = modelBuilder.Entity<CatalystEvent>();
         cat.ToTable("catalyst_events");
@@ -609,30 +586,6 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
             .IsUnique().HasDatabaseName("idx_research_documents_source_identity");
         rdb.HasIndex(x => new { x.IndexStatus, x.CapturedAt }).HasDatabaseName("idx_research_documents_status_captured");
         rdb.HasIndex(x => x.PublishedAt).IsDescending().HasDatabaseName("idx_research_documents_published");
-
-        var rcb = modelBuilder.Entity<ResearchChunk>();
-        rcb.ToTable("research_chunks");
-        rcb.HasKey(x => x.Id);
-        rcb.Property(x => x.Text).IsRequired();
-        rcb.Property(x => x.ContentHash).IsRequired().HasMaxLength(128);
-        rcb.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        rcb.HasOne<ResearchDocument>().WithMany().HasForeignKey(x => x.DocumentId)
-            .OnDelete(DeleteBehavior.Cascade);
-        rcb.HasIndex(x => new { x.DocumentId, x.Ordinal, x.ContentHash })
-            .IsUnique().HasDatabaseName("idx_research_chunks_doc_ordinal_hash");
-
-        var reb = modelBuilder.Entity<ResearchEmbedding>();
-        reb.ToTable("research_embeddings");
-        reb.HasKey(x => x.Id);
-        reb.Property(x => x.Provider).IsRequired().HasMaxLength(60);
-        reb.Property(x => x.Model).IsRequired().HasMaxLength(120);
-        reb.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        // float[] maps to real[] on Npgsql — no extension required; similarity ranks in-app.
-        reb.Property(x => x.Vector).IsRequired().Metadata.SetValueComparer(FloatArrayComparer);
-        reb.HasOne<ResearchChunk>().WithMany().HasForeignKey(x => x.ChunkId)
-            .OnDelete(DeleteBehavior.Cascade);
-        reb.HasIndex(x => new { x.ChunkId, x.Provider, x.Model, x.EmbeddingVersion })
-            .IsUnique().HasDatabaseName("idx_research_embeddings_chunk_provider_model_version");
 
         var alr = modelBuilder.Entity<AssetLedgerRead>();
         alr.ToTable("asset_ledger_reads");

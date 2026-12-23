@@ -2026,13 +2026,13 @@ under the position card). Computed on read; it stores nothing and needs no migra
 
 ## 18. Declared income (removed)
 
-The declared-income page and endpoints were removed, and only the account export and purge touch `wealth.income_sources`. `get_income_profile`
+The declared-income page and endpoints were removed, and the `wealth.income_sources` table was dropped (Wealth M014). `get_income_profile`
 returns only the observed income: `observedMonthlyUsd`, the cashflow profile's `incomeMonthlyMedian` (§15), or null with
 `observedReason`.
 
 ## 19. Career timeline and scenario projection (removed)
 
-The career timeline was removed with its scenario lines; only the account export and purge touch `wealth.career_events`, and every projection is
+The career timeline was removed with its scenario lines; the `wealth.career_events` table was dropped (Wealth M014), and every projection is
 the §11 baseline.
 
 ## 20. Financial profile and capacity indicator (#454 S7)
@@ -2077,4 +2077,4 @@ person's own planning, never a trading signal: nothing here produces a buy, sell
 
 ## 21. Stated tax profile (removed)
 
-The tax profile was removed; only the account export and purge touch `wealth.tax_profiles`. The disposal-tax estimate (§17) never read it.
+The tax profile was removed and its `wealth.tax_profiles` table dropped (Wealth M014). The disposal-tax estimate (§17) never read it.

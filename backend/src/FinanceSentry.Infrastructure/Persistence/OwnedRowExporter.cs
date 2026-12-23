@@ -42,9 +42,6 @@ public static class OwnedRowExporter
         "IBKRCredential.ConsumerKey",
         "IBKRCredential.AccessToken",
         "IBKRCredential.DhParam",
-        "PushSubscription.Endpoint",
-        "PushSubscription.P256dh",
-        "PushSubscription.Auth",
     ];
 
     /// <summary>Writes <paramref name="userId"/>'s rows from each owned root entity, one array per table.</summary>

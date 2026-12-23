@@ -147,7 +147,7 @@ GET /health/ready → 503
 
 ## 10. (Removed) Problem Reports
 
-In-app problem reports and their forwarding job were removed. The `companion.problem_reports` table stays until its drop part lands; nothing reads or writes it.
+In-app problem reports and their forwarding job were removed. Its `companion.problem_reports` table was dropped (Companion M008).
 
 ## 11. Logto Unavailable (Break-glass Password Sign-in)
 
