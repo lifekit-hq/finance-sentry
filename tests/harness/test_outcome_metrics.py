@@ -2,15 +2,19 @@
 
 Intent, from the issue: fix share per week, bugs found after merge (a fix whose cause was merged in the
 prior 30 days) and issue-to-deploy time, written to one data file the scorecard reads without
-computing anything itself.
+computing anything itself. Issue #1623 adds the unattended sync streak (Done measure 1) to that file "so
+the dashboard can read it"; the file is public, so it carries counts, never an account.
 
 Allowed case: a throwaway git history with known dates gives the weeks, shares and escaped counts worked
 out by hand below; the page renders the data file's rows.
+A sync streak reading lands in the week of its asOf day, and a rerun keeps earlier weeks' readings.
 Blocked case: a fix whose cause is older than 30 days, or that only adds lines, is not an escaped bug;
-a data file the page cannot read (missing, wrong schema version) renders a warning, never an empty table.
+a data file the page cannot read (missing, wrong schema version) renders a warning, never an empty table;
+no account id or provider from the reading reaches the file.
 
 Run: tests/harness/run.sh — the render cases need `node` on PATH.
 """
+import datetime
 import importlib.util
 import json
 import os
@@ -28,6 +32,22 @@ metrics = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(metrics)
 
 HOUR = 3600
+ACCOUNT_IDS = ("0f3c2a8e-5b7d-4e21-9c1a-6d2f8b4e7a10", "7a9e1c44-2d3b-4f6a-8e5c-1b0d9f2a3c57",
+               "c41d7e09-8a2f-4b3c-9d6e-5f1a2b3c4d5e")
+
+
+def sync_streaks_answer(as_of, *current_days):
+    """An answer of GET /api/v1/fleet/sync-streaks, field for field: two bank accounts and an IBKR Flex feed."""
+    day = datetime.date.fromisoformat(as_of)
+    feeds = (("monobank", "BankAccount"), ("monobank", "BankAccount"), ("ibkr-flex", "IBKRFlexCredential"))
+    accounts = [{"provider": provider, "kind": kind, "id": ACCOUNT_IDS[i],
+                 "currentDays": days, "longestDays": max(days, 16),
+                 "lastResetReason": None if days >= 14 else "missed_sync",
+                 "lastResetOn": None if days >= 14 else str(day - datetime.timedelta(days=days)),
+                 "trackedSince": "2026-09-20", "awaitingReconsent": False, "meetsTarget": days >= 14}
+                for i, ((provider, kind), days) in enumerate(zip(feeds, current_days))]
+    return {"asOf": as_of, "targetDays": 14, "allMeetTarget": all(a["meetsTarget"] for a in accounts),
+            "accounts": accounts}
 
 
 def epoch(iso):
@@ -74,8 +94,9 @@ class WeeklyHistory(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
-    def build(self, fetch=None):
-        return metrics.build(self.repo, "main", "2026-10-01", fetch or (lambda since: ([], {}, [])))
+    def build(self, fetch=None, sync_streaks=None, previous=None):
+        return metrics.build(self.repo, "main", "2026-10-01", fetch or (lambda since: ([], {}, [])),
+                             sync_streaks, previous)
 
     def test_fix_share_and_escaped_bugs_per_iso_week(self):
         weeks = {w["week"]: w for w in self.build()["weeks"]}
@@ -109,6 +130,34 @@ class WeeklyHistory(unittest.TestCase):
             return [{"merge": head, "issues": [7]}], {7: opened}, [(deploy, head)]
         week = {w["week"]: w for w in self.build(fetch)["weeks"]}["2026-W49"]
         self.assertEqual({"issues": 1, "median_hours": 36.0, "p90_hours": 36.0}, week["issue_to_deploy"])
+
+
+    def test_sync_streak_reading_is_filed_under_its_week_as_counts_only(self):
+        data = self.build(sync_streaks=sync_streaks_answer("2026-12-20", 16, 2, 9))
+        weeks = {w["week"]: w for w in data["weeks"]}
+        # 2026-12-20 is the Sunday of week 51; one of three accounts is at 14 days or more.
+        self.assertEqual({"as_of": "2026-12-20", "target_days": 14, "accounts": 3, "meeting_target": 1,
+                          "shortest_days": 2, "all_meet_target": False}, weeks["2026-W51"]["sync_streak"])
+        self.assertIsNone(weeks["2026-W49"]["sync_streak"])
+        text = json.dumps(data)
+        for leaked in ACCOUNT_IDS + ("monobank", "ibkr"):
+            self.assertNotIn(leaked, text)
+
+    def test_rerun_keeps_earlier_weeks_readings_and_a_later_one_replaces_its_week(self):
+        first = self.build(sync_streaks=sync_streaks_answer("2026-10-07", 3, 3, 3))
+        second = self.build(sync_streaks=sync_streaks_answer("2026-12-16", 9, 2, 9), previous=first)
+        third = self.build(sync_streaks=sync_streaks_answer("2026-12-20", 16, 15, 14), previous=second)
+        weeks = {w["week"]: w["sync_streak"] for w in third["weeks"]}
+        self.assertEqual(("2026-10-07", 3), (weeks["2026-W41"]["as_of"], weeks["2026-W41"]["shortest_days"]))
+        self.assertEqual({"as_of": "2026-12-20", "target_days": 14, "accounts": 3, "meeting_target": 3,
+                          "shortest_days": 14, "all_meet_target": True}, weeks["2026-W51"])
+
+    def test_reading_in_a_week_with_no_commit_gets_a_row_of_its_own(self):
+        # 2026-11-04 is in week 45, when main received no commit.
+        weeks = {w["week"]: w for w in self.build(sync_streaks=sync_streaks_answer("2026-11-04", 5, 5, 5))["weeks"]}
+        w45 = weeks["2026-W45"]
+        self.assertEqual((0, 0, 0, None), (w45["feat"], w45["fix"], w45["other"], w45["fix_share"]))
+        self.assertEqual(5, w45["sync_streak"]["shortest_days"])
 
 
 class IssueToDeploy(unittest.TestCase):
@@ -151,20 +200,24 @@ class ScorecardOutcomeTable(unittest.TestCase):
         return out["elements"]
 
     @staticmethod
-    def week(name, start, feat, fix, share, escaped, hours):
+    def week(name, start, feat, fix, share, escaped, hours, sync_streak=None):
         return {"week": name, "start": start, "feat": feat, "fix": fix, "other": 0, "escaped_bugs": escaped,
                 "unattributed_fixes": 0, "fix_share": share,
-                "issue_to_deploy": {"issues": 2, "median_hours": hours, "p90_hours": hours + 1}}
+                "issue_to_deploy": {"issues": 2, "median_hours": hours, "p90_hours": hours + 1},
+                "sync_streak": sync_streak}
 
     def test_rows_come_from_the_data_file_newest_week_first(self):
         data = {"schema_version": 1, "source": {"base": "main", "head": "abcdef0123456789", "since": "2026-09-01",
                                                  "escape_window_days": 30},
                 "weeks": [self.week("2026-W48", "2026-11-23", 3, 1, 0.25, 0, 20.5),
-                          self.week("2026-W49", "2026-11-30", 1, 1, 0.5, 1, 36.0)]}
+                          self.week("2026-W49", "2026-11-30", 1, 1, 0.5, 1, 36.0,
+                                    {"as_of": "2026-12-03", "target_days": 14, "accounts": 3, "meeting_target": 1,
+                                     "shortest_days": 2, "all_meet_target": False})]}
         els = self.render(data)
         table = rows(els["outcomes"])
-        self.assertEqual(["2026-W49", "2026-11-30", "1", "1", "50%", "1", "0", "2", "36", "37"], table[1])
-        self.assertEqual(["2026-W48", "2026-11-23", "3", "1", "25%", "0", "0", "2", "20.5", "21.5"], table[2])
+        self.assertEqual(["2026-W49", "2026-11-30", "1", "1", "50%", "1", "0", "2", "36", "37", "3", "1", "2"], table[1])
+        # A week with no streak reading shows dashes, not zeros.
+        self.assertEqual(["2026-W48", "2026-11-23", "3", "1", "25%", "0", "0", "2", "20.5", "21.5", "-", "-", "-"], table[2])
         self.assertIn("abcdef0", els["outcomes-source"])
 
     def test_missing_file_warns_instead_of_rendering_an_empty_table(self):

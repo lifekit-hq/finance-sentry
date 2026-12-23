@@ -25,6 +25,20 @@ public static class SyncStreakRules
     /// <summary>Prefix of the reset reason for a failure only the owner could fix, followed by the provider's code.</summary>
     public const string OwnerActionReasonPrefix = "owner_action:";
 
+    /// <summary>
+    /// The owner-action code a manual data fix is stored under: a person changed the subject's synced data by hand (the
+    /// owner reopening an account the sync retired, an operator's repair), so the days before it were not unattended.
+    /// No provider reports this code.
+    /// </summary>
+    public const string DataFixCode = "DATA_FIX";
+
+    /// <summary>Reset reason: a manual data fix (<see cref="DataFixCode"/>).</summary>
+    public const string DataFixReason = "data_fix";
+
     /// <summary>Whether <paramref name="code"/> is a re-consent, not a failure that needs the owner's own fix.</summary>
     public static bool IsReconsent(string? code) => code is not null && ReconsentCodes.Contains(code);
+
+    /// <summary>The reset reason an owner-action day records.</summary>
+    public static string OwnerActionReason(string code) =>
+        code == DataFixCode ? DataFixReason : OwnerActionReasonPrefix + code;
 }

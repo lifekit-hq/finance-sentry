@@ -1,9 +1,10 @@
 namespace FinanceSentry.Core.Connections;
 
 /// <summary>
-/// Keeps the daily sync record <see cref="SyncStreakCalculator"/> reads. The connection-health recorder calls it once per
-/// attempt it evaluates, so every module that reports its syncs there is counted without a change of its own.
-/// Best-effort: an implementation never throws into the sync.
+/// Keeps the daily sync record <see cref="SyncStreakCalculator"/> reads. The connection-health recorder calls
+/// <see cref="RecordAsync"/> once per attempt it evaluates, so every module that reports its syncs there is counted
+/// without a change of its own; it catches a failure there, so a sync never fails for its record. The data-fix members
+/// let their failure through: a reopen whose fix went unrecorded fails rather than leave the streak counting.
 /// </summary>
 public interface ISyncDayRecorder
 {
@@ -19,6 +20,18 @@ public interface ISyncDayRecorder
         bool countsAsSync,
         DateTimeOffset at,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Records a manual data fix on <paramref name="subject"/> at <paramref name="at"/>: its streak ends that day
+    /// (<see cref="SyncStreakRules.DataFixCode"/>).
+    /// </summary>
+    Task RecordDataFixAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct = default);
+
+    /// <summary>
+    /// Records a manual data fix on the subject whose id is <paramref name="subjectId"/>, as the streak surfaces name it,
+    /// for a fix made outside the app. Returns the subject, or null when the record holds no day of it.
+    /// </summary>
+    Task<ConnectionHealthSubject?> RecordDataFixAsync(Guid subjectId, DateTimeOffset at, CancellationToken ct = default);
 }
 
 /// <summary>One roster entry's streak, as the read surfaces show it.</summary>

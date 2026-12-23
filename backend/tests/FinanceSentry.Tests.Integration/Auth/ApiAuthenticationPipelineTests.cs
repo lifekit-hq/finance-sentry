@@ -118,6 +118,7 @@ public class ApiAuthenticationPipelineTests(AuthApiFactory factory) : IClassFixt
 
         fleet.Should().Equal(
             "GET /api/v1/fleet/categories [RequireFleetRead]",
+            "GET /api/v1/fleet/sync-streaks [RequireFleetRead]",
             "GET /api/v1/fleet/transactions [RequireFleetRead]",
             "PUT /api/v1/fleet/transactions/{id:guid}/category [RequireFleetRecategorise]");
     }

@@ -16,7 +16,8 @@ public sealed record SyncStreakAccount(
     bool MeetsTarget);
 
 /// <summary>Every connected account's streak and whether all of them reach the target (Done measure 1).</summary>
-public sealed record SyncStreaksResult(int TargetDays, bool AllMeetTarget, IReadOnlyList<SyncStreakAccount> Accounts);
+/// <param name="AsOf">The UTC day the streaks were read for: a streak counts days up to and including it.</param>
+public sealed record SyncStreaksResult(DateOnly AsOf, int TargetDays, bool AllMeetTarget, IReadOnlyList<SyncStreakAccount> Accounts);
 
 /// <summary>
 /// The streaks of a person's connected accounts. The roster is what the sync modules report as currently connected
@@ -47,6 +48,6 @@ public sealed class SyncStreakService(
                 e.Streak.MeetsTarget))
             .ToList();
 
-        return new SyncStreaksResult(SyncStreakRules.TargetDays, accounts.Count > 0 && accounts.All(a => a.MeetsTarget), accounts);
+        return new SyncStreaksResult(today, SyncStreakRules.TargetDays, accounts.Count > 0 && accounts.All(a => a.MeetsTarget), accounts);
     }
 }

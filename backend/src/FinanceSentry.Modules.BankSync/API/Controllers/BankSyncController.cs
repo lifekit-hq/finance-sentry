@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.BankSync.API.Controllers;
 
 using FinanceSentry.Core.Api;
 using FinanceSentry.Core.Auth;
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Modules.BankSync.API.Extensions;
 using FinanceSentry.Modules.BankSync.API.Responses;
@@ -43,7 +44,9 @@ public class BankSyncController(
     ITransactionSyncCoordinator coordinator,
     FinanceSentry.Core.Interfaces.IAlertGeneratorService alerts,
     IAccountLifecycle lifecycle,
-    IHostEnvironment environment) : ControllerBase
+    IHostEnvironment environment,
+    IEnumerable<ISyncDayRecorder>? syncDays = null,
+    TimeProvider? time = null) : ControllerBase
 {
     private readonly IBankAccountRepository _accounts = accounts;
     private readonly ITransactionRepository _transactions = transactions;
@@ -231,6 +234,7 @@ public class BankSyncController(
     /// <summary>
     /// Undoes a retirement (the provider still serves the account, or the person knows better): clears the closure and
     /// the absence mark so its balance counts again, and syncs it right away. The account's history was never removed.
+    /// The person corrected what the sync concluded, so it is a manual data fix: the account's sync streak ends today.
     /// </summary>
     [Authorize(Policy = AuthPolicies.RequireConnectionsManage)]
     [HttpPost("{accountId:guid}/reopen")]
@@ -245,10 +249,20 @@ public class BankSyncController(
         if (!account.IsClosed && account.AbsentSince is null)
             return Conflict(new ApiErrorBody("The account is not retired.", "ACCOUNT_NOT_RETIRED"));
 
+        // The fix is recorded first: if it cannot be, the reopen fails and is retried, rather than the streak counting on.
+        await RecordDataFixAsync(account, ct);
         await lifecycle.ReopenAsync(account, ct);
         _backgroundJobs.Enqueue<Infrastructure.Jobs.ScheduledSyncJob>(job => job.ExecuteManualSyncAsync(accountId));
 
         return NoContent();
+    }
+
+    private async Task RecordDataFixAsync(BankAccount account, CancellationToken ct)
+    {
+        var subject = new ConnectionHealthSubject(account.Provider, nameof(BankAccount), account.Id, account.UserId);
+        var at = (time ?? TimeProvider.System).GetUtcNow();
+        foreach (var recorder in syncDays ?? [])
+            await recorder.RecordDataFixAsync(subject, at, ct);
     }
 
     // ── GET /api/accounts/{accountId}/sync-status ── T309 ───────────────────

@@ -66,6 +66,29 @@ public class SyncStreakCalculatorTests
     }
 
     [Fact]
+    public void ManualDataFix_ResetsTheStreak_UnderItsOwnReason()
+    {
+        // VISION.md, Done measure 1: a manual data fix resets the count. Synced Dec 1..10 (10); on Dec 11 the owner
+        // reopened an account the sync had retired and it synced again that day; synced Dec 12..20 (9).
+        List<SyncDay> history = [.. Synced(1, 10), new SyncDay(Dec(11), true, false, "DATA_FIX"), .. Synced(12, 20)];
+
+        var streak = SyncStreakCalculator.Compute(history, Today);
+
+        streak.Should().Be(new SyncStreak(9, 10, "data_fix", Dec(11), Dec(1)));
+    }
+
+    [Fact]
+    public void ManualDataFixWhileAwaitingReconsent_StillResetsTheStreak()
+    {
+        // Synced Dec 1..8 (8), warned lapse on Dec 9 (held), a data fix on Dec 10, synced Dec 11..20 (10). The fix is no
+        // re-consent, so the held 8 days are lost.
+        List<SyncDay> history =
+            [.. Synced(1, 8), .. Lapsed(9, 9), new SyncDay(Dec(10), false, false, "DATA_FIX"), .. Synced(11, 20)];
+
+        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(10, 10, "data_fix", Dec(10), Dec(1)));
+    }
+
+    [Fact]
     public void OwnerActionDay_EvenWithASuccessThatDay_IsNotCounted()
     {
         // The owner fixed it and the sync then succeeded on Dec 11: that day is the reset, Dec 12..20 count (9).

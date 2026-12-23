@@ -35,13 +35,16 @@ public class SyncStreakRecordingTests
         services.AddDbContext<AlertsDbContext>(o => o.UseInMemoryDatabase(db));
         services.AddSingleton(Mock.Of<ICurrentUser>());
         _sp = services.BuildServiceProvider();
+        _recorder = new SyncDayRecorder(_sp.GetRequiredService<IServiceScopeFactory>());
         _shadow = new ConnectionHealthShadowRecorder(
             Mock.Of<IOptionsMonitor<ConnectionHealthOptions>>(m => m.CurrentValue == new ConnectionHealthOptions()),
             Mock.Of<IOptionsMonitor<ConnectionHealthSourceOptions>>(m => m.Get(It.IsAny<string?>()) == new ConnectionHealthSourceOptions()),
             _time,
             NullLogger<ConnectionHealthShadowRecorder>.Instance,
-            [new SyncDayRecorder(_sp.GetRequiredService<IServiceScopeFactory>())]);
+            [_recorder]);
     }
+
+    private readonly SyncDayRecorder _recorder;
 
     private ConnectionHealthSubject Subject(string provider, string kind, Guid id) => new(provider, kind, id, _user);
 
@@ -139,6 +142,45 @@ public class SyncStreakRecordingTests
             UserId = _user, Type = AlertType.ConsentExpiring, ReferenceId = referenceId, CreatedAt = Dec1.AddDays(day - 1),
         });
         await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task DataFixMadeOutsideTheApp_EndsTheStreak_ByTheIdTheStreakNames()
+    {
+        // VISION.md, Done measure 1: a manual data fix resets the count. The operator records it with the id
+        // GET /sync-streaks shows (record-data-fix), not the subject's provider and kind.
+        var ibkr = Subject("ibkr-flex", "IBKRFlexCredential", Guid.NewGuid());
+        for (var day = 1; day <= 5; day++)
+        {
+            await Success(ibkr);
+            NextDay();
+        }
+
+        // Day 6: the operator repaired its trades by hand; the nightly sync still succeeded.
+        var recorded = await _recorder.RecordDataFixAsync(ibkr.Id, _time.GetUtcNow());
+        await Success(ibkr);
+        NextDay();
+        await Success(ibkr);
+        NextDay();
+
+        // Day 8 is today, not yet synced: days 1..5 = 5, reset on day 6, day 7 = 1.
+        recorded.Should().Be(new ConnectionHealthSubject("ibkr-flex", "IBKRFlexCredential", ibkr.Id, _user));
+        var s = await StreakOf(ibkr);
+        s.CurrentDays.Should().Be(1);
+        s.LongestDays.Should().Be(5);
+        s.LastResetReason.Should().Be("data_fix");
+        s.LastResetOn.Should().Be(new DateOnly(2026, 12, 6));
+    }
+
+    [Fact]
+    public async Task DataFixOnAnIdWithNoRecordedDay_WritesNothing()
+    {
+        var recorded = await _recorder.RecordDataFixAsync(Guid.NewGuid(), _time.GetUtcNow());
+
+        recorded.Should().BeNull();
+        await using var scope = _sp.CreateAsyncScope();
+        (await scope.ServiceProvider.GetRequiredService<AlertsDbContext>().SyncDays.IgnoreQueryFilters().CountAsync())
+            .Should().Be(0);
     }
 
     [Fact]

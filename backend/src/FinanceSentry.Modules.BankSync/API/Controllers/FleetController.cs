@@ -14,11 +14,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 /// <summary>
-/// The endpoints the fleet-agent identity (a machine-to-machine token of the org identity provider) may call, each
-/// behind a fleet scope policy that authenticates with that scheme alone: a person's session token is refused here,
-/// and a fleet token is refused everywhere else. The fleet acts as the Owner account; what it can do is exactly this
-/// list. Reads, and one reversible recategorisation between spending categories. Nothing that moves money, changes
-/// an account or its connection, or changes who owns what is reachable, and there is no scope that would allow it.
+/// The fleet-agent identity's (a machine-to-machine token of the org identity provider) transaction and category
+/// endpoints, each behind a fleet scope policy that authenticates with that scheme alone: a person's session token is
+/// refused here, and a fleet token is refused on every endpoint without such a policy. The fleet acts as the Owner
+/// account. Its only other endpoint is the sync streak read in the Alerts module; ApiAuthenticationPipelineTests
+/// lists every one. Reads, and one reversible recategorisation between spending categories. Nothing that moves money,
+/// changes an account or its connection, or changes who owns what is reachable, and there is no scope that would allow it.
 /// </summary>
 [ApiController]
 [Route("fleet")]

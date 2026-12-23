@@ -3,8 +3,8 @@ namespace FinanceSentry.Core.Connections;
 /// <summary>
 /// Turns a subject's daily sync record into its streak. Each day from the first record up to the day asked is one of:
 /// <list type="bullet">
-/// <item>owner action (<see cref="SyncDay.OwnerActionCode"/>): the streak ends, whether or not a sync succeeded after
-/// the owner fixed it that day; it restarts the next day;</item>
+/// <item>owner action (<see cref="SyncDay.OwnerActionCode"/>, a manual data fix included): the streak ends, whether or
+/// not a sync succeeded after the owner fixed it that day; it restarts the next day;</item>
 /// <item>synced (<see cref="SyncDay.Succeeded"/>): +1;</item>
 /// <item>excused (<see cref="SyncDay.ConsentLapse"/> and no success): the streak holds, the day is not counted;</item>
 /// <item>anything else, including a day with no record at all: missed, the streak ends.</item>
@@ -37,7 +37,7 @@ public static class SyncStreakCalculator
 
             if (ownerAction is not null)
             {
-                Reset(day, SyncStreakRules.OwnerActionReasonPrefix + ownerAction);
+                Reset(day, SyncStreakRules.OwnerActionReason(ownerAction));
                 awaitingOwner = record is not { Succeeded: true };
                 awaitingReconsent = false;
             }
