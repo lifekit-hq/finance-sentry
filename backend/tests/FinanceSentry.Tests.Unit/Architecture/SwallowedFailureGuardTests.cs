@@ -36,7 +36,7 @@ public sealed partial class SwallowedFailureGuardTests
         ["FinanceSentry.Modules.BankSync/Application/Connections/BankConnectionHealthProbe.cs"] = (3, Health),
         ["FinanceSentry.Modules.BankSync/Application/Services/AccountDiscoveryService.cs"] = (4, "one broken connection is skipped and marked, so the others still discover"),
         ["FinanceSentry.Modules.BankSync/Application/Services/AccountLifecycle.cs"] = (1, "alert housekeeping after the account was retired"),
-        ["FinanceSentry.Modules.BankSync/Application/Services/ScheduledSyncService.cs"] = (7, Health),
+        ["FinanceSentry.Modules.BankSync/Application/Services/ScheduledSyncService.cs"] = (8, Health),
         ["FinanceSentry.Modules.BankSync/Application/Services/TransactionRecategorizationService.cs"] = (1, "per-account best effort; the next pass retries"),
         ["FinanceSentry.Modules.BankSync/Infrastructure/Jobs/CategorySpikeDetectionJob.cs"] = (2, Background),
         ["FinanceSentry.Modules.BankSync/Infrastructure/Jobs/CoverageSentinelJob.cs"] = (2, Background),

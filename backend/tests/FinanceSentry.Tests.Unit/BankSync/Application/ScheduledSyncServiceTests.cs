@@ -9,6 +9,7 @@ using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Interfaces;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 using FinanceSentry.Modules.BankSync.Application.Connections;
@@ -60,7 +61,8 @@ public class ScheduledSyncServiceTests
         Mock<IAlertGeneratorService>? alertGen = null,
         Mock<IUserAlertPreferencesReader>? userPrefs = null,
         string provider = "truelayer",
-        bool policyDriven = false)
+        bool policyDriven = false,
+        Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null)
     {
         var accountRepo = new Mock<IBankAccountRepository>();
         var txRepo = new Mock<ITransactionRepository>();
@@ -145,7 +147,7 @@ public class ScheduledSyncServiceTests
             accountRepo.Object, txRepo.Object, jobRepo.Object,
             encryption.Object, dedup.Object, logger.Object,
             providerFactory.Object, monobankCreds.Object,
-            truelayerConnections.Object, Mock.Of<IEnableBankingConnectionRepository>(), truelayerClient.Object,
+            truelayerConnections.Object, (enableBankingConnections ?? new Mock<IEnableBankingConnectionRepository>()).Object, truelayerClient.Object,
             monobankBalanceCache,
             alertGen.Object, userPrefs.Object, eventBus.Object,
             trueLayerTokenRefresh.Object, connectionHealth);
@@ -203,6 +205,23 @@ public class ScheduledSyncServiceTests
         await h.Sut.PerformFullSyncAsync(h.Account.Id);
 
         h.JobRepo.Verify(r => r.AddAsync(It.IsAny<SyncJob>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Intent (review of FIS-28): the consent-end read in the failure path must never keep the claim held.
+    [Fact]
+    public async Task PerformFullSyncAsync_EnableBankingRefusalWhoseConsentReadFails_StillFailsTheJobAndReleasesTheAccount()
+    {
+        var connections = new Mock<IEnableBankingConnectionRepository>();
+        connections.Setup(r => r.GetByIdUnscopedAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new EnableBankingException("ENABLEBANKING_REFUSED", "refused", 401));
+        var h = BuildSut(provider: "enablebanking", enableBankingConnections: connections);
+        h.Account.EnableBankingConnectionId = Guid.NewGuid();
+
+        var result = await h.Sut.PerformFullSyncAsync(h.Account.Id);
+
+        result.Success.Should().BeFalse();
+        h.JobRepo.Verify(r => r.UpdateAsync(It.Is<SyncJob>(j => j.Status == "failed"), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        h.AccountRepo.Verify(r => r.UpdateAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]

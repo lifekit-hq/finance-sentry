@@ -156,9 +156,7 @@ public class ScheduledSyncService(
             var cancelledByCaller = ex is OperationCanceledException && ct.IsCancellationRequested;
             var verdict = await _connectionHealth.RecordSyncFailureAsync(account, ex, cancelledByCaller, CancellationToken.None);
             var policyDriven = _connectionHealth.IsActive(account.Provider);
-            DateTime? consentEnd = account.EnableBankingConnectionId is { } ebId
-                ? (await _enableBankingConnections.GetByIdUnscopedAsync(ebId, CancellationToken.None))?.ConnectionExpiresAt
-                : null;
+            var consentEnd = await ReadConsentEndForRefusalAsync(account, ex, accountId, job);
             var (legacyCode, legacyKind) = Classify(ex, account.Provider, consentEnd);
             if (!policyDriven && verdict.Unconfirmed)
                 legacyKind = FailureKind.Transient;
@@ -596,6 +594,27 @@ public class ScheduledSyncService(
     /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
     /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
     /// </summary>
+    /// <summary>
+    /// The Enable Banking consent end, read only for a refusal (401, 403, 422) that could mean the consent ran out.
+    /// Null when it cannot be read: this runs before the bookkeeping that frees the claim, so a failed read must
+    /// never stop that bookkeeping.
+    /// </summary>
+    private async Task<DateTime?> ReadConsentEndForRefusalAsync(Domain.BankAccount account, Exception ex, Guid accountId, SyncJob job)
+    {
+        if (account.EnableBankingConnectionId is not { } connectionId
+            || ex is not EnableBankingException { StatusCode: 401 or 403 or 422 })
+            return null;
+        try
+        {
+            return (await _enableBankingConnections.GetByIdUnscopedAsync(connectionId, CancellationToken.None))?.ConnectionExpiresAt;
+        }
+        catch (Exception readEx)
+        {
+            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, JobUpdateFailedCode, readEx.Message, job.RetryCount);
+            return null;
+        }
+    }
+
     private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider, DateTime? consentEnd = null)
     {
         switch (ex)
