@@ -58,6 +58,9 @@ jobs:
     - name: Check deploy.sh gateway readiness wait
       run: .github/scripts/test-deploy-gateway-wait.sh
 
+    - name: Check image push retry
+      run: .github/scripts/test-push-image.sh
+
     - name: Select images to build
       id: matrix
       env:

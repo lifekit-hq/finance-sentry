@@ -93,11 +93,4 @@ runs:
       env:
         IMAGE: ghcr.io/lifekit-hq/finance-sentry-${{ inputs.service }}
         SHA: ${{ github.sha }}
-      run: |
-        docker push "$IMAGE:$SHA"
-        head=$(git ls-remote origin refs/heads/main | cut -f1)
-        if [ "$head" = "$SHA" ]; then
-          docker push "$IMAGE:main"
-        else
-          echo "Skipping :main: $SHA is no longer the head of main ($head)"
-        fi
+      run: '"$GITHUB_ACTION_PATH/push-image.sh" "$IMAGE" "$SHA"'
