@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source": {
     "base": "main",
-    "head": "174d257d25bb7e3ca6e4f2a526342ba9b40486ea",
+    "head": "f1f8695cc4ea090fab4f2edbe6c26700191626fb",
     "since": "2026-09-01",
     "escape_window_days": 30
   },
@@ -245,6 +245,29 @@
         "issues": 4,
         "median_hours": 233.0,
         "p90_hours": 356.1
+      }
+    },
+    {
+      "week": "2026-W52",
+      "start": "2026-12-21",
+      "feat": 6,
+      "fix": 14,
+      "other": 17,
+      "escaped_bugs": 7,
+      "unattributed_fixes": 0,
+      "fix_share": 0.7,
+      "issue_to_deploy": {
+        "issues": 3,
+        "median_hours": 42.1,
+        "p90_hours": 124.2
+      },
+      "sync_streak": {
+        "as_of": "2026-12-23",
+        "target_days": 14,
+        "accounts": 12,
+        "meeting_target": 0,
+        "shortest_days": 0,
+        "all_meet_target": false
       }
     }
   ]
