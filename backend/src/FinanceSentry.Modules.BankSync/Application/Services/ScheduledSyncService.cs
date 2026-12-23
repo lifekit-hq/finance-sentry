@@ -101,6 +101,15 @@ public class ScheduledSyncService(
             account = await _accounts.GetByIdUnscopedAsync(accountId, ct)
                 ?? throw new InvalidOperationException($"Account {accountId} vanished after its sync was claimed.");
 
+            // The bank's daily limit on unattended reads is checked before a job row exists: a refused run leaves
+            // no row to count against the next one, and it is a skip, not a provider failure.
+            if (account.Provider == EnableBankingAdapter.Name
+                && await _syncJobs.CountSucceededSinceAsync(accountId, startedAt.AddHours(-24), ct) >= EnableBankingMaxSyncsPerDay)
+            {
+                await ReleaseClaimAsync(accountId, CancellationToken.None);
+                return new SyncResult(false, 0, 0, RateLimitedCode, "The bank allows about four reads a day; the account is read again later.");
+            }
+
             job = new SyncJob(accountId, account.UserId)
             {
                 Status = "running",
@@ -147,7 +156,10 @@ public class ScheduledSyncService(
             var cancelledByCaller = ex is OperationCanceledException && ct.IsCancellationRequested;
             var verdict = await _connectionHealth.RecordSyncFailureAsync(account, ex, cancelledByCaller, CancellationToken.None);
             var policyDriven = _connectionHealth.IsActive(account.Provider);
-            var (legacyCode, legacyKind) = Classify(ex, account.Provider);
+            DateTime? consentEnd = account.EnableBankingConnectionId is { } ebId
+                ? (await _enableBankingConnections.GetByIdUnscopedAsync(ebId, CancellationToken.None))?.ConnectionExpiresAt
+                : null;
+            var (legacyCode, legacyKind) = Classify(ex, account.Provider, consentEnd);
             if (!policyDriven && verdict.Unconfirmed)
                 legacyKind = FailureKind.Transient;
             var errorCode = policyDriven ? verdict.Failure.Code : legacyCode;
@@ -384,17 +396,14 @@ public class ScheduledSyncService(
     /// <summary>Syncs per account and day the bank lets an unattended reader make; the sync that would be the next is refused.</summary>
     public const int EnableBankingMaxSyncsPerDay = 4;
 
+    public const string RateLimitedCode = "SYNC_RATE_LIMITED";
+
     private async Task<SyncResult> SyncEnableBankingAsync(
         Domain.BankAccount account, SyncJob job, DateTime startedAt, CancellationToken ct)
     {
         if (account.EnableBankingConnectionId is null)
             throw new InvalidOperationException($"Enable Banking account {account.Id} has no connection id.");
         var connectionId = account.EnableBankingConnectionId.Value;
-
-        // The job just added counts itself, so the fifth run in a window sees five.
-        if (await _syncJobs.CountStartedSinceAsync(account.Id, startedAt.AddHours(-24), ct) > EnableBankingMaxSyncsPerDay)
-            throw new EnableBankingException(
-                "SYNC_RATE_LIMITED", "The bank allows about four reads a day; the account is read again later.", 429);
 
         var connection = await _enableBankingConnections.GetByIdUnscopedAsync(connectionId, ct)
             ?? throw new InvalidOperationException($"Enable Banking connection {connectionId} not found.");
@@ -587,7 +596,7 @@ public class ScheduledSyncService(
     /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
     /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
     /// </summary>
-    private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider)
+    private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider, DateTime? consentEnd = null)
     {
         switch (ex)
         {
@@ -624,13 +633,21 @@ public class ScheduledSyncService(
                 {
                     429 => (eb.ErrorCode, FailureKind.Transient),
                     >= 500 => (eb.ErrorCode, FailureKind.Transient),
+                    // A refusal once the consent's end has passed is the consent lost, as the health policy reads it.
+                    401 or 403 or 422 when consentEnd is { } end && DateTime.UtcNow >= end
+                        => (EnableBankingFailureClassifier.ConsentLostCode, FailureKind.Reauth),
                     401 or 403 or 422 => (eb.ErrorCode, FailureKind.CredentialSuspect),
                     _ => (eb.ErrorCode, FailureKind.Other),
                 };
         }
 
         if (JobFailureTransientClassifier.IsTransient(ex))
-            return (provider == "monobank" ? "MONOBANK_UNAVAILABLE" : "TRUELAYER_UNAVAILABLE", FailureKind.Transient);
+            return (provider switch
+            {
+                "monobank" => "MONOBANK_UNAVAILABLE",
+                EnableBankingAdapter.Name => EnableBankingFailureClassifier.UnavailableCode,
+                _ => "TRUELAYER_UNAVAILABLE",
+            }, FailureKind.Transient);
 
         return (null, FailureKind.Other);
     }

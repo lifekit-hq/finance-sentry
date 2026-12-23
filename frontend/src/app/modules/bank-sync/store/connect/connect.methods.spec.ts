@@ -110,6 +110,7 @@ describe('connectMethods', () => {
     ['monobank', 'monobank-form', 'bank'],
     ['binance', 'binance-form', 'crypto'],
     ['revolut_x', 'revolut-x-form', 'crypto'],
+    ['enablebanking', 'enablebanking-form', 'bank'],
   ] as const)('selectPickedProvider(%s) opens %s under the %s type', (slug, step, type) => {
     const store = createStore();
 

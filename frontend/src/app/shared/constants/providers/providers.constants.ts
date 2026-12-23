@@ -26,6 +26,15 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = Object.freeze([
     helpUrl: 'https://console.truelayer.com/',
   }),
   Object.freeze({
+    slug: 'enablebanking',
+    displayName: 'Revolut credit card',
+    institutionType: 'bank',
+    description: 'Read your Revolut credit card (Ireland) through Enable Banking, read-only.',
+    iconAsset: '/assets/providers/enablebanking.svg',
+    formShape: 'open-banking-redirect',
+    helpUrl: 'https://enablebanking.com/',
+  }),
+  Object.freeze({
     slug: 'binance',
     displayName: 'Binance',
     institutionType: 'crypto',

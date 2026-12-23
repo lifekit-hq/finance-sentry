@@ -84,12 +84,21 @@ public sealed class CoverageSentinelJob(
         foreach (var account in accounts)
             weeklyByAccount[account.Id] = Weekly(account.Currency, spendByAccount.GetValueOrDefault(account.Id) ?? []);
 
-        // The first week another synced account of the same person carries the spend this account's baseline stands for.
-        DateOnly? CarrierWeek(AccountRow account, decimal baseline) => accounts
-            .Where(other => other.Id != account.Id && other.UserId == account.UserId && recentlySynced.Contains(other.Id))
-            .Select(other => CoverageGapDetector.CarrierStart(weeklyByAccount[other.Id], baseline, latestWeek))
+        // The week another account of the same person starts carrying the spend this account's baseline stands for.
+        DateOnly? CarrierWeek(AccountRow account, decimal baseline, DateOnly quietFrom) => accounts
+            .Where(other => other.Id != account.Id && other.UserId == account.UserId)
+            .Select(other => CoverageGapDetector.CarrierStart(weeklyByAccount[other.Id], baseline, quietFrom, latestWeek))
             .Where(week => week is not null)
             .Min();
+
+        // A quiet run that already had its hole closed (its spend moved to a carrier) is not opened again.
+        var closedHoleStarts = (await db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .AsNoTracking()
+                .Where(h => h.To != null)
+                .Select(h => new { h.AccountId, h.From })
+                .ToListAsync(ct))
+            .Select(h => (h.AccountId, h.From))
+            .ToHashSet();
 
         foreach (var account in accounts)
         {
@@ -103,9 +112,14 @@ public sealed class CoverageSentinelJob(
                 var synced = recentlySynced.Contains(account.Id);
 
                 if (openHole is not null)
-                    await ReviewOpenHoleAsync(account, openHole, weekly, latestWeek, synced, ct, CarrierWeek(account, openHole.BaselineWeeklySpendUsd));
+                    await ReviewOpenHoleAsync(
+                        account, openHole, weekly, latestWeek, synced, ct,
+                        CarrierWeek(account, openHole.BaselineWeeklySpendUsd, openHole.From));
                 else if (synced)
-                    await DetectAsync(account, weekly, latestWeek, ct, carrierOf: baseline => CarrierWeek(account, baseline));
+                    await DetectAsync(
+                        account, weekly, latestWeek, ct,
+                        carrierOf: (baseline, quietFrom) => CarrierWeek(account, baseline, quietFrom),
+                        alreadyClosed: closedHoleStarts);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -143,7 +157,7 @@ public sealed class CoverageSentinelJob(
 
     private async Task DetectAsync(
         AccountRow account, Dictionary<DateOnly, decimal> weekly, DateOnly latestWeek, CancellationToken ct,
-        Func<decimal, DateOnly?> carrierOf)
+        Func<decimal, DateOnly, DateOnly?> carrierOf, HashSet<(Guid AccountId, DateOnly From)> alreadyClosed)
     {
         if (weekly.Count == 0)
             return;
@@ -152,8 +166,11 @@ public sealed class CoverageSentinelJob(
         if (finding is null)
             return;
 
-        // The spend moved to another account of the person that we read: not a gap, so no hole opens over it.
-        if (carrierOf(finding.BaselineWeeklySpendUsd) is { } carrierFrom && carrierFrom <= finding.QuietFrom)
+        // The spend moved to another account of the person that we read: not a gap, so no hole opens over it. A carrier
+        // that began after the quiet run did leave a gap before it; that hole closed once and stays closed.
+        if (alreadyClosed.Contains((account.Id, finding.QuietFrom)))
+            return;
+        if (carrierOf(finding.BaselineWeeklySpendUsd, finding.QuietFrom) is { } carrierFrom && carrierFrom <= finding.QuietFrom)
             return;
 
         // Alert first: when it fails nothing is stored, so tomorrow's run finds the gap again instead of leaving a hole

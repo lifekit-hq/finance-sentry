@@ -38,7 +38,7 @@ public sealed class GetSyncHealthTool(
     private const string RetryingMessage = "The provider keeps failing; it is retried automatically and needs nothing from you.";
 
     [McpServerTool(Name = "get_sync_health")]
-    [Description("Returns the last sync timestamp, status, and error for each provider (Monobank, TrueLayer, Binance, Revolut X, IBKR). " +
+    [Description("Returns the last sync timestamp, status, and error for each provider (Monobank, TrueLayer, Enable Banking once linked, Binance, Revolut X, IBKR). " +
         "For a provider whose connection health is policy-driven it also returns health: healthy, retrying (failing, retried " +
         "automatically, nothing to do), reconnect_needed (only the user can fix it by reconnecting) or dormant (failing for days, " +
         "possibly closed); status is then error only for a failure the user is told about. " +
@@ -61,6 +61,9 @@ public sealed class GetSyncHealthTool(
             await GetExchangeHealthAsync(userIdVal, CryptoExchangeProvider.RevolutX, cancellationToken),
             await GetIbkrHealthAsync(userIdVal, cancellationToken),
         ];
+
+        if (await GetEnableBankingHealthAsync(userIdVal, cancellationToken) is { } enableBanking)
+            entries = [.. entries, enableBanking];
 
         return [.. await WithConnectionHealthAsync(userIdVal, entries, cancellationToken), .. DataSourceEntries()];
     }
@@ -234,6 +237,29 @@ public sealed class GetSyncHealthTool(
             var owned = accounts.Where(a => a.TrueLayerConnectionId == id).ToList();
             return owned.Count == 0 || owned.Any(a => a.Live);
         });
+    }
+
+    /// <summary>The Enable Banking feed, listed only for a person who has linked it.</summary>
+    private async Task<SyncHealthEntry?> GetEnableBankingHealthAsync(Guid userId, CancellationToken ct)
+    {
+        var accounts = await _bankSync.BankAccounts
+            .AsNoTracking()
+            .Where(a => a.UserId == userId && a.Provider == "enablebanking" && a.ClosedAt == null)
+            .Select(a => new { a.SyncStatus, a.LastSyncError, a.UpdatedAt })
+            .ToListAsync(ct);
+        if (accounts.Count == 0)
+            return null;
+
+        var synced = accounts.Where(a => a.SyncStatus is "active" or "failed").ToList();
+        DateTime? lastSyncAt = synced.Count > 0 ? synced.Max(a => a.UpdatedAt) : null;
+
+        if (synced.Where(a => a.SyncStatus == "failed").OrderByDescending(a => a.UpdatedAt).FirstOrDefault() is { } failed)
+            return new SyncHealthEntry("enablebanking", lastSyncAt, "error", failed.LastSyncError);
+        if (accounts.Any(a => a.SyncStatus == ReauthRequiredStatus))
+            return new SyncHealthEntry("enablebanking", lastSyncAt, "error", ReauthRequiredMessage);
+        if (accounts.All(a => a.SyncStatus == "pending"))
+            return new SyncHealthEntry("enablebanking", null, "never_synced", null);
+        return new SyncHealthEntry("enablebanking", lastSyncAt, "ok", null);
     }
 
     private async Task<SyncHealthEntry> GetTrueLayerHealthAsync(Guid userId, CancellationToken ct)

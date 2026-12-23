@@ -21,6 +21,8 @@ public class EnableBankingAdapter(
     /// <summary>The cash account type Enable Banking gives a credit card.</summary>
     public const string CardAccountType = "CARD";
 
+    public const string CardProductType = "card";
+
     private const int InitialSyncWindowDays = 365;
 
     /// <summary>
@@ -114,7 +116,7 @@ public class EnableBankingAdapter(
             CurrentBalance: balance,
             Currency: a.Currency,
             OwnerName: string.Empty,
-            ProductType: isCard ? CardAccountType.ToLowerInvariant() : null,
+            ProductType: isCard ? CardProductType : null,
             CreditLimit: isCard ? a.CreditLimit : null);
     }
 
@@ -127,6 +129,16 @@ public class EnableBankingAdapter(
     }
 
     internal const string RepaymentCode = "TRANSFER";
+
+    /// <summary>
+    /// A credit the bank codes TRANSFER is the owner paying the card off from another account; the remittance ("To EUR")
+    /// says nothing of that, so the bank's code is the provider category the ladder reads. The recategorization backfill
+    /// calls this too, so a re-run keeps what ingest decided.
+    /// </summary>
+    internal static string? ProviderCategoryOf(string? bankTransactionCode, string? transactionType) =>
+        bankTransactionCode == RepaymentCode && string.Equals(transactionType, "credit", StringComparison.OrdinalIgnoreCase)
+            ? CategoryKeys.TransferIn
+            : null;
 
     private TransactionCandidate Map(
         EnableBankingTransaction t, Guid accountId, Guid userId, IReadOnlyList<ActiveInstallmentPlan> plans)
@@ -142,13 +154,9 @@ public class EnableBankingAdapter(
                 MerchantName: t.CounterpartyName,
                 TransactionType: txType,
                 Amount: t.Amount,
-                Mcc: t.MerchantCategoryCode),
+                Mcc: t.MerchantCategoryCode,
+                ProviderCategory: ProviderCategoryOf(t.BankTransactionCode, txType)),
             plans) ?? CategoryKeys.Uncategorized;
-
-        // A card credit coded TRANSFER is the owner paying the card off from another account; the categorizer
-        // cannot see that in the bare remittance ("To EUR"), so the code decides.
-        if (!t.IsDebit && t.BankTransactionCode == RepaymentCode)
-            category = CategoryKeys.TransferIn;
 
         return new TransactionCandidate(
             AccountId: accountId,

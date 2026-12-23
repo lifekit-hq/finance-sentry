@@ -92,7 +92,7 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
             .AsNoTracking()
             .Where(ba => ba.UserId == userId)
             .Select(ba => new StoredAccountHealthRow(
-                ba.Id, ba.Provider, ba.Health, ba.MonobankCredentialId ?? ba.TrueLayerConnectionId,
+                ba.Id, ba.Provider, ba.Health, ba.MonobankCredentialId ?? ba.TrueLayerConnectionId ?? ba.EnableBankingConnectionId,
                 !ba.IsActive || ba.ClosedAt != null))
             .ToListAsync(cancellationToken);
 
@@ -539,8 +539,9 @@ public class SyncJobRepository(BankSyncDbContext context) : ISyncJobRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<int> CountStartedSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default)
-        => await _context.SyncJobs.CountAsync(sj => sj.AccountId == accountId && sj.StartedAt >= since, cancellationToken);
+    public async Task<int> CountSucceededSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default)
+        => await _context.SyncJobs.CountAsync(
+            sj => sj.AccountId == accountId && sj.StartedAt >= since && sj.Status == "success", cancellationToken);
 
     public async Task<SyncJob?> GetLatestByAccountIdAsync(Guid accountId, CancellationToken cancellationToken = default)
     {

@@ -177,6 +177,34 @@ public class ScheduledSyncServiceTests
         h.Provider.VerifyNoOtherCalls();
     }
 
+    // Intent (FIS-26 card-feed): at most four syncs a day for the Enable Banking card; the fifth is skipped, not failed.
+    [Fact]
+    public async Task PerformFullSyncAsync_EnableBankingAtItsDailyCap_SkipsWithoutAJobAndReleasesTheClaim()
+    {
+        var h = BuildSut(provider: "enablebanking");
+        h.JobRepo.Setup(r => r.CountSucceededSinceAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(4);
+
+        var result = await h.Sut.PerformFullSyncAsync(h.Account.Id);
+
+        result.Success.Should().BeFalse();
+        result.ErrorCode.Should().Be(ScheduledSyncService.RateLimitedCode);
+        h.JobRepo.Verify(r => r.AddAsync(It.IsAny<SyncJob>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.AccountRepo.Verify(r => r.ReleaseSyncUnscopedAsync(h.Account.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PerformFullSyncAsync_EnableBankingUnderItsDailyCap_CreatesTheJob()
+    {
+        var h = BuildSut(provider: "enablebanking");
+        h.JobRepo.Setup(r => r.CountSucceededSinceAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(3);
+
+        await h.Sut.PerformFullSyncAsync(h.Account.Id);
+
+        h.JobRepo.Verify(r => r.AddAsync(It.IsAny<SyncJob>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task PerformFullSyncAsync_JobCreationThrowsAfterClaim_ReleasesTheClaimAndRethrows()
     {

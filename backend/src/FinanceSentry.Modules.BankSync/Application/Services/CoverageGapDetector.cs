@@ -166,20 +166,22 @@ public static class CoverageGapDetector
     }
 
     /// <summary>
-    /// The first week another account of the same person carries the day-to-day spend a hole's account used to carry: the
-    /// earliest week from which the carrier's spend is not quiet against the hole's <paramref name="baselineWeeklySpendUsd"/>
-    /// for <see cref="MinQuietWeeks"/> weeks running, provided it still is in the latest complete weeks. Null when the carrier
-    /// does not carry it now. The spend did not stop, it moved: the hole ends where the carrier's history begins.
+    /// The week another account of the same person starts carrying the day-to-day spend a hole's account used to carry:
+    /// the earliest week from which the carrier's spend is not quiet against the hole's <paramref name="baselineWeeklySpendUsd"/>
+    /// for <see cref="MinQuietWeeks"/> weeks running. Only an account whose history begins inside the quiet run, or at most
+    /// <see cref="MinQuietWeeks"/> weeks before it, can be that carrier: an older parallel account was always there and says
+    /// nothing about where this spend went. It is not asked whether the carrier carries now, so the answer for a quiet run
+    /// does not change from day to day; a carrier that later stalls shows as its own hole. Null when there is none.
     /// </summary>
     public static DateOnly? CarrierStart(
-        IReadOnlyDictionary<DateOnly, decimal> carrierWeeklySpendUsd, decimal baselineWeeklySpendUsd, DateOnly latestCompleteWeek)
+        IReadOnlyDictionary<DateOnly, decimal> carrierWeeklySpendUsd, decimal baselineWeeklySpendUsd,
+        DateOnly quietFrom, DateOnly latestCompleteWeek)
     {
-        var carryingNow = Enumerable.Range(0, MinQuietWeeks)
-            .All(i => !IsQuiet(Spend(carrierWeeklySpendUsd, latestCompleteWeek.AddDays(-7 * i)), baselineWeeklySpendUsd));
-        if (!carryingNow || carrierWeeklySpendUsd.Count == 0)
+        var begun = carrierWeeklySpendUsd.Where(w => w.Value > 0).Select(w => w.Key).Order().ToList();
+        if (begun.Count == 0 || begun[0] < quietFrom.AddDays(-7 * MinQuietWeeks))
             return null;
 
-        foreach (var week in carrierWeeklySpendUsd.Keys.Order())
+        foreach (var week in begun)
         {
             if (week > latestCompleteWeek)
                 break;

@@ -285,8 +285,8 @@ public interface ISyncJobRepository
     /// </summary>
     Task<SyncJob?> GetLatestByAccountIdAsync(Guid accountId, CancellationToken cancellationToken = default);
 
-    /// <summary>How many syncs of the account started at or after <paramref name="since"/>, whatever their outcome.</summary>
-    Task<int> CountStartedSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default);
+    /// <summary>How many syncs of the account started at or after <paramref name="since"/> and read the bank successfully.</summary>
+    Task<int> CountSucceededSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Marks failed, in one conditional UPDATE, every job still "running" that started before

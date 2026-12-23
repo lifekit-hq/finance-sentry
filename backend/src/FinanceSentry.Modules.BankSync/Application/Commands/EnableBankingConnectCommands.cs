@@ -81,13 +81,24 @@ public class FinalizeEnableBankingConnectCommandHandler(
             return new FinalizeEnableBankingConnectResult(connection.UserId, connection.BankAccounts.Count, []);
 
         var session = await client.CreateSessionAsync(request.Code, cancellationToken);
-        var infos = await adapter.DescribeAsync(session, cancellationToken);
+        // Only the card is read here: the consent also lists the current account TrueLayer already reads, and a
+        // second copy of it would double its balance in net worth and its spend.
+        var infos = (await adapter.DescribeAsync(session, cancellationToken))
+            .Where(i => i.ProductType == EnableBankingAdapter.CardProductType)
+            .ToList();
+        if (infos.Count == 0)
+            throw new EnableBankingException(
+                "ENABLEBANKING_NO_CARD", "The approval holds no credit card; approve again with the card ticked.", 422);
 
         var createdIds = new List<Guid>();
         var replacedConnectionIds = new HashSet<Guid>();
         foreach (var info in infos)
         {
             var existing = await accounts.GetByExternalAccountIdUnscopedAsync(info.ExternalAccountId, cancellationToken);
+            // The identification hash is the same for anyone who links the same bank account, so only this person's row may move.
+            if (existing is not null && existing.UserId != connection.UserId)
+                throw new EnableBankingException(
+                    "ENABLEBANKING_ACCOUNT_LINKED_ELSEWHERE", "This card is already linked to another person.", 409);
             if (existing is not null)
             {
                 if (existing.EnableBankingConnectionId is { } previous && previous != connection.Id)

@@ -201,7 +201,7 @@ public sealed class EnableBankingHttpClient(
             {
                 throw new EnableBankingException(
                     ErrorCodeOf(text) ?? $"ENABLEBANKING_HTTP_{(int)response.StatusCode}",
-                    $"Enable Banking answered {(int)response.StatusCode} on {method} {path.Split('?')[0]}: {Truncate(text)}",
+                    $"Enable Banking answered {(int)response.StatusCode} on {method} {RouteTemplate(path)}: {Truncate(text)}",
                     (int)response.StatusCode)
                 {
                     RetryAfter = response.StatusCode == HttpStatusCode.TooManyRequests ? response.Headers.RetryAfter?.Delta : null,
@@ -217,6 +217,18 @@ public sealed class EnableBankingHttpClient(
                 throw new EnableBankingException("ENABLEBANKING_PARSE_ERROR", "Enable Banking answered with unreadable JSON.", 502);
             }
         }
+    }
+
+    /// <summary>
+    /// The request path with its session id and account uid replaced by placeholders: the session id is the stored
+    /// credential, and an error message reaches logs and sync job rows.
+    /// </summary>
+    internal static string RouteTemplate(string path)
+    {
+        var segments = path.Split('?')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length >= 2)
+            segments[1] = segments[0] == "sessions" ? "{sessionId}" : "{uid}";
+        return "/" + string.Join('/', segments);
     }
 
     internal static string CreateJwt(EnableBankingOptions o, DateTimeOffset now)

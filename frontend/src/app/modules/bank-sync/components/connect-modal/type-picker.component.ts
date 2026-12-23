@@ -13,7 +13,7 @@ const TILES: readonly TypeTile[] = [
 ];
 
 const PROVIDERS_FOR_TYPE: Record<InstitutionType, readonly Provider[]> = {
-  bank: ['monobank', 'truelayer'],
+  bank: ['monobank', 'truelayer', 'enablebanking'],
   crypto: ['binance', 'revolut_x'],
   broker: ['ibkr', 'inzhur'],
 };

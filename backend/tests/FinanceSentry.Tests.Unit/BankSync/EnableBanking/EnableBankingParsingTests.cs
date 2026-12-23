@@ -145,6 +145,24 @@ public class EnableBankingParsingTests
         Assert.Equal(3, jwt.Split('.').Length);
     }
 
+    // Intent (review of FIS-28): an error message is logged and stored, so it must not carry the session id or uid.
+    [Theory]
+    [InlineData("/sessions/11111111-2222-3333-4444-555555555555", "/sessions/{sessionId}")]
+    [InlineData("/accounts/uid-card-1/balances", "/accounts/{uid}/balances")]
+    [InlineData("/accounts/uid-card-1/transactions?continuation_key=abc", "/accounts/{uid}/transactions")]
+    [InlineData("/auth", "/auth")]
+    public void RouteTemplate_HidesTheSessionIdAndAccountUid(string path, string expected)
+        => Assert.Equal(expected, EnableBankingHttpClient.RouteTemplate(path));
+
+    // Intent (FIS-26 card-feed): a card repayment is the only credit counted as a transfer; a refund is not.
+    [Theory]
+    [InlineData("TRANSFER", "credit", "TRANSFER_IN")]
+    [InlineData("TRANSFER", "debit", null)]
+    [InlineData("CARD_REFUND", "credit", null)]
+    [InlineData("CARD_PAYMENT", "debit", null)]
+    public void ProviderCategoryOf_MarksOnlyARepaymentCreditAsATransfer(string code, string type, string? expected)
+        => Assert.Equal(expected, EnableBankingAdapter.ProviderCategoryOf(code, type));
+
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     private static byte[] DecodeBytes(string b64Url)

@@ -5,6 +5,7 @@ export type ModalStep =
   | 'provider-picker'
   | 'monobank-form'
   | 'truelayer-picker'
+  | 'enablebanking-form'
   | 'binance-form'
   | 'revolut-x-form'
   | 'ibkr-form'

@@ -25,6 +25,7 @@ const STEP_FOR_TYPE: Record<InstitutionType, ModalStep> = {
 const STEP_FOR_PICKED_PROVIDER: Record<PickableProvider, ModalStep> = {
   monobank: 'monobank-form',
   truelayer: 'truelayer-picker',
+  enablebanking: 'enablebanking-form',
   binance: 'binance-form',
   // Provider slugs are the backend's snake_case wire values.
   // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -36,6 +37,7 @@ const STEP_FOR_PICKED_PROVIDER: Record<PickableProvider, ModalStep> = {
 const TYPE_FOR_PICKED_PROVIDER: Record<PickableProvider, InstitutionType> = {
   monobank: 'bank',
   truelayer: 'bank',
+  enablebanking: 'bank',
   binance: 'crypto',
   // eslint-disable-next-line @typescript-eslint/naming-convention
   revolut_x: 'crypto',

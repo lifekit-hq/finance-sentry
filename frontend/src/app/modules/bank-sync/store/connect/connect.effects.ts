@@ -51,6 +51,7 @@ function institutionTypeForSlug(strategy: ConnectStrategy): InstitutionType {
   switch (strategy.slug) {
     case 'monobank':
     case 'truelayer':
+    case 'enablebanking':
       return 'bank';
     case 'binance':
     case 'revolut_x':

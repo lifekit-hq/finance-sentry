@@ -10,6 +10,7 @@ const ALL_SLUGS: readonly Provider[] = [
   'ibkr',
   'inzhur',
   'truelayer',
+  'enablebanking',
 ];
 
 describe('PROVIDER_CATALOG', () => {
@@ -42,6 +43,7 @@ describe('PROVIDER_CATALOG', () => {
     expect(byType.get('ibkr')).toBe('broker');
     expect(byType.get('inzhur')).toBe('broker');
     expect(byType.get('truelayer')).toBe('bank');
+    expect(byType.get('enablebanking')).toBe('bank');
   });
 
   it('maps providers to expected form shapes', () => {
@@ -52,5 +54,6 @@ describe('PROVIDER_CATALOG', () => {
     expect(byShape.get('ibkr')).toBe('user-pass');
     expect(byShape.get('inzhur')).toBe('pasted-session');
     expect(byShape.get('truelayer')).toBe('open-banking-picker');
+    expect(byShape.get('enablebanking')).toBe('open-banking-redirect');
   });
 });
