@@ -460,7 +460,7 @@ public class BankSyncController(
         Response.Cookies.Delete(EnableBankingStateCookie, TrueLayerStateCookieOptions(expires: null));
 
         if (!string.IsNullOrEmpty(error))
-            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(error)}");
+            return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_CONSENT_REFUSED");
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
             return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
         if (!string.Equals(boundState, state, StringComparison.Ordinal))

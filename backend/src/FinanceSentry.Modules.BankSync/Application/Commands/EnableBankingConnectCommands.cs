@@ -125,15 +125,15 @@ public class FinalizeEnableBankingConnectCommandHandler(
         await connectionHealth.ResolveReplacedConnectionAlertsAsync(
             connection.UserId, EnableBankingFailureClassifier.ProviderName, replacedConnectionIds, cancellationToken);
 
-        foreach (var accountId in createdIds)
+        foreach (var createdId in createdIds)
         {
             try
             {
-                await syncService.PerformFullSyncAsync(accountId, ct: cancellationToken);
+                await syncService.PerformFullSyncAsync(createdId, ct: cancellationToken);
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Inline first sync failed for account {AccountId}; the scheduler will retry.", accountId);
+                logger.LogWarning(ex, "Inline first sync failed for account {CreatedId}; the scheduler will retry.", createdId);
             }
         }
 

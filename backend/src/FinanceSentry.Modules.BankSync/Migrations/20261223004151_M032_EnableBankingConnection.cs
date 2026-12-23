@@ -34,7 +34,7 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                     KeyVersion = table.Column<int>(type: "integer", nullable: false, defaultValue: 1),
                     ConnectionExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     LastSyncAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    Health_State = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Health_State = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "Healthy"),
                     Health_ConsecutiveFailures = table.Column<int>(type: "integer", nullable: false),
                     Health_FirstFailureAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     Health_LastFailureAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),

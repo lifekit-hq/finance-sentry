@@ -37,6 +37,7 @@ public sealed class UserDataErasureTests : IAsyncLifetime
     private static readonly string[] CredentialTables =
     [
         "auth.\"AspNetUserLogins\"",
+        "bank_sync.\"EnableBankingConnections\"",
         "bank_sync.\"MonobankCredentials\"",
         "bank_sync.\"TrueLayerConnections\"",
         "brokerage_sync.\"IBKRCredentials\"",

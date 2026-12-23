@@ -37,6 +37,7 @@ public class ApiAuthenticationPipelineTests(AuthApiFactory factory) : IClassFixt
         "* /api/v1/health/ready",
         "* /metrics",
         "GET /api/v1/Health",
+        "GET /api/v1/accounts/enablebanking/callback",
         "GET /api/v1/accounts/truelayer/callback",
         "GET /api/v1/auth/mcp/authorize",
         "GET /api/v1/auth/me",

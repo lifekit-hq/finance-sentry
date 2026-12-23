@@ -132,7 +132,7 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
             await ReapplyHealthMigrationAsync(setup, BankSyncBeforeHealth);
 
             var defaults = await HealthStateDefaultsAsync(setup, "bank_sync");
-            defaults.Keys.Should().BeEquivalentTo("BankAccounts", "MonobankCredentials", "TrueLayerConnections");
+            defaults.Keys.Should().BeEquivalentTo("BankAccounts", "EnableBankingConnections", "MonobankCredentials", "TrueLayerConnections");
             defaults.Values.Should().AllSatisfy(d => d.Should().StartWith("'Healthy'"));
         }
 

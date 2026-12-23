@@ -76,6 +76,7 @@ public static class RetentionPolicyRegistry
         Keep(BankSync, "BankAccounts", "User accounts."),
         Keep(BankSync, "MonobankCredentials", "Provider credentials."),
         Keep(BankSync, "TrueLayerConnections", "Provider connections."),
+        Keep(BankSync, "EnableBankingConnections", "Provider connections."),
         Keep(BankSync, "categories", "Reference taxonomy."),
         Keep(BankSync, "mcc_categories", "Reference taxonomy."),
         Keep(BankSync, "merchant_keywords", "Reference bridge table."),
