@@ -563,8 +563,12 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
             {
                 alerts.SyncDays.Add(new SyncDayRecord
                 {
-                    UserId = account.UserId, Provider = account.Provider, Kind = nameof(BankAccount), SubjectId = account.Id,
-                    Day = day, Succeeded = true,
+                    UserId = account.UserId,
+                    Provider = account.Provider,
+                    Kind = nameof(BankAccount),
+                    SubjectId = account.Id,
+                    Day = day,
+                    Succeeded = true,
                 });
             }
         }

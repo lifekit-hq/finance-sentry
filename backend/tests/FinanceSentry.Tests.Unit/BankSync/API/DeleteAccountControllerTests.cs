@@ -127,8 +127,12 @@ public class DeleteAccountControllerTests
             {
                 db.SyncDays.Add(new SyncDayRecord
                 {
-                    UserId = _userId, Provider = "monobank", Kind = nameof(BankAccount), SubjectId = account.Id,
-                    Day = new DateOnly(2026, 12, day), Succeeded = true,
+                    UserId = _userId,
+                    Provider = "monobank",
+                    Kind = nameof(BankAccount),
+                    SubjectId = account.Id,
+                    Day = new DateOnly(2026, 12, day),
+                    Succeeded = true,
                 });
             }
 
