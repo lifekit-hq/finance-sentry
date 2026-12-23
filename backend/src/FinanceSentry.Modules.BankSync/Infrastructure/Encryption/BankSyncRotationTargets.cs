@@ -81,3 +81,45 @@ public sealed class TrueLayerConnectionRotationTarget(
         return rotated;
     }
 }
+
+/// <summary>
+/// Key rotation for <c>EnableBankingConnections</c>: the session id re-encrypted under the newest key.
+/// </summary>
+public sealed class EnableBankingConnectionRotationTarget(
+    BankSyncDbContext db,
+    ICredentialEncryptionService encryption) : ICredentialRotationTarget
+{
+    public string Name => "EnableBankingConnections";
+
+    public async Task<int> RotateAsync(int targetKeyVersion, CancellationToken cancellationToken)
+    {
+        var stale = await db.EnableBankingConnections.IgnoreQueryFilters([OwnerQueryFilter.Name])
+            .Where(c => c.KeyVersion != targetKeyVersion)
+            .ToListAsync(cancellationToken);
+
+        var rotated = 0;
+        foreach (var row in stale)
+        {
+            // A connection can exist before finalize has ever stored a session id. There is
+            // nothing to re-encrypt, and decrypting an empty payload would throw — so the row is
+            // left alone rather than counted or crashed on. Its key version stays stale until it
+            // holds a token, which is correct: it holds no secret.
+            if (row.EncryptedSessionId.Length == 0)
+            {
+                continue;
+            }
+
+            var plaintext = encryption.Decrypt(
+                row.EncryptedSessionId, row.Iv, row.AuthTag, row.KeyVersion);
+            var reencrypted = encryption.Encrypt(plaintext);
+
+            row.RotateEncryption(
+                reencrypted.Ciphertext, reencrypted.Iv, reencrypted.AuthTag, reencrypted.KeyVersion);
+
+            await db.SaveChangesAsync(cancellationToken);
+            rotated++;
+        }
+
+        return rotated;
+    }
+}

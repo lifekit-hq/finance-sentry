@@ -175,7 +175,7 @@ public sealed class SyncClaimConcurrencyTests : IAsyncLifetime
         var syncService = new ScheduledSyncService(
             accounts, transactions.Object, syncJobs, encryption.Object, dedup.Object,
             Mock.Of<IBankSyncLogger>(), providerFactory.Object, monobankCredentials,
-            trueLayerConnections, Mock.Of<ITrueLayerClient>(),
+            trueLayerConnections, Mock.Of<IEnableBankingConnectionRepository>(), Mock.Of<ITrueLayerClient>(),
             new MonobankBalanceCache(TimeProvider.System), alerts, userPreferences,
             Mock.Of<IEventBus>(), Mock.Of<ITrueLayerTokenRefreshService>(),
             connectionHealth);

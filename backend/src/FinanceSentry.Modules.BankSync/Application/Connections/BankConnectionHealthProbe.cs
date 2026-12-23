@@ -5,6 +5,7 @@ using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BankSync.Application.Services;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using Microsoft.Extensions.Logging;
 
@@ -23,6 +24,8 @@ using Microsoft.Extensions.Logging;
 public sealed class BankConnectionHealthProbe(
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository trueLayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
+    IEnableBankingClient enableBankingClient,
     IMonobankAdapter monobankAdapter,
     MonobankBalanceCache monobankBalanceCache,
     ITrueLayerTokenRefreshService trueLayerTokenRefresh,
@@ -41,7 +44,11 @@ public sealed class BankConnectionHealthProbe(
             .Where(c => c.Health.SuspectSince is not null)
             .Select(c => Target(TrueLayerFailureClassifier.ProviderName, nameof(TrueLayerConnection), c.Id, c.UserId, c.Health));
 
-        return [.. monobank, .. trueLayer];
+        var enableBanking = (await enableBankingConnections.GetAllLinkedUnscopedAsync(ct))
+            .Where(c => c.Health.SuspectSince is not null)
+            .Select(c => Target(EnableBankingFailureClassifier.ProviderName, nameof(EnableBankingConnection), c.Id, c.UserId, c.Health));
+
+        return [.. monobank, .. trueLayer, .. enableBanking];
     }
 
     public Task ProbeAsync(ConnectionHealthProbeTarget target, ConnectionHealthProbeReason reason, CancellationToken ct = default) =>
@@ -49,6 +56,7 @@ public sealed class BankConnectionHealthProbe(
         {
             MonobankFailureClassifier.ProviderName => ProbeMonobankAsync(target.Subject.Id, ct),
             TrueLayerFailureClassifier.ProviderName => ProbeTrueLayerAsync(target.Subject.Id, ct),
+            EnableBankingFailureClassifier.ProviderName => ProbeEnableBankingAsync(target.Subject.Id, ct),
             _ => Task.CompletedTask,
         };
 
@@ -95,6 +103,30 @@ public sealed class BankConnectionHealthProbe(
         try
         {
             await trueLayerTokenRefresh.AcquireAccessTokenAsync(stored.Id, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            LogFailure(connection, ex);
+            await connectionHealth.RecordConnectionProbeFailureAsync(connection, ex, CancellationToken.None);
+            return;
+        }
+
+        await connectionHealth.RecordConnectionSuccessAsync(connection, CancellationToken.None);
+    }
+
+    /// <summary>The probe is the session read: it takes no balance or transaction call from the bank's daily allowance of reads.</summary>
+    private async Task ProbeEnableBankingAsync(Guid connectionId, CancellationToken ct)
+    {
+        if (await enableBankingConnections.GetByIdUnscopedAsync(connectionId, ct) is not { } stored)
+            return;
+
+        var connection = new BankConnectionRef(
+            EnableBankingFailureClassifier.ProviderName, stored.Id, stored.UserId, stored.ProviderDisplayName);
+        try
+        {
+            var sessionId = CredentialUnreadableException.Decrypt(
+                encryption, stored.EncryptedSessionId, stored.Iv, stored.AuthTag, stored.KeyVersion);
+            await enableBankingClient.GetSessionAsync(sessionId, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

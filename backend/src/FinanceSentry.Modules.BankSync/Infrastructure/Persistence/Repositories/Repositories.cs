@@ -539,6 +539,9 @@ public class SyncJobRepository(BankSyncDbContext context) : ISyncJobRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int> CountStartedSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default)
+        => await _context.SyncJobs.CountAsync(sj => sj.AccountId == accountId && sj.StartedAt >= since, cancellationToken);
+
     public async Task<SyncJob?> GetLatestByAccountIdAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         return await _context.SyncJobs
@@ -793,6 +796,104 @@ public class TrueLayerConnectionRepository(BankSyncDbContext context) : ITrueLay
         var tc = await _context.TrueLayerConnections.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
         if (tc == null) return false;
         _context.TrueLayerConnections.Remove(tc);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
+public class EnableBankingConnectionRepository(BankSyncDbContext context) : IEnableBankingConnectionRepository
+{
+    private readonly BankSyncDbContext _context = context;
+
+    private IQueryable<EnableBankingConnection> AllUsers => _context.EnableBankingConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]);
+
+    public async Task<EnableBankingConnection> AddAsync(EnableBankingConnection connection, CancellationToken cancellationToken = default)
+    {
+        await _context.EnableBankingConnections.AddAsync(connection, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+        return connection;
+    }
+
+    public async Task<EnableBankingConnection?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => await _context.EnableBankingConnections.FirstOrDefaultAsync(tc => tc.Id == id, cancellationToken);
+
+    public async Task<EnableBankingConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default)
+        => await AllUsers.FirstOrDefaultAsync(tc => tc.Id == id, cancellationToken);
+
+    public async Task<EnableBankingConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default)
+        => await AllUsers.FirstOrDefaultAsync(tc => tc.Reference == reference, cancellationToken);
+
+    public async Task<EnableBankingConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default)
+        => await _context.EnableBankingConnections.FirstOrDefaultAsync(
+            tc => tc.UserId == userId && tc.ProviderId == providerId, cancellationToken);
+
+    public async Task<IReadOnlyList<EnableBankingConnection>> GetAllLinkedUnscopedAsync(CancellationToken cancellationToken = default)
+        => await AllUsers
+            .AsNoTracking()
+            .Where(tc => tc.Status == "LINKED")
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StoredConnectionHealthRow>> GetHealthByUserUnscopedAsync(
+        Guid userId, CancellationToken cancellationToken = default)
+        => await AllUsers
+            .AsNoTracking()
+            .Where(tc => tc.UserId == userId)
+            .Select(tc => new StoredConnectionHealthRow(tc.Id, tc.Health))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<EnableBankingConnection>> GetLinkedExpiringBeforeUnscopedAsync(DateTime threshold, CancellationToken cancellationToken = default)
+        => await AllUsers
+            .Where(tc => tc.Status == "LINKED"
+                && tc.ConnectionExpiresAt != null
+                && tc.ConnectionExpiresAt <= threshold
+                && tc.ConnectionExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<EnableBankingConnection>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
+        => await _context.EnableBankingConnections
+            .Where(tc => tc.UserId == userId)
+            .OrderByDescending(tc => tc.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<StoredConnectionHealth?> GetHealthUnscopedAsync(Guid id, CancellationToken cancellationToken = default)
+        => await AllUsers
+            .AsNoTracking()
+            .Where(c => c.Id == id)
+            .Select(c => new StoredConnectionHealth(c.Health, c.ConnectionExpiresAt))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task SaveHealthUnscopedAsync(Guid id, ConnectionHealth health, CancellationToken cancellationToken = default)
+    {
+        await AllUsers
+            .Where(c => c.Id == id)
+            .ExecuteUpdateAsync(s => s.SetConnectionHealth(c => c.Health, health), cancellationToken);
+
+        // A later tracked save of the same row would otherwise write the health it was loaded with back over this.
+        _context.EnableBankingConnections.Local.FirstOrDefault(c => c.Id == id)?.ApplyHealth(health);
+    }
+
+    public async Task<ProviderHealthSnapshot> GetProviderHealthUnscopedAsync(
+        Guid excludingId, DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        var others = AllUsers.Where(c => c.Id != excludingId);
+        var failing = await others.CountAsync(
+            c => c.Health.State != ConnectionHealthState.Healthy && c.Health.LastFailureAt >= since, cancellationToken);
+        var succeeded = await others.AnyAsync(c => c.Health.LastSuccessAt >= since, cancellationToken);
+        return new ProviderHealthSnapshot(failing, succeeded);
+    }
+
+    public async Task<EnableBankingConnection> UpdateAsync(EnableBankingConnection connection, CancellationToken cancellationToken = default)
+    {
+        _context.EnableBankingConnections.UpdateChangedColumns(connection);
+        await _context.SaveChangesAsync(cancellationToken);
+        return connection;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var tc = await _context.EnableBankingConnections.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (tc == null) return false;
+        _context.EnableBankingConnections.Remove(tc);
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }

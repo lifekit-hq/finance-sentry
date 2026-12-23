@@ -6,6 +6,7 @@ public static class ProviderCategoryMapper
     {
         ["monobank"] = "banking",
         ["truelayer"] = "banking",
+        ["enablebanking"] = "banking",
         ["binance"] = "crypto",
         ["revolut_x"] = "crypto",
         ["ibkr"] = "brokerage",

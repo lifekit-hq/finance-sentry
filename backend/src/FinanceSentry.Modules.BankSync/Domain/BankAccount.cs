@@ -22,6 +22,8 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
 
     public Guid? TrueLayerConnectionId { get; set; }
 
+    public Guid? EnableBankingConnectionId { get; set; }
+
     public string BankName { get; set; } = string.Empty;
 
     public string AccountType { get; set; } = string.Empty;
@@ -152,6 +154,7 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
     public ICollection<SyncJob> SyncJobs { get; set; } = [];
     public MonobankCredential? MonobankCredential { get; set; }
     public TrueLayerConnection? TrueLayerConnection { get; set; }
+    public EnableBankingConnection? EnableBankingConnection { get; set; }
 
     public BankAccount() { }
 
@@ -242,6 +245,16 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
         LastSyncError = null;
         // The state is kept so the first success still resolves the open alert, but the old failure no longer times a
         // Dormant account's slowed cadence: the next scheduled run tries it.
+        Health = Health with { LastFailureAt = null };
+    }
+
+    /// <summary>Heals an account after a renewed Enable Banking consent: re-points it at the new connection and clears the stale error, as <see cref="MarkReconnected"/> does for TrueLayer.</summary>
+    public void MarkReconnectedEnableBanking(Guid enableBankingConnectionId, decimal balance)
+    {
+        EnableBankingConnectionId = enableBankingConnectionId;
+        SyncStatus = "active";
+        CurrentBalance = balance;
+        LastSyncError = null;
         Health = Health with { LastFailureAt = null };
     }
 

@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public class ConsentExpiryReminderJob(
     ITrueLayerConnectionRepository connections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     IAlertGeneratorService alerts,
     ILogger<ConsentExpiryReminderJob> logger)
 {
@@ -54,6 +55,21 @@ public class ConsentExpiryReminderJob(
                 continue;
 
             await _alerts.ResolveConsentExpiringAlertAsync(c.UserId, c.Id, ct);
+        }
+
+        // An Enable Banking consent (Revolut's lasts up to 180 days) is warned about the same way, 7 days ahead.
+        var expiringEnableBanking = await enableBankingConnections.GetLinkedExpiringBeforeUnscopedAsync(threshold, ct);
+        var expiringEnableBankingIds = expiringEnableBanking.Select(c => c.Id).ToHashSet();
+        foreach (var c in expiringEnableBanking.Where(c => c.ConnectionExpiresAt is not null))
+        {
+            await _alerts.GenerateConsentExpiringAlertAsync(
+                c.UserId, c.Id, c.ProviderDisplayName, c.ConnectionExpiresAt!.Value, ct);
+        }
+
+        foreach (var c in await enableBankingConnections.GetAllLinkedUnscopedAsync(ct))
+        {
+            if (!expiringEnableBankingIds.Contains(c.Id))
+                await _alerts.ResolveConsentExpiringAlertAsync(c.UserId, c.Id, ct);
         }
     }
 }

@@ -145,7 +145,7 @@ public class ScheduledSyncServiceTests
             accountRepo.Object, txRepo.Object, jobRepo.Object,
             encryption.Object, dedup.Object, logger.Object,
             providerFactory.Object, monobankCreds.Object,
-            truelayerConnections.Object, truelayerClient.Object,
+            truelayerConnections.Object, Mock.Of<IEnableBankingConnectionRepository>(), truelayerClient.Object,
             monobankBalanceCache,
             alertGen.Object, userPrefs.Object, eventBus.Object,
             trueLayerTokenRefresh.Object, connectionHealth);

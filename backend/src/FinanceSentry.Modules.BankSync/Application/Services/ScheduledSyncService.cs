@@ -13,6 +13,7 @@ using FinanceSentry.Modules.BankSync.Domain.Events;
 using FinanceSentry.Modules.BankSync.Domain.Interfaces;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 
 /// <summary>
@@ -49,6 +50,7 @@ public class ScheduledSyncService(
     IBankProviderFactory providerFactory,
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository truelayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     ITrueLayerClient truelayerClient,
     MonobankBalanceCache monobankBalanceCache,
     IAlertGeneratorService alerts,
@@ -66,6 +68,7 @@ public class ScheduledSyncService(
     private readonly IBankProviderFactory _providerFactory = providerFactory;
     private readonly IMonobankCredentialRepository _monobankCredentials = monobankCredentials;
     private readonly ITrueLayerConnectionRepository _truelayerConnections = truelayerConnections;
+    private readonly IEnableBankingConnectionRepository _enableBankingConnections = enableBankingConnections;
     private readonly ITrueLayerClient _truelayerClient = truelayerClient;
     private readonly MonobankBalanceCache _monobankBalanceCache = monobankBalanceCache;
     private readonly IAlertGeneratorService _alerts = alerts;
@@ -121,6 +124,8 @@ public class ScheduledSyncService(
                 result = await SyncMonobankAsync(account, job, startedAt, ct);
             else if (account.Provider == "truelayer")
                 result = await SyncTrueLayerAsync(account, job, startedAt, ct, preAcquiredTrueLayerAccessToken);
+            else if (account.Provider == EnableBankingAdapter.Name)
+                result = await SyncEnableBankingAsync(account, job, startedAt, ct);
             else
                 throw new InvalidOperationException(
                     $"Unknown provider '{account.Provider}' for account {account.Id}.");
@@ -376,6 +381,58 @@ public class ScheduledSyncService(
         return new SyncResult(true, candidates.Count, entities.Count, null, null);
     }
 
+    /// <summary>Syncs per account and day the bank lets an unattended reader make; the sync that would be the next is refused.</summary>
+    public const int EnableBankingMaxSyncsPerDay = 4;
+
+    private async Task<SyncResult> SyncEnableBankingAsync(
+        Domain.BankAccount account, SyncJob job, DateTime startedAt, CancellationToken ct)
+    {
+        if (account.EnableBankingConnectionId is null)
+            throw new InvalidOperationException($"Enable Banking account {account.Id} has no connection id.");
+        var connectionId = account.EnableBankingConnectionId.Value;
+
+        // The job just added counts itself, so the fifth run in a window sees five.
+        if (await _syncJobs.CountStartedSinceAsync(account.Id, startedAt.AddHours(-24), ct) > EnableBankingMaxSyncsPerDay)
+            throw new EnableBankingException(
+                "SYNC_RATE_LIMITED", "The bank allows about four reads a day; the account is read again later.", 429);
+
+        var connection = await _enableBankingConnections.GetByIdUnscopedAsync(connectionId, ct)
+            ?? throw new InvalidOperationException($"Enable Banking connection {connectionId} not found.");
+        var sessionId = CredentialUnreadableException.Decrypt(
+            _encryption, connection.EncryptedSessionId, connection.Iv, connection.AuthTag, connection.KeyVersion);
+
+        var provider = (EnableBankingAdapter)_providerFactory.Resolve(EnableBankingAdapter.Name);
+        var (candidates, _) = await provider.SyncTransactionsAsync(
+            sessionId, account.ExternalAccountId, account.Id, account.UserId, account.LastTransactionSyncAt, ct);
+        var entities = await PersistAndReconcileAsync(account.Id, candidates, ct);
+
+        account.LastTransactionSyncAt = DateTime.UtcNow;
+        connection.LastSyncAt = DateTime.UtcNow;
+        await _enableBankingConnections.UpdateAsync(connection, ct);
+
+        // A balance that cannot be read keeps the prior one: zeroing it would record a phantom drop in net worth.
+        decimal? latestBalance = null;
+        try
+        {
+            latestBalance = await provider.GetBalanceAsync(
+                sessionId, account.ExternalAccountId, account.AccountType == "credit", ct);
+        }
+        catch (EnableBankingException)
+        {
+        }
+
+        account.MarkActive(latestBalance ?? account.CurrentBalance ?? 0m);
+        await _accounts.UpdateAsync(account, ct);
+
+        var lastTxDate = entities.Count > 0 ? entities.Max(t => t.PostedDate ?? t.TransactionDate) : (DateTime?)null;
+        job.MarkSuccess(candidates.Count, entities.Count, lastTxDate);
+        await _syncJobs.UpdateAsync(job, ct);
+
+        _logger.SyncCompleted(job.CorrelationId ?? job.Id.ToString(), account.Id, candidates.Count, entities.Count,
+            (long)(DateTime.UtcNow - startedAt).TotalMilliseconds);
+        return new SyncResult(true, candidates.Count, entities.Count, null, null);
+    }
+
     private async Task<SyncResult> SyncTrueLayerAsync(
         Domain.BankAccount account, SyncJob job, DateTime startedAt, CancellationToken ct,
         string? preAcquiredAccessToken = null)
@@ -560,6 +617,15 @@ public class ScheduledSyncService(
                     429 => (tl.ErrorCode, FailureKind.Transient),
                     401 or 403 => (tl.ErrorCode, FailureKind.CredentialSuspect),
                     _ => (tl.ErrorCode, FailureKind.Other),
+                };
+
+            case EnableBankingException eb:
+                return eb.StatusCode switch
+                {
+                    429 => (eb.ErrorCode, FailureKind.Transient),
+                    >= 500 => (eb.ErrorCode, FailureKind.Transient),
+                    401 or 403 or 422 => (eb.ErrorCode, FailureKind.CredentialSuspect),
+                    _ => (eb.ErrorCode, FailureKind.Other),
                 };
         }
 

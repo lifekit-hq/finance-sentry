@@ -35,6 +35,13 @@ Last verified: 2026-12-01 (§10 Book vs SPY rows are the headline windows 1Y and
   (a black/platinum card with a credit line is a liability account); accounts without a
   limit store the raw balance. Product-name mapping (`yellow` → credit, etc.) applies only
   when there is no credit line.
+- **Enable Banking** (`EnableBankingHttpClient`, `EnableBankingAdapter`; the Revolut credit card, which TrueLayer
+  does not expose): the account's balance is read from `/accounts/{uid}/balances`, preferring the closing-booked,
+  interim-booked, then interim-available type. A `CARD` account reports what is owed as a negative amount, so it is
+  stored negated (positive = owed) with type `credit` and `ProductType == "card"`; a current account stores the
+  amount as-is. Revolut returns no `credit_limit` for the card, so `CreditLimit` stays null and no utilisation is
+  shown. An account is keyed by the bank's `identification_hash`, which survives a re-approval, while the
+  per-session `uid` does not.
 - **TrueLayer accounts** (`TrueLayerHttpClient`, `/data/v1/accounts/{id}/balance`): store
   `current` as-is (own funds; can be negative for an overdraft). `available` is fetched but
   not persisted.
@@ -587,8 +594,12 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   pending money counts in the flow), (b) category-based `TRANSFER_IN` / `TRANSFER_OUT`.
   Note: credit-card repayments are transfers (moving money onto your own card), so they
   are rightly excluded — the *spending* is counted on the card itself when the provider
-  exposes it (Revolut's TrueLayer integration does not: its card is invisible, so only
-  the repayments are observable at all).
+  exposes it. Revolut's TrueLayer integration does not; the Enable Banking feed does, and
+  from 29 Aug 2026 (the first booked row the bank returns) the card's own spend counts. The card's
+  credits coded `TRANSFER` are the repayments: the adapter categorises them `TRANSFER_IN`, and
+  `TransferDetectionService` pairs each with the paying account's debit on amount and date (two days)
+  without needing similar wording. Card rows carry no MCC (Revolut leaves it empty), so the category
+  comes from the merchant name through the normal keyword resolver.
 - **Loan and installment repayments are NOT transfers.** Monobank books them under the
   wire-transfer MCC 4829, the same MCC a genuine card-to-card transfer carries, so the MCC
   map alone buried the mortgage and every розстрочка repayment in `TRANSFER_OUT` and dropped
@@ -1423,14 +1434,19 @@ No new money math: the same percent-of-book to USD conversion and sleeve arithme
 - A Revolut X fill landing in the sub-second gap between the sync's walk cut-off and its
   balance read is seen by the balance first, so the ledger books it as unpriced quantity and
   that holding's cost basis stays null until the position is next closed.
+- **Enable Banking limits.** The feed returns booked rows only (no pending), no card credit limit,
+  and no history before 29 Aug 2026. A consent lasts about 180 days, so the connection raises the consent-expiry
+  alert 7 days ahead and needs a fresh approval in the bank's phone app (the web flow cannot show the card). The
+  free restricted mode allows four reads a day, so a connection syncs at most four times in 24 hours; extra
+  scheduled or manual runs stop with `SYNC_RATE_LIMITED` or `SYNC_PACED` and keep the last good balance.
 - **Coverage holes (#1238).** A bank account can sync successfully and still not carry the person's day-to-day
-  spend (the Revolut credit card is not exposed by TrueLayer, so card spend moved to an account we never see). The daily
+  spend (the Revolut credit card is not exposed by TrueLayer, so card spend moved to an account we never see; the Enable Banking feed now reads that card). The daily
   `CoverageSentinelJob` watches each open account's weekly (Mon-Sun, UTC, USD-converted) debit spend in the
   day-to-day categories (food and drink, transportation, general merchandise, entertainment, personal care): when
   two or more complete weeks fall under 20% of the trailing 13-week median (at least 6 weeks of history, a median of
   at least $20 a week, a successful sync in the last 3 days) it raises a `CoverageGap` alert and records a
   `coverage_holes` row (`From` = Monday of the first quiet week, `To` null while open). The hole closes when two
-  consecutive complete weeks are no longer quiet (at or above 20% of the opening baseline) and the account's sync is succeeding. A hole whose account (or its person) is closed ends with the latest complete week, and its alert
+  consecutive complete weeks are no longer quiet (at or above 20% of the opening baseline) and the account's sync is succeeding. A hole also ends, and none opens, from the first week another synced account of the same person carries the day-to-day spend again (its weekly spend is at or above 20% of the opening baseline, `CoverageGapDetector.CarrierStart`): the spend is counted, only on a different account. A hole whose account (or its person) is closed ends with the latest complete week, and its alert
   resolves.
   - **Where a hole starts.** The same two-week rule decides both ends. The gap runs back from the latest complete week
     over the quiet weeks, and a busy week inside it (a stray purchase) does not end it when two quiet weeks follow that

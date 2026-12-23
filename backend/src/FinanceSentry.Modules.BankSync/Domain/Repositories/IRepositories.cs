@@ -285,6 +285,9 @@ public interface ISyncJobRepository
     /// </summary>
     Task<SyncJob?> GetLatestByAccountIdAsync(Guid accountId, CancellationToken cancellationToken = default);
 
+    /// <summary>How many syncs of the account started at or after <paramref name="since"/>, whatever their outcome.</summary>
+    Task<int> CountStartedSinceAsync(Guid accountId, DateTime since, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Marks failed, in one conditional UPDATE, every job still "running" that started before
     /// <paramref name="startedBefore"/>. A job that completes meanwhile keeps its own outcome. Returns how many. Opts
@@ -403,6 +406,21 @@ public interface ITrueLayerConnectionRepository : IConnectionHealthStore
     /// </summary>
     Task<IReadOnlyList<TrueLayerConnection>> GetLinkedExpiringBeforeUnscopedAsync(DateTime threshold, CancellationToken cancellationToken = default);
     Task<TrueLayerConnection> UpdateAsync(TrueLayerConnection connection, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Enable Banking consents. The methods named Unscoped opt out of the Owner query filter: the callback and the sync have no person in scope.</summary>
+public interface IEnableBankingConnectionRepository : IConnectionHealthStore
+{
+    Task<EnableBankingConnection> AddAsync(EnableBankingConnection connection, CancellationToken cancellationToken = default);
+    Task<EnableBankingConnection?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<EnableBankingConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<EnableBankingConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default);
+    Task<EnableBankingConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<EnableBankingConnection>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<EnableBankingConnection>> GetAllLinkedUnscopedAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<EnableBankingConnection>> GetLinkedExpiringBeforeUnscopedAsync(DateTime threshold, CancellationToken cancellationToken = default);
+    Task<EnableBankingConnection> UpdateAsync(EnableBankingConnection connection, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 

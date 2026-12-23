@@ -105,6 +105,12 @@ services:
       TrueLayer__ClientSecret: ${TRUELAYER_CLIENT_SECRET:-}
       TrueLayer__FrontendRedirectBase: ${TRUELAYER_FRONTEND_REDIRECT_BASE:?set TRUELAYER_FRONTEND_REDIRECT_BASE to the frontend origin}
       TrueLayer__CallbackPath: /api/v1/accounts/truelayer/callback
+      # Enable Banking (reads the Revolut credit card). Blank = the connect route answers not configured.
+      # The private key (PEM) is a secret in docker/.env.sops; its redirect URL is
+      # ${PUBLIC_API_BASE_URL}/api/v1/accounts/enablebanking/callback, registered on the application.
+      EnableBanking__ApplicationId: ${ENABLEBANKING_APPLICATION_ID:-}
+      EnableBanking__PrivateKeyPem: ${ENABLEBANKING_PRIVATE_KEY_PEM:-}
+      EnableBanking__FrontendRedirectBase: ${TRUELAYER_FRONTEND_REDIRECT_BASE}
       AnalystSources__Finnhub__ApiKey: ${FINNHUB_API_KEY:-}
       SecEdgar__Contact: ${SEC_EDGAR_CONTACT:-}
       # A sync that keeps failing is filed as an issue; either value blank = off.

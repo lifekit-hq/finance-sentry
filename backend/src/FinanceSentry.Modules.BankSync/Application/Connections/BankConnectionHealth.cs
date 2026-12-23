@@ -99,7 +99,7 @@ public interface IBankConnectionHealth
 }
 
 /// <summary>A bank connection row, for the connection-level calls.</summary>
-/// <param name="Provider"><c>monobank</c> or <c>truelayer</c>.</param>
+/// <param name="Provider"><c>monobank</c>, <c>truelayer</c> or <c>enablebanking</c>.</param>
 /// <param name="Id">The <see cref="MonobankCredential"/> or <see cref="TrueLayerConnection"/> id; the alert's reference id.</param>
 /// <param name="UserId">Its owner.</param>
 /// <param name="Label">What the alert calls it.</param>
@@ -130,8 +130,10 @@ public sealed class BankConnectionHealth(
     IConnectionHealthShadow recorder,
     MonobankFailureClassifier monobankClassifier,
     TrueLayerFailureClassifier trueLayerClassifier,
+    EnableBankingFailureClassifier enableBankingClassifier,
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository trueLayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     IBankAccountRepository accounts,
     IAlertGeneratorService alerts,
     IUserAlertPreferencesReader userPreferences,
@@ -371,6 +373,7 @@ public sealed class BankConnectionHealth(
         {
             MonobankFailureClassifier.ProviderName => monobankClassifier.Classify(exception, context),
             TrueLayerFailureClassifier.ProviderName => trueLayerClassifier.Classify(exception, context, AsUtc(stored?.ExpiresAt)),
+            EnableBankingFailureClassifier.ProviderName => enableBankingClassifier.Classify(exception, context, AsUtc(stored?.ExpiresAt)),
             // Not a bank this policy knows: counted, cause unknown.
             _ => ProviderFailure.Unknown(null),
         };
@@ -531,13 +534,20 @@ public sealed class BankConnectionHealth(
     }
 
     private IConnectionHealthStore StoreOf(BankConnectionRef connection) =>
-        connection.Provider == MonobankFailureClassifier.ProviderName ? monobankCredentials : trueLayerConnections;
+        connection.Provider switch
+        {
+            MonobankFailureClassifier.ProviderName => monobankCredentials,
+            EnableBankingFailureClassifier.ProviderName => enableBankingConnections,
+            _ => trueLayerConnections,
+        };
 
     private static BankConnectionRef? ConnectionOf(BankAccount account) => account.Provider switch
     {
         MonobankFailureClassifier.ProviderName when account.MonobankCredentialId is { } id =>
             new BankConnectionRef(account.Provider, id, account.UserId, account.BankName),
         TrueLayerFailureClassifier.ProviderName when account.TrueLayerConnectionId is { } id =>
+            new BankConnectionRef(account.Provider, id, account.UserId, account.BankName),
+        EnableBankingFailureClassifier.ProviderName when account.EnableBankingConnectionId is { } id =>
             new BankConnectionRef(account.Provider, id, account.UserId, account.BankName),
         _ => null,
     };
@@ -548,7 +558,12 @@ public sealed class BankConnectionHealth(
     private static ConnectionHealthSubject ConnectionSubject(BankConnectionRef connection) =>
         new(
             connection.Provider,
-            connection.Provider == MonobankFailureClassifier.ProviderName ? nameof(MonobankCredential) : nameof(TrueLayerConnection),
+            connection.Provider switch
+            {
+                MonobankFailureClassifier.ProviderName => nameof(MonobankCredential),
+                EnableBankingFailureClassifier.ProviderName => nameof(EnableBankingConnection),
+                _ => nameof(TrueLayerConnection),
+            },
             connection.Id,
             connection.UserId);
 
