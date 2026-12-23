@@ -39,14 +39,13 @@ ACCOUNT_IDS = ("0f3c2a8e-5b7d-4e21-9c1a-6d2f8b4e7a10", "7a9e1c44-2d3b-4f6a-8e5c-
 def sync_streaks_answer(as_of, *current_days):
     """An answer of GET /api/v1/fleet/sync-streaks, field for field: two bank accounts and an IBKR Flex feed."""
     day = datetime.date.fromisoformat(as_of)
-    feeds = (("monobank", "monobank", "BankAccount"), ("monobank", "monobank", "BankAccount"),
-             ("ibkr-flex", "ibkr", "IBKRFlexCredential"))
-    accounts = [{"provider": provider, "institution": institution, "kind": kind, "id": ACCOUNT_IDS[i],
+    feeds = (("monobank", "BankAccount"), ("monobank", "BankAccount"), ("ibkr-flex", "IBKRFlexCredential"))
+    accounts = [{"provider": provider, "kind": kind, "id": ACCOUNT_IDS[i],
                  "currentDays": days, "longestDays": max(days, 16),
                  "lastResetReason": None if days >= 14 else "missed_sync",
                  "lastResetOn": None if days >= 14 else str(day - datetime.timedelta(days=days)),
                  "trackedSince": "2026-09-20", "awaitingReconsent": False, "meetsTarget": days >= 14}
-                for i, ((provider, institution, kind), days) in enumerate(zip(feeds, current_days))]
+                for i, ((provider, kind), days) in enumerate(zip(feeds, current_days))]
     return {"asOf": as_of, "targetDays": 14, "allMeetTarget": all(a["meetsTarget"] for a in accounts),
             "accounts": accounts}
 

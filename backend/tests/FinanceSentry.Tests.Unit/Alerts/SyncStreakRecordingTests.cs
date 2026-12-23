@@ -170,7 +170,6 @@ public class SyncStreakRecordingTests
         s.LongestDays.Should().Be(5);
         s.LastResetReason.Should().Be("data_fix");
         s.LastResetOn.Should().Be(new DateOnly(2026, 12, 6));
-        s.Institution.Should().Be("ibkr");
     }
 
     [Fact]

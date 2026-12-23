@@ -80,7 +80,6 @@ public class FleetAgentAuthenticationTests : IClassFixture<FleetAgentApiFactory>
         body.GetProperty("targetDays").GetInt32().Should().Be(14);
         var account = body.GetProperty("accounts").EnumerateArray().Should().ContainSingle().Subject;
         account.GetProperty("id").GetGuid().Should().Be(_factory.OwnerAccountId);
-        account.GetProperty("institution").GetString().Should().Be("truelayer");
         // Seeded: yesterday and today synced (UTC), so two days whether or not the request crosses midnight.
         account.GetProperty("currentDays").GetInt32().Should().Be(2);
     }

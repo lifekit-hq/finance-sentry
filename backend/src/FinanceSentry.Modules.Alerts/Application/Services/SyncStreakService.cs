@@ -3,13 +3,8 @@ namespace FinanceSentry.Modules.Alerts.Application.Services;
 using FinanceSentry.Core.Connections;
 
 /// <summary>One account's streak, as the API and the MCP tool return it.</summary>
-/// <param name="Institution">
-/// The institution the Accounts page shows the subject under (<see cref="ConnectionHealthSurface.InstitutionOf"/>: an IBKR
-/// Flex feed under <c>ibkr</c>), so a reader matches a connection's streak to its row without its own provider map.
-/// </param>
 public sealed record SyncStreakAccount(
     string Provider,
-    string Institution,
     string Kind,
     Guid Id,
     int CurrentDays,
@@ -48,7 +43,7 @@ public sealed class SyncStreakService(
         var accounts = read
             .OrderBy(e => e.Provider, StringComparer.Ordinal).ThenBy(e => e.Id)
             .Select(e => new SyncStreakAccount(
-                e.Provider, ConnectionHealthSurface.InstitutionOf(e.Provider), e.Kind, e.Id, e.Streak.CurrentDays, e.Streak.LongestDays, e.Streak.LastResetReason,
+                e.Provider, e.Kind, e.Id, e.Streak.CurrentDays, e.Streak.LongestDays, e.Streak.LastResetReason,
                 e.Streak.LastResetOn, e.Streak.TrackedSince, e.Streak.AwaitingReconsent,
                 e.Streak.MeetsTarget))
             .ToList();
