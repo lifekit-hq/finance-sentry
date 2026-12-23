@@ -51,13 +51,20 @@ if [[ ! -f "$KEYFILE" ]]; then
   exit 1
 fi
 
-if ! command -v sops >/dev/null 2>&1; then
+# The helper runs sops with only the named key, so the deploy key is tested alone
+# and never masked by the admin account's own default keys.
+SOPS_ONE_KEY="${SOPS_ONE_KEY:-/srv/lifekit-stack/scripts/sops-one-key.sh}"
+if [[ ! -x "$SOPS_ONE_KEY" ]]; then
+  echo "error: $SOPS_ONE_KEY missing or not executable (shipped by the lifekit-stack deploy)" >&2
+  exit 1
+fi
+if ! command -v sops >/dev/null 2>&1 && ! [[ -x "$HOME/.local/bin/sops" ]]; then
   echo "error: sops missing on PATH. Install from https://github.com/getsops/sops/releases" >&2
   exit 1
 fi
 
 echo "[deploy] decrypt docker/.env.sops"
-SOPS_AGE_KEY_FILE="$KEYFILE" sops --decrypt --input-type dotenv --output-type dotenv docker/.env.sops > docker/.env
+"$SOPS_ONE_KEY" --key-file "$KEYFILE" --decrypt --input-type dotenv --output-type dotenv docker/.env.sops > docker/.env
 chmod 600 docker/.env
 
 DEPLOY_ENV_FILE=docker/.env.deploy
