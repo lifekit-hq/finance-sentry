@@ -321,6 +321,8 @@ public class AccountDiscoveryServiceTests
         // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either.
         var h = BuildSut();
         var connection = SetupTrueLayer(h);
+        h.TrueLayerConnections.Setup(r => r.GetByIdUnscopedAsync(connection.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(connection);
         var account = new BankAccount { TrueLayerConnectionId = connection.Id, UserId = UserId, ExternalAccountId = "acc" };
         h.Accounts.Setup(r => r.GetByUserIdUnscopedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([account]);
         h.TrueLayerTokenRefresh
