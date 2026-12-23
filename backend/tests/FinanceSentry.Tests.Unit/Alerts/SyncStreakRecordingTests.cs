@@ -91,9 +91,15 @@ public class SyncStreakRecordingTests
         // The expiry reminder warned the owner on day 3.
         await Warn(trueLayer.Id, day: 3);
 
-        // Day 6: Binance's key is revoked; TrueLayer's consent lapses (a re-consent ask). Neither syncs.
-        await Fail(binance, ProviderFailure.CredentialDefinitive("HTTP_401"));
-        await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+        // Day 6: Binance's key is revoked; TrueLayer's consent lapses (a re-consent ask). Neither syncs, and the
+        // attempt half an hour later is refused too, which confirms both.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (attempt > 0) _time.Advance(TimeSpan.FromMinutes(30));
+            await Fail(binance, ProviderFailure.CredentialDefinitive("HTTP_401"));
+            await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+        }
+
         NextDay();
 
         // Day 7: the owner has not acted yet; the parked accounts are not synced at all.
@@ -127,10 +133,59 @@ public class SyncStreakRecordingTests
         await Success(trueLayer);
         NextDay();
         await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
 
         var s = await StreakOf(trueLayer);
         s.CurrentDays.Should().Be(0);
         s.LastResetReason.Should().Be("owner_action:ITEM_LOGIN_REQUIRED");
+    }
+
+    [Fact]
+    public async Task OneRefusal_TheNextAttemptClears_IsASyncedDayNotOwnerAction()
+    {
+        // The owner's ask (FIS-32): one failed request is never reported, so it does not end the streak either.
+        var binance = Subject("binance", "ExchangeCredential", Guid.NewGuid());
+        await Success(binance);
+        NextDay();
+        await Fail(binance, ProviderFailure.CredentialDefinitive("HTTP_401"));
+        _time.Advance(TimeSpan.FromMinutes(15));
+        await Success(binance);
+
+        var s = await StreakOf(binance);
+        s.CurrentDays.Should().Be(2);
+        s.LastResetReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AWarnedReconsentConfirmedAfterMidnight_ExcusesTheDayOfTheFirstRefusalToo()
+    {
+        var trueLayer = Subject("truelayer", "BankAccount", Guid.NewGuid());
+        for (var day = 1; day <= 3; day++)
+        {
+            await Success(trueLayer);
+            NextDay();
+        }
+
+        await Warn(trueLayer.Id, day: 2);
+
+        // Day 4: the consent lapses before the day's sync; its first refusal comes at 23:45, the next at 00:15 on day 5.
+        _time.Advance(TimeSpan.FromHours(20.75));
+        await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await Fail(trueLayer, ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"));
+
+        // The owner re-consents on day 5; days 5 and 6 sync. Today is day 7.
+        _time.Advance(TimeSpan.FromHours(10));
+        await Success(trueLayer);
+        NextDay();
+        await Success(trueLayer);
+        NextDay();
+
+        // Days 1..3 = 3, day 4 excused (not missed), days 5..6 = 5.
+        var s = await StreakOf(trueLayer);
+        s.CurrentDays.Should().Be(5);
+        s.LastResetReason.Should().BeNull();
     }
 
     private async Task Warn(Guid referenceId, int day)

@@ -23,7 +23,9 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// <item>With <c>ibkr</c> active, the policy's verdict does: a confirmed credential loss at once, any other
 /// failure once it has persisted (by default 3 failures and 2 h without a success).</item>
 /// <item>Otherwise (shadow mode) this job's own streak does, as before the policy existed: a non-transient
-/// failure at once, a transient one after <see cref="TransientFailureAlertThreshold"/> consecutive ticks.</item>
+/// failure at once, a transient one after <see cref="TransientFailureAlertThreshold"/> consecutive ticks. A credential
+/// refusal waits for the policy's confirmation here too (<see cref="ConnectionHealthPolicy.IsUnconfirmedCredentialFailure"/>),
+/// so one refused request is never told.</item>
 /// </list>
 /// A credential whose health is ActionRequired is skipped (<see cref="ConnectionHealthScheduledRunGate"/>), in either
 /// mode, except for one probe a day. With <c>ibkr</c> active, a Dormant credential is tried once a day
@@ -103,20 +105,25 @@ public sealed class IBKRSyncJob(
                 }
                 else
                 {
-                    await HandleFailureAsync(credential.UserId, ex);
+                    await HandleFailureAsync(
+                        credential.UserId, ex, ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(failure, evaluation?.Health));
                 }
             }
         }
     }
 
-    private async Task HandleFailureAsync(Guid userId, Exception ex)
+    /// <param name="awaitingConfirmation">
+    /// The policy holds this as a credential refusal it has not confirmed: it counts in the streak but tells nobody, and a
+    /// later run that is refused too confirms it and alerts.
+    /// </param>
+    private async Task HandleFailureAsync(Guid userId, Exception ex, bool awaitingConfirmation)
     {
         var key = StreakKey(userId);
         var streak = failureStreaks.Get(key);
         var count = streak.Count + 1;
 
         var transient = IsTransient(ex);
-        var shouldAlert = !transient || count >= TransientFailureAlertThreshold;
+        var shouldAlert = transient ? count >= TransientFailureAlertThreshold : !awaitingConfirmation;
         var alerted = streak.Alerted || shouldAlert;
         failureStreaks.Set(key, new JobFailureStreak(count, alerted));
 

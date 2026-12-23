@@ -188,7 +188,7 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task CryptoSync_RejectedKey_AlertsExactlyAsBefore_WhileTheShadowStoresTheWouldBeState()
+    public async Task CryptoSync_RejectedKeyOnce_TellsNobody_WhileTheShadowStoresTheWouldBeState()
     {
         var userId = Guid.NewGuid();
         var credential = ExchangeCredential.Create(userId, CryptoExchangeProvider.Binance, [1], [2], [3], [4], [5], [6], 1);
@@ -221,7 +221,8 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
 
         await using (var jobContext = CryptoSync())
         {
-            // Binance stays in shadow mode (not in ActiveProviders): its own alerting runs, the policy only records.
+            // Binance stays in shadow mode (not in ActiveProviders): its own alerting runs, and waits for the policy to
+            // confirm a rejected key; the owner's ask (FIS-32) is that one failed request is never reported.
             var job = new BinanceSyncJob(
                 new ExchangeCredentialRepository(jobContext), syncHandler.Object, alerts.Object, preferences.Object,
                 new InMemoryJobFailureStreakStore(), shadow, new BinanceFailureClassifier(),
@@ -232,10 +233,6 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
             await job.Invoking(j => j.ExecuteAsync()).Should().ThrowAsync<AggregateException>();
         }
 
-        alerts.Verify(
-            a => a.GenerateSyncFailureAlertAsync(
-                userId, CryptoExchangeProvider.Binance, null, null, It.IsAny<string?>(), SyncFailureClass.Credential, It.IsAny<CancellationToken>()),
-            Times.Once);
         alerts.VerifyNoOtherCalls();
 
         await using var verify = CryptoSync();

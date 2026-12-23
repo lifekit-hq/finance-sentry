@@ -26,7 +26,7 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         var succeeded = failure is null && countsAsSync;
         var consentLapse = false;
         string? ownerAction = null;
-        if (failure is not null && (evaluation.Health.State == ConnectionHealthState.ActionRequired || IsDefinitiveCredentialLoss(failure)))
+        if (failure is not null && evaluation.Health.State == ConnectionHealthState.ActionRequired)
         {
             var code = failure.Code ?? evaluation.Health.LastFailureCode ?? "UNKNOWN";
             if (SyncStreakRules.IsReconsent(code) && await WasWarnedAsync(subject, at, ct))
@@ -38,11 +38,22 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         if (!succeeded && !consentLapse && ownerAction is null)
             return;
 
-        await FoldAsync(subject, DateOnly.FromDateTime(at.UtcDateTime), succeeded, consentLapse, ownerAction, ct);
+        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        await FoldAsync(subject, day, succeeded, consentLapse, ownerAction, backdated: false, ct);
+
+        // A loss confirmed on a later UTC day began at the first refusal. Without the mark that day, if it had no sync,
+        // would read as a missed sync, and a warned re-consent would end the streak it is excused from.
+        if ((consentLapse || ownerAction is not null)
+            && evaluation.Previous is { State: not ConnectionHealthState.ActionRequired, SuspectSince: { } suspectSince }
+            && DateOnly.FromDateTime(suspectSince.UtcDateTime) is var suspectDay && suspectDay < day)
+        {
+            await FoldAsync(subject, suspectDay, false, consentLapse, ownerAction, backdated: true, ct);
+        }
     }
 
     public Task RecordDataFixAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct = default) =>
-        FoldAsync(subject, DateOnly.FromDateTime(at.UtcDateTime), false, false, SyncStreakRules.DataFixCode, ct);
+        FoldAsync(
+            subject, DateOnly.FromDateTime(at.UtcDateTime), false, false, SyncStreakRules.DataFixCode, backdated: false, ct);
 
     public async Task<ConnectionHealthSubject?> RecordDataFixAsync(Guid subjectId, DateTimeOffset at, CancellationToken ct = default)
     {
@@ -62,8 +73,18 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         return subject;
     }
 
+    /// <param name="backdated">
+    /// The mark is for the day the confirmed loss began: a day that synced before the first refusal keeps its success
+    /// unmarked, since the loss was confirmed only after it.
+    /// </param>
     private async Task FoldAsync(
-        ConnectionHealthSubject subject, DateOnly day, bool succeeded, bool consentLapse, string? ownerAction, CancellationToken ct)
+        ConnectionHealthSubject subject,
+        DateOnly day,
+        bool succeeded,
+        bool consentLapse,
+        string? ownerAction,
+        bool backdated,
+        CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -81,6 +102,10 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
                 };
                 db.SyncDays.Add(row);
             }
+            else if (backdated && row.Succeeded)
+            {
+                return;
+            }
 
             row.Succeeded |= succeeded;
             row.ConsentLapse |= consentLapse;
@@ -97,14 +122,6 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
             }
         }
     }
-
-    /// <summary>
-    /// Owner action on the day of a definitive refusal itself, before the policy confirms it: the bank, account-discovery
-    /// and Inzhur paths still park the account on that first refusal, so no later attempt may come to confirm it, and the
-    /// day must still read as owner action, or as an excused re-consent, rather than a missed sync.
-    /// </summary>
-    private static bool IsDefinitiveCredentialLoss(ProviderFailure failure) =>
-        failure is { Class: FailureClass.Credential, Strength: FailureStrength.Definitive };
 
     private async Task<bool> WasWarnedAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct)
     {

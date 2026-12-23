@@ -1044,7 +1044,8 @@ public class ScheduledSyncServiceTests
         VerifyCredentialLossEscalated(h, h.ConnectionId, "TRUELAYER_FORBIDDEN");
     }
 
-    // ── Failure handling, shadow mode (the default config): alerts and status exactly as before the policy ──
+    // ── Failure handling, shadow mode (the default config): alerts and status as before the policy, except that
+    // a credential refusal waits for the policy to confirm it ──
 
     private static Harness ShadowFailingWith(Exception ex, string provider = "truelayer") =>
         FailingWith(ex, provider, policyDriven: false);
@@ -1113,34 +1114,25 @@ public class ScheduledSyncServiceTests
         VerifySyncFailureAlert(h, h.Account.Id, code, SyncFailureClass.Unknown);
     }
 
-    [Fact]
-    public async Task Shadow_TrueLayerInvalidGrant_FlagsReauthAndAlertsAtOnceOnTheAccount()
+    [Theory]
+    [InlineData("truelayer", "ITEM_LOGIN_REQUIRED")]
+    [InlineData("monobank", "MONOBANK_TOKEN_INVALID")]
+    public async Task Shadow_CredentialRefusal_KeepsTheAccountActiveAndSilent_UntilTheNextCycleIsRefusedToo(string provider, string code)
     {
-        var h = ShadowFailingWith(InvalidGrant());
+        // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either.
+        var h = ShadowFailingWith(provider == "monobank" ? new MonobankException(code, "Invalid or expired Monobank token.", 400) : InvalidGrant(), provider);
 
-        var result = await SyncAsync(h);
-
-        result.ErrorCode.Should().Be("ITEM_LOGIN_REQUIRED");
-        h.Account.SyncStatus.Should().Be("reauth_required");
-        VerifySyncFailureAlert(h, h.Account.Id, "ITEM_LOGIN_REQUIRED", SyncFailureClass.Credential);
-        VerifyNoConnectionLevelAlert(h);
-    }
-
-    [Fact]
-    public async Task Shadow_MonobankTokenRejected_FlagsReauthAtOnce_WhileThePolicyRecordsOnlyASuspicion()
-    {
-        var h = ShadowFailingWith(new MonobankException("MONOBANK_TOKEN_INVALID", "Invalid or expired Monobank token.", 400), "monobank");
-
-        await SyncAsync(h);
-
-        // Today's behaviour: one rejection parks the card and alerts with the reconnect copy, on the card.
-        h.Account.SyncStatus.Should().Be("reauth_required");
-        VerifySyncFailureAlert(h, h.Account.Id, "MONOBANK_TOKEN_INVALID", SyncFailureClass.Credential);
-        VerifyNoConnectionLevelAlert(h);
-        // The policy's would-be view, recorded on the token for the 2026-10-21 comparison: suspect, not yet lost.
-        h.ConnectionHealth.State.Should().Be(ConnectionHealthState.Degraded);
+        (await SyncAsync(h)).ErrorCode.Should().Be(code);
+        h.Account.SyncStatus.Should().Be("active");
+        VerifyNoSyncFailureAlert(h);
         h.ConnectionHealth.SuspectSince.Should().NotBeNull();
-        h.Account.Health.LastFailureClass.Should().Be(FailureClass.Credential);
+
+        await SyncAtAsync(h, Cycle);
+
+        // Confirmed: the card is parked and the reconnect copy goes on the card, as before the policy.
+        h.Account.SyncStatus.Should().Be("reauth_required");
+        VerifySyncFailureAlert(h, h.Account.Id, code, SyncFailureClass.Credential);
+        VerifyNoConnectionLevelAlert(h);
     }
 
     [Fact]
@@ -1173,18 +1165,18 @@ public class ScheduledSyncServiceTests
         await SyncAtAsync(h, Cycle);
 
         h.ConnectionHealth.State.Should().Be(ConnectionHealthState.ActionRequired);
-        h.Account.SyncStatus.Should().Be("failed", "today a TrueLayer 403 marks the account failed, never reauth_required");
-        VerifySyncFailureAlerts(h, Times.Exactly(2));
+        h.Account.SyncStatus.Should().Be("failed", "a confirmed TrueLayer 403 marks the account failed, never reauth_required");
+        VerifySyncFailureAlerts(h, Times.Once());
         h.Alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
             UserId, "truelayer", h.Account.Id, h.Account.BankName, "TRUELAYER_FORBIDDEN", SyncFailureClass.Credential,
-            It.IsAny<CancellationToken>()), Times.Exactly(2));
+            It.IsAny<CancellationToken>()), Times.Once);
         VerifyNoConnectionLevelAlert(h);
     }
 
     [Fact]
     public async Task Shadow_Success_ResolvesOnlyTheAccountAlert()
     {
-        var h = ShadowFailingWith(InvalidGrant());
+        var h = ShadowFailingWith(new InvalidOperationException("boom"));
         await SyncAsync(h);
 
         SucceedFromProvider(h);

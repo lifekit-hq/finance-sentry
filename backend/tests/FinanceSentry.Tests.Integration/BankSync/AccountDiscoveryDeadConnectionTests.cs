@@ -24,7 +24,7 @@ using Xunit;
 /// <summary>
 /// The discovery pass against a real Postgres-backed <see cref="BankSyncDbContext"/> shared by the real
 /// repositories and the real token-refresh service (as in the Scoped container): a refresh the provider
-/// rejects with invalid_grant, once the policy confirms it (at once in shadow mode), must expire the connection and
+/// rejects with invalid_grant, once the policy confirms it (in either mode), must expire the connection and
 /// flag its accounts reauth_required through EF's change tracker, without aborting discovery for the connections
 /// behind it. Mocked repositories cannot see the tracked/detached-entity conflict this guards.
 /// </summary>
@@ -204,8 +204,9 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Shadow_mode_expires_and_flags_as_before_records_the_loss_and_raises_no_alert()
+    public async Task Shadow_mode_expires_and_flags_only_once_the_next_pass_is_refused_too_and_raises_no_alert()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, so one refusal parks nothing either.
         var dead = LinkedConnection(_userId, "dead", DeadMarker);
         var deadAccount = AccountOn(_userId, dead);
         await using (var seed = CreateContext())
@@ -214,21 +215,41 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
             await seed.SaveChangesAsync();
         }
 
-        await using var context = CreateContext();
-        var (sut, client, alerts) = BuildSut(context, policyDriven: false);
-        StubProvider(client);
+        await using (var context = CreateContext())
+        {
+            var (sut, client, alerts) = BuildSut(context, policyDriven: false);
+            StubProvider(client);
+            await sut.DiscoverNewAccountsAsync();
+            alerts.VerifyNoOtherCalls();
+        }
 
-        await sut.DiscoverNewAccountsAsync();
+        await using (var afterOne = CreateContext())
+        {
+            var once = await afterOne.TrueLayerConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .SingleAsync(c => c.Id == dead.Id);
+            once.Status.Should().Be("LINKED");
+            once.Health.State.Should().Be(ConnectionHealthState.Degraded);
+            (await afterOne.BankAccounts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .SingleAsync(a => a.Id == deadAccount.Id)).SyncStatus.Should().NotBe("reauth_required");
+        }
+
+        // The next discovery pass, ten minutes later, is refused too.
+        _time.Advance(TimeSpan.FromMinutes(10));
+        await using (var context = CreateContext())
+        {
+            var (sut, client, alerts) = BuildSut(context, policyDriven: false);
+            StubProvider(client);
+            await sut.DiscoverNewAccountsAsync();
+            alerts.VerifyNoOtherCalls();
+        }
 
         await using var verify = CreateContext();
         var connection = await verify.TrueLayerConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .SingleAsync(c => c.Id == dead.Id);
         connection.Status.Should().Be("EXPIRED");
-        connection.Health.State.Should().Be(
-            ConnectionHealthState.Degraded, "the would-be decision is recorded, and one refusal is not yet a confirmed loss");
+        connection.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
         (await verify.BankAccounts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .SingleAsync(a => a.Id == deadAccount.Id)).SyncStatus.Should().Be("reauth_required");
-        alerts.VerifyNoOtherCalls();
     }
 
     [DockerRequiredFact]

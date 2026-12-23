@@ -259,6 +259,18 @@ public static class ConnectionHealthPolicy
     }
 
     /// <summary>
+    /// Whether <paramref name="failure"/> is a credential failure the policy has not confirmed, read from the health the
+    /// attempt left (<paramref name="after"/>): nobody is told about it and nothing is parked on it, by the policy or by a
+    /// provider's own alerting in shadow mode, until a later attempt is refused too and the health reads ActionRequired.
+    /// An attempt whose health could not be recorded (null) confirms nothing either.
+    /// </summary>
+    public static bool IsUnconfirmedCredentialFailure(ProviderFailure failure, ConnectionHealth? after)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return failure.Class == FailureClass.Credential && after?.State != ConnectionHealthState.ActionRequired;
+    }
+
+    /// <summary>
     /// Whether this credential failure confirms the loss: only a standing suspicion from an earlier attempt can be
     /// confirmed, so the first refusal never is. A definitive refusal confirms it once the suspicion is at least
     /// <see cref="ProbeMinSpacing"/> old: an answer inside the minute is the same moment asked twice, not a second attempt.

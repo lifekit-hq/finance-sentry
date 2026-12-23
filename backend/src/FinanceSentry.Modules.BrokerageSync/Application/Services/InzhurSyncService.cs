@@ -20,8 +20,9 @@ public interface IInzhurSyncService
     /// <summary>
     /// One read of the user's cabinet: refresh the session, read holdings, cash and the whole ledger, store them (the
     /// first sync is the full history backfill; later ones re-read it and change nothing they already hold). Throws
-    /// <see cref="InzhurApiException"/> when Inzhur fails; a dead session also flips the connection to
-    /// <see cref="InzhurConnectionStatus.ReauthRequired"/> first. Never signs in, so never sends an SMS.
+    /// <see cref="InzhurApiException"/> when Inzhur fails, after recording its error; a refused refresh keeps the
+    /// connection and its session until the connection-health policy confirms it
+    /// (<see cref="IInzhurKeepAliveService.EndSessionAsync"/>). Never signs in, so never sends an SMS.
     /// </summary>
     Task<InzhurSyncOutcome> SyncAsync(Guid userId, CancellationToken ct = default);
 }
@@ -84,9 +85,9 @@ public sealed class InzhurSyncService(
         {
             // How long a session lived and sat unrefreshed is what the keep-alive cadence is tuned from.
             logger.LogWarning(
-                "Inzhur session for user {UserId} ended (started {SessionStartedAt:o}, last refreshed {SessionRefreshedAt:o}); reconnect needed",
+                "Inzhur refused the session refresh for user {UserId} (started {SessionStartedAt:o}, last refreshed {SessionRefreshedAt:o})",
                 userId, credential.SessionStartedAt, credential.SessionRefreshedAt);
-            credential.MarkReauthRequired(ex.Message);
+            credential.RecordSyncError(ex.Message);
             await credentialRepository.SaveChangesAsync(ct);
             throw;
         }
