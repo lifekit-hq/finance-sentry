@@ -587,14 +587,6 @@ public class ScheduledSyncService(
         ex.StatusCode >= ServerErrorStatus && !LocalFailureCodes.Contains(ex.ErrorCode);
 
     /// <summary>
-    /// Shadow mode: the sync's own classification, which decides its alert and account status while the provider is
-    /// not in <see cref="ConnectionHealthOptions.ActiveProviders"/>.
-    /// Classifies a failed sync from the typed exception (<see cref="TrueLayerException"/> /
-    /// <see cref="MonobankException"/> status and code, then the shared network/timeout/5xx
-    /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
-    /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
-    /// </summary>
-    /// <summary>
     /// The Enable Banking consent end, read only for a refusal (401, 403, 422) that could mean the consent ran out.
     /// Null when it cannot be read: this runs before the bookkeeping that frees the claim, so a failed read must
     /// never stop that bookkeeping.
@@ -610,11 +602,19 @@ public class ScheduledSyncService(
         }
         catch (Exception readEx)
         {
-            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, JobUpdateFailedCode, readEx.Message, job.RetryCount);
+            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, ConsentReadFailedCode, readEx.Message, job.RetryCount);
             return null;
         }
     }
 
+    /// <summary>
+    /// Shadow mode: the sync's own classification, which decides its alert and account status while the provider is
+    /// not in <see cref="ConnectionHealthOptions.ActiveProviders"/>.
+    /// Classifies a failed sync from the typed exception (<see cref="TrueLayerException"/> /
+    /// <see cref="MonobankException"/> status and code, then the shared network/timeout/5xx
+    /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
+    /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
+    /// </summary>
     private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider, DateTime? consentEnd = null)
     {
         switch (ex)
@@ -674,6 +674,7 @@ public class ScheduledSyncService(
     private const int MaxLastSyncErrorLength = 500;
     private const string ClaimReleaseFailedCode = "SYNC_CLAIM_RELEASE_FAILED";
     private const string JobUpdateFailedCode = "SYNC_JOB_UPDATE_FAILED";
+    private const string ConsentReadFailedCode = "SYNC_CONSENT_READ_FAILED";
 
     /// <summary>
     /// What <c>LastSyncError</c> records: the error code, plus Monobank's status and body, so a
