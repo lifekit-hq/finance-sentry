@@ -912,8 +912,8 @@ again) are its looks.
 
 **What the person is told** (connection-health slice S5), again only for a provider in
 `ConnectionHealth:ActiveProviders`: a shadow provider's labels, alerts, Companion relay and MCP read stay
-what its own sync path gives (which waits for the policy to confirm a credential refusal, rule 4 above), except that an account its module holds Dormant (closed at the bank) is labelled
-`dormant` on the Accounts page, so it does not fail its working siblings' institution; with the list empty nothing
+what its own sync path gives (which waits for the policy to confirm a credential refusal, rule 4 above), except
+that an account its module holds Dormant (closed at the bank) is labelled `dormant` on the Accounts page, so it does not fail its working siblings' institution; with the list empty nothing
 else a person can see changes. Every surface reads the
 health its module stores, through one port per module (`IConnectionHealthReader`: bank tokens, consents and
 accounts; IBKR and Flex credentials; exchange credentials), and labels it with one map
