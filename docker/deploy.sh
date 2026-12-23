@@ -63,7 +63,7 @@ chmod 600 docker/.env
 DEPLOY_ENV_FILE=docker/.env.deploy
 DEPLOY_ENV_VARS=(JWT_ISSUER FRONTEND_BASE_URL TRUELAYER_FRONTEND_REDIRECT_BASE EDGE_SUBNET EDGE_IP_RANGE EDGE_BRIDGE_IP EDGE_GATEWAY_IP)
 # Written only when non-empty; never required and never counted toward the all-or-nothing check below.
-DEPLOY_ENV_OPTIONAL_VARS=(SEC_EDGAR_CONTACT)
+DEPLOY_ENV_OPTIONAL_VARS=(SEC_EDGAR_CONTACT SYNC_ISSUES_REPOSITORY)
 supplied=()
 unsupplied=()
 for name in "${DEPLOY_ENV_VARS[@]}"; do

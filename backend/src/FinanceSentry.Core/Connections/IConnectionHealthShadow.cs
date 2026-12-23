@@ -2,9 +2,11 @@ namespace FinanceSentry.Core.Connections;
 
 /// <summary>
 /// Shadow mode of the connection-health policy (Option B, slice S1): a sync path reports each attempt here,
-/// the policy's verdict is logged and the new health stored through <c>persist</c>, and nothing else
-/// happens here. A provider in <see cref="ConnectionHealthOptions.ActiveProviders"/> raises and resolves its
-/// alert from the returned evaluation; every other provider ignores it and keeps its own alerting.
+/// the policy's verdict is logged and the new health stored through <c>persist</c>. Recording also feeds the
+/// daily sync record (<see cref="ISyncDayRecorder"/>) and, when the policy judges the sync failing, the issue
+/// reporter (<see cref="ISyncFailureReporter"/>); neither changes an alert. A provider in
+/// <see cref="ConnectionHealthOptions.ActiveProviders"/> raises and resolves its alert from the returned
+/// evaluation; every other provider ignores it and keeps its own alerting.
 /// Best-effort: a failure here is logged and swallowed, never thrown into the sync.
 /// </summary>
 public interface IConnectionHealthShadow
@@ -56,5 +58,10 @@ public interface IConnectionHealthShadow
 /// <param name="UserId">Its owner.</param>
 /// <param name="ConnectedAt">When the connection was made, where the row records it; null where it does not.</param>
 /// <param name="ConnectionId">For an account, the connection it syncs through; null for a connection itself.</param>
+/// <param name="MirrorsConnection">
+/// An account's copy of a failure that is also charged to its connection, so one broken sign-in is reported once, by the
+/// connection, and not once per account.
+/// </param>
 public sealed record ConnectionHealthSubject(
-    string Provider, string Kind, Guid Id, Guid UserId, DateTimeOffset? ConnectedAt = null, Guid? ConnectionId = null);
+    string Provider, string Kind, Guid Id, Guid UserId, DateTimeOffset? ConnectedAt = null, Guid? ConnectionId = null,
+    bool MirrorsConnection = false);

@@ -14,12 +14,14 @@ internal static class ShadowRecorders
         TimeProvider? time = null,
         ConnectionHealthOptions? options = null,
         ILogger<ConnectionHealthShadowRecorder>? logger = null,
-        IReadOnlyDictionary<string, ConnectionHealthSourceOptions>? sources = null) =>
+        IReadOnlyDictionary<string, ConnectionHealthSourceOptions>? sources = null,
+        ISyncFailureReporter? reporter = null) =>
         new(
             Mock.Of<IOptionsMonitor<ConnectionHealthOptions>>(m => m.CurrentValue == (options ?? new ConnectionHealthOptions())),
             SourceOptions(sources),
             time ?? TimeProvider.System,
-            logger ?? NullLogger<ConnectionHealthShadowRecorder>.Instance);
+            logger ?? NullLogger<ConnectionHealthShadowRecorder>.Instance,
+            failureReporters: reporter is null ? null : [reporter]);
 
     /// <summary>Per-source options by provider name; a provider not listed gets the defaults, as the named-options monitor does.</summary>
     public static IOptionsMonitor<ConnectionHealthSourceOptions> SourceOptions(

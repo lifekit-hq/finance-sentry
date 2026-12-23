@@ -18,11 +18,12 @@ internal static class BankConnectionHealths
         IAlertGeneratorService alerts,
         IUserAlertPreferencesReader userPreferences,
         TimeProvider time,
-        ConnectionHealthOptions? options = null)
+        ConnectionHealthOptions? options = null,
+        ISyncFailureReporter? reporter = null)
     {
         options ??= new ConnectionHealthOptions();
         return new BankConnectionHealth(
-            ShadowRecorders.Create(time, options),
+            ShadowRecorders.Create(time, options, reporter: reporter),
             new MonobankFailureClassifier(),
             new TrueLayerFailureClassifier(),
             monobankCredentials,

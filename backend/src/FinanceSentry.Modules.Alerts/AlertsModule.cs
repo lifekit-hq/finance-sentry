@@ -56,6 +56,7 @@ public static class AlertsModule
         services.AddSingleton<FinanceSentry.Core.Connections.ISyncDayRecorder, SyncDayRecorder>();
         services.AddScoped<FinanceSentry.Core.Connections.ISyncStreakReader, SyncStreakReader>();
         services.AddScoped<SyncStreakService>();
+        services.AddSyncFailureIssues(config);
         services.AddScoped<AlertPurgeJob>();
         services.AddScoped<AlertExpiryJob>();
         services.AddScoped<LiquiditySentinelJob>();

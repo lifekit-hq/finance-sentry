@@ -242,16 +242,19 @@ public sealed class BankConnectionHealth(
             return new BankHealthVerdict(failure, null);
         }
 
-        await RecordOnAccountAsync(account, failure, ct);
+        await RecordOnAccountAsync(account, failure, ct, mirrorsConnection: true);
         return await ChargeConnectionAsync(connection, stored, failure, at, ct);
     }
 
-    private Task<ConnectionHealthEvaluation?> RecordOnAccountAsync(BankAccount account, ProviderFailure failure, CancellationToken ct) =>
+    private Task<ConnectionHealthEvaluation?> RecordOnAccountAsync(
+        BankAccount account, ProviderFailure failure, CancellationToken ct, bool mirrorsConnection = false) =>
         recorder.RecordFailureAsync(
-            AccountSubject(account), account.Health, failure, (health, c) => SaveAccountHealthAsync(account, health, c), ct);
+            AccountSubject(account) with { MirrorsConnection = mirrorsConnection },
+            account.Health, failure, (health, c) => SaveAccountHealthAsync(account, health, c), ct);
 
     public Task RecordConsentLostAsync(BankAccount account, Exception exception, CancellationToken ct = default) =>
-        RecordOnAccountAsync(account, Classify(account.Provider, exception, time.GetUtcNow(), null), ct);
+        // Discovery records the connection's own rejected refresh before expiring its accounts.
+        RecordOnAccountAsync(account, Classify(account.Provider, exception, time.GetUtcNow(), null), ct, mirrorsConnection: true);
 
     public async Task RecordConnectionSuccessAsync(BankConnectionRef connection, CancellationToken ct = default)
     {
