@@ -13,6 +13,10 @@ using FinanceSentry.Infrastructure.Persistence;
 
 public static class BudgetsModule
 {
+    // The app records Budgets in the history table shared with Auth, BankSync and others; the design-time factory
+    // must read the same one or `dotnet ef` cannot see which Budgets migrations ran.
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+
     internal sealed class ModuleRegistrar : IModuleRegistrar
     {
         public void Register(IServiceCollection services, IConfiguration config)
@@ -32,7 +36,7 @@ public static class BudgetsModule
     {
         services.AddUpdatedAtStamping();
         services.AddDbContext<BudgetsDbContext>(
-            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "public")).UseUpdatedAtStamping(sp));
+            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable(MigrationsHistoryTable, "public")).UseUpdatedAtStamping(sp));
 
         services.AddScoped<ICategoryNormalizationService, CategoryNormalizationService>();
         services.AddOptions<BudgetEstimateOptions>().BindConfiguration(BudgetEstimateOptions.SectionName);
