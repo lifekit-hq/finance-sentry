@@ -7,7 +7,7 @@ to its state at the merge base and runs those tests. A test that passes there is
 A test that fails there is the intended result. A test that does not compile without the change is named as
 build-broken: it cannot show anything about behaviour, so it does not fail the check. A test that never ran fails
 the check, and so does a test run that stopped for a reason other than a compile error (a restore failure, say).
-A change with no production path has nothing to put back, so the check says so and passes. So does a change whose
+A test project the change deletes is put back too, so the base solution file still loads. A change with no production path has nothing to put back, so the check says so and passes. So does a change whose
 other paths CI's area classifier keeps out of the backend area, such as docs and frontend files.
 
 Usage: check_new_tests_fail.py --base REF [--head REF] [--solution PATH]
@@ -182,6 +182,10 @@ def check(repo, base, head, solution, runner):
     try:
         git(repo, "worktree", "add", "--detach", tree, head_sha)
         revert_production(tree, mb, production)
+        # The reverted solution file lists the test projects the change deleted, so restoring them keeps it loadable.
+        # They compile against the base code they were written for and are not selected, so they never run.
+        deleted_tests = git(repo, "diff", "--name-only", "--diff-filter=D", "--no-renames", mb, head_sha, "--", TEST_ROOT).splitlines()
+        revert_production(tree, mb, deleted_tests)
         rc, output = runner(tree, solution, names, results_dir)
         results = read_outcomes(results_dir)
     finally:

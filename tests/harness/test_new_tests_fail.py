@@ -238,6 +238,28 @@ class Check(unittest.TestCase):
         self.assertEqual(set(verdicts.values()), {"build-broken"})
         self.assertTrue(any(line.startswith("does not compile without its change") for line in lines))
 
+    def test_test_project_deleted_by_the_change_is_back_so_the_base_solution_loads(self):
+        # The check failed on a change that deleted a test project: the solution file put back to base still listed it.
+        seen = {}
+
+        def reads_tree(tree, solution, names, results_dir):
+            seen["deleted"] = os.path.exists(os.path.join(tree, "backend/tests/Old/OldTests.cs"))
+            return fake_runner(tree, solution, names, results_dir)
+        with tempfile.TemporaryDirectory() as root:
+            git(root, "init", "-q", "-b", "main")
+            write(root, "backend/src/Calc/Calc.cs", CALC_BASE)
+            write(root, "backend/tests/Old/OldTests.cs", "class OldTests {}\n")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "base")
+            git(root, "checkout", "-q", "-b", "pr")
+            git(root, "rm", "-q", "backend/tests/Old/OldTests.cs")
+            write(root, "backend/src/Calc/Calc.cs", CALC_HEAD)
+            write(root, "backend/tests/Calc/CalcTests.cs", TESTS_ADDS_ONLY)
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "head")
+            code, verdicts, _ = check.check(root, "main", "pr", "backend/FinanceSentry.sln", reads_tree)
+        self.assertEqual((code, verdicts, seen["deleted"]), (0, {"AddsTwoPlusThree": "fails"}, True))
+
     def test_run_that_stops_for_another_reason_fails_the_check(self):
         def unrestorable(tree, solution, names, results_dir):
             return 1, "error NU1101: Unable to find package Xunit"
