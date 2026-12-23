@@ -111,8 +111,9 @@ public class DeleteAccountControllerTests
     public async Task Reopening_a_retired_account_is_a_data_fix_that_ends_its_sync_streak()
     {
         // VISION.md, Done measure 1: a manual data fix resets the count. Reopening says the sync was wrong to retire it.
+        var database = Guid.NewGuid().ToString("N");
         var services = new ServiceCollection();
-        services.AddDbContext<AlertsDbContext>(o => o.UseInMemoryDatabase(Guid.NewGuid().ToString("N")));
+        services.AddDbContext<AlertsDbContext>(o => o.UseInMemoryDatabase(database));
         services.AddSingleton(Mock.Of<ICurrentUser>());
         await using var sp = services.BuildServiceProvider();
         var account = new BankAccount { UserId = _userId, Provider = "monobank" };
