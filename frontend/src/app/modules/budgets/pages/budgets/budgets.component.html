@@ -14,7 +14,6 @@
     <cmn-async-state
       [status]="view().status"
       [errorMessage]="view().errorMessage"
-      [errorPlacement]="errorPlacement()"
       [isEmpty]="store.items().length === 0"
       [keepContent]="false"
       [crossfade]="false"
@@ -118,13 +117,12 @@
         </div>
       </cmn-card>
 
-      <!-- One card per line: the estimate, and whether it is the suggestion or a hand edit -->
+      <!-- One card per line: the estimate and where it comes from -->
       <div class="grid grid-cols-1 gap-cmn-4 sm:grid-cols-2 lg:grid-cols-3">
         @for (b of store.items(); track b.category) {
           @let estimate = b.estimate;
           @let pct = estimate === null ? 0 : barPct(b.spent, estimate);
           @let nearOver = !b.isOverBudget && estimate !== null && pct >= nearLimitPct;
-          @let isEditing = store.editingCategory() === b.category;
           @let leftAmount = b.isOverBudget ? b.spent - (estimate ?? 0) : b.remaining;
 
           <cmn-card>
@@ -160,14 +158,6 @@
                 } @else if (nearOver) {
                   <cmn-tag variant="warning">Near limit</cmn-tag>
                 }
-                <cmn-menu
-                  [items]="menuFor(b)"
-                  (itemSelect)="onBudgetAction($event.id, b)"
-                  ariaLabel="Estimate actions"
-                  triggerClass="h-8 w-8 text-text-secondary hover:bg-surface-raised"
-                >
-                  <cmn-icon name="Ellipsis" size="sm" />
-                </cmn-menu>
               </div>
             </div>
 
@@ -191,26 +181,9 @@
                 </span>
                 <span class="text-cmn-xs text-text-secondary">
                   {{ b.isOverBudget ? 'over ·' : 'left of' }}
-                  @if (!isEditing) {
-                    {{ estimate | money }}{{ b.isOverBudget ? ' estimate' : '' }}
-                  }
+                  {{ estimate | money }}{{ b.isOverBudget ? ' estimate' : '' }}
                 </span>
               </div>
-            }
-            @if (isEditing) {
-              <cmn-input
-                [ngModel]="editValue()"
-                (ngModelChange)="editValue.set($event)"
-                (focusout)="saveEdit(b)"
-                (keydown.enter)="saveEdit(b)"
-                (keydown.escape)="cancelEdit()"
-                class="mt-cmn-1 block w-28"
-                size="sm"
-                type="number"
-                inputmode="decimal"
-                enterkeyhint="done"
-                aria-label="Monthly estimate"
-              />
             }
 
             @if (estimate !== null) {
@@ -226,14 +199,6 @@
               </div>
             }
             @switch (b.source) {
-              @case ('override') {
-                <div class="mt-cmn-1 text-cmn-xs text-text-secondary" data-testid="budget-source">
-                  Your amount{{ b.suggestedAmount === null ? '' : ' · suggested ' }}
-                  @if (b.suggestedAmount !== null) {
-                    {{ b.suggestedAmount | money }}
-                  }
-                </div>
-              }
               @case ('history') {
                 <div class="mt-cmn-1 text-cmn-xs text-text-secondary" data-testid="budget-source">
                   A typical month for you

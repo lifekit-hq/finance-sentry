@@ -3,14 +3,13 @@ namespace FinanceSentry.Tests.Unit.Budgets;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Budgets.Application.Estimates;
 using FinanceSentry.Modules.Budgets.Application.Services;
-using FinanceSentry.Modules.Budgets.Domain;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
 /// <summary>
 /// The month's estimate end to end over a mocked spend reader: the exclusion window, the coverage-hole rule, the
-/// hand-edit override and its reset. Synthetic figures only.
+/// commitment and spend lines. Synthetic figures only.
 /// </summary>
 public sealed class BudgetEstimateServiceTests
 {
@@ -44,12 +43,12 @@ public sealed class BudgetEstimateServiceTests
         new(_spend.Object, _holes.Object, new CategoryNormalizationService(), Options.Create(_options));
 
     private Task<FinanceSentry.Modules.Budgets.API.Responses.BudgetSummaryResponse> Month(
-        int year, int month, int day = 15, params Budget[] overrides)
-        => Service().ComputeAsync(UserId, year, month, new DateTime(year, month, day), overrides);
+        int year, int month, int day = 15)
+        => Service().ComputeAsync(UserId, year, month, new DateTime(year, month, day));
 
     private Task<FinanceSentry.Modules.Budgets.API.Responses.BudgetSummaryResponse> Now(
-        DateTime asOf, params Budget[] overrides)
-        => Service().ComputeAsync(UserId, asOf.Year, asOf.Month, asOf, overrides);
+        DateTime asOf)
+        => Service().ComputeAsync(UserId, asOf.Year, asOf.Month, asOf);
 
     private void Spend(string month, string line, decimal usd) => _rows.Add(new CategoryMonthSpend(month, line, usd));
 
@@ -58,8 +57,6 @@ public sealed class BudgetEstimateServiceTests
         foreach (var month in months)
             Spend(month, line, usd);
     }
-
-    private static Budget Override(string category, decimal amount) => Budget.Create(UserId, category, amount, "USD");
 
     // -- the estimator, through the service -----------------------------------------------------------------
 
@@ -75,9 +72,7 @@ public sealed class BudgetEstimateServiceTests
         var line = Assert.Single(summary.Items);
         Assert.Equal("FOOD_AND_DRINK", line.Category);
         Assert.Equal(325m, line.Estimate);
-        Assert.Equal(325m, line.SuggestedAmount);
         Assert.Equal("history", line.Source);
-        Assert.Null(line.OverrideId);
         Assert.True(summary.HasEnoughHistory);
         Assert.Equal(6, summary.HistoryMonthsUsed);
         Assert.Equal(325m, summary.TotalEstimate);
@@ -186,8 +181,8 @@ public sealed class BudgetEstimateServiceTests
         var asOf = new DateTime(2026, 11, 15);
 
         var service = Service();
-        var holder = await service.ComputeAsync(UserId, 2026, 11, asOf, []);
-        var other = await service.ComputeAsync(OtherUserId, 2026, 11, asOf, []);
+        var holder = await service.ComputeAsync(UserId, 2026, 11, asOf);
+        var other = await service.ComputeAsync(OtherUserId, 2026, 11, asOf);
 
         Assert.Equal(["2026-09", "2026-10"], holder.SkippedMonths.Select(s => s.Month));
         Assert.All(holder.SkippedMonths, s => Assert.Equal(SkipReasons.CoverageGap, s.Reason));
@@ -276,93 +271,11 @@ public sealed class BudgetEstimateServiceTests
         Assert.Empty(summary.SkippedMonths);
     }
 
-    // -- hand edits are overrides ---------------------------------------------------------------------------
+    // -- shared setup ---------------------------------------------------------------------------------------
 
     private void SixMonthsOfFood(decimal usd)
     {
                 SpendEveryMonth("FOOD_AND_DRINK", usd, "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05");
-    }
-
-    [Fact]
-    public async Task Override_ReplacesTheSuggestion_AndKeepsItToResetTo()
-    {
-        SixMonthsOfFood(400m);
-        var edit = Override("FOOD_AND_DRINK", 250m);
-
-        var summary = await Month(2027, 6, 15, edit);
-
-        var line = Assert.Single(summary.Items);
-        Assert.Equal(250m, line.Estimate);
-        Assert.Equal(400m, line.SuggestedAmount);
-        Assert.Equal("override", line.Source);
-        Assert.Equal(edit.Id, line.OverrideId);
-        Assert.Equal(250m, summary.TotalEstimate);
-    }
-
-    [Fact]
-    public async Task Override_Removed_ReturnsTheLineToItsSuggestion()
-    {
-        SixMonthsOfFood(400m);
-
-        var summary = await Month(2027, 6);
-
-        var line = Assert.Single(summary.Items);
-        Assert.Equal(400m, line.Estimate);
-        Assert.Equal("history", line.Source);
-        Assert.Null(line.OverrideId);
-    }
-
-    [Fact]
-    public async Task Override_OnALineWithNoHistory_StillShows_WithNoSuggestion()
-    {
-        SixMonthsOfFood(400m);
-        var edit = Override("TRAVEL", 600m);
-
-        var summary = await Month(2027, 6, 15, edit);
-
-        var travel = summary.Items.Single(i => i.Category == "TRAVEL");
-        Assert.Equal(600m, travel.Estimate);
-        Assert.Null(travel.SuggestedAmount);
-        Assert.Equal("override", travel.Source);
-    }
-
-    [Fact]
-    public async Task Override_WithoutEnoughHistory_StillStandsAsTheLinesAmount()
-    {
-        _firstDataDay = new DateOnly(2027, 5, 1);
-        var edit = Override("FOOD_AND_DRINK", 300m);
-
-        var summary = await Month(2027, 6, 15, edit);
-
-        Assert.False(summary.HasEnoughHistory);
-        Assert.Equal(300m, Assert.Single(summary.Items).Estimate);
-    }
-
-    [Fact]
-    public async Task Override_InAnotherCurrency_IsConvertedToUsd()
-    {
-        SixMonthsOfFood(400m);
-        var edit = Budget.Create(UserId, "FOOD_AND_DRINK", 4000m, "UAH");
-
-        var summary = await Month(2027, 6, 15, edit);
-
-        // 4000 UAH at the fallback rate of 0.024 is 96 USD.
-        Assert.Equal(96m, Assert.Single(summary.Items).Estimate);
-    }
-
-    [Fact]
-    public async Task Override_IsAppliedToThePastMonthsToo_ButTheSuggestionStaysThatMonthsOwn()
-    {
-        SixMonthsOfFood(400m);
-        var edit = Override("FOOD_AND_DRINK", 250m);
-
-        // March read from June: its own window (September to February) holds three months of food and three empty
-        // ones, so its own suggestion is 200; the hand edit still stands over it.
-        var summary = await Service().ComputeAsync(UserId, 2027, 3, new DateTime(2027, 6, 15), [edit]);
-
-        var line = Assert.Single(summary.Items);
-        Assert.Equal(250m, line.Estimate);
-        Assert.Equal(200m, line.SuggestedAmount);
     }
 
     // -- spend, lines, commitments --------------------------------------------------------------------------
@@ -449,7 +362,7 @@ public sealed class BudgetEstimateServiceTests
                 SpendEveryMonth("LOAN_PAYMENTS", 200m, "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05");
         _endedCommitments.Add(new CommitmentOnLine("LOAN_PAYMENTS", 200m, new DateOnly(2027, 5, 1)));
 
-        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15), []);
+        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15));
 
         Assert.Equal(200m, Assert.Single(summary.Items).Estimate);
     }
@@ -460,7 +373,7 @@ public sealed class BudgetEstimateServiceTests
                 SpendEveryMonth("LOAN_PAYMENTS", 226m, "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05");
         _commitments.Add(new CommitmentOnLine("LOAN_PAYMENTS", 182m, null));
 
-        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15), []);
+        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15));
 
         Assert.Equal(226m, Assert.Single(summary.Items).Estimate);
     }
@@ -486,7 +399,7 @@ public sealed class BudgetEstimateServiceTests
                 SpendEveryMonth("FOOD_AND_DRINK", 400m, "2027-01", "2027-02", "2027-03");
         Spend("2027-04", "FOOD_AND_DRINK", 380m);
 
-        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15), []);
+        var summary = await Service().ComputeAsync(UserId, 2027, 4, new DateTime(2027, 6, 15));
 
         Assert.Equal(380m, summary.ExpectedMonthEnd);
     }

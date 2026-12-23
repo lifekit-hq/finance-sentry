@@ -5,7 +5,6 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Radar.Application.Commands;
 using FinanceSentry.Modules.Radar.Application.Services;
 using FinanceSentry.Modules.Radar.Domain;
-using FinanceSentry.Modules.Radar.Infrastructure.Jobs;
 using FinanceSentry.Modules.Radar.Infrastructure.Persistence;
 using FinanceSentry.Modules.Radar.Tests;
 using FinanceSentry.Modules.Research.Application.Services;
@@ -21,8 +20,8 @@ using Xunit;
 /// <summary>
 /// #1322 end to end with production parts: a thesis stored in the Research database is read back
 /// through the real <see cref="ThesisTickerReader"/> (no person in scope, as in the ingestion job),
-/// composed into the real <see cref="RadarUniverseService"/>, fetched by the real ingestion handler and
-/// judged by the real freshness watchdog. Only the upstream price feed and the alert sink are doubles.
+/// composed into the real <see cref="RadarUniverseService"/> and fetched by the real ingestion handler.
+/// Only the upstream price feed is a double.
 /// </summary>
 public sealed class ThesisSymbolFreshBarsTests
 {
@@ -31,7 +30,7 @@ public sealed class ThesisSymbolFreshBarsTests
     private const string Benchmark = "SPY";
 
     [Fact]
-    public async Task ASymbolWithAThesisOutsideEveryOtherSourceGetsFreshBarsAndNoStaleVerdict()
+    public async Task ASymbolWithAThesisOutsideEveryOtherSourceGetsFreshBars()
     {
         var owner = Guid.NewGuid();
         var otherUser = Guid.NewGuid();
@@ -42,7 +41,7 @@ public sealed class ThesisSymbolFreshBarsTests
         await research.SaveChangesAsync();
 
         await using var radar = NewRadarDb();
-        var (ingest, watchdog, alerts, history) = Compose(research, radar, owner);
+        var (ingest, history) = Compose(research, radar, owner);
 
         var summary = await ingest.Handle(new IngestDailyBarsCommand(), CancellationToken.None);
 
@@ -52,16 +51,8 @@ public sealed class ThesisSymbolFreshBarsTests
         var members = await new InMemoryRadarUniverseRepository(radar).ListActiveAsync();
         members.Single(m => m.Ticker == ThesisOnly).Kind.Should().Be(UniverseKind.Thesis);
 
-        await watchdog.ExecuteAsync();
-
-        alerts.Verify(
-            a => a.GenerateMarketStructureFreshnessAlertAsync(
-                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never,
-            "a thesis symbol with fresh bars must not read as stale");
-        alerts.Verify(
-            a => a.ResolveMarketStructureFreshnessAlertAsync(owner, It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
-            Times.Once);
+        var latest = await new InMemoryDailyBarRepository(radar).GetLatestDatesAsync([ThesisOnly]);
+        latest[ThesisOnly].Should().Be(DateOnly.FromDateTime(DateTime.UtcNow), "a thesis symbol must have today's bar stored");
     }
 
     [Fact]
@@ -70,7 +61,7 @@ public sealed class ThesisSymbolFreshBarsTests
         var owner = Guid.NewGuid();
         await using var research = NewResearchDb();
         await using var radar = NewRadarDb();
-        var (ingest, _, _, history) = Compose(research, radar, owner);
+        var (ingest, history) = Compose(research, radar, owner);
 
         await ingest.Handle(new IngestDailyBarsCommand(), CancellationToken.None);
 
@@ -103,8 +94,7 @@ public sealed class ThesisSymbolFreshBarsTests
         return new ResearchDbContext(options, NoCurrentUser.Instance);
     }
 
-    private static (IngestDailyBarsCommandHandler Ingest, RadarFreshnessWatchdogJob Watchdog,
-        Mock<IAlertGeneratorService> Alerts, FakeHistorySource History) Compose(
+    private static (IngestDailyBarsCommandHandler Ingest, FakeHistorySource History) Compose(
             ResearchDbContext research, RadarDbContext radar, Guid owner)
     {
         var options = Microsoft.Extensions.Options.Options.Create(new RadarOptions
@@ -139,11 +129,6 @@ public sealed class ThesisSymbolFreshBarsTests
         var ingest = new IngestDailyBarsCommandHandler(
             universe, history, barRepo, options, NullLogger<IngestDailyBarsCommandHandler>.Instance);
 
-        var alerts = new Mock<IAlertGeneratorService>();
-        var watchdog = new RadarFreshnessWatchdogJob(
-            universeRepo, barRepo, banking.Object, alerts.Object, options,
-            NullLogger<RadarFreshnessWatchdogJob>.Instance);
-
-        return (ingest, watchdog, alerts, history);
+        return (ingest, history);
     }
 }

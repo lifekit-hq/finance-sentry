@@ -51,15 +51,13 @@ public sealed class GetResearchContextToolTests
             .Setup(h => h.Handle(It.IsAny<GetResearchContextQuery>(), It.IsAny<CancellationToken>()))
             .Callback<GetResearchContextQuery, CancellationToken>((q, _) => captured = q)
             .ReturnsAsync(new ResearchContextPacketDto(
-                "Ticker", null, "MU", null, [], 0, DateTimeOffset.UtcNow));
+                "Ticker", null, "MU", null, DateTimeOffset.UtcNow));
         var tool = CreateTool(UserId);
 
-        await tool.ExecuteAsync(ticker: "MU", question: "what changed?", maxChunks: 8);
+        await tool.ExecuteAsync(ticker: "MU");
 
         captured.Should().NotBeNull();
         captured!.UserId.Should().Be(UserId);
         captured.Ticker.Should().Be("MU");
-        captured.Question.Should().Be("what changed?");
-        captured.MaxChunks.Should().Be(8);
     }
 }

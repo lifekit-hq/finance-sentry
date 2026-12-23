@@ -66,24 +66,10 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   INZHUR_NOT_CONNECTED: 'Inzhur is not connected.',
   VALIDATION_ERROR: 'Some fields look wrong. Review the highlighted errors and correct them.',
   ALERT_NOT_FOUND: 'Alert not found.',
-  PUSH_UNAVAILABLE: 'Push notifications are not available right now.',
-  PUSH_SUBSCRIPTION_INVALID: 'This device could not be registered for push notifications.',
-  PUSH_SUBSCRIPTION_NOT_FOUND: 'That device is no longer registered.',
-  PUSH_PERMISSION_DENIED:
-    'Notifications are blocked for this site. Allow them in your browser settings, then try again.',
-  PUSH_SUBSCRIBE_FAILED: 'This browser could not be set up for push notifications. Try again.',
   ALERT_LOAD_FAILED: 'Failed to load alerts.',
   EVENTS_WINDOW_INVALID: 'That events window is not allowed. Pick a range of at most a year.',
   EVENTS_KINDS_INVALID: 'One of the requested event kinds is not recognised.',
   MACRO_STATUS_INVALID: 'Unknown macro event status. Use scheduled or released.',
-  BUDGET_NOT_FOUND: 'Budget not found.',
-  MANUAL_HOLDING_NOT_FOUND: 'That value is no longer there. Refresh to see your current list.',
-  INCOME_SOURCE_NOT_FOUND:
-    'That income source is no longer there. Refresh to see your current list.',
-  CAREER_EVENT_NOT_FOUND: 'That career event is no longer there. Refresh to see your current list.',
-  BUDGET_DUPLICATE_CATEGORY: 'A budget for this category already exists.',
-  BUDGET_INVALID_CATEGORY: 'That budget category is not recognized. Pick one from the list.',
-  BUDGET_INVALID_LIMIT: 'Budget limit must be greater than zero.',
   BUDGET_INVALID_PERIOD: 'That budget month is not allowed. Pick a month from 2020 onward.',
   SUBSCRIPTION_NOT_FOUND: 'Subscription not found.',
   FORBIDDEN: 'This feature is not available for your account.',
@@ -120,8 +106,6 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   INVALID_COMMITMENT_CADENCE: 'Choose monthly or yearly.',
   WATCHLIST_ITEM_ALREADY_EXISTS: 'That ticker is already on your watchlist.',
   WATCHLIST_ITEM_NOT_FOUND: 'That watchlist item no longer exists.',
-  REPORT_RATE_LIMITED: "You've sent several reports recently. Try again later.",
-  REPORT_NOT_ALLOWED: "Reporting isn't available for this account.",
   // Feature 040 agent error codes are lowercase snake_case by contract (chat-endpoint.md).
   /* eslint-disable @typescript-eslint/naming-convention */
   agent_not_configured:

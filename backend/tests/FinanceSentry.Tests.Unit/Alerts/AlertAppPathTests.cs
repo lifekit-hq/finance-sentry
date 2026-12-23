@@ -75,9 +75,9 @@ public class AlertAppPathTests
         { AlertType.PerformanceBrief, null, null, "/accounts/investments" },
         { AlertType.FireBrief, null, null, "/dashboard" },
 
-        // A macro release opens the Events calendar.
-        { AlertType.MacroEventAhead, Guid.NewGuid(), "macro:CPI:2026-10", "/events" },
-        { AlertType.MacroEventReleased, Guid.NewGuid(), "macro:CPI:2026-10", "/events" },
+        // A macro release has no page of its own: the alert row stays on the alert feed.
+        { AlertType.MacroEventAhead, Guid.NewGuid(), "macro:CPI:2026-10", null },
+        { AlertType.MacroEventReleased, Guid.NewGuid(), "macro:CPI:2026-10", null },
 
         // N-8: a job has no page in the app.
         { AlertType.JobFailure, null, "SyncJob", null },
@@ -159,17 +159,11 @@ public class AlertAppPathTests
         string scope, string label, string expected)
         => AlertAppPath.ForRelativeUnderperformance(scope, label).Should().Be(expected);
 
-    [Fact]
-    public void A_budget_breach_opens_the_breach_month_not_the_month_it_was_raised_in()
-        => AlertAppPath.ForBudgetBreach("Dining out", 2026, 2)
-            .Should().Be("/transactions?type=debit&category=Dining%20out&from=2026-02-01&to=2026-02-28");
-
     [Theory]
     [InlineData("HOUSEHOLD")]
     [InlineData("FAMILY_SUPPORT")]
     public void A_budget_breach_on_a_counterparty_role_line_opens_the_Budgets_page_not_an_empty_ledger(string line)
     {
-        AlertAppPath.ForBudgetBreach(line, 2026, 2).Should().Be("/budgets");
         AlertAppPath.Resolve(AlertType.BudgetBreach, null, line, March14).Should().Be("/budgets");
     }
 
@@ -195,14 +189,12 @@ public class AlertAppPathTests
         await service.GeneratePolicyViolationAlertAsync(user, RiskRuleKeys.MaxSleeveWeight, "GROWTH", 60m, 50m);
         await service.GenerateRelativeUnderperformanceAlertAsync(
             user, "Thesis", "t-1", "AMD", "90d", "SPY", -4m, 3, 3m);
-        await service.GenerateBudgetExceededAlertAsync(user, Guid.NewGuid(), "Dining out", 300m, 200m, 2026, 2);
         await service.GenerateLowBalanceAlertAsync(user, Account, "Chase", 10m, 100m);
 
         saved.Select(a => (a.Type, a.AppPath)).Should().Equal(
             (AlertType.PolicyViolation, "/assets/NVDA"),
             (AlertType.PolicyViolation, "/accounts/investments"),
             (AlertType.RelativeUnderperformance, "/assets/AMD"),
-            (AlertType.BudgetBreach, "/transactions?type=debit&category=Dining%20out&from=2026-02-01&to=2026-02-28"),
             (AlertType.LowBalance, $"/transactions?account={Account}"));
     }
 

@@ -130,11 +130,6 @@ services:
       Backup__R2SecretKey: ${BACKUP_R2_SECRET_KEY:-}
       Backup__AgeRecipient: ${BACKUP_AGE_RECIPIENT:-}
       Backup__AgeIdentity: ${BACKUP_AGE_IDENTITY:-}
-      # Web Push (spec 859). VAPID keypair for in-app push; empty = push disabled (keyless-graceful:
-      # the public-key endpoint reports unavailable and the sender job no-ops). Subject is a mailto: or https: contact.
-      WebPush__PublicKey: ${WEBPUSH_PUBLIC_KEY:-}
-      WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY:-}
-      WebPush__Subject: ${WEBPUSH_SUBJECT:-}
       # Public base of the API itself — used to build the OAuth redirect_uri TrueLayer sends the
       # browser back to after consent. This MUST exactly match a redirect URI registered in the
       # TrueLayer console (<origin>/api/v1/accounts/truelayer/callback), or consent is rejected.
@@ -172,13 +167,6 @@ services:
       # the application's id (not a secret). Neither holds a credential.
       Auth__FleetAgent__Enabled: ${AUTH_FLEET_AGENT_ENABLED:-true}
       Auth__FleetAgent__ClientId: ${AUTH_FLEET_AGENT_CLIENT_ID:-}
-      # Problem reports are saved, then forwarded to the fleet inbox through the host's kit-relay (ssh forced command,
-      # `fs-` sender). The forwarder runs only while this file exists; without it reports stay saved and pending, so
-      # the api starts and serves the same either way. The ssh_config and key come with the relay sender (see FS_RELAY_DIR).
-      ProblemReports__RelayConfigPath: /run/lifekit/fs-relay/ssh_config
-    # host.docker.internal is how the relay's ssh_config reaches the host's sshd from inside the container.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     # No host port — reachable only via the gateway (025 cutover, 2026-08-12).
     depends_on:
       postgres:
@@ -195,11 +183,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    volumes:
-      # The relay sender's key dir (id_ed25519, pinned known_hosts, ssh_config), read-only. Inert until the operator
-      # sets FS_RELAY_DIR=/srv/lifekit-secrets/fs-relay in docker/.env.sops: unset, it binds /dev/null (always present),
-      # so a missing key dir can never stop the api container from starting.
-      - ${FS_RELAY_DIR:-/dev/null}:/run/lifekit/fs-relay:ro
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

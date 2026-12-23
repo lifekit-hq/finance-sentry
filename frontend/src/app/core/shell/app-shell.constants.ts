@@ -11,8 +11,6 @@ export const CONNECT_ACTION_ID = '_connect';
  * enforces). Entries not listed here are shown to every signed-in user.
  */
 export const PERMISSION_BY_ENTRY: Readonly<Record<string, Permission>> = {
-  [AppRoute.Construction]: Permission.AiUse,
-  [AppRoute.Ledger]: Permission.AiUse,
   [AppRoute.LedgerDecisions]: Permission.AiUse,
   [AppRoute.SettingsPeople]: Permission.UsersManage,
   [CONNECT_ACTION_ID]: Permission.ConnectionsManage,
@@ -30,10 +28,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {label: 'Budgets', icon: 'Zap', route: AppRoute.Budgets},
   {label: 'Subscriptions', icon: 'RefreshCw', route: AppRoute.Subscriptions},
   {label: 'Alerts', icon: 'Bell', route: AppRoute.Alerts},
-  {label: 'Events', icon: 'CalendarDays', route: AppRoute.Events},
   {label: 'Watchlist', icon: 'Eye', route: AppRoute.Watchlist},
-  {label: 'Construction', icon: 'Layers', route: AppRoute.Construction},
-  {label: 'Ledger', icon: 'Sparkles', route: AppRoute.Ledger},
+  {label: 'Decisions', icon: 'ListChecks', route: AppRoute.LedgerDecisions},
 ];
 
 /** Nav routes shown as bottom tabs below the md breakpoint; every other nav item is on the More page. */

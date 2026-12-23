@@ -5,10 +5,7 @@ using FinanceSentry.Core.Domain;
 using FinanceSentry.Core.Interfaces;
 
 /// <summary>
-/// A value the person enters by hand for wealth no provider reads (a Steam wallet, framework §5.5): what they would
-/// receive for it after fees, in its own currency, as of a date. It counts in total net worth through
-/// <c>ManualWealthSource</c>; liquid net worth counts it only when its <see cref="Convertibility"/> is
-/// <see cref="Core.Interfaces.Convertibility.Cash"/>.
+/// A value the person typed in for wealth no provider reads (a Steam wallet). Only the account export and purge touch it now; the entity stays mapped until its table is dropped.
 /// </summary>
 public sealed class ManualHolding : IHasUpdatedAt, IUserOwned
 {
@@ -22,7 +19,7 @@ public sealed class ManualHolding : IHasUpdatedAt, IUserOwned
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>When the person removed the entry; a removed entry is kept only to date the scope change it caused.</summary>
+    /// <summary>When the person removed the entry; a removed entry stays stored.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
 
     /// <summary>A typed-in figure is an estimate by definition (L3), so it is not stored.</summary>

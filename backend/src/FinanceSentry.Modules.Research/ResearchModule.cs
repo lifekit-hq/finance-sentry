@@ -13,7 +13,6 @@ using FinanceSentry.Modules.Research.Domain.Ports;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using FinanceSentry.Modules.Research.Infrastructure.Jobs;
 using FinanceSentry.Modules.Research.Infrastructure.Persistence;
-using FinanceSentry.Modules.Research.Infrastructure.Services;
 using FinanceSentry.Modules.Research.Infrastructure.Sources;
 using FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst;
 using FinanceSentry.Modules.Research.Infrastructure.Sources.ReferenceUniverse;
@@ -65,13 +64,6 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(3));
 
-            // Fire-once macro lookahead and release alerts (#1091), hourly at :05 so a release on the half hour
-            // (08:30 ET) reacts within the hour.
-            mgr.AddOrUpdate<MacroEventAlertJob>(
-                MacroEventAlertJob.RecurringJobId,
-                job => job.ExecuteAsync(CancellationToken.None),
-                "5 * * * *");
-
             // Seed market-wide default feeds + TrendForce→DRAM page source (feature 030). Idempotent.
             mgr.AddOrUpdate<NewsSourceSeedJob>(
                 "research-news-sources-seed",
@@ -101,13 +93,6 @@ public static class ResearchModule
                 CoverageEvaluationJob.RecurringJobId,
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(coverageOptions.EvaluationHourUtc, coverageOptions.EvaluationMinuteUtc));
-
-            // Stage 6 research memos on coverage entrants: after the evaluation whose adds it writes up. Capped per
-            // day and per week, and Coverage:MemoMode=Off makes it a no-op.
-            mgr.AddOrUpdate<CoverageMemoJob>(
-                CoverageMemoJob.RecurringJobId,
-                job => job.ExecuteAsync(CancellationToken.None),
-                Cron.Daily(coverageOptions.MemoHourUtc, coverageOptions.MemoMinuteUtc));
 
             // Discovery-funnel screens (stage 5): fundamentals, relative strength and dated catalyst over the reference
             // universe nominate into the candidate path before the 00:00 scan; the 01:10 coverage evaluation reads them.
@@ -146,18 +131,6 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(1));
 
-            // Analyst rating-change alerts (#825 pick 6), 01:30 UTC - after the 01:00 ingestion they read.
-            mgr.AddOrUpdate<AnalystRatingChangeAlertJob>(
-                AnalystRatingChangeAlertJob.RecurringJobId,
-                job => job.ExecuteAsync(CancellationToken.None),
-                Cron.Daily(1, 30));
-
-            // Research retrieval indexing (feature 036), offset 15 min from the */30 news ingestion
-            // so freshly ingested articles are chunked/embedded shortly after they land.
-            mgr.AddOrUpdate<ResearchIndexingJob>(
-                "research-retrieval-indexing",
-                job => job.ExecuteAsync(CancellationToken.None),
-                "15,45 * * * *");
 
             // Rebalance proposals (feature 432): after PortfolioScanner (02:00) and Research macro (03:00).
             mgr.AddOrUpdate<ActionTicketsGeneratorJob>(
@@ -246,12 +219,13 @@ public static class ResearchModule
                 job => job.ExecuteAsync(CancellationToken.None),
                 "45 1 * * *");
 
-            // Intraday-move detector (ledger-heartbeat P1), every 15 minutes around the clock — the
-            // job itself gates each equity to the NYSE regular session; crypto is evaluated on every tick.
-            mgr.AddOrUpdate<IntradayMoveSentinelJob>(
-                "intraday-move-sentinel",
-                job => job.ExecuteAsync(CancellationToken.None),
-                "*/15 * * * *");
+            // Retired jobs: Hangfire keeps recurring definitions in storage, so each stored schedule is
+            // withdrawn by name.
+            mgr.RemoveIfExists("macro-event-alerts");
+            mgr.RemoveIfExists("analyst-rating-change-alerts");
+            mgr.RemoveIfExists("intraday-move-sentinel");
+            mgr.RemoveIfExists("coverage-memos");
+            mgr.RemoveIfExists("research-retrieval-indexing");
         }
     }
 
@@ -378,8 +352,6 @@ public static class ResearchModule
         services.AddScoped<IMaterialityTermRepository, MaterialityTermRepository>();
         services.AddScoped<IValuationSnapshotRepository, ValuationSnapshotRepository>();
         services.AddScoped<IRecommendationTrendRepository, RecommendationTrendRepository>();
-        services.AddScoped<IResearchDocumentRepository, ResearchDocumentRepository>();
-        services.AddScoped<IResearchRetrievalRepository, ResearchRetrievalRepository>();
         services.AddScoped<IAssetLedgerReadRepository, AssetLedgerReadRepository>();
         services.AddScoped<IAssetPriceTargetRepository, AssetPriceTargetRepository>();
         services.Configure<OpportunityOptions>(config.GetSection(OpportunityOptions.SectionName));
@@ -390,7 +362,6 @@ public static class ResearchModule
         services.AddScoped<ScorecardValuationReader>();
         services.AddScoped<EtfLookThroughReader>();
         AddFundHoldings(services, config);
-        services.Configure<ResearchRetrievalOptions>(config.GetSection(ResearchRetrievalOptions.SectionName));
         services.Configure<AnalystSourcesOptions>(config.GetSection(AnalystSourcesOptions.SectionName));
 
         // Finnhub structured provider (feature 037) — documented REST+JSON, keyed via header only
@@ -590,9 +561,6 @@ public static class ResearchModule
         services.AddScoped<ICoverageEventReviewer, CoverageEventReviewer>();
         services.AddScoped<CoverageExplainer>();
         services.AddScoped<CoverageEvaluationJob>();
-        services.AddScoped<ICoverageMemoRepository, CoverageMemoRepository>();
-        services.AddScoped<CoverageMemoWriter>();
-        services.AddScoped<CoverageMemoJob>();
         services.AddScoped<ICoverageUniverseReader, CoverageUniverseReader>();
         services.AddScoped<IReferenceUniverseReader, ReferenceUniverseReader>();
 
@@ -670,31 +638,12 @@ public static class ResearchModule
 
         services.AddScoped<INewsPageSource, TrendForcePageSource>();
 
-        // Research retrieval (feature 036). Embeddings go through a configurable OpenAI-compatible
-        // endpoint; when disabled (default), indexing still stores chunks for lexical-only search.
-        var retrievalOptions = config.GetSection(ResearchRetrievalOptions.SectionName)
-            .Get<ResearchRetrievalOptions>() ?? new ResearchRetrievalOptions();
-        var embeddingTimeout = TimeSpan.FromSeconds(Math.Max(1, retrievalOptions.Embedding.TimeoutSeconds));
-        services.AddHttpClient(ConfiguredEmbeddingService.HttpClientName, client =>
-        {
-            client.Timeout = embeddingTimeout;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "Mozilla/5.0 (compatible; FinanceSentry/1.0; +https://finance-sentry.local)");
-        })
-            .AddProviderResilience(embeddingTimeout, maxRetries: 0);
-        services.AddSingleton<IEmbeddingService, ConfiguredEmbeddingService>();
-        services.AddSingleton<IResearchChunker, ResearchChunker>();
-        services.AddScoped<IResearchCorpusSourceReader, ResearchCorpusSourceReader>();
-        services.AddScoped<IResearchIndexer, ResearchIndexer>();
-        services.AddScoped<IResearchRetriever, ResearchRetriever>();
-
         services.AddScoped<NewsSourceFetcher>();
         services.AddScoped<NewsIngestionJob>();
         services.AddScoped<NewsSourceRecoveryJob>();
         services.AddScoped<NewsSourceSeedJob>();
         services.AddScoped<AnalystActionsIngestionJob>();
         services.AddScoped<MacroCalendarSeedJob>();
-        services.AddScoped<MacroEventAlertJob>();
         services.AddScoped<ThesisMonitorJob>();
         services.AddScoped<ThesisTrackRecordSnapshotJob>();
         services.AddScoped<CandidateExpiryJob>();
@@ -703,7 +652,6 @@ public static class ResearchModule
         services.AddScoped<ThesisRevisionExpiryJob>();
         services.AddScoped<RecommendationOutcomeJob>();
         services.AddScoped<OpportunityScanJob>();
-        services.AddScoped<ResearchIndexingJob>();
         services.AddScoped<ActionTicketsGeneratorJob>();
         services.AddScoped<PolicyReviewJob>();
         services.AddScoped<LookaheadUniverse>();
@@ -713,13 +661,11 @@ public static class ResearchModule
         services.AddScoped<EarningsPassedJob>();
         services.AddScoped<CatalystPassedJob>();
         services.AddScoped<FilingWatchJob>();
-        services.AddScoped<AnalystRatingChangeAlertJob>();
         services.AddScoped<LookaheadSilenceMonitorJob>();
         services.AddScoped<NewsMaterialityJob>();
         services.AddScoped<GeopoliticsSourceSeedJob>();
         services.AddScoped<ThesisSourceRetirementJob>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IntradayMoveSentinelJob>();
 
         services.AddSingleton<IJobRegistrar, JobRegistrar>();
 

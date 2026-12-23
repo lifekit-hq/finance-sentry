@@ -103,6 +103,31 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
         unread.Should().Be(3);
     }
 
+    [Theory]
+    [InlineData("ThesisBroken")]
+    [InlineData("Opportunity")]
+    [InlineData("EarningsAhead")]
+    [InlineData("FilingLanded")]
+    [InlineData("ThesisReviewDue")]
+    [InlineData("CandidateReviewDue")]
+    [InlineData("AnalystRatingChange")]
+    [InlineData("MacroEventAhead")]
+    [InlineData("MacroEventReleased")]
+    public async Task A_research_alert_stays_out_of_the_feed_and_its_count_but_Ledger_reads_it(string type)
+    {
+        var research = Add(type, 5);
+        var money = Add(AlertType.LowBalance, 3);
+        await _db.SaveChangesAsync();
+
+        var (feed, _, unread) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10);
+        var (ledger, _, _) = await _repo.GetPagedAsync(User, filter: "unread", page: 1, pageSize: 10, includeDigestOnly: true);
+
+        feed.Select(a => a.Id).Should().Equal(money.Id);
+        unread.Should().Be(1);
+        (await _repo.GetUnreadCountAsync(User)).Should().Be(1);
+        ledger.Select(a => a.Id).Should().Equal(money.Id, research.Id);
+    }
+
     [Fact]
     public async Task GetUnreadCountAsync_excludes_resolved_alerts()
     {
@@ -151,7 +176,7 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
         byMessage.Message = "Monthly RENT payment failed";
         var byLabel = Add(AlertType.BudgetBreach, 3);
         byLabel.ReferenceLabel = "Rent budget";
-        Add(AlertType.EarningsAhead, 1);
+        Add(AlertType.PriceHike, 1);
         await _db.SaveChangesAsync();
 
         var (items, total, unread) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10, search: "  rent ");

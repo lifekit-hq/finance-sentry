@@ -1,22 +1,17 @@
 namespace FinanceSentry.Tests.Integration.Research;
 
 using FinanceSentry.Core.Auth;
-using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
-using FinanceSentry.Modules.Research.Domain.Repositories;
 using FinanceSentry.Modules.Research.Infrastructure.Persistence;
-using FinanceSentry.Modules.Research.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 /// <summary>
 /// <c>research_documents.Tickers</c> and <c>ThesisIds</c> are primitive collections stored as a jsonb array.
-/// Rows written in the shape the former string conversion produced read back unchanged, and the retrieval
-/// repository filters on a list element in the database. Real Postgres: the InMemory provider cannot run
-/// jsonb element queries.
+/// Rows written in the shape the former string conversion produced read back unchanged. Real Postgres: the
+/// InMemory provider has no jsonb column.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class ResearchDocumentJsonbCollectionTests : IAsyncLifetime
@@ -73,12 +68,6 @@ public sealed class ResearchDocumentJsonbCollectionTests : IAsyncLifetime
         await SeedLegacyRowAsync("untagged-d", "[]", "[]", 4);
     }
 
-    private ResearchRetrievalRepository CreateRepository(ResearchDbContext db) =>
-        new(db, Options.Create(new ResearchRetrievalOptions()));
-
-    private static ResearchRetrievalFilter Filter(string[] tickers, Guid? thesisId) =>
-        new(UserId, tickers, thesisId, [], null, null);
-
     [DockerRequiredFact]
     public async Task Rows_in_the_former_conversion_shape_read_back_unchanged()
     {
@@ -118,33 +107,5 @@ public sealed class ResearchDocumentJsonbCollectionTests : IAsyncLifetime
             """SELECT "Tickers"::text || '|' || "ThesisIds"::text AS "Value" FROM research.research_documents WHERE "SourceId" = 'written'""")
             .SingleAsync();
         raw.Replace(" ", string.Empty).Should().Be($"""["NVDA","AMD"]|["{ThesisA}"]""");
-    }
-
-    [DockerRequiredFact]
-    public async Task Ticker_filter_matches_on_a_list_element()
-    {
-        await SeedAsync();
-
-        await using var db = CreateContext(UserId);
-        var candidates = await CreateRepository(db).ListCandidatesAsync(Filter(["amd", "msft"], null));
-
-        candidates.Select(c => c.Document.SourceId).Should().BeEquivalentTo("nvda-a", "amd-b", "msft-c");
-        candidates.Select(c => c.Document.SourceId).Should().NotContain("untagged-d");
-    }
-
-    [DockerRequiredFact]
-    public async Task Thesis_filter_matches_on_a_list_element_and_keeps_newest_first()
-    {
-        await SeedAsync();
-
-        await using var db = CreateContext(UserId);
-        var candidates = await CreateRepository(db).ListCandidatesAsync(Filter([], ThesisB));
-        candidates.Select(c => c.Document.SourceId).Should().Equal("amd-b");
-
-        var both = await CreateRepository(db).ListCandidatesAsync(Filter(["NVDA"], ThesisA));
-        both.Select(c => c.Document.SourceId).Should().Equal("nvda-a");
-
-        var byThesis = await CreateRepository(db).ListCandidatesAsync(Filter([], ThesisA));
-        byThesis.Select(c => c.Document.SourceId).Should().Equal("nvda-a", "amd-b");
     }
 }

@@ -146,59 +146,6 @@ public sealed class CompanionUpsertTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Registering_one_endpoint_twice_keeps_one_row_with_its_id_and_clears_failure_state()
-    {
-        const string endpoint = "https://fcm.googleapis.com/fcm/send/device-1";
-        var first = new PushSubscription { UserId = _user, Endpoint = endpoint, P256dh = "k1", Auth = "a1", DeviceLabel = "Phone" };
-        await using (var ctx = CreateContext())
-            await new PushSubscriptionRepository(ctx).UpsertByEndpointAsync(first);
-
-        await using (var ctx = CreateContext())
-        {
-            var failing = await ctx.PushSubscriptions.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync(s => s.Id == first.Id);
-            failing.FailureCount = 4;
-            failing.LastFailureAt = DateTimeOffset.UtcNow;
-            failing.DisabledAt = DateTimeOffset.UtcNow;
-            await ctx.SaveChangesAsync();
-        }
-
-        PushSubscription saved;
-        await using (var ctx = CreateContext())
-            saved = await new PushSubscriptionRepository(ctx).UpsertByEndpointAsync(
-                new PushSubscription { UserId = _user, Endpoint = endpoint, P256dh = "k2", Auth = "a2", DeviceLabel = "Tablet" });
-
-        saved.Id.Should().Be(first.Id);
-        await using var read = CreateContext();
-        var row = (await read.PushSubscriptions.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
-            .Where(s => s.UserId == _user).ToListAsync()).Should().ContainSingle().Subject;
-        row.P256dh.Should().Be("k2");
-        row.Auth.Should().Be("a2");
-        row.DeviceLabel.Should().Be("Tablet");
-        row.FailureCount.Should().Be(0);
-        row.LastFailureAt.Should().BeNull();
-        row.DisabledAt.Should().BeNull();
-    }
-
-    [DockerRequiredFact]
-    public async Task Concurrent_registrations_of_one_endpoint_neither_fail_nor_duplicate()
-    {
-        var registrations = Enumerable.Range(0, 8).Select(async i =>
-        {
-            await using var ctx = CreateContext();
-            await new PushSubscriptionRepository(ctx).UpsertByEndpointAsync(new PushSubscription
-            {
-                UserId = _user, Endpoint = "https://fcm.googleapis.com/fcm/send/race", P256dh = $"k{i}", Auth = "a",
-            });
-        });
-
-        await Task.WhenAll(registrations);
-
-        await using var read = CreateContext();
-        (await read.PushSubscriptions.IgnoreQueryFilters([OwnerQueryFilter.Name]).CountAsync(s => s.UserId == _user))
-            .Should().Be(1);
-    }
-
-    [DockerRequiredFact]
     public async Task Setting_a_watermark_twice_keeps_one_row_holding_the_latest_value()
     {
         var first = DateTimeOffset.UtcNow.AddHours(-2);

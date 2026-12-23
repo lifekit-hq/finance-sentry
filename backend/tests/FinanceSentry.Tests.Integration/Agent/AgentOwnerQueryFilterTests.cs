@@ -3,7 +3,6 @@ namespace FinanceSentry.Tests.Integration.Agent;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Modules.Agent.Domain;
 using FinanceSentry.Modules.Agent.Infrastructure;
-using FinanceSentry.Modules.Agent.Infrastructure.Repositories;
 using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -100,26 +99,5 @@ public sealed class AgentOwnerQueryFilterTests : IAsyncLifetime
         await using var asNoOne = CreateContext();
         (await asNoOne.Conversations.AnyAsync()).Should().BeFalse("no person in scope matches no row");
         (await asNoOne.Messages.AnyAsync()).Should().BeFalse();
-    }
-
-    [DockerRequiredFact]
-    public async Task Repository_reads_follow_the_acting_person()
-    {
-        var conversationA = NewConversation(_userA);
-        await SeedAsync(conversationA, NewConversation(_userB));
-
-        await using (var asA = CreateContext(_userA))
-        {
-            var repo = new ConversationRepository(asA);
-            (await repo.ListAsync(_userA, default)).Should().ContainSingle();
-            (await repo.GetWithMessagesAsync(_userA, conversationA.Id, default))!.Messages.Should().ContainSingle();
-        }
-
-        await using var asB = CreateContext(_userB);
-        var asBRepo = new ConversationRepository(asB);
-        (await asBRepo.ListAsync(_userA, default)).Should().BeEmpty(
-            "naming another person does not lift the owner scope");
-        (await asBRepo.GetWithMessagesAsync(_userA, conversationA.Id, default)).Should().BeNull();
-        (await asBRepo.DeleteAsync(_userA, conversationA.Id, default)).Should().BeFalse();
     }
 }

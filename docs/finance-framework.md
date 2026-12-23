@@ -33,7 +33,7 @@ rule or shape agreed but not implemented), **missing**.
 | C8 | **One shared, disclosed projection assumption set**, shown in words next to every projection, as a **range**. | M10; presentation pattern P5. Built (G7 closed): `ProjectionAssumptions` is the one set, its real return a ±3-point range (2% / 5% / 8% on the default 5%, the FCA's COBS 13 spread) with the 4% withdrawal rate; the twelve-month figure and the FIRE projection both use it and state it in words; the P5 income lens reads its withdrawal rate. |
 | C2(a) | **Contributions vs growth for IBKR and Inzhur now, showing both MWR and TWR** (2026-10-15): "Contributed / Growth" with a Modified Dietz return (since #1186 in the Accounts brokerage section), and Book vs SPY as a time-weighted return. MWR only was declined. | M2 and M4 on the brokerage sleeve (§3.4); M3 and M9 on Book vs SPY (G1 closed). Internal moves are not flows; dividends and interest count as growth unless withdrawn. |
 | C9 | **Per-holding checks first**, each threshold cited from a public source. No portfolio-level score. | Presentation pattern P7; the per-holding screen of #824. |
-| C6 | **Steam is not linked; the person enters it by hand** (2026-10-18): no wallet, inventory or API integration. The entry is valued at what they would receive after fees, L3, IN_ECONOMY. | The manual source (§5.4, §5.5): counted in total net worth, outside cash and liquid net worth, and the total ESTIMATED (`ESTIMATED_VALUE`). Bank-side Steam charges stay spending; the entry joins as a newly linked line (§3.2 rule 3), so nothing is counted twice. |
+| C6 | **Steam is not linked** (2026-10-18): no wallet, inventory or API integration. | The manual source that held it was removed; a Steam value is not counted until another source reads it. |
 
 ### Open
 
@@ -322,13 +322,6 @@ Each projection shows its range and its assumptions in words next to it, ending 
 guarantee." `ProjectionTests` checks the range ordering, the zero-return, short-history and negative-net-worth
 guards, and both figures against a month-by-month simulation.
 
-**Scenario (M10 with a piecewise savings path, #454 S5).** The same engine takes an optional month-by-month list of changes
-to the savings path (`ScenarioPath.MonthlyDeltas`, from the person's career events): `ValueAfter` and `RequiredMonthlySaving`
-add the future value of the changes (linear, so the baseline arithmetic is untouched), and `FinancialIndependence` walks the
-months because a changing saving has no closed form. The baseline (the median of the complete months) stays the default on every
-surface; the scenario is a labelled second line, "a scenario you entered, not a forecast", on the same assumption set and range
-(money-semantics §19). A leave that has started but not ended counts the months it still has ahead; any other event dated today or earlier never counts, since the baseline's history already holds it.
-
 **Cashflow profile (a derived read over M10's inputs, not an eleventh measure).** Burn, savings rate and runway
 (`GetCashflowProfileQueryHandler`, money-semantics §15) answer "what do I spend, what share of income do I keep, how
 long does my cash last" from the complete months `ProjectionInputsReader` already reads and the latest snapshot's
@@ -358,10 +351,10 @@ tax year, a year without a row reads the latest earlier row and says so). It sto
 line; it is context, never advice or a tax return, and it has no headline record (§3.6).
 
 **Financial profile and capacity indicator (a derived read over the reads above, not an eleventh measure).**
-`GetFinancialProfileQueryHandler` (money-semantics §20) lays the cashflow, goal, income, career, disposal-tax and IPS-risk
+`GetFinancialProfileQueryHandler` (money-semantics §20) lays the cashflow, goal, disposal-tax and IPS-risk
 summaries side by side with a `dataQuality` each (`Complete`, `Partial`, `Missing`), so a reader states what is missing instead
 of guessing; a missing section is never zero. `CapacityIndicator.Suggest` turns the runway, spending against income, income
-steadiness, declared against observed income and the nearest dated goal into a **suggested** capacity band 1-5, the lowest cap
+steadiness and the nearest dated goal into a **suggested** capacity band 1-5, the lowest cap
 of its inputs, listed in full. It reads capacity, never tolerance, never writes the IPS and is shown beside the number the
 owner records at the re-measurement. Stores nothing, so the §3.6 headline contract does not apply (like the projections, §11).
 
@@ -675,18 +668,13 @@ For every position, apply five steps in order:
 | Inzhur | Fund | units (`InzhurHoldingsMapper`) | deposits land in the same table, read by `BrokerageFlowReader` | L2 (published unit price) | CASH or LOCKED, **not verified** (redemption terms) | wrap; check redemption terms |
 | Binance, Revolut X | CryptoVenue | balances, venue fiat | fiat legs, coin deposits and withdrawals, Revolut X transfers, earn and staking rewards, airdrops, dust service charge, Binance spot trade commission (`CryptoFlowReader`, S2a/S2b/S2c) | L1 for liquid pairs | CASH; LOCKED for lock-up products | Revolut X trade fees, unvalued Binance commissions and on-chain yield stay in the market remainder |
 | Self-custody wallets | ChainWallet | — | — | — | — | not built; needs research |
-| Steam | Marketplace | wallet + inventory | wallet top-ups, market sales: unverified | L1–L3 per item | IN_ECONOMY; LOCKED under a trade hold | **not linked (C6)**: entered by hand through the manual source |
-| Manual (a Steam wallet; property, pensions, private holdings) | Manual | value the person enters, in its currency, as of a date | none | L3 | as declared: CASH, IN_ECONOMY or LOCKED | built (`ManualWealthSource`, source id `manual`; money-semantics §8 "Values entered by hand") |
+| Steam | Marketplace | wallet + inventory | wallet top-ups, market sales: unverified | L1–L3 per item | IN_ECONOMY; LOCKED under a trade hold | **not linked (C6)**: not counted |
+| Manual (a Steam wallet; property, pensions, private holdings) | Manual | none | none | L3 | as declared | not built: the manual source was removed |
 
-### 5.5 Steam: entered by hand, and the rule if it is ever linked
+### 5.5 Steam: not linked, and the rule if it ever is
 
-**Decided (C6, 2026-10-18): Steam is not linked.** The person enters it through the manual source: one value,
-what they would receive after the marketplace's fees (step 2 of 5.3, applied by the person), L3, IN_ECONOMY.
-It counts in total net worth, stays outside cash and liquid net worth, and makes the total ESTIMATED with
-`ESTIMATED_VALUE manual`. Bank-side Steam charges stay spending at the bank layer (nothing is reclassified),
-and the entered value joins the umbrella as a newly linked line on the day it is added (§3.2 rule 3: the
-history change across that day withholds its percentage with `SCOPE_CHANGED`), so a top-up is never counted
-as both spending and growth. Editing the value later is a revaluation (§3.3), not a flow.
+**Decided (C6, 2026-10-18): Steam is not linked.** It was entered by hand through the manual source, which has since been
+removed, so a Steam value is not counted. Bank-side Steam charges stay spending at the bank layer (nothing is reclassified).
 
 The table below is the valuation treatment that would apply if Steam were ever linked; the verified facts,
 the quotes and the list of what is not yet verified are in report §5.5 and §12.4.

@@ -5,9 +5,7 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Mcp;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Agent.Application.Services;
-using FinanceSentry.Modules.Agent.Domain;
 using FinanceSentry.Modules.Agent.Infrastructure;
-using FinanceSentry.Modules.Agent.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +16,7 @@ using FinanceSentry.Infrastructure.Http;
 
 /// <summary>
 /// Registers the in-app finance agent (feature 040): the Anthropic LLM client, the MCP-tool bridge, the
-/// persona composer, the conversation loop, persistence, and the CQRS commands/queries. It also brings
+/// persona composer and the conversation loop. It also brings
 /// the existing MCP tool surface into this host (tool types + identity chain) so the bridge can dispatch
 /// tools in the authenticated request scope. The migration is applied centrally by
 /// <c>MigrateAllModules</c> on startup, alongside every other module context.
@@ -43,9 +41,7 @@ public static class AgentModule
 
         services.Configure<AgentOptions>(config.GetSection(AgentOptions.SectionName));
 
-        services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<ILlmClient, AnthropicLlmClient>();
-        services.AddScoped<IMemoLanguageModel, AnthropicMemoLanguageModel>();
         services.AddSingleton<McpToolBridge>();
         services.AddSingleton<PersonaComposer>();
 

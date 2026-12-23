@@ -956,21 +956,8 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   single point is UNAVAILABLE with `SHORT_HISTORY`, never a zero change) carry the same record. A Dormant
   account is a quiet state and never marks the headline (connection-health S5; finance-framework "What the person
   is told"). The untyped fields are unchanged.
-- **Values entered by hand** (`wealth.manual_holdings`, `GET/POST /wealth/manual-holdings`,
-  `PUT/DELETE /wealth/manual-holdings/{id}`; the "Entered by hand" section of Accounts; finance-framework C6):
-  wealth no provider reads, such as a Steam wallet. Each entry is a label, an amount in its own currency (what
-  the person would receive after fees, not what they paid), an as-of date and a convertibility (`Cash`,
-  `InEconomy`, `Locked`); reliability is always L3. `ManualWealthSource` (source id `manual`, kind `Manual`)
-  converts each entry once with `CurrencyConverter.Convert`, keeping the worst `FxStatus`. A `Cash` entry is
-  cash; any other is an "Other" position, so a Steam wallet (`InEconomy`) counts in total net worth and in
-  invested, never in cash or the liquid figure built on it. A non-zero reading makes the total and the split
-  line it sits in ESTIMATED with `ESTIMATED_VALUE manual`, and its per-source snapshot row ESTIMATED. The
-  wealth summary lists the entries as an "other" category. Bank-side charges to the platform stay spending
-  (§5); an entry joins the history as a scope change (`linked`, on its creation day: the change across that
-  day keeps its amount and withholds the percent with `SCOPE_CHANGED`), and a later edit is a revaluation
-  of the same entry. The app's form records the as-of date as the day of the save. A deleted entry is
-  soft-deleted (`RemovedAt`): current reads exclude it, and it leaves the history as a `removed` scope change
-  on its removal day (`ManualHoldingScopeChangeReader`), so the drop is not reported as a decline.
+- **Values entered by hand** (removed): no net-worth source reads them, so no manual value counts; only the account export and purge touch the table. The
+  table stays until it is dropped, and older snapshot rows keep the value they recorded (finance-framework C6).
 - **History chart**: daily `net_worth_snapshots` rows, one per (user, UTC date),
   **upserted** — refreshed by every successful account sync (`FirstSyncSnapshotTrigger`)
   and by the 01:00 UTC Hangfire backstop job (`NetWorthSnapshotJob`), each stamped with the
@@ -1283,10 +1270,10 @@ controller applies the base currency. Where each line comes from:
   rate), at published rates (`PublishedRateLookup`). A `credit` account's translation enters negated (§2). A
   stretch a link bridged (below), and every stretch before the account was linked (`BankAccount.CreatedAt`), is
   left out; a stretch with no published rate at either end leaves its move in the residual.
-- **Revaluation**: the change of the part of the snapshot outside the banking, brokerage and crypto columns (the
-  manual values).
+- **Revaluation**: the change of the part of the snapshot outside the banking, brokerage and crypto columns (manual
+  values in older closes).
 - **Newly linked / unlinked**: a link or removal day (`IAccountScopeChangeReader`, each reader naming the part it
-  moves) bridged on the banking or manual series by `ScopeLinks`: the stretch across it is the linked value, that
+  moves) bridged on the banking series by `ScopeLinks`: the stretch across it is the linked value, that
   stretch's own savings and rate moves included, positive into newly linked, negative into unlinked; a part that
   held nothing at the opening brings its first value in as newly linked, and a part a removal left empty takes its
   last value out. The sleeves' own `newlyLinked` adds the same way, and so does a sleeve's first (or last) value
@@ -1828,8 +1815,7 @@ shown on the flow-breakdown page as `fns-payday-transfer-tile`). It adds no meas
 
 ## 13. Monthly estimates (Budgets, #1231)
 
-The Budgets page is a set of per-line monthly estimates the app fills in from the person's own history; a typed
-amount is only an override over one line. Nothing about the estimate is stored: it is computed on every read
+The Budgets page is a set of per-line monthly estimates the app fills in from the person's own history. Nothing about the estimate is stored: it is computed on every read
 (`BudgetEstimateService`, pure engine in `Budgets/Application/Estimates`), in USD.
 
 - **Spend it reads.** The Spending bucket of the honest flow breakdown (`IMonthlyCategorySpendReader`, built over
@@ -1863,21 +1849,16 @@ amount is only an override over one line. Nothing about the estimate is stored: 
   ones; a past month ignores them (it learns from its own history). A committed line that never had a commitment keeps
   the median. On any other line the commitment is a floor: the estimate never falls below what its commitments charge,
   and an ended one leaves its median alone.
-- **Override.** A hand edit is a `budgets` row for one line (stored in the person's base currency, as before). It
-  replaces the line's estimate and the screen keeps the suggestion beside it; "Reset to suggested" deletes the row.
-  An override on a line with no history still stands.
+- **No hand edits.** The estimate cannot be overridden: the earlier hand-set amounts (a `budgets` row per line) and
+  the breach job that watched them are removed. The `budgets` table and its entity stay, unread, until a later change
+  drops them.
 - **Month end.** Expected month end per line = what was spent for a past month; the estimate for a future one; for
   the current month spent plus what is still due before day 7, then the larger of the estimate and the pace
   (spent / elapsed fraction) through day 21, never below spent; a committed line is never paced. The month's headline
-  is the sum. Off-pace uses `BudgetPace` (day 7-21, ratio at least 1.15), the same constants the alert job uses.
-- **Alerts.** `BudgetBreachDetectionJob` still alerts per line, but only for lines the person set by hand (an
-  override is the opt-in), at 90% (near limit) and 100% (exceeded) of the effective amount and on pace (day 7-21). It adds one month-level
-  `BudgetBreach` alert when expected month end is at least 1.15 times the month's total estimate within the pace
-  window, only for a person who has overrides and enough history (so the total is not merely their hand-set amounts).
+  is the sum. Off-pace uses `BudgetPace` (day 7-21, ratio at least 1.15).
+- **Alerts.** None are raised from the estimates. Stored `BudgetBreach` alerts still open the ledger for their month.
 - **Drill-down.** `HOUSEHOLD` and `FAMILY_SUPPORT` are identified by counterparty role, not by a stored transaction
-  category, so no ledger category filter matches their spend: their cards offer no "View transactions" and the title is
-  plain text, and a breach alert on either opens the Budgets page (`AlertAppPath.ForBudgetBreach`) instead of a
-  category filter.
+  category, so no ledger category filter matches their spend: their title is plain text, not a link to the ledger, and a stored breach alert on either opens the Budgets page.
 
 ## 14. Exchange-rate insight (Subscriptions, #1226)
 
@@ -2041,117 +2022,38 @@ under the position card). Computed on read; it stores nothing and needs no migra
   disposals in the year, foreign tax credits, dividends. `method` says so.
 - **Boundaries.** Context for the person's own planning, never advice or a tax return: every context carries the
   refer-to-Revenue/adviser line, and the MCP description says the same and tells the agent not to estimate tax itself for a
-  withheld position. No tax identifier or tax profile is stored; the annual tax pack (#435) is out of scope.
+  withheld position. No tax identifier is stored; the annual tax pack (#435) is out of scope.
 
-## 18. Declared income (#454 S4)
+## 18. Declared income (removed)
 
-What the person says they receive, next to what landed. Stored (`wealth.income_sources`, `IncomeSource`, Wealth;
-`GET/POST /wealth/income-sources`, `PUT/DELETE /wealth/income-sources/{id}`, `POST .../{id}/retire`; Settings →
-Money profile; MCP `get_income_profile`), unlike the computed reads before it. **It is context: a declared figure never
-replaces the observed income (§15) in any projection, goal or runway.**
+The declared-income page and endpoints were removed, and only the account export and purge touch `wealth.income_sources`. `get_income_profile`
+returns only the observed income: `observedMonthlyUsd`, the cashflow profile's `incomeMonthlyMedian` (§15), or null with
+`observedReason`.
 
-- **Fields.** `kind` (Salary, Side, Other), `label` and `amount` (both field-encrypted at rest), `currency`, `cadence`
-  (Monthly, Weekly, Fortnightly, Annual, Irregular), `grossOrNet`, `startDate`, `endDate` (null while it continues).
-  The amount is **per cadence, in the source's own currency**; the person types what the payslip or invoice says.
-- **Monthly equivalent** = amount × (12 / 12 monthly, 52 / 12 weekly, 26 / 12 fortnightly, 1 / 12 annual), rounded to
-  two decimals. An **irregular** source has none (null): a guess would pass as a fact. The DTO carries it in the
-  source's currency; the MCP read converts it **once, at the read**, with `CurrencyConverter.ToUsd` and sums the USD.
-- **Active** means `startDate <= today <= endDate` (a null end is open). A retired source (`endDate` set to today, or
-  to its start date if it has not started, with `retired_at` recording when) stays listed as history and adds nothing
-  to the declared total; one retired before its start date is never active, even on that start date. Editing a source
-  restates its dates and clears `retired_at`.
-- **`declaredMonthlyUsd`** = the sum of the active, non-irregular sources' USD monthly equivalents, with `declaredBasis`
-  `Net`, `Gross` or `Mixed`. Null when there is nothing to sum.
-- **Variance** against `observedMonthlyUsd` (the cashflow profile's `incomeMonthlyMedian`, §15): `Matches` when
-  observed is within 10% of declared, otherwise `ObservedLower` / `ObservedHigher`. Resolved in this order:
-  `NoDeclared` (no active source), `NoObserved` (the cashflow profile withheld its income), `NotComparable` (the
-  declared total is not a pure **Net** figure: observed income is what landed after tax, so a gross or mixed
-  declaration, or only irregular sources, is shown but not held against it), then the comparison. `DeclaredUnreadable`
-  replaces all of them on a host that holds no encryption key.
-- **No key on the MCP host.** The MCP host holds no encryption key (#613), so it cannot decrypt `label` or `amount`.
-  There the read returns each source's plain columns only (kind, currency, cadence, basis, dates, active), no label,
-  amount or monthly equivalent, and `DeclaredUnreadable`. The in-app agent runs the same tool in the API host and
-  gets the full read. Decrypting on the MCP host would mean distributing the key to a second host, which is a separate decision.
+## 19. Career timeline and scenario projection (removed)
 
-## 19. Career timeline and scenario projection (#454 S5)
-
-Dated life-money events the person enters ("a raise on a date", a bonus, a leave), and a **scenario**: the savings path of §11
-with those events applied, shown **next to** the baseline and never replacing it. Stored (`wealth.career_events`,
-`CareerEvent`, Wealth; `GET/POST /wealth/career-events`, `PUT/DELETE /wealth/career-events/{id}`, `POST .../{id}/retire`;
-Settings → Money profile → Career timeline; MCP `get_career_timeline`, and the scenario in `get_goals_progress`). **A scenario
-is one the person entered, not a forecast: every surface says so, and the baseline (the median of the complete months, §11) stays
-the default figure everywhere.**
-
-- **Fields.** `kind`, `date`, `endDate` (a leave only), `label`, `amount`, `currency`, `note`, `retired_at`. `label`, `amount`
-  and `note` are field-encrypted at rest; kind, dates and currency stay readable so a host without the key can still count
-  events. Every write is on the audit trail by field name (the context's interceptor). Not stored: payslips, a structured
-  employer, tax identifiers.
-  A `date` and a leave's `endDate` may each be at most 50 years ahead (`CareerEventLimits.MaxYearsAhead`; the validator and
-  the dialog enforce it), so a stored end can never overflow the month arithmetic.
-- **Kinds and signs.** `IncomeStep`: income changes from `date` on by a **signed monthly** amount (a raise positive, a cut
-  negative, never zero). `OneOffIn` / `OneOffOut`: a single positive amount received / spent in the month of `date`. `Leave`:
-  income falls by a **positive monthly** amount from `date` through `endDate`, inclusive. Amounts are in the event's own
-  currency and converted to USD once, at the read (`ScenarioReader`, `CurrencyConverter.ToUsd`, §3).
-- **What counts.** An event counts when it is **not retired** and dated **after today**, or is a **leave under way** (started on
-  or before today, end date after today): it counts the whole months left to its end date (end date counted, at least one),
-  from the first month on. Any other event dated today or earlier is part of the baseline's trailing complete months already (a
-  raise that happened, a leave that is over), so counting it again would double it: it stays listed as history and adds nothing.
-  A retired event never counts, and an edit un-retires it (it restates the event).
-- **Every change is a change to the monthly saving.** Spending is assumed not to move with income and tax is not modelled: an
-  income step of +500 raises the saving by 500. The person enters what changes what they can save.
-- **Month placement.** An event lands in month index `m` = the whole calendar months from today to its date (`ScenarioPath`):
-  an event ten days out is in the first month, one forty days out in the second. A step then applies to every month from `m` on, a
-  one-off to month `m` only, a leave to its length in whole months from `m` (end date counted, at least one; a leave already under way starts at month 0 and runs for the whole months left to its end date: a three-month leave costs three monthly savings however the projection's months line up with the calendar). Contributions land at the end of
-  their month, as the level monthly saving does, so the scenario value is exactly the baseline value plus the future value of
-  the changes (`Projection.ValueAfter` with deltas; at a zero return the changes simply add up).
-- **The scenario in each projection** (same assumption set, same low / central / high return range as the baseline, C8):
-  - *Twelve-month net worth*: `scenario.projectedNetWorth` on the baseline's 12-month horizon.
-  - *Financial independence*: a month-by-month walk (`Projection.FinancialIndependence` with deltas, at most 1,200 months, the
-    crossing month interpolated, because a changing saving has no closed form) at each of the three returns. The result is
-    `Projected` (months, date, earliest / latest), `AlreadyReached`, `NotSaving`, or `NotWithinHorizon` when the target is not
-    reached in 100 years (no date is invented; the whole range is withheld if any of the three returns never gets there).
-  - *Goals* (§16): per goal with months left and a savings path, `scenario.projectedAtTargetDate`, `scenario.onTrack`, and
-    `scenario.requiredMonthlySaving` = the level monthly saving still needed **once the events' future value is counted**
-    (`Projection.RequiredMonthlySaving` with deltas; zero when the events get there on their own). The goal's baseline fields are
-    untouched.
-  - No scenario block at all when no event counts. With no snapshot or under three complete months there is no baseline, so no
-    scenario either.
-- **No key on the MCP host.** The MCP host holds no encryption key (#613), so it cannot read `amount`. There `get_career_timeline`
-  returns each event's plain columns only (`readable: false`; no label, amount or note; `counted` and `retired` still work), and
-  the projections and goals carry `scenario.status: Unreadable` with **no figure** whenever an event would count. The in-app agent
-  runs the tools in the API host and gets everything. Because the goals scenario is derived from the encrypted amounts,
-  `get_goals_progress` is on the audit trail too (`[SensitiveProfile]`).
-- **No principal.** The monthly FIRE brief job reads the FIRE handler with no principal, so `ScenarioReader` uses the repository's
-  `…Unscoped…` reads keyed on the user id (the Owner filter would match nothing). The brief text is the baseline only.
-- **Currency.** The handlers compute in USD; `WealthController` re-expresses the scenario's amounts in the profile base currency
-  with the baseline's (§3). Months and dates are untouched.
+The career timeline was removed with its scenario lines; only the account export and purge touch `wealth.career_events`, and every projection is
+the §11 baseline.
 
 ## 20. Financial profile and capacity indicator (#454 S7)
 
 One agent-readable map of what is on file about the person, and a **suggested** band for the quarterly risk re-measurement.
-Computed on read from the readers behind §15, §16, §17, §18 and §19; nothing is stored (`GetFinancialProfileQueryHandler`; MCP
+Computed on read from the readers behind §15, §16 and §17; nothing is stored (`GetFinancialProfileQueryHandler`; MCP
 `get_financial_profile`, and the indicator again in `record_risk_remeasurement`'s response). Every figure is context for the
 person's own planning, never a trading signal: nothing here produces a buy, sell or hold call.
 
-- **Sections and data quality.** `cashflow` (§15), `goals` (§16), `income` (§18), `career` (§19), `disposalTax` (§17 across the held
-  positions), `taxProfile` (§21) and `risk` (the current IPS's risk fields), each `{dataQuality, reasons, data}` with `asOf` on the whole.
+- **Sections and data quality.** `cashflow` (§15), `goals` (§16), `disposalTax` (§17 across the held positions) and
+  `risk` (the current IPS's risk fields), each `{dataQuality, reasons, data}` with `asOf` on the whole.
   `Complete`: everything the section is meant to say is present. `Partial`: some is, and `reasons` names what is not. `Missing`:
   nothing usable (`missingSections` lists them), so the reader states what it does not know instead of guessing. A section whose
   read throws is `Missing` with `SECTION_UNAVAILABLE`; the rest still returns. Rules: cashflow is `Missing` under three
   complete months, `Partial` with no runway or stale sources; goals `Missing` with no goals, `Partial` when a goal lacks a target
-  or date or has no history; income `Missing` with nothing declared, `Partial` when the declared figure is unreadable, not
-  comparable or has no observed income to meet; career `Missing` with no events, `Partial` when unreadable; disposal tax `Missing`
-  with no positions or all withheld, `Partial` when some are withheld; tax profile `Missing` with nothing stated
-  (`NO_TAX_PROFILE`), `Partial` with no jurisdiction (`TAX_JURISDICTION_NOT_SET`) or notes or a caveat unreadable on this host (`TAX_PROFILE_UNREADABLE`); risk `Missing` with no IPS, `Partial` with capacity or
-  drawdown unset or a re-measurement due. **Missing is not zero**: a person with no declared income has not told us their income.
-- **Summaries, not copies.** The income and career sections carry counts and the declared and observed monthly figures, never a
-  source's or event's label, amount or note; the goals section carries each goal's standing without the return ranges (§16 has
+  or date or has no history; disposal tax `Missing` with no positions or all withheld, `Partial` when some are withheld; risk
+  `Missing` with no IPS, `Partial` with capacity or drawdown unset or a re-measurement due.
+- **Summaries, not copies.** The goals section carries each goal's standing without the return ranges (§16 has
   those). The disposal-tax section adds the shown positions' estimates **before the CGT annual exemption** (the year's disposals
   share it), in EUR, and counts the withheld positions by their typed reason; a venue holding is counted without reading its fills.
-- **No key on the MCP host.** The MCP host holds no encryption key (§18, §19), so there the income and career sections are
-  `Partial` (`DECLARED_UNREADABLE`, `CAREER_UNREADABLE`) and an unreadable declared income is **not** read as "no income". The
-  in-app agent runs the tool in the API host and gets the full read.
-- **Audit.** The tool aggregates declared profile data, so it is `[SensitiveProfile]`: every call, from an MCP client or the in-app
+- **Audit.** The tool aggregates the person's money figures, so it is `[SensitiveProfile]`: every call, from an MCP client or the in-app
   agent, is on the audit trail by tool name and field names (never values). `record_risk_remeasurement` is marked too, because its
   response carries the indicator.
 - **The capacity indicator** (`CapacityIndicator.Suggest`, a pure function in `Core/Measures`). Capacity is what the person can afford
@@ -2163,7 +2065,6 @@ person's own planning, never a trading signal: nothing here produces a buy, sell
   | Runway (latest cash ÷ burn, §15; no cash is 0 months) | below 3 months: 1; below 6: 2; below 12: 3; below 24: 4; otherwise 5 |
   | Spending ÷ income in the typical complete month | at or above 1.0: 2 |
   | Income steadiness: (largest - smallest) ÷ median of the complete months' income | above 0.5: 4; above 1.0: 3 |
-  | Observed income below declared income (§18 `ObservedLower`) | 4 |
   | Months to the nearest dated goal still ahead (§16) | below 12: 2; below 36: 3; below 60: 4 |
 
   The runway is the one input every suggestion stands on: without it the status is `Insufficient`, no band is suggested and
@@ -2174,26 +2075,6 @@ person's own planning, never a trading signal: nothing here produces a buy, sell
   records it with `record_risk_remeasurement`, which stores exactly what was passed; the suggestion is read before that write and
   is shown beside it.
 
-## 21. Stated tax profile (#454)
+## 21. Stated tax profile (removed)
 
-What the person says about their own tax situation, kept as context for the agent to surface and refer. **Nothing is computed from
-it**: the disposal-tax estimate (§17) comes from `FrictionConfig` and does not read it, and no figure anywhere applies a rate,
-band or exemption because the profile says so. It is never tax advice: a response that carries it carries the disclosure
-(`TaxProfileText.Disclosure`), and the agent refers the person to a qualified tax adviser for anything definitive.
-
-- **Shape.** One row per person (`tax_profiles`, `TaxProfile`): `jurisdiction` (a two-letter country code, upper-cased; `IE` for
-  Ireland), `jurisdictionNotes` and `caveat` (free text, at most 2,000 characters each). Every value is optional and a blank one is
-  stored as **null, never as an empty string or zero**; a person who has set nothing has no row, and a read returns the empty
-  profile (`updatedAt` null). Not stored: tax identifiers (PPSN), returns, correspondence.
-- **Encrypted and audited.** `jurisdictionNotes` and `caveat` are field-encrypted (AES-256-GCM, the credential encryption service)
-  and rotated with the other Wealth columns; the code stays readable so a host without the key can say which jurisdiction is on
-  file. Every save is put on the audit trail by field name, never value (`tax_profile`); a read through MCP or the in-app agent is
-  audited by the `get_financial_profile` mark (`Jurisdiction`, `JurisdictionNotes`, `Caveat`). The data download carries the
-  decrypted profile and account closure erases it.
-- **REST.** `GET /api/v1/wealth/tax-profile` (empty until set), `PUT` (restates the whole profile; an omitted field is cleared;
-  at least one value is required) and `DELETE` (idempotent). All require sign-in; the Owner filter scopes them to the caller.
-- **In the profile (§20).** The `taxProfile` section: `Missing` (`NO_TAX_PROFILE`) with nothing stated; `Partial` with no
-  jurisdiction (`TAX_JURISDICTION_NOT_SET`) or with notes or a caveat that exist but are unreadable on this host
-  (`TAX_PROFILE_UNREADABLE`; a keyless host with only a jurisdiction stated hides no text and stays `Complete`); otherwise
-  `Complete`. On the MCP host, which holds no encryption key, the notes and caveat are null while `hasJurisdictionNotes` and
-  `hasCaveat` still say whether they exist - the same rule as §18 and §19. **Unreadable is not "no profile".**
+The tax profile was removed; only the account export and purge touch `wealth.tax_profiles`. The disposal-tax estimate (§17) never read it.

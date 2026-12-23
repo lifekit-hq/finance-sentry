@@ -3,11 +3,14 @@ namespace FinanceSentry.Modules.Alerts.Domain;
 public static class AlertType
 {
     /// <summary>
-    /// Market-wide notices that ride Ledger's digest (the Companion pulse) and stay out of the in-app alert feed
-    /// (alert diet round 2, #1494): 54 percent of all alerts and almost none read. Their rows are still stored and
-    /// still captured to the digest; only the feed read leaves them out. Revert: empty this list.
+    /// Research and radar notices: Ledger's alert read (<c>list_active_alerts</c>) returns them and their rows are still
+    /// stored, but the in-app feed and its unread count leave them out. Their findings show on the Research and Radar pages.
     /// </summary>
-    public static readonly IReadOnlyList<string> DigestOnly = [MarketStructure, NewsCluster];
+    public static readonly IReadOnlyList<string> DigestOnly =
+    [
+        MarketStructure, NewsCluster, ThesisBroken, Opportunity, EarningsAhead, FilingLanded, ThesisReviewDue,
+        CandidateReviewDue, AnalystRatingChange, MacroEventAhead, MacroEventReleased,
+    ];
 
     public const string LowBalance = "LowBalance";
     public const string SyncFailure = "SyncFailure";

@@ -17,11 +17,9 @@ import {
   FormFieldComponent,
   InputComponent,
   PageComponent,
-  RelativeTimePipe,
   SelectComponent,
   SettingRowComponent,
   SettingsSectionComponent,
-  TagComponent,
   ToggleComponent,
 } from '@lifekit-hq/ui';
 import {type BaseCurrency} from '@shared/models/settings/settings.model';
@@ -31,9 +29,7 @@ import {InputHintsDirective} from '../../../../shared/directives/input-hints.dir
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {PercentUtils} from '../../../../shared/utils/percent.utils';
 import {AuthStore} from '../../../auth/store/auth.store';
-import {CareerTimelineComponent} from '../../components/career-timeline/career-timeline.component';
 import {CloseAccountDialogComponent} from '../../components/close-account-dialog/close-account-dialog.component';
-import {MoneyProfileComponent} from '../../components/money-profile/money-profile.component';
 import {APP_SEED} from '../../constants/appearance/appearance.constants';
 import {SMALL_BALANCE_THRESHOLD_MAX} from '../../constants/asset-visibility/asset-visibility.constants';
 import {
@@ -43,7 +39,6 @@ import {
   SAFE_WITHDRAWAL_RATE_MIN_PERCENT,
 } from '../../constants/fire/fire-assumptions.constants';
 import {type CloseAccountDialogData} from '../../models/account-closure/account-closure.model';
-import {PushStore} from '../../store/push/push.store';
 import {SettingsStore} from '../../store/settings/settings.store';
 import {percentRange} from '../../validators/percent-range.validator';
 import {positiveAmount} from '../../validators/positive-amount.validator';
@@ -66,19 +61,15 @@ const CURRENCY_OPTIONS: {value: BaseCurrency; label: string}[] = [
     FormsModule,
     InputComponent,
     InputHintsDirective,
-    CareerTimelineComponent,
-    MoneyProfileComponent,
     PageComponent,
     ReactiveFormsModule,
-    RelativeTimePipe,
     SelectComponent,
     SettingRowComponent,
     SettingsSectionComponent,
-    TagComponent,
     ToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [SettingsStore, PushStore],
+  providers: [SettingsStore],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './settings.component.html',
 })
@@ -89,7 +80,6 @@ export class SettingsComponent {
   private readonly viewContainerRef = inject(ViewContainerRef);
 
   public readonly store = inject(SettingsStore);
-  public readonly push = inject(PushStore);
   public readonly appSeed = APP_SEED;
   public readonly currencyOptions = CURRENCY_OPTIONS;
   public readonly canManageUsers = this.authStore.canManageUsers;

@@ -24,7 +24,6 @@ using Xunit;
 /// </summary>
 public class RoleFeatureMatrixTests(AssetDossierApiFactory factory) : IClassFixture<AssetDossierApiFactory>
 {
-    private const string Chat = "chat";
     private const string Narrative = "narrative";
     private const string OpsAdmin = "ops-admin";
     private const string ServiceToken = "service-token";
@@ -32,13 +31,10 @@ public class RoleFeatureMatrixTests(AssetDossierApiFactory factory) : IClassFixt
     private const string Scorecard = "scorecard";
     private const string ScorecardVerdicts = "scorecard-verdicts";
     private const string Decisions = "decisions";
-    private const string UniverseScreen = "universe-screen";
-    private const string GapMode = "gap-mode";
 
     /// <summary>Feature, permission it needs, and the request that reaches it.</summary>
     private static readonly Dictionary<string, (string Permission, HttpMethod Method, string Path)> Features = new()
     {
-        [Chat] = (Permissions.AiUse, HttpMethod.Post, "/api/v1/agent/chat"),
         [Narrative] = (Permissions.AiUse, HttpMethod.Get, "/api/v1/research/assets/AAPL/narrative"),
         [OpsAdmin] = (Permissions.OpsAdmin, HttpMethod.Post, "/api/v1/wealth/admin/backfill-net-worth-history"),
         [ServiceToken] = (Permissions.McpService, HttpMethod.Post, "/api/v1/auth/mcp/service-token"),
@@ -48,10 +44,6 @@ public class RoleFeatureMatrixTests(AssetDossierApiFactory factory) : IClassFixt
         // The Accounts chips' batch read of the same words: the same gate, never a word for a Member.
         [ScorecardVerdicts] = (Permissions.AiUse, HttpMethod.Get, "/api/v1/research/scorecards/verdicts?symbols=AAPL,MSFT"),
         [Decisions] = (Permissions.AiUse, HttpMethod.Get, "/api/v1/research/recommendations"),
-        // The ranked universe screen carries a verdict word and a suggested weight per name: the same gate.
-        [UniverseScreen] = (Permissions.AiUse, HttpMethod.Get, "/api/v1/portfolio-construction/universe"),
-        // Gap mode reads the same construction against the owner's book: the same gate.
-        [GapMode] = (Permissions.AiUse, HttpMethod.Get, "/api/v1/portfolio-construction/gap"),
     };
 
     public static TheoryData<string> AllFeatures() => [.. Features.Keys];
@@ -87,7 +79,6 @@ public class RoleFeatureMatrixTests(AssetDossierApiFactory factory) : IClassFixt
     /// session, so the Owner's ops.admin and mcp.service cells are proved at the policy level below.
     /// </summary>
     [Theory]
-    [InlineData(Chat)]
     [InlineData(Narrative)]
     [InlineData(Disconnect)]
     public async Task Owner_PassesEveryGate(string feature)

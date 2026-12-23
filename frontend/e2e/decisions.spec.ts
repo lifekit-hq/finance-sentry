@@ -83,7 +83,7 @@ test.describe('Decisions on the asset dossier', () => {
   });
 });
 
-test.describe('Decisions queue in the Ledger tab', () => {
+test.describe('Decisions queue', () => {
   test.beforeEach(async ({page}) => {
     await mockShell(page);
     await mockRecommendations(page);
@@ -95,7 +95,6 @@ test.describe('Decisions queue in the Ledger tab', () => {
   }) => {
     await page.goto('/ledger/decisions');
     await expect(page).toHaveURL(/\/ledger\/decisions$/);
-    await expect(page.getByRole('navigation', {name: 'Ledger view'})).toBeVisible();
 
     const rows = page.locator('[data-testid^="decision-row-"]');
     await expect(rows).toHaveCount(2);

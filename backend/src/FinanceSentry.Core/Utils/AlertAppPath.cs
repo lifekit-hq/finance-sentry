@@ -8,9 +8,9 @@ using FinanceSentry.Core.Interfaces;
 /// <summary>
 /// The one place an alert becomes a path inside the SPA: the page that shows the thing the alert is about, on the
 /// routes and URL filters that already exist (<c>/transactions?account=&amp;category=&amp;type=&amp;from=&amp;to=</c>,
-/// <c>/assets/:symbol</c>, the list pages). The Alerts page, web push and the companion event all read the result, so
-/// they cannot drift apart. A relative path only — never a host, and never an amount or merchant name (spec 859 FR-003
-/// keeps those off the lock screen, and the URL rides on the push payload).
+/// <c>/assets/:symbol</c>, the list pages). The Alerts page and the companion event both read the result, so
+/// they cannot drift apart. A relative path only — never a host, and never an amount or merchant name (spec 859 FR-003:
+/// the URL leaves the app on the companion event).
 /// </summary>
 /// <remarks>
 /// <see cref="Resolve"/> answers from what every stored alert carries (type, reference, label, creation time). Two types
@@ -27,7 +27,6 @@ public static partial class AlertAppPath
     public const string Transactions = "/transactions";
     public const string Subscriptions = "/subscriptions";
     public const string Budgets = "/budgets";
-    public const string Events = "/events";
 
     /// <summary>The element id of the dossier's Analyst Coverage card, which the dossier scrolls to when the URL carries it.</summary>
     public const string AnalystCoverageFragment = "analyst-coverage";
@@ -88,9 +87,6 @@ public static partial class AlertAppPath
             "PriceHike" => Subscriptions,
             "FireBrief" => Dashboard,
 
-            // A macro release is a calendar event; the Events calendar lists what is still to come (#1091).
-            "MacroEventAhead" or "MacroEventReleased" => Events,
-
             _ => null,
         };
     }
@@ -128,24 +124,6 @@ public static partial class AlertAppPath
         => string.Equals(scope, ThesisScope, StringComparison.OrdinalIgnoreCase) && ForSymbol(label) is { } dossier
             ? dossier
             : AccountsInvestments;
-
-    /// <summary>
-    /// The month a budget breach happened in, for the category it is about: what was spent, not the budget. The
-    /// household and family-support lines are counterparty roles, not categories, so no ledger filter finds their spend
-    /// and the breach opens the Budgets page instead.
-    /// </summary>
-    public static string ForBudgetBreach(string category, int year, int month)
-    {
-        var first = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
-        return BreachIn(category.Trim(), MonthStart(first), MonthEnd(first));
-    }
-
-    /// <summary>The month a total-estimate alert is about: every debit of it, whatever the category.</summary>
-    public static string ForBudgetTotal(int year, int month)
-    {
-        var first = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
-        return SpendIn(null, MonthStart(first), MonthEnd(first));
-    }
 
     private static string Asset(string symbol) => $"/assets/{Uri.EscapeDataString(symbol)}";
 

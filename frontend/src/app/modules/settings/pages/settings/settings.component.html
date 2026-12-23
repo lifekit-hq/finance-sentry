@@ -105,76 +105,6 @@
             label="Sync failure alerts"
           />
         </cmn-setting-row>
-        <cmn-setting-row
-          label="Watchlist analyst alerts"
-          description="Also alert on analyst upgrades and downgrades for watchlist names. Held names always alert."
-        >
-          <cmn-toggle
-            [checked]="profile.watchlistAnalystAlerts"
-            (toggled)="store.applyChange({watchlistAnalystAlerts: $event})"
-            label="Watchlist analyst alerts"
-          />
-        </cmn-setting-row>
-
-        <!-- Push notifications -->
-        <div class="space-y-cmn-4 border-t border-border-default pt-cmn-4">
-          <cmn-setting-row
-            label="Push notifications"
-            description="Get a headline on your device when something needs attention. Details stay in the app."
-          >
-            <cmn-toggle
-              [checked]="push.pushEnabled()"
-              [disabled]="!push.canToggle()"
-              (toggled)="push.togglePush($event)"
-              label="Push notifications"
-            />
-          </cmn-setting-row>
-          @if (push.serverNotice() || push.browserNotice()) {
-            <p class="text-cmn-xs text-text-secondary leading-relaxed">
-              {{ push.serverNotice() || push.browserNotice() }}
-            </p>
-          }
-          @if (push.errorMessage() || push.actionErrorMessage()) {
-            <p class="text-cmn-xs text-status-error" role="alert">
-              {{ push.errorMessage() || push.actionErrorMessage() }}
-            </p>
-          }
-          @if (push.rows().length > 0) {
-            <ul class="divide-y divide-border-default">
-              @for (device of push.rows(); track device.id) {
-                <li class="flex items-center justify-between gap-cmn-3 py-cmn-2">
-                  <div class="min-w-0">
-                    <div
-                      class="flex items-center gap-cmn-2 font-label text-cmn-sm text-text-primary"
-                    >
-                      <span class="truncate">{{ device.deviceLabel ?? 'Unknown device' }}</span>
-                      @if (device.isThisDevice) {
-                        <cmn-tag variant="info">This device</cmn-tag>
-                      }
-                      @if (device.disabled) {
-                        <cmn-tag variant="warning">Paused</cmn-tag>
-                      }
-                    </div>
-                    <div class="text-cmn-xs text-text-secondary">
-                      @if (device.lastSuccessAt) {
-                        Last notified {{ device.lastSuccessAt | cmnRelativeTime: 'Never' }}
-                      } @else {
-                        Not notified yet
-                      }
-                    </div>
-                  </div>
-                  <cmn-button
-                    [disabled]="push.isBusy()"
-                    [loading]="push.removingId() === device.id"
-                    (clicked)="push.remove(device.id)"
-                    variant="secondary"
-                    >Remove</cmn-button
-                  >
-                </li>
-              }
-            </ul>
-          }
-        </div>
       </div>
     </cmn-settings-section>
 
@@ -294,19 +224,6 @@
         >
       </cmn-settings-section>
     }
-
-    <cmn-settings-section
-      heading="Money profile"
-      description="Income and career events you declare, so planning can use what you expect to earn and not only what landed last month. Names, amounts and notes are stored encrypted, and every change is recorded in your access record."
-    >
-      <div class="space-y-cmn-5">
-        <fns-money-profile />
-        <div class="space-y-cmn-2">
-          <h3 class="font-label text-cmn-xs font-semibold text-text-secondary">Career timeline</h3>
-          <fns-career-timeline />
-        </div>
-      </div>
-    </cmn-settings-section>
 
     <cmn-settings-section
       heading="Your data"

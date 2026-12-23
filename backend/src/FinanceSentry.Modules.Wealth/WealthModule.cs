@@ -39,7 +39,8 @@ public static class WealthModule
         {
             services.AddHostedService<NetWorthSnapshotCatchUpHostedService>();
 
-            // Declared income, the career timeline and the tax profile are field-encrypted, so key rotation runs where the key is held (the API host).
+            // The income, career and tax tables stay encrypted until they drop, and the account export still reads them,
+            // so key rotation must keep re-encrypting them where the key is held (the API host).
             services.AddEncryptedFieldRotation<WealthDbContext>("wealth.income_sources");
         }
     }
@@ -76,15 +77,7 @@ public static class WealthModule
         services.AddScoped<IUserDataExporter, WealthUserDataExporter>();
 
         services.AddScoped<INetWorthSnapshotRepository, NetWorthSnapshotRepository>();
-        services.AddScoped<IManualHoldingRepository, ManualHoldingRepository>();
-        services.AddScoped<IIncomeSourceRepository, IncomeSourceRepository>();
-        services.AddScoped<ICareerEventRepository, CareerEventRepository>();
-        services.AddScoped<ITaxProfileRepository, TaxProfileRepository>();
-        services.AddScoped<ScenarioReader>();
-        // Values entered by hand join the book after the three sleeves (AddBookFigures is idempotent), so they read last.
         services.AddBookFigures();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IWealthSource, ManualWealthSource>());
-        services.AddScoped<IAccountScopeChangeReader, ManualHoldingScopeChangeReader>();
         // #673: published read port - the Integration adapter reaches the snapshots only through it.
         services.AddScoped<IBrokerageValueHistoryReader, BrokerageValueHistoryReader>();
         services.AddScoped<IBookCashHistoryReader, BookCashHistoryReader>();

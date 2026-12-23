@@ -32,7 +32,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         [AlertType.AccountRetired] = TimeSpan.FromDays(7),
         // The sentinel re-checks daily; a dismissed gap stays quiet for two weeks while it persists.
         [AlertType.CoverageGap] = TimeSpan.FromDays(14),
-        [AlertType.MarketStructure] = TimeSpan.FromHours(24),
         [AlertType.PolicyViolation] = TimeSpan.FromHours(24),
         [AlertType.Opportunity] = TimeSpan.FromHours(24),
         // Reminders repeat only every 3 days while inside the pre-expiry window, so the detector can
@@ -60,11 +59,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         // Backstop only — the reference id already carries the EDGAR accession number, which EDGAR
         // never reuses, so the same filing can never earn a second reference to re-check here.
         [AlertType.FilingLanded] = TimeSpan.FromDays(30),
-        // Backstop only — the reference id already carries the calendar day, so the 30-minute job
-        // re-checking the same cluster resolves to the same reference and is caught by the
-        // active-alert check first. 7 days covers a manual dismiss without re-alerting the same
-        // cluster before it ages out of the 2h window on its own.
-        [AlertType.NewsCluster] = TimeSpan.FromDays(7),
         // 27 days: shorter than the shortest calendar month, so a manual dismiss still lets next
         // month's statement through, but a same-month rerun of the cron never double-alerts.
         [AlertType.FamilyStatement] = TimeSpan.FromDays(27),
@@ -74,15 +68,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         // than the quickest genuine relapse (a recovering run, then four trailing weekly runs).
         [AlertType.RelativeUnderperformance] = TimeSpan.FromDays(20),
     };
-
-    /// <summary>
-    /// Staleness of the radar feed is a different event from a structural move on one ticker, even
-    /// though both ride <see cref="AlertType.MarketStructure"/> — it gets its own, shorter window.
-    /// </summary>
-    private static readonly TimeSpan MarketStructureFreshnessSilenceWindow = TimeSpan.FromHours(12);
-
-    /// <summary>How many firms an analyst rating-change alert names before it folds the rest into "and N more".</summary>
-    private const int AnalystSummaryFirms = 3;
 
     private readonly IAlertRepository _alerts = alerts;
 
@@ -217,42 +202,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         Guid userId, Guid thesisId, CancellationToken ct = default)
         => ResolveAsync(userId, AlertType.ThesisBroken, thesisId, ct);
 
-    public Task GenerateMarketStructureAlertAsync(
-        Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default,
-        AlertDedup dedup = AlertDedup.ActiveThenSilence)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.MarketStructure, AlertSeverity.Warning, referenceId, ticker,
-            $"Unusual move: {ticker}",
-            $"Market structure flagged {ticker}: {reason}")
-        {
-            Dedup = dedup,
-            SupersedeOpen = dedup == AlertDedup.SilenceOnly,
-        },
-            ct);
-
-    public Task GenerateSevereMarketMoveAlertAsync(
-        Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.MarketStructure, AlertSeverity.Error, referenceId, ticker,
-            $"Large move: {ticker}",
-            $"Market structure flagged {ticker}: {reason}")
-        {
-            Dedup = AlertDedup.SilenceOnly,
-            SupersedeOpen = true,
-        },
-            ct);
-
-    public Task GenerateMarketStructureFreshnessAlertAsync(
-        Guid userId, Guid referenceId, string reason, CancellationToken ct = default)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.MarketStructure, AlertSeverity.Error, referenceId, MarketStructureAlertLabel.Freshness,
-            "Radar data is stale",
-            $"Market-structure data may be unreliable: {reason}")
-        {
-            SilenceWindow = MarketStructureFreshnessSilenceWindow,
-        },
-            ct);
-
     public Task GeneratePolicyViolationAlertAsync(
         Guid userId, string ruleKey, string subject, decimal observedValue, decimal limitValue,
         bool isOverride = false, CancellationToken ct = default)
@@ -368,10 +317,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
             SupersedeOpen = true,
         },
             ct);
-
-    public Task ResolveMarketStructureFreshnessAlertAsync(
-        Guid userId, Guid referenceId, CancellationToken ct = default)
-        => ResolveAsync(userId, AlertType.MarketStructure, referenceId, ct);
 
     public Task GeneratePerformanceBriefAlertAsync(
         Guid userId, string headline, string body, CancellationToken ct = default)
@@ -588,31 +533,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         Guid userId, string ticker, string eventType, DateOnly eventDate, CancellationToken ct = default)
         => ResolveAsync(userId, AlertType.EarningsAhead, EarningsAheadReferenceId(ticker, eventType, eventDate), ct);
 
-    public Task GenerateMacroEventAheadAlertAsync(
-        Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt,
-        CancellationToken ct = default)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.MacroEventAhead, AlertSeverity.Info,
-            MacroEventReferenceId(AlertType.MacroEventAhead, eventKey), eventKey,
-            $"Macro ahead: {eventName}",
-            $"{eventName} ({region}) is scheduled for {FormatUtc(eventAt)}.")
-        { Dedup = AlertDedup.OncePerReference },
-            ct);
-
-    public Task ResolveMacroEventAheadAlertAsync(Guid userId, string eventKey, CancellationToken ct = default)
-        => ResolveAsync(userId, AlertType.MacroEventAhead, MacroEventReferenceId(AlertType.MacroEventAhead, eventKey), ct);
-
-    public Task GenerateMacroEventReleasedAlertAsync(
-        Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt,
-        CancellationToken ct = default)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.MacroEventReleased, AlertSeverity.Info,
-            MacroEventReferenceId(AlertType.MacroEventReleased, eventKey), eventKey,
-            $"Macro released: {eventName}",
-            $"{eventName} ({region}) was released at {FormatUtc(eventAt)}; it is no longer upcoming.")
-        { Dedup = AlertDedup.OncePerReference },
-            ct);
-
     public Task GenerateFilingLandedAlertAsync(
         Guid userId, string ticker, string form, DateOnly filingDate, string accessionNumber, string documentUrl,
         CancellationToken ct = default)
@@ -621,49 +541,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
             FilingLandedReferenceId(ticker, accessionNumber), ticker,
             $"{form} filed: {ticker}",
             $"{ticker} filed a {form} on {filingDate:yyyy-MM-dd}. {documentUrl}"),
-            ct);
-
-    public Task GenerateAnalystRatingChangeAlertAsync(
-        Guid userId, string ticker, DateOnly day, IReadOnlyList<AnalystRatingChange> changes,
-        CancellationToken ct = default)
-    {
-        if (changes.Count == 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        ticker = ticker.Trim().ToUpperInvariant();
-        var upgrades = changes.Count(c => c.IsUpgrade);
-        var downgrades = changes.Count - upgrades;
-        var headline = (upgrades, downgrades) switch
-        {
-            (> 0, 0) => "Analyst upgrade",
-            (0, > 0) => "Analyst downgrade",
-            _ => "Analyst rating changes",
-        };
-
-        var listed = changes.Take(AnalystSummaryFirms).Select(DescribeRatingChange);
-        var more = changes.Count > AnalystSummaryFirms ? $" and {changes.Count - AnalystSummaryFirms} more" : string.Empty;
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.AnalystRatingChange, AlertSeverity.Info,
-            AnalystRatingChangeReferenceId(ticker, day), ticker,
-            $"{headline}: {ticker}",
-            $"{ticker} on {day:yyyy-MM-dd}: {string.Join("; ", listed)}{more}.")
-        {
-            Dedup = AlertDedup.OncePerReference,
-            AppPath = AlertAppPath.ForAnalystCoverage(ticker),
-        },
-            ct);
-    }
-
-    public Task GenerateNewsClusterAlertAsync(
-        Guid userId, string ticker, string reason, DateOnly day, CancellationToken ct = default)
-        => EmitAsync(userId, new AlertDraft(
-            AlertType.NewsCluster, AlertSeverity.Warning,
-            NewsClusterReferenceId(ticker, day), ticker,
-            $"News cluster: {ticker}",
-            $"{ticker} news clustered on {day:yyyy-MM-dd}: {reason}"),
             ct);
 
     public Task GenerateReviewDueAlertAsync(Guid userId, ReviewDue review, CancellationToken ct = default)
@@ -676,70 +553,6 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
             ReviewDueMessage.Compose(review))
         { Dedup = AlertDedup.OncePerReference },
             ct);
-
-    public Task GenerateBudgetNearLimitAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var pct = limitUsd == 0m ? 0 : (int)Math.Round(spentUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("near-limit", budgetId, year, month), category,
-            $"Budget nearing limit: {category} ({period})",
-            $"Your {category} budget reached {pct}% of its {limitUsd:F2} USD monthly limit in {period} ({spentUsd:F2} USD spent).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetExceededAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var pct = limitUsd == 0m ? 0 : (int)Math.Round(spentUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("exceeded", budgetId, year, month), category,
-            $"Budget limit exceeded: {category} ({period})",
-            $"Your {category} budget reached {pct}% of its {limitUsd:F2} USD monthly limit in {period} ({spentUsd:F2} USD spent).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetPaceAlertAsync(
-        Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-        decimal projectedMonthEndSpendUsd, int year, int month, CancellationToken ct = default)
-    {
-        var projectedPct = limitUsd == 0m ? 0 : (int)Math.Round(projectedMonthEndSpendUsd / limitUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("pace", budgetId, year, month), category,
-            $"Budget off pace: {category} ({period})",
-            $"Your {category} budget is on track to finish {period} at {projectedPct}% of its {limitUsd:F2} USD monthly limit ({spentUsd:F2} USD spent so far).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetBreach(category, year, month) },
-            ct);
-    }
-
-    public Task GenerateBudgetTotalPaceAlertAsync(
-        Guid userId, decimal estimateUsd, decimal expectedMonthEndUsd, decimal spentUsd,
-        int year, int month, CancellationToken ct = default)
-    {
-        var expectedPct = estimateUsd == 0m ? 0 : (int)Math.Round(expectedMonthEndUsd / estimateUsd * 100);
-        var period = BudgetPeriodLabel(year, month);
-
-        return EmitAsync(userId, new AlertDraft(
-            AlertType.BudgetBreach, AlertSeverity.Warning,
-            BudgetBreachReferenceId("total-pace", Guid.Empty, year, month), TotalEstimateLabel,
-            $"Month off pace: {period}",
-            $"{period} is on track to finish at {expectedMonthEndUsd:F2} USD, {expectedPct}% of its {estimateUsd:F2} USD estimate ({spentUsd:F2} USD spent so far).")
-        { Dedup = AlertDedup.OncePerReference, AppPath = AlertAppPath.ForBudgetTotal(year, month) },
-            ct);
-    }
 
     /// <summary>
     /// The one place an alert is written. Every generator funnels through here so the dedup
@@ -873,56 +686,13 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
     private static Guid EarningsAheadReferenceId(string ticker, string eventType, DateOnly eventDate)
         => DerivedReferenceId($"earnings-ahead:{ticker.ToUpperInvariant()}:{eventType}:{eventDate:yyyy-MM-dd}");
 
-    /// <summary>
-    /// Stable per-(alert type, release key) synthetic GUID (#1091): the key names the release, not the calendar row,
-    /// so the ahead and released alerts each fire once per release whatever the job's cadence.
-    /// </summary>
-    private static Guid MacroEventReferenceId(string alertType, string eventKey)
-        => DerivedReferenceId($"{alertType}:{eventKey}");
-
-    private static string FormatUtc(DateTimeOffset at)
-        => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
-
     /// <summary>Stable per-(ticker, accession number) synthetic GUID — never emit twice for the same filing.</summary>
     private static Guid FilingLandedReferenceId(string ticker, string accessionNumber)
         => DerivedReferenceId($"filing-landed:{ticker.ToUpperInvariant()}:{accessionNumber}");
 
-    /// <summary>Stable per-(ticker, day) synthetic GUID — one analyst rating-change alert per ticker per day, however many firms moved.</summary>
-    private static Guid AnalystRatingChangeReferenceId(string ticker, DateOnly day)
-        => DerivedReferenceId($"analyst-rating-change:{ticker.ToUpperInvariant()}:{day:yyyy-MM-dd}");
-
-    private static string DescribeRatingChange(AnalystRatingChange change)
-    {
-        var verb = change.IsUpgrade ? "upgraded" : "downgraded";
-        return change.PriorRating is { Length: > 0 } prior && change.NewRating is { Length: > 0 } now
-            ? $"{change.Firm} {verb} {prior} to {now}"
-            : change.NewRating is { Length: > 0 } rating
-                ? $"{change.Firm} {verb} to {rating}"
-                : $"{change.Firm} {verb}";
-    }
-
     /// <summary>Stable per-(subject, source, reference) synthetic GUID - a review notice is raised once ever for the same event.</summary>
     private static Guid ReviewDueReferenceId(ReviewDue review)
         => DerivedReferenceId($"review-due:{ReviewDueMessage.SubjectKey(review.Subject)}:{review.SubjectId:N}:{review.Source}:{review.Reference}");
-
-    /// <summary>Stable per-(ticker, day) synthetic GUID — one news-cluster alert per ticker per day.</summary>
-    private static Guid NewsClusterReferenceId(string ticker, DateOnly day)
-        => DerivedReferenceId($"news-cluster:{ticker.ToUpperInvariant()}:{day:yyyy-MM-dd}");
-
-    /// <summary>
-    /// Stable per-(budget, crossing kind, year, month) synthetic GUID — 90% and 100% are distinct
-    /// references so each fires once for the month independently of the other, a new month always
-    /// gets a fresh reference, and a mid-month limit edit or a refund never changes which reference
-    /// an alert resolves to.
-    /// </summary>
-    private static Guid BudgetBreachReferenceId(string crossingKind, Guid budgetId, int year, int month)
-        => DerivedReferenceId($"budget-breach:{crossingKind}:{budgetId:N}:{year:D4}-{month:D2}");
-
-    /// <summary>The reference label of the month-total alert, which belongs to no single category.</summary>
-    private const string TotalEstimateLabel = "Monthly estimate";
-
-    private static string BudgetPeriodLabel(int year, int month)
-        => new DateOnly(year, month, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A synthetic reference for alerts with no natural entity id. Not a security primitive — MD5

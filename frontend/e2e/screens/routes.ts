@@ -6,11 +6,8 @@ import {mockApis} from '../support/dossier-mocks';
 import {ACCOUNTS_SCREEN} from '../support/screens/accounts.screen';
 import {ALERTS_SCREEN} from '../support/screens/alerts.screen';
 import {BUDGETS_SCREEN} from '../support/screens/budgets.screen';
-import {CONSTRUCTION_SCREEN} from '../support/screens/construction.screen';
 import {DECISION_DETAIL_SCREEN, DECISIONS_SCREEN} from '../support/screens/decisions.screen';
-import {EVENTS_SCREEN} from '../support/screens/events.screen';
 import {FLOW_BREAKDOWN_SCREEN} from '../support/screens/flow-breakdown.screen';
-import {LEDGER_SCREEN} from '../support/screens/ledger.screen';
 import {MORE_SCREEN} from '../support/screens/more.screen';
 import {PEOPLE_SCREEN} from '../support/screens/people.screen';
 import {SETTINGS_SCREEN} from '../support/screens/settings.screen';
@@ -156,14 +153,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     fixture: fixtureOf(ALERTS_SCREEN),
   },
   {
-    name: 'events',
-    path: EVENTS_SCREEN.path,
-    kind: 'list',
-    note: 'Upcoming and fired events.',
-    mode: 'enforce',
-    fixture: fixtureOf(EVENTS_SCREEN),
-  },
-  {
     name: 'decisions',
     path: DECISIONS_SCREEN.path,
     kind: 'list',
@@ -178,14 +167,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     note: 'One Ledger proposal, pushed from the queue, with Reject and Confirm pinned.',
     mode: 'enforce',
     fixture: fixtureOf(DECISION_DETAIL_SCREEN),
-  },
-  {
-    name: 'ledger-chat',
-    path: LEDGER_SCREEN.path,
-    kind: null,
-    note: 'A chat canvas that fills the shell; it is not a page with a title and columns.',
-    mode: 'report',
-    fixture: fixtureOf(LEDGER_SCREEN),
   },
   {
     name: 'asset-dossier',
@@ -223,14 +204,6 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     note: 'The phone shell’s overflow menu.',
     mode: 'enforce',
     fixture: fixtureOf(MORE_SCREEN),
-  },
-  {
-    name: 'construction',
-    path: '/construction',
-    kind: 'list',
-    note: 'The universe screen: the book against the rules-built target, then each name in the universe.',
-    mode: 'enforce',
-    fixture: fixtureOf(CONSTRUCTION_SCREEN),
   },
   {
     name: 'login',

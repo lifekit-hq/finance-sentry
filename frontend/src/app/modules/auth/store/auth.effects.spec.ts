@@ -4,13 +4,11 @@ import {TestBed} from '@angular/core/testing';
 import {NavigationEnd, Router} from '@angular/router';
 import {ErrorMessageService} from '@lifekit-hq/core';
 import {type Nullable} from '@lifekit-hq/ui';
-import {EMPTY} from 'rxjs';
 import {of, Subject, throwError} from 'rxjs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {AppRoute} from '../../../shared/enums/app-route/app-route.enum';
 import {AppPreferencesStore} from '../../../shared/store/preferences/app-preferences.store';
-import {PushSessionService} from '../../settings/services/push-session.service';
 import {type SignInMethods} from '../models/auth/auth.model';
 import {AuthService} from '../services/auth.service';
 import {authEffects, authHooks} from './auth.effects';
@@ -54,7 +52,6 @@ function buildRouter(url = '/login') {
   };
 }
 
-const pushSession = {release: vi.fn().mockReturnValue(EMPTY)};
 const preferences = {load: vi.fn().mockResolvedValue(undefined), clear: vi.fn()};
 
 function configure(
@@ -64,7 +61,6 @@ function configure(
   TestBed.configureTestingModule({
     providers: [
       {provide: AuthService, useValue: service},
-      {provide: PushSessionService, useValue: pushSession},
       {provide: AppPreferencesStore, useValue: preferences},
       {provide: Router, useValue: router},
       {
@@ -90,7 +86,6 @@ describe('authEffects', () => {
         authEffects(store).logout();
       });
 
-      expect(pushSession.release).toHaveBeenCalled();
       expect(service.logout).toHaveBeenCalled();
       expect(store.clearSession).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith([AppRoute.Login], {
@@ -114,16 +109,14 @@ describe('authEffects', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     });
 
-    it('does not release push when the session is already cleared', () => {
+    it('still clears the session when it was already cleared', () => {
       const store = buildStore({isAuthenticated: false});
-      pushSession.release.mockClear();
       configure(buildService(), buildRouter());
 
       TestBed.runInInjectionContext(() => {
         authEffects(store).logout();
       });
 
-      expect(pushSession.release).not.toHaveBeenCalled();
       expect(store.clearSession).toHaveBeenCalled();
     });
 

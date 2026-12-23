@@ -9,9 +9,9 @@ import {PHONE_TAB_ROUTES} from '../app-shell.constants';
 import {ShellChromeService} from '../services/shell-chrome.service';
 
 /**
- * The phone More tab: the nav items past the tabs, then the account (Settings, What's new, Report a
- * problem, Sign out) and the version. The layout is `cmn-more-page`; this binds it to the same nav and
- * account the shell shows and handles the items the app owns.
+ * The phone More tab: the nav items past the tabs, then the account (Settings, What's new, Sign out)
+ * and the version. The layout is `cmn-more-page`; this binds it to the same nav and account the
+ * shell shows and handles the items the app owns.
  */
 @Component({
   selector: 'fns-more-page',

@@ -20,8 +20,7 @@ public enum CapacityStatus
 /// <paramref name="RunwayMonths"/> is cash over typical monthly spending (zero when there is no cash).
 /// <paramref name="BurnMonthlyUsd"/> and <paramref name="IncomeMonthlyUsd"/> are the typical complete month's spending and
 /// income. <paramref name="IncomeSpread"/> is how far the observed months' income ranges, as (largest - smallest) over the
-/// median. <paramref name="ObservedBelowDeclared"/> is true when the income that landed is lower than the person says they
-/// expect. <paramref name="ShortestGoalMonths"/> is the whole months to the nearest dated goal.
+/// median. <paramref name="ShortestGoalMonths"/> is the whole months to the nearest dated goal.
 /// </para>
 /// </summary>
 public sealed record CapacityInputs(
@@ -29,7 +28,6 @@ public sealed record CapacityInputs(
     decimal? BurnMonthlyUsd,
     decimal? IncomeMonthlyUsd,
     decimal? IncomeSpread,
-    bool ObservedBelowDeclared,
     int? ShortestGoalMonths);
 
 /// <summary>
@@ -82,7 +80,6 @@ public static class CapacityIndicator
     public const string Runway = "RUNWAY";
     public const string SpendingToIncome = "SPENDING_TO_INCOME";
     public const string IncomeSpreadCode = "INCOME_SPREAD";
-    public const string IncomeBelowDeclared = "INCOME_BELOW_DECLARED";
     public const string GoalHorizon = "GOAL_HORIZON";
 
     public const string RunwayUnknown = "RUNWAY_UNKNOWN";
@@ -123,9 +120,6 @@ public static class CapacityIndicator
 
         if (inputs.IncomeSpread is { } spread)
             factors.Add(SpreadFactor(spread));
-
-        if (inputs.ObservedBelowDeclared)
-            factors.Add(new CapacityFactor(IncomeBelowDeclared, null, 4, "Income that landed is lower than the income declared."));
 
         if (inputs.ShortestGoalMonths is { } goalMonths)
             factors.Add(GoalFactor(goalMonths));

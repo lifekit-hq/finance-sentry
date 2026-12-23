@@ -6,7 +6,6 @@ import {AppUpdateService} from '@lifekit-hq/core/pwa';
 import {CmnShellService, CmnWhatsNewService} from '@lifekit-hq/ui';
 import {of} from 'rxjs';
 
-import {ChatWidgetComponent} from '../../modules/agent/components/chat-widget/chat-widget.component';
 import {AlertsStore} from '../../modules/alerts/store/alerts/alerts.store';
 import {AuthStore} from '../../modules/auth/store/auth.store';
 import {provideTitleStrategy} from '../providers/title-strategy.provider';
@@ -16,13 +15,6 @@ import {RouteTitleUtils} from './route-title.utils';
 
 @Component({template: '', changeDetection: ChangeDetectionStrategy.OnPush})
 class PageStubComponent {}
-
-@Component({
-  selector: 'fns-chat-widget',
-  template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class ChatWidgetStubComponent {}
 
 describe('AppTitleStrategy', () => {
   const setup = (): Router => {
@@ -49,7 +41,6 @@ describe('AppTitleStrategy', () => {
         {
           provide: AuthStore,
           useValue: {
-            canUseAi: signal(false),
             sessionResolved: signal(true),
             isAuthenticated: signal(true),
             permissions: signal([]),
@@ -74,10 +65,6 @@ describe('AppTitleStrategy', () => {
           useValue: {load: () => of({holdings: [], watchlist: [], accounts: []})},
         },
       ],
-    });
-    TestBed.overrideComponent(AppShellComponent, {
-      remove: {imports: [ChatWidgetComponent]},
-      add: {imports: [ChatWidgetStubComponent]},
     });
     return TestBed.inject(Router);
   };

@@ -15,8 +15,8 @@ using FinanceSentry.Modules.Wealth.Domain.Repositories;
 /// <see cref="Savings"/> (the bank accounts' honest net: income less spending, counterparty and transfer corrected),
 /// <see cref="InvestmentReturn"/> (the brokerage and crypto sleeves' growth: <see cref="Market"/> + <see cref="Income"/>
 /// − <see cref="Fees"/> − <see cref="Taxes"/>), <see cref="FxTranslation"/> (the base-currency effect of rate moves on
-/// the non-USD bank balances), <see cref="Revaluation"/> (the change of the sources outside the three sleeves, a manual
-/// value), <see cref="NewlyLinked"/> and <see cref="Unlinked"/> (value that entered or left with a source linked or
+/// the non-USD bank balances), <see cref="Revaluation"/> (the change of value outside the three sleeves, such as a
+/// manual value in older closes), <see cref="NewlyLinked"/> and <see cref="Unlinked"/> (value that entered or left with a source linked or
 /// removed inside the window, both positive) and the <see cref="Residual"/> that none of them explains. The lines
 /// always sum to End − Start exactly, the residual included: it is always shown, never hidden. A residual above 0.2%
 /// of the start value sets <see cref="ResidualAboveTolerance"/> and makes the bridge DEGRADED with
@@ -89,7 +89,7 @@ public class GetNetWorthBridgeQueryHandler(
         var banking = Part([.. rows.Select(s => new ValuePoint(s.SnapshotDate, s.BankingTotal))], [.. linkDays[WealthSourceIds.Banking]]);
         var other = Part(
             [.. rows.Select(s => new ValuePoint(s.SnapshotDate, s.TotalNetWorth - s.BankingTotal - s.BrokerageTotal - s.CryptoTotal))],
-            [.. linkDays[WealthSourceIds.Manual]]);
+            []);
 
         // Inflow and outflow at the umbrella scope: the savings line, and each sleeve's income, fees and taxes.
         var flows = new List<ClassifiedFlow>();

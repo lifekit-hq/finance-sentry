@@ -1,17 +1,12 @@
 namespace FinanceSentry.Modules.Radar.Application.Services;
 
-using FinanceSentry.Modules.Radar.Domain;
-
 /// <summary>
 /// All Radar thresholds and toggles bound from configuration (section <c>Radar</c>). No magic
-/// numbers in code (FR-008); the scanner launches in <see cref="ScannerMode.LogOnly"/> (FR-015).
+/// numbers in code (FR-008).
 /// </summary>
 public sealed class RadarOptions
 {
     public const string SectionName = "Radar";
-
-    /// <summary>Log-only (default) records signals but raises zero Alerts until calibrated.</summary>
-    public ScannerMode ScannerMode { get; set; } = ScannerMode.LogOnly;
 
     /// <summary>Trading-day lookback for the initial backfill (default 300).</summary>
     public int LookbackTradingDays { get; set; } = 300;
@@ -24,9 +19,6 @@ public sealed class RadarOptions
 
     /// <summary>|z-score| at/above this emits an unusual_move signal.</summary>
     public decimal UnusualMoveZScore { get; set; } = 3m;
-
-    /// <summary>|z-score| at/above this on a held ticker raises an Alert (Alerting mode only).</summary>
-    public decimal UnusualMoveAlertZScore { get; set; } = 4m;
 
     /// <summary>Extension from the 50-day MA at/above this (fraction, e.g. 0.15 = 15%) emits an extended signal.</summary>
     public decimal ExtensionThreshold { get; set; } = 0.15m;
@@ -62,7 +54,7 @@ public sealed class RadarOptions
     /// <summary>
     /// Widens the universe past the book with the stage-1 scan shortlist — the tens of broad-market
     /// names a mechanical pre-filter picked out of the index (#558), never the index itself. Off by
-    /// default — same launch posture as <see cref="ScannerMode.LogOnly"/>; turning it off restores
+    /// default; turning it off restores
     /// the held + watchlist + lens universe on the next sync.
     /// </summary>
     public bool BroadUniverseEnabled { get; set; }

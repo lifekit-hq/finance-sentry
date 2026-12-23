@@ -1020,19 +1020,6 @@ public partial class RunThesisMonitorHandlerTests
             return Task.CompletedTask;
         }
 
-        public Task GenerateMarketStructureAlertAsync(
-            Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default,
-            AlertDedup dedup = AlertDedup.ActiveThenSilence)
-            => Task.CompletedTask;
-
-        public Task GenerateSevereMarketMoveAlertAsync(
-            Guid userId, Guid referenceId, string ticker, string reason, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateMarketStructureFreshnessAlertAsync(
-            Guid userId, Guid referenceId, string reason, CancellationToken ct = default)
-            => Task.CompletedTask;
-
         public Task GeneratePolicyViolationAlertAsync(
             Guid userId, string ruleKey, string subject, decimal observedValue, decimal limitValue,
             bool isOverride = false, CancellationToken ct = default)
@@ -1099,35 +1086,6 @@ public partial class RunThesisMonitorHandlerTests
             CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task GenerateAnalystRatingChangeAlertAsync(
-            Guid userId, string ticker, DateOnly day, IReadOnlyList<AnalystRatingChange> changes,
-            CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateNewsClusterAlertAsync(
-            Guid userId, string ticker, string reason, DateOnly day, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetNearLimitAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd, int year, int month,
-            CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetExceededAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd, int year, int month,
-            CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetPaceAlertAsync(
-            Guid userId, Guid budgetId, string category, decimal spentUsd, decimal limitUsd,
-            decimal projectedMonthEndSpendUsd, int year, int month, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateBudgetTotalPaceAlertAsync(
-            Guid userId, decimal estimateUsd, decimal expectedMonthEndUsd, decimal spentUsd,
-            int year, int month, CancellationToken ct = default)
-            => Task.CompletedTask;
-
         public Task GenerateFamilyStatementAlertAsync(
             Guid userId, string headline, string body, CancellationToken ct = default)
             => Task.CompletedTask;
@@ -1158,9 +1116,6 @@ public partial class RunThesisMonitorHandlerTests
         public Task ResolveDetectorSilentAlertAsync(Guid userId, string detectorName, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task ResolveMarketStructureFreshnessAlertAsync(Guid userId, Guid referenceId, CancellationToken ct = default)
-            => Task.CompletedTask;
-
         public Task ResolveCategorySpikeAlertAsync(Guid userId, string category, CancellationToken ct = default)
             => Task.CompletedTask;
 
@@ -1172,17 +1127,6 @@ public partial class RunThesisMonitorHandlerTests
 
         public Task ResolveEarningsAheadAlertAsync(
             Guid userId, string ticker, string eventType, DateOnly eventDate, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateMacroEventAheadAlertAsync(
-            Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task ResolveMacroEventAheadAlertAsync(Guid userId, string eventKey, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task GenerateMacroEventReleasedAlertAsync(
-            Guid userId, string eventKey, string eventName, string region, DateTimeOffset eventAt, CancellationToken ct = default)
             => Task.CompletedTask;
     }
 }

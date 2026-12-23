@@ -300,5 +300,4 @@ export async function mockAccounts(page: Page): Promise<void> {
   await mockGet(page, 'radar/book-performance', BOOK_PERFORMANCE);
   await mockGet(page, 'radar/risk-picture', RISK_PICTURE);
   await mockGet(page, 'research/theses/track-record', TRACK_RECORD);
-  await mockGet(page, 'wealth/manual-holdings', []);
 }

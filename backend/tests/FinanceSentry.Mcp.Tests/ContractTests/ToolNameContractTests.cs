@@ -24,7 +24,6 @@ public sealed class ToolNameContractTests
         "get_daily_event_outcomes",
         "get_earnings_calendar",
         "get_event_calendar",
-        "get_career_timeline",
         "get_comps_valuation",
         "get_dcf_valuation",
         "get_family_clearing_statement",
@@ -42,7 +41,6 @@ public sealed class ToolNameContractTests
         "get_market_structure",
         "get_net_worth_history",
         "get_news_for_ticker",
-        "get_portfolio_gap",
         "get_portfolio_snapshot",
         "get_postmortem_packet",
         "get_quotes",
@@ -99,7 +97,6 @@ public sealed class ToolNameContractTests
         "save_risk_rules",
         "save_thesis",
         "search_market_news",
-        "search_research_corpus",
         "set_notification_mode",
         "watchlist",
     };

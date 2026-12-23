@@ -7,14 +7,12 @@ import {AlertsStore} from '../../../modules/alerts/store/alerts/alerts.store';
 import {AuthStore} from '../../../modules/auth/store/auth.store';
 import {APP_VERSION} from '../../../shared/constants/version/version.constants';
 import {Permission} from '../../../shared/enums/permission/permission.enum';
-import {ReportProblemPanelService} from '../../report-problem/services/report-problem-panel.service';
 import {MorePageComponent} from './more-page.component';
 
 describe('MorePageComponent', () => {
   const logout = vi.fn();
   const open = vi.fn();
   const hasUnread = signal(false);
-  const openReport = vi.fn();
 
   const render = (permissions: string[]): HTMLElement => {
     TestBed.configureTestingModule({
@@ -32,7 +30,6 @@ describe('MorePageComponent', () => {
         },
         {provide: AlertsStore, useValue: {unreadCount: signal(0)}},
         {provide: CmnWhatsNewService, useValue: {open, hasUnread, version: APP_VERSION}},
-        {provide: ReportProblemPanelService, useValue: {open: openReport}},
       ],
     });
     const fixture = TestBed.createComponent(MorePageComponent);
@@ -56,18 +53,15 @@ describe('MorePageComponent', () => {
     expect(navLinks(render([Permission.AiUse]))).toEqual([
       '/budgets',
       '/subscriptions',
-      '/events',
       '/watchlist',
-      '/construction',
-      '/ledger',
+      '/ledger/decisions',
     ]);
   });
 
-  it('leaves out Ledger and Construction without the AI permission, as the sidebar does', () => {
+  it('leaves out Decisions without the AI permission, as the sidebar does', () => {
     const links = navLinks(render([]));
 
-    expect(links).not.toContain('/ledger');
-    expect(links).not.toContain('/construction');
+    expect(links).not.toContain('/ledger/decisions');
   });
 
   it('keeps Settings out of the nav list and reaches it from the account card', () => {
@@ -107,12 +101,6 @@ describe('MorePageComponent', () => {
     expect(
       accountRow(render([]), "What's new")?.querySelector('.cmn-badge-indicator')
     ).not.toBeNull();
-  });
-
-  it('opens the report sheet from the account card', () => {
-    accountRow(render([]), 'Report a problem')?.click();
-
-    expect(openReport).toHaveBeenCalledOnce();
   });
 
   it('shows the running version', () => {

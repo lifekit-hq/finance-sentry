@@ -147,43 +147,6 @@ public interface IAlertGeneratorService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Raises a market-structure Alert for a held ticker (e.g. an unusual move at/above the alert bar).
-    /// <paramref name="referenceId"/> is a deterministic per-ticker id so dedup/resolve is stable.
-    /// <paramref name="dedup"/> is the caller's choice: by default an open alert on the ticker suppresses
-    /// a new one; <see cref="AlertDedup.SilenceOnly"/> lets each move past the silence window through,
-    /// resolving the still-open earlier alert on the ticker first.
-    /// </summary>
-    Task GenerateMarketStructureAlertAsync(
-        Guid userId,
-        Guid referenceId,
-        string ticker,
-        string reason,
-        CancellationToken ct = default,
-        AlertDedup dedup = AlertDedup.ActiveThenSilence);
-
-    /// <summary>
-    /// Raises the severe tier of the intraday-move alert: the same market-structure alert at <c>Error</c> severity, with
-    /// the SilenceOnly dedup discipline. The caller passes its own severe-tier <paramref name="referenceId"/> so a routine
-    /// alert raised earlier on the ticker never swallows it. Companion capture delivers it immediately (see
-    /// <c>MaterialityPolicy</c>) instead of batching it into the ledger-pulse.
-    /// </summary>
-    Task GenerateSevereMarketMoveAlertAsync(
-        Guid userId,
-        Guid referenceId,
-        string ticker,
-        string reason,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a market-structure freshness Alert when the Radar data is stale or an ingestion run failed.
-    /// </summary>
-    Task GenerateMarketStructureFreshnessAlertAsync(
-        Guid userId,
-        Guid referenceId,
-        string reason,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Raises a policy-violation Alert (022) naming the rule, observed value, and limit. When
     /// <paramref name="isOverride"/> is true, this records an explicit override of a Refused
     /// verdict rather than a fresh violation (FR-007) — always Info severity, never silent.
@@ -286,12 +249,6 @@ public interface IAlertGeneratorService
         Guid thesisId,
         string ticker,
         string reason,
-        CancellationToken ct = default);
-
-    /// <summary>Resolves the market-structure freshness Alert once the Radar feed catches back up.</summary>
-    Task ResolveMarketStructureFreshnessAlertAsync(
-        Guid userId,
-        Guid referenceId,
         CancellationToken ct = default);
 
     /// <summary>
@@ -484,37 +441,6 @@ public interface IAlertGeneratorService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Raises an Info alert that a high-importance macro release (<paramref name="eventKey"/>, e.g.
-    /// <c>macro:CPI:2026-10</c>) is coming up at <paramref name="eventAt"/> (#1091). Once per release, ever: a
-    /// re-run, a dismiss or a corrected date inside the same month never announces the same release ahead twice.
-    /// </summary>
-    Task GenerateMacroEventAheadAlertAsync(
-        Guid userId,
-        string eventKey,
-        string eventName,
-        string region,
-        DateTimeOffset eventAt,
-        CancellationToken ct = default);
-
-    /// <summary>Resolves the macro-ahead Alert for <paramref name="eventKey"/> once the release is out.</summary>
-    Task ResolveMacroEventAheadAlertAsync(
-        Guid userId,
-        string eventKey,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises an Info alert that a high-importance macro release (<paramref name="eventKey"/>) is out (#1091) — the
-    /// one post-event reaction per release. Once per release, ever.
-    /// </summary>
-    Task GenerateMacroEventReleasedAlertAsync(
-        Guid userId,
-        string eventKey,
-        string eventName,
-        string region,
-        DateTimeOffset eventAt,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Raises an Info alert that a 10-K, 10-Q or 8-K (or a foreign private issuer's 6-K, 20-F or 40-F)
     /// has landed on a holding, thesis or thesis-proxy ticker.
     /// Deduped per (ticker, EDGAR accession number) — that pair is unique forever, so the same filing
@@ -530,38 +456,6 @@ public interface IAlertGeneratorService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Raises an Info alert that the street changed its rating on a ticker (pick 6 of #825): one
-    /// alert per (ticker, <paramref name="day"/>) that summarises every firm's upgrade or downgrade
-    /// that day, never one per firm. Deduped once per reference, so the daily detector re-reading the
-    /// same day is a no-op even after the user dismisses the alert. The alert opens the dossier's
-    /// Analyst Coverage card (<c>AlertAppPath.ForAnalystCoverage</c>).
-    /// </summary>
-    Task GenerateAnalystRatingChangeAlertAsync(
-        Guid userId,
-        string ticker,
-        DateOnly day,
-        IReadOnlyList<AnalystRatingChange> changes,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a Warning alert that a held name or thesis keyword clustered in the news (N1,
-    /// ledger-heartbeat design): two or more distinct sources reporting two or more distinct stories
-    /// within a 2h window, a thesis-attached source hit, or a hit on a configurable material-class
-    /// keyword (<c>IMaterialityTermRepository</c>, #693 — data, not a hardcoded list). Deduped per
-    /// (ticker, <paramref name="day"/>) — article-level ContentHash dedup already collapses
-    /// re-ingested items at the news layer, so a feed that returns the same items every 30 minutes
-    /// produces one alert here, not 48. The loudest signal in the design (~0.3-1 fires/day); noise
-    /// controls (including the retrievable-article and distinct-story gates added for #693) are the
-    /// feature, not a refinement.
-    /// </summary>
-    Task GenerateNewsClusterAlertAsync(
-        Guid userId,
-        string ticker,
-        string reason,
-        DateOnly day,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Raises the "look at this again" notice for a thesis (<c>ThesisReviewDue</c>) or an Active candidate
     /// (<c>CandidateReviewDue</c>) when something deterministic happened to its name: a filing, an earnings or catalyst
     /// date passed, a news cluster, a break or an unbreak. Raised once ever per (subject, source, reference) - the
@@ -571,75 +465,6 @@ public interface IAlertGeneratorService
     /// realtime for filing, break and unbreak, the digest for the rest.
     /// </summary>
     Task GenerateReviewDueAlertAsync(Guid userId, ReviewDue review, CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a Warning alert that a monthly budget's month-to-date spend has reached 90% of its
-    /// limit (C2, ledger-heartbeat design). Deduped per (<paramref name="budgetId"/>,
-    /// <paramref name="year"/>, <paramref name="month"/>) — a budget crosses 90% at most once per
-    /// month regardless of how many times the daily hygiene run re-checks it, a mid-month limit
-    /// edit, or a refund that later lets spend cross back over the line. Once raised, the alert is
-    /// never raised again for that month, even after the user dismisses or resolves it.
-    /// </summary>
-    Task GenerateBudgetNearLimitAlertAsync(
-        Guid userId,
-        Guid budgetId,
-        string category,
-        decimal spentUsd,
-        decimal limitUsd,
-        int year,
-        int month,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a Warning alert that a monthly budget's month-to-date spend has reached or passed
-    /// 100% of its limit (C2, ledger-heartbeat design). A distinct alert from
-    /// <see cref="GenerateBudgetNearLimitAlertAsync"/> — reaching 100% later in the same month
-    /// after a 90% alert already fired is its own event and still gets through. Deduped the same
-    /// way, per (<paramref name="budgetId"/>, <paramref name="year"/>, <paramref name="month"/>).
-    /// </summary>
-    Task GenerateBudgetExceededAlertAsync(
-        Guid userId,
-        Guid budgetId,
-        string category,
-        decimal spentUsd,
-        decimal limitUsd,
-        int year,
-        int month,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a Warning alert that a monthly budget is on track to overshoot its limit at its
-    /// current pace (<see cref="FinanceSentry.Core.Utils.BudgetPace"/>) — a distinct signal from
-    /// <see cref="GenerateBudgetNearLimitAlertAsync"/>/<see cref="GenerateBudgetExceededAlertAsync"/>,
-    /// which only compare month-to-date spend against the limit and so cannot tell a budget burned
-    /// early from one on schedule. Deduped per (<paramref name="budgetId"/>, <paramref name="year"/>,
-    /// <paramref name="month"/>) the same way — once raised, never raised again for that month.
-    /// </summary>
-    Task GenerateBudgetPaceAlertAsync(
-        Guid userId,
-        Guid budgetId,
-        string category,
-        decimal spentUsd,
-        decimal limitUsd,
-        decimal projectedMonthEndSpendUsd,
-        int year,
-        int month,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Raises a Warning alert that the month is on track to finish above the person's estimate for it: the expected
-    /// month-end total (what is spent plus what is still due, <see cref="FinanceSentry.Core.Utils.BudgetPace"/> for
-    /// the discretionary lines) against the total of their effective amounts. Deduped per (<paramref name="year"/>,
-    /// <paramref name="month"/>) like the per-line alerts: once raised, never raised again for that month.
-    /// </summary>
-    Task GenerateBudgetTotalPaceAlertAsync(
-        Guid userId,
-        decimal estimateUsd,
-        decimal expectedMonthEndUsd,
-        decimal spentUsd,
-        int year,
-        int month,
-        CancellationToken ct = default);
 
     /// <summary>
     /// Raises a monthly family-clearing-statement Info alert (434 S5) summarising per-counterparty
@@ -715,6 +540,3 @@ public enum SyncFailureClass
     /// <summary>The cause is not known to be either.</summary>
     Unknown,
 }
-
-/// <summary>One firm's rating change on a ticker, as <see cref="IAlertGeneratorService.GenerateAnalystRatingChangeAlertAsync"/> summarises it.</summary>
-public sealed record AnalystRatingChange(string Firm, bool IsUpgrade, string? PriorRating, string? NewRating);

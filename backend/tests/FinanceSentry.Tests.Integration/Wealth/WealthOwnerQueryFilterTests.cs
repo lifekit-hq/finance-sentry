@@ -166,7 +166,7 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Manual_holdings_follow_the_acting_person_and_the_wealth_source_reads_the_named_user_with_no_person()
+    public async Task Manual_holdings_follow_the_acting_person()
     {
         await using (var seed = CreateContext())
         {
@@ -181,24 +181,13 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
 
         await using (var asA = CreateContext(_userA))
         {
-            var repo = new ManualHoldingRepository(asA);
-            (await repo.ListAsync(_userA)).Select(h => h.Amount).Should().Equal(40m);
-            (await repo.ListAsync(_userB)).Should().BeEmpty("naming another person does not lift the owner scope");
-            var other = (await CreateContext().ManualHoldings.IgnoreQueryFilters().FirstAsync(h => h.UserId == _userB)).Id;
-            (await repo.GetAsync(_userB, other)).Should().BeNull();
+            (await asA.ManualHoldings.Select(h => h.Amount).ToListAsync()).Should().Equal(40m);
+            (await asA.ManualHoldings.Where(h => h.UserId == _userB).ToListAsync())
+                .Should().BeEmpty("naming another person does not lift the owner scope");
         }
 
         await using var asNoOne = CreateContext();
-        var unscoped = new ManualHoldingRepository(asNoOne);
-        (await unscoped.ListAsync(_userA)).Should().BeEmpty("no person in scope matches no row");
-        var reading = await new ManualWealthSource(unscoped).ReadAsync(_userA);
-        reading.TotalValueUsd.Should().Be(40m, "the snapshot job reads the named user's entries with no person in scope");
-        reading.Reliability.Should().Be(Reliability.L3Estimated);
-
-        var changes = await new ManualHoldingScopeChangeReader(unscoped).GetChangesSinceAsync(_userA, DateTime.UtcNow.AddDays(-1));
-        changes.Select(c => c.Kind).Should().BeEquivalentTo(
-            [AccountScopeChangeKinds.Linked, AccountScopeChangeKinds.Linked, AccountScopeChangeKinds.Removed],
-            "a removed entry is skipped by every read of current holdings and dated by the scope-change reader");
+        (await asNoOne.ManualHoldings.ToListAsync()).Should().BeEmpty("no person in scope matches no row");
     }
 
     [DockerRequiredFact]

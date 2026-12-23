@@ -10,7 +10,6 @@ import {environment} from '../../../../environments/environment';
 import {AppRoute} from '../../../shared/enums/app-route/app-route.enum';
 import {AppPreferencesStore} from '../../../shared/store/preferences/app-preferences.store';
 import {SessionCacheStore} from '../../../shared/store/session-cache/session-cache.store';
-import {PushSessionService} from '../../settings/services/push-session.service';
 import {SIGNED_OUT_INFO} from '../constants/auth/auth.constants';
 import {type AuthResponse, type SignInMethods} from '../models/auth/auth.model';
 import {AuthService} from '../services/auth.service';
@@ -59,16 +58,10 @@ function pathOf(url: string): string {
 export function authEffects(store: EffectsStore) {
   const authService = inject(AuthService);
   const router = inject(Router);
-  const pushSession = inject(PushSessionService);
   const doc = inject(DOCUMENT);
   const sessionCache = inject(SessionCacheStore);
   let signingOut = false;
 
-  const releasePush = (): void => {
-    if (store.isAuthenticated()) {
-      pushSession.release().subscribe();
-    }
-  };
   const goToLogin = (): void => {
     void router.navigate([AppRoute.Login], {queryParams: {info: SIGNED_OUT_INFO}});
   };
@@ -102,7 +95,6 @@ export function authEffects(store: EffectsStore) {
         return;
       }
       signingOut = true;
-      releasePush();
       // Navigate only once the API has answered: /login forwards straight to the identity provider, so landing
       // there before the provider's session is ended would sign the person right back in.
       authService
@@ -124,7 +116,6 @@ export function authEffects(store: EffectsStore) {
       if (signingOut) {
         return;
       }
-      releasePush();
       authService.logout().subscribe({error: () => undefined});
       sessionCache.clear();
       store.clearSession();

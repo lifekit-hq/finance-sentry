@@ -18,9 +18,9 @@ using Microsoft.Extensions.Logging;
 /// reprinted verbatim by a second distributor is not independent corroboration — see
 /// <see cref="NormalizeTitle"/>), (b) include a hit from a source registered to one of the ticker's
 /// theses, or (c) mention a term from <see cref="IMaterialityTermRepository"/>.
-/// <see cref="IAlertGeneratorService.GenerateNewsClusterAlertAsync"/> dedups per (ticker, day) and
-/// article-level ContentHash dedup at ingestion already collapses re-fetched items, so a feed
-/// re-reading the same articles every 30 minutes never re-fires. Designed as the loudest signal
+/// The thesis-review notice dedups per (ticker, day), and article-level ContentHash dedup at ingestion
+/// already collapses re-fetched items, so a feed re-reading the same articles every 30 minutes never
+/// re-fires. Designed as the loudest signal
 /// (~0.3-1 fires/day); the retrievable-article and distinct-story gates above are #693's fix for that
 /// rate drifting several times over target, mostly overnight when wire syndication reposts the same
 /// story under multiple distributor names.
@@ -43,7 +43,6 @@ public sealed class NewsMaterialityJob(
     IThesisRepository theses,
     INewsRepository news,
     IMaterialityTermRepository materialityTerms,
-    IAlertGeneratorService alerts,
     ReviewDueRaiser reviewDue,
     ILogger<NewsMaterialityJob> logger,
     int minGoogleNewsThesisStories = NewsMaterialityJob.DefaultMinGoogleNewsThesisStories)
@@ -127,20 +126,16 @@ public sealed class NewsMaterialityJob(
 
         var subjects = await reviewDue.LoadSubjectsAsync(userId, ct);
         subjects.TrackCoverage(await universe.CoverageTickersByPriorityAsync(userId, ct));
-        var reviewOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var ticker in subjects.WatchedTickers)
         {
-            if (tickerThesisIds.TryAdd(ticker, []))
-            {
-                reviewOnly.Add(ticker);
-            }
+            tickerThesisIds.TryAdd(ticker, []);
         }
 
         var since = nowUtc - ClusterWindow;
         foreach (var (ticker, thesisIds) in tickerThesisIds)
         {
             await ProcessTickerAsync(
-                userId, ticker, thesisIds, since, day, terms, subjects, raiseClusterAlert: !reviewOnly.Contains(ticker), ct);
+                userId, ticker, thesisIds, since, day, terms, subjects, ct);
         }
 
         await reviewDue.CompleteAsync(userId, subjects, ct);
@@ -165,7 +160,6 @@ public sealed class NewsMaterialityJob(
         DateOnly day,
         IReadOnlyList<string> terms,
         ReviewSubjects subjects,
-        bool raiseClusterAlert,
         CancellationToken ct)
     {
         var articles = (await news.GetForTickerAsync(ticker, since, ArticleLookbackLimit, ct)).ToList();
@@ -211,11 +205,6 @@ public sealed class NewsMaterialityJob(
 
         async Task RaiseAsync(string reason)
         {
-            if (raiseClusterAlert)
-            {
-                await alerts.GenerateNewsClusterAlertAsync(userId, ticker, reason, day, ct);
-            }
-
             var evidence = retrievable
                 .OrderByDescending(a => a.PublishedAt)
                 .Take(MaxEvidenceArticles)

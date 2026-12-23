@@ -116,12 +116,12 @@ export const ALERT_TYPE_META_REGISTRY = {
   ['MacroEventAhead']: {
     icon: 'CalendarRange',
     label: 'macro ahead',
-    destination: AppRoute.Events,
+    destination: 'none',
   },
   ['MacroEventReleased']: {
     icon: 'Landmark',
     label: 'macro released',
-    destination: AppRoute.Events,
+    destination: 'none',
   },
   ['AnalystRatingChange']: {
     icon: 'TrendingUp',

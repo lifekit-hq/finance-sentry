@@ -68,10 +68,8 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       await expect(links).toHaveText([
         /Budgets/,
         /Subscriptions/,
-        /Events/,
         /Watchlist/,
-        /Construction/,
-        /Ledger/,
+        /Decisions/,
       ]);
       const identity = page.locator('fns-more-page [data-more-identity]');
       await expect(identity).toContainText(SIGNED_IN_EMAIL);
@@ -94,28 +92,24 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       await expect(panel.getByText('Every change in this version').first()).toBeVisible();
     });
 
-    test('Ledger is reached through More and the chat button stays off the phone', async ({
-      page,
-    }) => {
-      await openPage(page, '/dashboard');
-      await expect(page.getByRole('button', {name: 'Open Ledger chat'})).toHaveCount(0);
+    test('Decisions is reached through More', async ({page}) => {
+      await openPage(page, '/more');
 
-      await page.goto('/more');
-      await page.locator('fns-more-page [data-more-section="nav"] a', {hasText: 'Ledger'}).click();
-      await expect(page).toHaveURL(/\/ledger/);
-      await expect(page.getByRole('button', {name: 'Open Ledger chat'})).toHaveCount(0);
+      await page
+        .locator('fns-more-page [data-more-section="nav"] a', {hasText: 'Decisions'})
+        .click();
+      await expect(page).toHaveURL(/\/ledger\/decisions/);
     });
   });
 }
 
-test.describe('desktop keeps the avatar and the chat button', () => {
+test.describe('desktop keeps the avatar', () => {
   test.use({viewport: DESKTOP});
 
-  test('top bar avatar menu and the floating chat button render', async ({page}) => {
+  test('the top bar avatar menu renders', async ({page}) => {
     await openPage(page, '/dashboard');
 
     await expect(page.getByRole('button', {name: 'Account menu'})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Open Ledger chat'})).toBeVisible();
   });
 
   test("the avatar menu opens What's new", async ({page}) => {

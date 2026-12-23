@@ -112,8 +112,6 @@ describe('AlertDestinationUtils.resolve', () => {
     ['PolicyReviewMissed', AppRoute.Accounts],
     ['PerformanceBrief', AppRoute.Accounts],
     ['RelativeUnderperformance', AppRoute.Accounts],
-    ['MacroEventAhead', AppRoute.Events],
-    ['MacroEventReleased', AppRoute.Events],
   ])('routes %s to its page', (type, route) => {
     expect(AlertDestinationUtils.resolve(makeAlert({type}))).toEqual({
       kind: 'route',
@@ -146,8 +144,10 @@ describe('AlertDestinationUtils.resolve', () => {
     ).toBeNull();
   });
 
-  it('leaves job failures and unknown types as mark-read only', () => {
+  it('leaves job failures, macro releases and unknown types as mark-read only', () => {
     expect(AlertDestinationUtils.resolve(makeAlert({type: 'JobFailure'}))).toBeNull();
+    expect(AlertDestinationUtils.resolve(makeAlert({type: 'MacroEventAhead'}))).toBeNull();
+    expect(AlertDestinationUtils.resolve(makeAlert({type: 'MacroEventReleased'}))).toBeNull();
     expect(
       AlertDestinationUtils.resolve(makeAlert({type: 'SomethingNew' as AlertType}))
     ).toBeNull();

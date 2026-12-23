@@ -312,8 +312,6 @@ public sealed class ResearchOwnerQueryFilterTests : IAsyncLifetime
 
         await using var asNoOne = CreateContext();
         (await asNoOne.ResearchDocuments.Select(d => d.Id).ToListAsync()).Should().Equal(shared.Id);
-        (await new ResearchDocumentRepository(asNoOne).ListByStatusUnscopedAsync(ResearchIndexStatus.Pending, 10))
-            .Select(d => d.Id).Should().BeEquivalentTo([shared.Id, ownedByA.Id], "the indexer works over the whole corpus");
     }
 
     [DockerRequiredFact]
@@ -457,7 +455,7 @@ public sealed class ResearchOwnerQueryFilterTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Coverage_memos_follow_the_acting_person_and_the_memo_job_reads_across_people_by_unscoped_reads()
+    public async Task Coverage_memos_follow_the_acting_person()
     {
         var at = DateTimeOffset.UtcNow;
         var entryA = new CoverageJournalEntry { UserId = _userA, Ticker = "MU", Action = CoverageAction.Added, Rule = CoverageRuleIds.BuyTwice, Reason = CoverageReason.Screen, Detail = "x", At = at };
@@ -480,16 +478,6 @@ public sealed class ResearchOwnerQueryFilterTests : IAsyncLifetime
 
         await using var asNoOne = CreateContext();
         (await asNoOne.CoverageMemos.AnyAsync()).Should().BeFalse("no person in scope matches no row");
-
-        var noPerson = new CoverageMemoRepository(asNoOne);
-        (await noPerson.ListEntrantsWithoutMemoUnscopedAsync(_userA, at.AddDays(-1))).Should().BeEmpty("A's entry already has its memo");
-        (await noPerson.ListEntrantsWithoutMemoUnscopedAsync(_userB, at.AddDays(-1))).Should().ContainSingle(e => e.Id == entryB.Id);
-        (await noPerson.TotalsSinceUnscopedAsync(at.AddDays(-1))).Should().Be((1, 0.05m));
-        (await noPerson.GetLatestUnscopedAsync(_userA, "MU"))!.Body.Should().Be("a");
-        (await noPerson.GetLatestUnscopedAsync(_userB, "MU")).Should().BeNull();
-        (await noPerson.LatestTimesUnscopedAsync(_userA)).Should().ContainKey("MU");
-        (await noPerson.AddUnscopedAsync(new CoverageMemo { UserId = _userA, Ticker = "MU", JournalEntryId = entryA.Id, ModelId = "m", Body = "dup" }))
-            .Should().BeFalse("one memo per coverage add");
     }
 
     [DockerRequiredFact]
@@ -646,20 +634,5 @@ public sealed class ResearchOwnerQueryFilterTests : IAsyncLifetime
         var expired = await new CandidateRepository(ctx).ListExpiredUnscopedAsync(DateTimeOffset.UtcNow);
 
         expired.Select(c => c.UserId).Should().Contain([_userA, _userB]);
-    }
-
-    [DockerRequiredFact]
-    public async Task Corpus_source_reader_with_no_person_loads_every_users_theses_with_their_owner()
-    {
-        var a = NewThesis(_userA);
-        var b = NewThesis(_userB, "MSFT");
-        await SeedAsync(a, b);
-
-        await using var ctx = CreateContext();
-        var documents = await new ResearchCorpusSourceReader(ctx).LoadSourceDocumentsAsync();
-
-        documents.Where(d => d.SourceType == ResearchDocumentSourceType.InvestmentThesis)
-            .Select(d => (d.SourceId, d.UserId))
-            .Should().BeEquivalentTo([(a.Id.ToString(), (Guid?)_userA), (b.Id.ToString(), (Guid?)_userB)]);
     }
 }

@@ -127,6 +127,9 @@ export const APP_ROUTES: Routes = [
           inject(Router).createUrlTree([AppRoute.Accounts], {queryParams}),
         pathMatch: 'full',
       },
+      // Removed pages: old links and bookmarks land on the dashboard.
+      {path: 'events', redirectTo: AppRoute.Dashboard, pathMatch: 'full'},
+      {path: 'construction', redirectTo: AppRoute.Dashboard, pathMatch: 'full'},
       {
         path: AppRoute.Budgets.slice(1),
         loadComponent: () =>
@@ -153,15 +156,6 @@ export const APP_ROUTES: Routes = [
         ...RouteTitleUtils.of('Watchlist'),
       },
       {
-        path: AppRoute.Construction.slice(1),
-        canMatch: [permissionGuard(Permission.AiUse)],
-        loadComponent: () =>
-          import('./modules/portfolio-construction/pages/universe-screen/universe-screen.component').then(
-            m => m.UniverseScreenComponent
-          ),
-        ...RouteTitleUtils.of('Construction'),
-      },
-      {
         path: AppRoute.Alerts.slice(1),
         loadComponent: () =>
           import('./modules/alerts/pages/alerts/alerts.component').then(m => m.AlertsComponent),
@@ -170,12 +164,6 @@ export const APP_ROUTES: Routes = [
           ...TAB_PRELOAD_DATA,
           actions: [{id: ALERTS_MARK_ALL_READ_ACTION, label: 'Mark all read', icon: 'CheckCheck'}],
         } satisfies PageChromeData,
-      },
-      {
-        path: AppRoute.Events.slice(1),
-        loadComponent: () =>
-          import('./modules/events/pages/events/events.component').then(m => m.EventsComponent),
-        ...RouteTitleUtils.of('Events'),
       },
       {
         path: `${AppRoute.LedgerDecision.slice(1)}/:${LEDGER_DECISION_ID_PARAM}`,
@@ -189,29 +177,17 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: AppRoute.Ledger.slice(1),
+        redirectTo: AppRoute.LedgerDecisions.slice(1),
+        pathMatch: 'full',
+      },
+      {
+        path: AppRoute.LedgerDecisions.slice(1),
         canMatch: [permissionGuard(Permission.AiUse)],
         loadComponent: () =>
-          import('./modules/agent/pages/ledger-shell/ledger-shell.component').then(
-            m => m.LedgerShellComponent
+          import('./modules/decisions/pages/decisions/decisions.component').then(
+            m => m.DecisionsComponent
           ),
-        children: [
-          {
-            path: '',
-            loadComponent: () =>
-              import('./modules/agent/pages/ledger-chat/ledger-chat.component').then(
-                m => m.LedgerChatComponent
-              ),
-            ...RouteTitleUtils.of('Ledger'),
-          },
-          {
-            path: AppRoute.LedgerDecisions.slice(AppRoute.Ledger.length + 1),
-            loadComponent: () =>
-              import('./modules/decisions/pages/decisions/decisions.component').then(
-                m => m.DecisionsComponent
-              ),
-            ...RouteTitleUtils.of('Ledger'),
-          },
-        ],
+        ...RouteTitleUtils.of('Decisions'),
       },
       {
         path: AppRoute.SettingsPeople.slice(1),

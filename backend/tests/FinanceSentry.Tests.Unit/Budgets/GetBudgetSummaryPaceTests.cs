@@ -5,15 +5,13 @@ using FinanceSentry.Modules.Budgets.API.Responses;
 using FinanceSentry.Modules.Budgets.Application.Estimates;
 using FinanceSentry.Modules.Budgets.Application.Queries;
 using FinanceSentry.Modules.Budgets.Application.Services;
-using FinanceSentry.Modules.Budgets.Domain;
-using FinanceSentry.Modules.Budgets.Domain.Repositories;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
 /// <summary>
 /// Pace fields on <see cref="GetBudgetSummaryQueryHandler"/>: the summary exposes the same
-/// <c>BudgetPace</c> numbers the breach job alerts on, so the page and the agent tool agree.
+/// <c>BudgetPace</c> numbers the page and the agent tool both read.
 /// </summary>
 public sealed class GetBudgetSummaryPaceTests
 {
@@ -22,15 +20,16 @@ public sealed class GetBudgetSummaryPaceTests
     private static Task<BudgetSummaryResponse> Run(
         DateTimeOffset now, decimal spent, int? year = null, int? month = null)
     {
-        var budgets = new Mock<IBudgetRepository>();
-        budgets.Setup(r => r.GetByUserIdAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Budget.Create(UserId, "FOOD_AND_DRINK", 100m, "USD")]);
-        var spendMonth = $"{year ?? now.Year:D4}-{month ?? now.Month:D2}";
+        var viewed = new DateOnly(year ?? now.Year, month ?? now.Month, 1);
+        // Six earlier months of 100 each make the line's estimate 100, the figure the expected pace ratios divide by.
+        var rows = Enumerable.Range(1, 6)
+            .Select(back => new CategoryMonthSpend(viewed.AddMonths(-back).ToString("yyyy-MM"), "FOOD_AND_DRINK", 100m))
+            .Append(new CategoryMonthSpend(viewed.ToString("yyyy-MM"), "FOOD_AND_DRINK", spent))
+            .ToList();
         var spending = new Mock<IMonthlyCategorySpendReader>();
         spending.Setup(s => s.GetAsync(
                 UserId, It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MonthlyCategorySpend(
-                new DateOnly(2020, 1, 1), [new CategoryMonthSpend(spendMonth, "FOOD_AND_DRINK", spent)], [], []));
+            .ReturnsAsync(new MonthlyCategorySpend(new DateOnly(2020, 1, 1), rows, [], []));
         var holes = new Mock<ICoverageHoleReader>();
         holes.Setup(h => h.GetHolesAsync(
                 UserId, It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
@@ -38,7 +37,7 @@ public sealed class GetBudgetSummaryPaceTests
 
         var estimates = new BudgetEstimateService(
             spending.Object, holes.Object, new CategoryNormalizationService(), Options.Create(new BudgetEstimateOptions()));
-        var handler = new GetBudgetSummaryQueryHandler(budgets.Object, estimates, new FixedClock(now));
+        var handler = new GetBudgetSummaryQueryHandler(estimates, new FixedClock(now));
         return handler.Handle(new GetBudgetSummaryQuery(UserId, year, month), CancellationToken.None);
     }
 
@@ -65,7 +64,7 @@ public sealed class GetBudgetSummaryPaceTests
     [Fact]
     public async Task CurrentMonth_AfterPaceWindow_IsNotOffPaceButKeepsPaceRatio()
     {
-        // Day 22 of 30: 85 spent → ratio 85 / (100 × 22/30) ≈ 1.159, past the job's day-21 alert window.
+        // Day 22 of 30: 85 spent → ratio 85 / (100 × 22/30) ≈ 1.159, past the pace window (days 7 to 21).
         var item = (await Run(new DateTimeOffset(2026, 9, 22, 12, 0, 0, TimeSpan.Zero), 85m)).Items.Single();
 
         Assert.False(item.IsOffPace);

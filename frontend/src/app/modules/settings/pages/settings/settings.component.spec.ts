@@ -3,16 +3,13 @@ import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {CmnDialogService, ToastService} from '@lifekit-hq/ui';
 import {type UserProfile} from '@shared/models/settings/settings.model';
-import {NEVER, of} from 'rxjs';
+import {of} from 'rxjs';
 import {describe, expect, it, vi} from 'vitest';
 
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {AuthStore} from '../../../auth/store/auth.store';
 import {CloseAccountDialogComponent} from '../../components/close-account-dialog/close-account-dialog.component';
 import {type AccountClosureOptions} from '../../models/account-closure/account-closure.model';
-import {CareerEventsService} from '../../services/career-events.service';
-import {IncomeSourcesService} from '../../services/income-sources.service';
-import {PushStore} from '../../store/push/push.store';
 import {SettingsStore} from '../../store/settings/settings.store';
 import {SettingsComponent} from './settings.component';
 
@@ -57,10 +54,7 @@ function create(dialogResult?: string) {
   });
   TestBed.overrideComponent(SettingsComponent, {
     set: {
-      providers: [
-        {provide: SettingsStore, useValue: store},
-        {provide: PushStore, useValue: {}},
-      ],
+      providers: [{provide: SettingsStore, useValue: store}],
       template: '',
     },
   });
@@ -181,34 +175,16 @@ describe('SettingsComponent Save assumptions button', () => {
       saveProfile: vi.fn(),
       applyChange: vi.fn(),
     };
-    const push = {
-      pushEnabled: signal(false),
-      canToggle: signal(false),
-      serverNotice: signal(''),
-      browserNotice: signal(''),
-      errorMessage: signal(''),
-      actionErrorMessage: signal(''),
-      rows: signal([]),
-      isBusy: signal(false),
-      removingId: signal<string | null>(null),
-      togglePush: vi.fn(),
-      remove: vi.fn(),
-    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         {provide: AuthStore, useValue: {canManageUsers: signal(false)}},
         {provide: ToastService, useValue: {show: vi.fn()}},
-        {provide: IncomeSourcesService, useValue: {list: () => NEVER}},
-        {provide: CareerEventsService, useValue: {list: () => NEVER}},
       ],
     });
     TestBed.overrideComponent(SettingsComponent, {
       set: {
-        providers: [
-          {provide: SettingsStore, useValue: store},
-          {provide: PushStore, useValue: push},
-        ],
+        providers: [{provide: SettingsStore, useValue: store}],
       },
     });
     const fixture = TestBed.createComponent(SettingsComponent);
@@ -234,14 +210,6 @@ describe('SettingsComponent Save assumptions button', () => {
     };
     return {store, fixture, saveButton, type};
   }
-
-  it('shows the Money profile section', () => {
-    const {fixture} = render();
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('fns-money-profile')
-    ).not.toBeNull();
-  });
 
   it('is enabled while the assumptions are valid', () => {
     const {saveButton} = render();

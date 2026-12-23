@@ -21,13 +21,8 @@ import {
   WHATS_NEW_MENU_ID,
 } from '@lifekit-hq/ui';
 
-import {ChatWidgetComponent} from '../../modules/agent/components/chat-widget/chat-widget.component';
 import {AuthStore} from '../../modules/auth/store/auth.store';
 import {AppRoute} from '../../shared/enums/app-route/app-route.enum';
-import {
-  REPORT_PROBLEM_ACTION_ID,
-  REPORT_PROBLEM_LABEL,
-} from '../report-problem/constants/report-problem.constants';
 import {
   CONNECT_ACTION_ID,
   PHONE_TAB_ROUTES,
@@ -44,20 +39,12 @@ const PALETTE_ITEMS: CommandPaletteItem[] = [
   {id: AppRoute.Budgets, label: 'Budgets', icon: 'Zap', group: 'Pages'},
   {id: AppRoute.Subscriptions, label: 'Subscriptions', icon: 'RefreshCw', group: 'Pages'},
   {id: AppRoute.Alerts, label: 'Alerts', icon: 'Bell', group: 'Pages'},
-  {id: AppRoute.Events, label: 'Events', icon: 'CalendarDays', group: 'Pages'},
   {id: AppRoute.Watchlist, label: 'Watchlist', icon: 'Eye', group: 'Pages'},
-  {id: AppRoute.Ledger, label: 'Ledger', icon: 'Sparkles', group: 'Pages'},
   {id: AppRoute.LedgerDecisions, label: 'Decisions', icon: 'ListChecks', group: 'Pages'},
   {id: AppRoute.Settings, label: 'Settings', icon: 'Settings2', group: 'Pages'},
   {id: AppRoute.SettingsPeople, label: 'People', icon: 'Users', group: 'Pages'},
   {id: CONNECT_ACTION_ID, label: 'Connect Account', icon: 'Link', group: 'Actions'},
   {id: WHATS_NEW_MENU_ID, label: WHATS_NEW_LABEL, icon: 'Megaphone', group: 'Actions'},
-  {
-    id: REPORT_PROBLEM_ACTION_ID,
-    label: REPORT_PROBLEM_LABEL,
-    icon: 'MessageSquareWarning',
-    group: 'Actions',
-  },
   ...APPEARANCE_PALETTE_ITEMS,
   {id: ACCOUNT_SIGN_OUT_ID, label: 'Sign out', icon: 'LogOut', group: 'Actions'},
 ];
@@ -71,7 +58,7 @@ const REFRESH_PALETTE_ITEM: CommandPaletteItem = {
 
 @Component({
   selector: 'fns-app-shell',
-  imports: [AppLayoutComponent, RouterOutlet, ChatWidgetComponent],
+  imports: [AppLayoutComponent, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [PaletteEntitiesStore],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -103,9 +90,6 @@ const REFRESH_PALETTE_ITEM: CommandPaletteItem = {
       @if (sessionResolved() && isAuthenticated()) {
         <router-outlet />
       }
-      @if (canUseAi()) {
-        <fns-chat-widget cmnAppLayoutFab />
-      }
     </cmn-app-layout>
   `,
 })
@@ -122,7 +106,6 @@ export class AppShellComponent {
 
   public readonly sessionResolved = this.authStore.sessionResolved;
   public readonly isAuthenticated = this.authStore.isAuthenticated;
-  public readonly canUseAi = this.authStore.canUseAi;
   public readonly versionLabel = this.whatsNew.versionLabel;
   public readonly hasUnreadNotes = this.whatsNew.hasUnread;
   public readonly tabRoutes = [...PHONE_TAB_ROUTES];
