@@ -702,7 +702,7 @@ one and a transfer in the other.
   `CurrencyConverter.ToUsd` — the same per-transaction conversion the USD totals were already
   built from, just no longer discarded after summing. A statement or digest that wants to show
   a reader "you owe them ₴X, not some converted figure" reads `ByCurrency`; every aggregation
-  (money-flow statistics, top categories, savings rate) reads only the USD fields and never
+  (money-flow totals, the category filter, savings rate) reads only the USD fields and never
   sums a native amount across currencies, per the cross-account rule in §0/backend rules.
 
 **The family clearing statement** (`GetFamilyClearingStatementQuery`,
@@ -863,27 +863,24 @@ the total.
   `specs/045-committed-vs-discretionary/`, `specs/553-loan-repayment-categorization/` and
   `specs/554-committed-outflow-policy/`.
 
-## 6. Top spending categories
+## 6. Category keys in the ledger
 
-`MerchantCategoryStatisticsService`: same filters as monthly flow (active, pending
-included, transfers excluded, debits only, USD-converted) over the same month-aligned
-window (`MonthWindow.StartOfMonthsAgo`), but **flat — not month-bucketed**. The window includes
-the in-progress month. No endpoint or screen reads these statistics: Home shows no category
-breakdown, and the dashboard payload carries none.
+No service computes top spending categories, and no endpoint or screen shows a category
+breakdown: Home shows none, and the dashboard payload carries none. The former
+`MerchantCategoryStatisticsService` and its `GetTopCategoriesQuery` were removed with the
+dashboard's top categories (#1659, follow-up SCR-268).
 
 **The ledger's category filter** (`GetAllTransactionsQuery`, `category=` on
-`GET /accounts/transactions`) uses the same keys the statistics group by, including the two that
-no stored column holds as such:
+`GET /accounts/transactions`) still uses the category keys, including the two that no stored
+column holds as such:
 
-- `UNCATEGORIZED` matches a null `MerchantCategory` as well as the stored key, because the
-  statistics group a null category under it.
-- `FAMILY_SUPPORT` is never stored on a row. The query runs the same counterparty
-  classification (§5) over the window and matches the debits a `family_support`
-  counterparty claimed, whatever their stored category (usually `TRANSFER_OUT`).
+- `UNCATEGORIZED` matches a null `MerchantCategory` as well as the stored key.
+- `FAMILY_SUPPORT` is never stored on a row. The query runs the counterparty classification
+  (§5) over the window and matches the debits a `family_support` counterparty claimed, whatever
+  their stored category (usually `TRANSFER_OUT`).
 
-A category filter can list a few more debits than the statistics total: the statistics also set
-aside own-account transfer pairs and debits claimed by a `self_routing`, `investment` or
-`household` counterparty, and the ledger's filter still matches those on their stored category.
+A debit claimed by any other counterparty role keeps its stored category in this filter, so
+`category=` lists it under that category.
 
 ## 7. Range totals on Home
 
