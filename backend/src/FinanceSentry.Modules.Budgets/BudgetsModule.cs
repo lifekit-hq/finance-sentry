@@ -33,8 +33,6 @@ public static class BudgetsModule
         services.AddUpdatedAtStamping();
         services.AddDbContext<BudgetsDbContext>(
             (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "public")).UseUpdatedAtStamping(sp));
-        services.AddOwnedRowEraser<BudgetsDbContext>("Budgets");
-        services.AddOwnedRowExporter<BudgetsDbContext>("Budgets");
 
         services.AddScoped<ICategoryNormalizationService, CategoryNormalizationService>();
         services.AddOptions<BudgetEstimateOptions>().BindConfiguration(BudgetEstimateOptions.SectionName);

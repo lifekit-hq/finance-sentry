@@ -9,7 +9,7 @@ using FinanceSentry.Modules.Retention.Domain;
 ///
 /// Windows here are defaults; <see cref="RetentionOptions.WindowOverrides"/> retunes any table at runtime.
 /// FR-008 is honored: only derived/observational data is purged/downsampled; user-initiated financial
-/// records (transactions, accounts, theses, budgets, holdings, IPS) are Keep.
+/// records (transactions, accounts, theses, holdings, IPS) are Keep.
 /// </summary>
 public static class RetentionPolicyRegistry
 {
@@ -21,11 +21,9 @@ public static class RetentionPolicyRegistry
     private const string Companion = "companion";
     private const string CryptoSync = "crypto_sync";
     private const string BrokerageSync = "brokerage_sync";
-    private const string Budgets = "budgets";
     private const string Auth = "auth";
     private const string Public = "public";
     private const string Retention = "retention";
-    private const string Agent = "agent";
     private const string Events = "events";
 
     /// <summary>
@@ -87,7 +85,6 @@ public static class RetentionPolicyRegistry
         Keep(BrokerageSync, "BrokerageHoldings", "Current-state holdings."),
         Keep(BrokerageSync, "IBKRCredentials", "Provider credentials."),
 
-        Keep(Budgets, "budgets", "User budgets."),
         Keep(Public, "detected_subscriptions", "Derived but small + user-facing; keep by decision."),
         Keep(Public, "net_worth_snapshot_sources", "Per-source rows; cascade with their net_worth_snapshots row, including its weekly downsample."),
 
@@ -111,7 +108,6 @@ public static class RetentionPolicyRegistry
         Keep(Risk, "risk_rule_sets", "User risk rules."),
         Keep(Risk, "policy_violation_acks", "User acknowledgements."),
 
-        // Agent (040): browser Ledger chat threads — user-facing financial-context conversations.
 
         // Auth: identity + tokens. Small; managed by the auth flow. Keep by decision.
         Keep(Auth, "AspNetUsers", "Identity."),

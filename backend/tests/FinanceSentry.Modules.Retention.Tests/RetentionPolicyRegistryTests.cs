@@ -87,7 +87,6 @@ public sealed class RetentionPolicyRegistryTests
     [InlineData("research", "theses")]
     [InlineData("research", "investment_policy_statements")]
     [InlineData("research", "watchlist_items")]
-    [InlineData("budgets", "budgets")]
     [InlineData("crypto_sync", "CryptoHoldings")]
     [InlineData("brokerage_sync", "BrokerageHoldings")]
     [InlineData("risk", "risk_rule_sets")]

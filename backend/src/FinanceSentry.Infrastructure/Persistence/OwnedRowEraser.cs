@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 /// <summary>
 /// Deletes a person's rows from every <see cref="IUserOwned"/> entity a context maps, for account closure. Driven by
 /// the model, the same way <see cref="OwnerScopedDbContext"/> applies the Owner filter, so a new per-user entity is
-/// erased without anyone remembering to add it. A child entity with no <c>UserId</c> of its own (an Agent message)
+/// erased without anyone remembering to add it. A child entity with no <c>UserId</c> of its own (a counterparty's rule)
 /// goes with its owner through the database's cascade.
 /// </summary>
 public static class OwnedRowEraser

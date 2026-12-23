@@ -684,11 +684,6 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
             .HasDatabaseName("ux_thesis_revisions_user_subject_pending");
     }
 
-    private static readonly ValueComparer<float[]> FloatArrayComparer = new(
-        (a, b) => (a ?? Array.Empty<float>()).SequenceEqual(b ?? Array.Empty<float>()),
-        v => v.Aggregate(0, (hash, f) => HashCode.Combine(hash, f.GetHashCode())),
-        v => v.ToArray());
-
     private static readonly ValueComparer<IpsFitFacts> IpsFitFactsComparer = new(
         (a, b) => Equals(a, b),
         v => v == null ? 0 : v.GetHashCode(),

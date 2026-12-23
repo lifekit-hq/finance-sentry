@@ -1,52 +1,20 @@
 namespace FinanceSentry.Modules.Wealth.Infrastructure.Persistence;
 
 using FinanceSentry.Core.Auth;
-using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Infrastructure.Persistence.Conventions;
 using FinanceSentry.Modules.Wealth.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 
-/// <summary>
-/// The encryption service is the process's credential service, which only the worker host (the API) holds; a host
-/// without it (the MCP host, issue #613) passes none. No mapped column is encrypted since the manual holdings, income,
-/// career and tax tables were dropped (M004), so the service is carried only for <see cref="IFieldEncryptedContext"/>.
-/// </summary>
-public class WealthDbContext : OwnerScopedDbContext, IFieldEncryptedContext
+public class WealthDbContext(DbContextOptions<WealthDbContext> options, ICurrentUser currentUser)
+    : OwnerScopedDbContext(options, currentUser)
 {
-    private readonly ICredentialEncryptionService? _encryption;
-
-    /// <summary>A host without the key: the one DI picks when no encryption service is registered.</summary>
-    public WealthDbContext(DbContextOptions<WealthDbContext> options, ICurrentUser currentUser)
-        : this(options, currentUser, null)
-    {
-    }
-
-    public WealthDbContext(
-        DbContextOptions<WealthDbContext> options, ICurrentUser currentUser, ICredentialEncryptionService? encryption)
-        : base(options, currentUser)
-        => _encryption = encryption;
-
     private const int MoneyPrecision = 18;
     private const int MoneyScale = 2;
 
     public DbSet<NetWorthSnapshot> NetWorthSnapshots { get; set; } = null!;
 
     public DbSet<NetWorthSnapshotSource> NetWorthSnapshotSources { get; set; } = null!;
-
-    public ICredentialEncryptionService Encryption => _encryption ?? KeylessFieldEncryption.Instance;
-
-    /// <summary>Whether this host holds the key to the encrypted columns.</summary>
-    public bool HoldsEncryptionKey => _encryption is not null;
-
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    {
-        base.OnConfiguring(optionsBuilder);
-
-        // The encrypted columns' converter binds the encryption service when the model is built; keep one model per service.
-        optionsBuilder.ReplaceService<IModelCacheKeyFactory, FieldEncryptionModelCacheKeyFactory>();
-    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

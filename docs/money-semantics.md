@@ -956,8 +956,7 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   single point is UNAVAILABLE with `SHORT_HISTORY`, never a zero change) carry the same record. A Dormant
   account is a quiet state and never marks the headline (connection-health S5; finance-framework "What the person
   is told"). The untyped fields are unchanged.
-- **Values entered by hand** (removed): no net-worth source reads them, so no manual value counts; only the account export and purge touch the table. The
-  table stays until it is dropped, and older snapshot rows keep the value they recorded (finance-framework C6).
+- **Values entered by hand** (removed): no net-worth source reads them, so no manual value counts; the `manual_holdings` table was dropped (Wealth M014). Older snapshot rows keep the value they recorded (finance-framework C6).
 - **History chart**: daily `net_worth_snapshots` rows, one per (user, UTC date),
   **upserted** — refreshed by every successful account sync (`FirstSyncSnapshotTrigger`)
   and by the 01:00 UTC Hangfire backstop job (`NetWorthSnapshotJob`), each stamped with the
@@ -1850,8 +1849,7 @@ The Budgets page is a set of per-line monthly estimates the app fills in from th
   the median. On any other line the commitment is a floor: the estimate never falls below what its commitments charge,
   and an ended one leaves its median alone.
 - **No hand edits.** The estimate cannot be overridden: the earlier hand-set amounts (a `budgets` row per line) and
-  the breach job that watched them are removed. The `budgets` table and its entity stay, unread, until a later change
-  drops them.
+  the breach job that watched them are removed. The `budgets` table and its entity were dropped (Budgets M004).
 - **Month end.** Expected month end per line = what was spent for a past month; the estimate for a future one; for
   the current month spent plus what is still due before day 7, then the larger of the estimate and the pace
   (spent / elapsed fraction) through day 21, never below spent; a committed line is never paced. The month's headline
@@ -2026,13 +2024,13 @@ under the position card). Computed on read; it stores nothing and needs no migra
 
 ## 18. Declared income (removed)
 
-The declared-income page and endpoints were removed, and the `wealth.income_sources` table was dropped (Wealth M014). `get_income_profile`
+The declared-income page and endpoints were removed, and the `income_sources` table was dropped (Wealth M014). `get_income_profile`
 returns only the observed income: `observedMonthlyUsd`, the cashflow profile's `incomeMonthlyMedian` (§15), or null with
 `observedReason`.
 
 ## 19. Career timeline and scenario projection (removed)
 
-The career timeline was removed with its scenario lines; the `wealth.career_events` table was dropped (Wealth M014), and every projection is
+The career timeline was removed with its scenario lines; the `career_events` table was dropped (Wealth M014), and every projection is
 the §11 baseline.
 
 ## 20. Financial profile and capacity indicator (#454 S7)
@@ -2077,4 +2075,4 @@ person's own planning, never a trading signal: nothing here produces a buy, sell
 
 ## 21. Stated tax profile (removed)
 
-The tax profile was removed and its `wealth.tax_profiles` table dropped (Wealth M014). The disposal-tax estimate (§17) never read it.
+The tax profile was removed and its `tax_profiles` table dropped (Wealth M014). The disposal-tax estimate (§17) never read it.
