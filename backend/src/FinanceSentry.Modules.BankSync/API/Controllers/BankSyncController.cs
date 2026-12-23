@@ -249,29 +249,20 @@ public class BankSyncController(
         if (!account.IsClosed && account.AbsentSince is null)
             return Conflict(new ApiErrorBody("The account is not retired.", "ACCOUNT_NOT_RETIRED"));
 
-        await lifecycle.ReopenAsync(account, ct);
+        // The fix is recorded first: if it cannot be, the reopen fails and is retried, rather than the streak counting on.
         await RecordDataFixAsync(account, ct);
+        await lifecycle.ReopenAsync(account, ct);
         _backgroundJobs.Enqueue<Infrastructure.Jobs.ScheduledSyncJob>(job => job.ExecuteManualSyncAsync(accountId));
 
         return NoContent();
     }
 
-    // The streak is a measure: failing to record the fix is logged, never a reason to refuse the reopen.
     private async Task RecordDataFixAsync(BankAccount account, CancellationToken ct)
     {
         var subject = new ConnectionHealthSubject(account.Provider, nameof(BankAccount), account.Id, account.UserId);
         var at = (time ?? TimeProvider.System).GetUtcNow();
         foreach (var recorder in syncDays ?? [])
-        {
-            try
-            {
-                await recorder.RecordDataFixAsync(subject, at, ct);
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                logger.LogWarning(ex, "Sync streak: could not record the data fix on account {AccountId}", account.Id);
-            }
-        }
+            await recorder.RecordDataFixAsync(subject, at, ct);
     }
 
     // ── GET /api/accounts/{accountId}/sync-status ── T309 ───────────────────

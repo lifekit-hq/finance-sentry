@@ -150,6 +150,23 @@ public class DeleteAccountControllerTests
     }
 
     [Fact]
+    public async Task A_data_fix_that_cannot_be_recorded_fails_the_reopen_and_leaves_the_account_retired()
+    {
+        // finance-sentry#1625: a failure reaches its owner. A reopen whose fix went unrecorded would leave the streak counting.
+        var account = new BankAccount { UserId = _userId, Provider = "monobank" };
+        account.Retire(new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero), AccountClosedReasons.AbsentFromList);
+        _accounts.Setup(a => a.GetByIdAsync(account.Id, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        var recorder = new Mock<ISyncDayRecorder>();
+        recorder.Setup(r => r.RecordDataFixAsync(It.IsAny<ConnectionHealthSubject>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DbUpdateException("sync_days is unavailable"));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Controller(recorder.Object).ReopenAccount(account.Id, CancellationToken.None));
+
+        _lifecycle.Verify(l => l.ReopenAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
+        _jobs.Verify(j => j.Create(It.IsAny<Hangfire.Common.Job>(), It.IsAny<Hangfire.States.IState>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Reopening_an_account_that_is_not_retired_is_a_conflict()
     {
         var account = new BankAccount { UserId = _userId };
