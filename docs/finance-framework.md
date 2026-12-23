@@ -823,8 +823,8 @@ bespoke engine): Microsoft.Extensions.Http.Resilience (Polly v8) inside the call
 1. Each source classifies every failure once, in its own classifier (`IProviderFailureClassifier`).
 2. The class decides three things: whether the call retries, when the next run may try, and whether anyone
    is told.
-3. Nobody is told about a single failure. The one exception is a definitive credential loss: the provider
-   has said plainly that access is gone, so that signal is its own confirmation.
+3. Nobody is told about a single failure, a definitive credential loss included: one refused request can be the
+   provider's own glitch, so even a plain "access is gone" waits for a later attempt to be refused too.
 
 **Failure classes** (`RateLimited` and `NotReady` came with R12 PR 2; the early re-checks with PR 3; the pause on a lost credential with PR 1):
 
@@ -833,7 +833,7 @@ bespoke engine): Microsoft.Extensions.Http.Resilience (Polly v8) inside the call
 | **Transient** | 5xx, 408, network errors, timeouts; IBKR's "backend down" 401 | Exponential backoff with jitter, safe methods (GET) only; 2 retries by default | The next scheduled run; a once-a-day source also looks again earlier (early re-checks below). Once Dormant, an active provider's scheduled runs try it once a day | Nobody while Degraded. The outage alert once Failing (at least 3 failures and 2 h without success). Dormant after 7 days |
 | **RateLimited** | 429; Monobank's rate-limit code; Flex 1018 | Wait as long as `Retry-After` asks if that fits the call's time budget; otherwise stop at once | No scheduled call before the time the provider named (`ConnectionHealth.NotBefore`, from `Retry-After`, as named; a bank sync is skipped, a sweep leaves the credential alone) | Counts like Transient; never a credential signal. A 429 that persists across runs reaches Failing like any outage |
 | **NotReady** | Flex 1003, "statement is not available" | Poll while the provider says it is still generating (Flex: the retries of 1003 and 1019 inside a run) | Flex reschedules itself sooner (every 2 h, until the next daily run) instead of waiting for it | Not counted until the last success (the connection's creation, before the first one) is older than the source's NotReady deadline (48 h for Flex); then like Transient. A source with no deadline counts it at once |
-| **Credential, definitive** | TrueLayer `invalid_grant` with a consent marker; Flex 1012–1015; a stored key that cannot be decrypted | Never retried | Scheduled calls pause, except one probe a day, until the person reconnects or a probe succeeds | The reconnect alert at once (ActionRequired) |
+| **Credential, definitive** | TrueLayer `invalid_grant` with a consent marker; Flex 1012–1015; a stored key that cannot be decrypted | Never retried | Unconfirmed after one refusal: the connection stays Degraded and keeps its schedule, an active provider's probe job looks again at least 1 min later, and a once-a-day source re-checks early. A credential failure at least 1 min after the first confirms it; then scheduled calls pause, except one probe a day, until the person reconnects or a probe succeeds | The reconnect alert once confirmed (ActionRequired) |
 | **Credential, suspect** | 401/403 without proof: Monobank 403, IBKR and Revolut X 401/403, Flex 1020 | Never retried (repeated failed sign-ins are what trigger account lockouts) | An active provider's probe job (probe job below) makes a cheap authenticated call, first at the next :07/:37 tick at least 1 min after the failure that raised the suspicion, then at most one per 30 min window while the suspicion stands (a success clears it there and then; a failed probe that is a credential failure confirms it). Ordinary runs try again with a fresh session where the source has one (a once-a-day source: its early re-checks, so the confirming sighting comes the same day). A second sighting at least 30 min after the first also confirms it. Simultaneous failures across one bank's connections read as an outage | The reconnect alert once confirmed |
 | **ResourceGone** | TrueLayer 404 on one account | Never retried | A slower cadence | Failing, then Dormant, for that account only |
 | **Internal** | Parse errors; our own bugs | Never retried | The next run | Never the person; it goes to the operations path |
@@ -860,16 +860,16 @@ makes its own:
 | Probe while ActionRequired | once a day, timed from `LastFailureAt` | shared (`ActionRequiredProbeInterval`) |
 | Failing after / Dormant after / Suspect confirmed after | 3 failures and 2 h / 7 days / 30 min (shared) | none |
 | Scheduled runs while Dormant | once a day, timed from `LastFailureAt`; active providers only | shared (`DormantSyncInterval`) |
-| Probe of a suspect or Dormant connection | at most one per connection per 30-min window (job at :07 and :37), the first ≥ 1 min after the suspect failure; Dormant at its daily cadence; active providers only | shared (`ProbeInterval`); Monobank skipped while its client-info is cached (one call a minute per token) |
+| Probe of a suspect or Dormant connection | at most one per connection per 30-min window (job at :07 and :37), the first ≥ 1 min after the unconfirmed credential failure; Dormant at its daily cadence; active providers only | shared (`ProbeInterval`); Monobank skipped while its client-info is cached (one call a minute per token) |
 
 **Early re-checks** (`ConnectionHealthSourceOptions.EarlyRechecks`, R12 PR 3). A source that runs once a day
 would otherwise reach Failing (3 failures and 2 h) on its third day. After a counted failure of a transient kind
-(Transient, Unknown, or a suspect credential signal) on its daily run, the job schedules one earlier look with
+(Transient, Unknown, or a credential refusal not yet confirmed) on its daily run, the job schedules one earlier look with
 Hangfire's `BackgroundJob.Schedule` at the first listed interval, and each look that fails again schedules the
 next one: the list is the bound, so the chain ends (Flex: 1 h, then 4 h). A look goes through the same gate as
 the daily run, so it waits out `NotBefore` and a pause, and does nothing once the connection is healthy again.
 None follows a success, a RateLimited answer (it waits for `NotBefore`), a NotReady one (it has its own retry,
-which is not duplicated), a definitive credential failure (the pause), or a failure that leaves the connection
+which is not duplicated), a confirmed credential loss (the pause), or a failure that leaves the connection
 Failing or Dormant (the alert is out, and the next daily run picks up a recovery). An interval
 set in `ConnectionHealth:Sources:<provider>:EarlyRechecks` replaces the code default.
 
@@ -901,7 +901,8 @@ while ActionRequired (its daily scheduled run already probes it), and a Monobank
 cached is left for the next window. The bank probes run for suspect connections only, and TrueLayer's refresh (which
 rotates the refresh token) is never made otherwise: a Dormant bank connection is already looked at once a day by the
 discovery pass, with these same calls. IBKR Flex and Inzhur have no probe: Flex's only call generates a statement,
-so its daily run and its own early re-checks (1 h, then 4 h; a suspect 1020's first look already confirms) are its looks.
+so its daily run and its own early re-checks (1 h, then 4 h; the first look already confirms a 1012–1015 or a 1020 seen
+again) are its looks.
 
 **What the person is told** (connection-health slice S5), again only for a provider in
 `ConnectionHealth:ActiveProviders`: a shadow provider's labels, alerts, Companion relay and MCP read stay exactly

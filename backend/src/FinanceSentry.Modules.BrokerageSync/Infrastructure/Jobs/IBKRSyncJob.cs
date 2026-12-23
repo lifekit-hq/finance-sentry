@@ -27,8 +27,8 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// </list>
 /// A credential whose health is ActionRequired is skipped (<see cref="ConnectionHealthScheduledRunGate"/>), in either
 /// mode, except for one probe a day. With <c>ibkr</c> active, a Dormant credential is tried once a day
-/// (<see cref="ConnectionHealthOptions.DormantSyncInterval"/>); a suspect credential failure is confirmed or cleared by
-/// the probe job (<see cref="IConnectionHealthProbe"/>), not by this sync.
+/// (<see cref="ConnectionHealthOptions.DormantSyncInterval"/>); a credential failure is never told on its own: the probe
+/// job (<see cref="IConnectionHealthProbe"/>) or a later run that is refused too confirms it, and a success clears it.
 /// </summary>
 public sealed class IBKRSyncJob(
     IIBKRCredentialRepository credentialRepository,

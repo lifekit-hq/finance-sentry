@@ -240,7 +240,8 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
 
         await using var verify = CryptoSync();
         var stored = await new ExchangeCredentialRepository(verify).GetUnscopedAsync(userId, CryptoExchangeProvider.Binance);
-        stored!.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
+        stored!.Health.State.Should().Be(ConnectionHealthState.Degraded, "one rejection is not yet a confirmed loss");
+        stored.Health.SuspectSince.Should().NotBeNull();
         stored.Health.ConsecutiveFailures.Should().Be(1);
         stored.Health.LastFailureClass.Should().Be(FailureClass.Credential);
         stored.Health.LastFailureCode.Should().Be("-2015");

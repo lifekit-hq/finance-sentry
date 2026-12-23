@@ -26,7 +26,7 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         var succeeded = failure is null && countsAsSync;
         var consentLapse = false;
         string? ownerAction = null;
-        if (failure is not null && evaluation.Health.State == ConnectionHealthState.ActionRequired)
+        if (failure is not null && (evaluation.Health.State == ConnectionHealthState.ActionRequired || IsDefinitiveCredentialLoss(failure)))
         {
             var code = failure.Code ?? evaluation.Health.LastFailureCode ?? "UNKNOWN";
             if (SyncStreakRules.IsReconsent(code) && await WasWarnedAsync(subject, at, ct))
@@ -71,6 +71,14 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
             }
         }
     }
+
+    /// <summary>
+    /// Owner action on the day of a definitive refusal itself, before the policy confirms it: the bank, account-discovery
+    /// and Inzhur paths still park the account on that first refusal, so no later attempt may come to confirm it, and the
+    /// day must still read as owner action, or as an excused re-consent, rather than a missed sync.
+    /// </summary>
+    private static bool IsDefinitiveCredentialLoss(ProviderFailure failure) =>
+        failure is { Class: FailureClass.Credential, Strength: FailureStrength.Definitive };
 
     private async Task<bool> WasWarnedAsync(ConnectionHealthSubject subject, DateTimeOffset at, CancellationToken ct)
     {

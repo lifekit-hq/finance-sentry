@@ -17,15 +17,16 @@ using Hangfire;
 using Hangfire.States;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
 /// <summary>
 /// The discovery pass against a real Postgres-backed <see cref="BankSyncDbContext"/> shared by the real
 /// repositories and the real token-refresh service (as in the Scoped container): a refresh the provider
-/// rejects with invalid_grant must expire the connection and flag its accounts reauth_required through
-/// EF's change tracker, without aborting discovery for the connections behind it. Mocked repositories
-/// cannot see the tracked/detached-entity conflict this guards.
+/// rejects with invalid_grant, once the policy confirms it (at once in shadow mode), must expire the connection and
+/// flag its accounts reauth_required through EF's change tracker, without aborting discovery for the connections
+/// behind it. Mocked repositories cannot see the tracked/detached-entity conflict this guards.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
@@ -34,6 +35,7 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
     private const byte HealthyMarker = 2;
     private const string HealthyAccessToken = "healthy-access";
     private readonly Guid _userId = Guid.NewGuid();
+    private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private TestDatabase? _database;
 
     public async Task InitializeAsync()
@@ -97,7 +99,7 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         preferences.Setup(p => p.GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserAlertPreferences(false, 0m, true));
         var connectionHealth = BankConnectionHealthFactory.Create(
-            accounts, monobankCredentials.Object, connections, alerts.Object, preferences.Object, TimeProvider.System,
+            accounts, monobankCredentials.Object, connections, alerts.Object, preferences.Object, _time,
             policyDriven ? ["truelayer"] : []);
 
         var sut = new AccountDiscoveryService(
@@ -122,7 +124,7 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Rejected_refresh_expires_the_connection_flags_its_accounts_and_discovery_continues()
+    public async Task Rejected_refresh_refused_again_next_pass_expires_the_connection_flags_its_accounts_and_discovery_continues()
     {
         var dead = LinkedConnection(_userId, "dead", DeadMarker);
         var healthy = LinkedConnection(_userId, "healthy", HealthyMarker);
@@ -143,6 +145,30 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         var created = await sut.DiscoverNewAccountsAsync();
 
         created.Should().Be(1, "the healthy connection behind the dead one is still discovered");
+
+        // The owner's ask: one failed request is never reported. The first refusal leaves the connection linked, so
+        // the next pass asks again, and nobody is told yet.
+        await using (var afterOne = CreateContext())
+        {
+            var once = await afterOne.TrueLayerConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .SingleAsync(c => c.Id == dead.Id);
+            once.Status.Should().Be("LINKED");
+            once.Health.State.Should().Be(ConnectionHealthState.Degraded);
+            once.Health.SuspectSince.Should().NotBeNull();
+            (await afterOne.BankAccounts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
+                .SingleAsync(a => a.Id == deadAccount.Id)).SyncStatus.Should().NotBe("reauth_required");
+        }
+
+        alerts.Verify(a => a.EscalateSyncFailureAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await using var confirmContext = CreateContext();
+        var (confirmPass, confirmClient, confirmAlerts) = BuildSut(confirmContext);
+        StubProvider(confirmClient);
+        await confirmPass.DiscoverNewAccountsAsync();
+
         await using var verify = CreateContext();
         var connections = await verify.TrueLayerConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .ToDictionaryAsync(c => c.Id);
@@ -150,16 +176,16 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         connections[healthy.Id].Status.Should().Be("LINKED");
         connections[dead.Id].EncryptedRefreshToken.Should().Equal(new[] { DeadMarker }, "expiry must not rewrite the credential columns");
 
-        // The rejected refresh is a confirmed credential loss: ActionRequired survives the expiry's tracked save, and the
-        // user is told at once on the connection's own alert id. The healthy listing records a success.
+        // Refused twice, the refresh is a confirmed credential loss: ActionRequired survives the expiry's tracked save, and
+        // the user is told on the connection's own alert id. The healthy listing records a success.
         connections[dead.Id].Health.State.Should().Be(ConnectionHealthState.ActionRequired);
         connections[dead.Id].Health.LastFailureCode.Should().Be("ITEM_LOGIN_REQUIRED");
         connections[healthy.Id].Health.State.Should().Be(ConnectionHealthState.Healthy);
         connections[healthy.Id].Health.LastSuccessAt.Should().NotBeNull();
-        alerts.Verify(a => a.EscalateSyncFailureAlertAsync(
+        confirmAlerts.Verify(a => a.EscalateSyncFailureAlertAsync(
             _userId, "truelayer", dead.Id, dead.ProviderDisplayName, "ITEM_LOGIN_REQUIRED",
             It.IsAny<CancellationToken>()), Times.Once);
-        alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
+        confirmAlerts.Verify(a => a.GenerateSyncFailureAlertAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), healthy.Id, It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<SyncFailureClass>(), It.IsAny<CancellationToken>()), Times.Never);
 
@@ -170,11 +196,11 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         accounts[healthyAccount.Id].SyncStatus.Should().NotBe("reauth_required");
 
         // The next scheduled pass no longer revisits the expired connection.
-        await using var secondPassContext = CreateContext();
-        var (secondPass, secondClient, _) = BuildSut(secondPassContext);
-        StubProvider(secondClient);
-        await secondPass.DiscoverNewAccountsAsync();
-        secondClient.Verify(c => c.RefreshAccessTokenAsync("dead-token", It.IsAny<CancellationToken>()), Times.Never);
+        await using var laterPassContext = CreateContext();
+        var (laterPass, laterClient, _) = BuildSut(laterPassContext);
+        StubProvider(laterClient);
+        await laterPass.DiscoverNewAccountsAsync();
+        laterClient.Verify(c => c.RefreshAccessTokenAsync("dead-token", It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [DockerRequiredFact]
@@ -198,7 +224,8 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         var connection = await verify.TrueLayerConnections.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .SingleAsync(c => c.Id == dead.Id);
         connection.Status.Should().Be("EXPIRED");
-        connection.Health.State.Should().Be(ConnectionHealthState.ActionRequired, "the would-be decision is recorded");
+        connection.Health.State.Should().Be(
+            ConnectionHealthState.Degraded, "the would-be decision is recorded, and one refusal is not yet a confirmed loss");
         (await verify.BankAccounts.IgnoreQueryFilters([OwnerQueryFilter.Name]).AsNoTracking()
             .SingleAsync(a => a.Id == deadAccount.Id)).SyncStatus.Should().Be("reauth_required");
         alerts.VerifyNoOtherCalls();

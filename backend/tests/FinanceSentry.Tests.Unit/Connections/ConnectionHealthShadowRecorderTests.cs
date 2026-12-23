@@ -27,10 +27,12 @@ public class ConnectionHealthShadowRecorderTests
     public async Task Failure_LogsOneStructuredLineWithTheWouldBeOutcome_AndPersistsTheNewHealth()
     {
         ConnectionHealth? persisted = null;
+        var refusedAnHourAgo = ConnectionHealthPolicy.RecordFailure(
+            new ConnectionHealth(), ProviderFailure.CredentialDefinitive("MONOBANK_TOKEN_INVALID"), Now.AddHours(-1), new()).Health;
 
         var evaluation = await CreateRecorder().RecordFailureAsync(
             Subject,
-            new ConnectionHealth(),
+            refusedAnHourAgo,
             ProviderFailure.CredentialDefinitive("MONOBANK_TOKEN_INVALID"),
             (health, _) => { persisted = health; return Task.CompletedTask; });
 
@@ -47,14 +49,14 @@ public class ConnectionHealthShadowRecorderTests
             ["SubjectKind"] = "BankAccount",
             ["SubjectId"] = Subject.Id,
             ["UserId"] = Subject.UserId,
-            ["PreviousHealthState"] = ConnectionHealthState.Healthy,
+            ["PreviousHealthState"] = ConnectionHealthState.Degraded,
             ["HealthState"] = ConnectionHealthState.ActionRequired,
             ["HealthOutcome"] = ConnectionHealthOutcome.NotifyActionRequired,
             ["Attempt"] = "failure",
             ["FailureClass"] = FailureClass.Credential,
             ["FailureStrength"] = FailureStrength.Definitive,
             ["FailureCode"] = "MONOBANK_TOKEN_INVALID",
-            ["ConsecutiveFailures"] = 1,
+            ["ConsecutiveFailures"] = 2,
         });
     }
 

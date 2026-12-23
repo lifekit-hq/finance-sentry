@@ -493,7 +493,7 @@ public class CryptoExchangeSyncJobTests
     }
 
     [Fact]
-    public async Task Active_BinanceRejectedKey_EscalatesAtOnce_UnderTheVenueSlug()
+    public async Task Active_BinanceRejectedKey_EscalatesOnceTheNextTickIsRefusedToo_UnderTheVenueSlug()
     {
         GivenPolicyDrives(CryptoExchangeProvider.Binance);
         var userId = Guid.NewGuid();
@@ -502,6 +502,13 @@ public class CryptoExchangeSyncJobTests
         GivenAlertsOn(userId);
         GivenSyncFails(new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401));
 
+        // The owner's ask: one failed request is never reported, a rejected key included.
+        await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 1);
+        VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
+        VerifyEscalated(userId, CryptoExchangeProvider.Binance, Times.Never());
+        credential.Health.State.Should().Be(ConnectionHealthState.Degraded);
+
+        _time.Advance(Tick);
         await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 1);
 
         _alerts.Verify(
@@ -568,7 +575,7 @@ public class CryptoExchangeSyncJobTests
 
         GivenSyncFails(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401));
         _time.Advance(Tick);
-        await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 1);
+        await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 2);
 
         VerifyEscalated(userId, CryptoExchangeProvider.Binance, Times.Once());
         credential.Health.State.Should().Be(ConnectionHealthState.ActionRequired);
@@ -577,7 +584,7 @@ public class CryptoExchangeSyncJobTests
     [Theory]
     [InlineData(CryptoExchangeProvider.Binance)]
     [InlineData(CryptoExchangeProvider.RevolutX)]
-    public async Task Active_UndecryptableStoredKey_EscalatesAtOnce(string provider)
+    public async Task Active_UndecryptableStoredKey_EscalatesOnceTheNextTickCannotReadItEither(string provider)
     {
         GivenPolicyDrives(provider);
         var userId = Guid.NewGuid();
@@ -586,7 +593,10 @@ public class CryptoExchangeSyncJobTests
         GivenSyncFails(new ExchangeCredentialUnreadableException(provider, new System.Security.Cryptography.CryptographicException("tag")));
 
         await RunPolicyTicksAsync(provider, 1);
+        VerifyEscalated(userId, provider, Times.Never());
 
+        _time.Advance(Tick);
+        await RunPolicyTicksAsync(provider, 1);
         VerifyEscalated(userId, provider, Times.Once());
     }
 
@@ -619,13 +629,13 @@ public class CryptoExchangeSyncJobTests
         _syncHandler
             .SetupSequence(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401))
-            .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow))
+            .ThrowsAsync(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401))
             .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow));
 
-        // The rejected key is a definitive loss: the alert goes out, and the following ticks leave the key alone.
-        await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 3);
+        // Rejected twice, the key is a confirmed loss: the alert goes out, and the following ticks leave the key alone.
+        await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 4);
         VerifyEscalated(userId, CryptoExchangeProvider.Binance, Times.Once());
-        VerifySyncCalls(userId, Times.Once());
+        VerifySyncCalls(userId, Times.Exactly(2));
 
         // The daily probe succeeds and resolves the alert.
         _time.Advance(TimeSpan.FromDays(1));

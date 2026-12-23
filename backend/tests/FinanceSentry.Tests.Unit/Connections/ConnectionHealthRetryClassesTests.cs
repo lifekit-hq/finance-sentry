@@ -31,6 +31,13 @@ public class ConnectionHealthRetryClassesTests
     private static ConnectionHealth SucceededAt(DateTimeOffset at) =>
         ConnectionHealthPolicy.RecordSuccess(new ConnectionHealth(), at).Health;
 
+    /// <summary>ActionRequired as the policy reaches it: refused a minute before <paramref name="at"/>, then again at it.</summary>
+    private static ConnectionHealth CredentialLost(ConnectionHealth start, string code, DateTimeOffset at, ConnectionHealthSourceOptions? source = null)
+    {
+        var refused = Fail(start, ProviderFailure.CredentialDefinitive(code), at - ConnectionHealthPolicy.ProbeMinSpacing, source).Health;
+        return Fail(refused, ProviderFailure.CredentialDefinitive(code), at, source).Health;
+    }
+
     // ── RateLimited ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -140,7 +147,7 @@ public class ConnectionHealthRetryClassesTests
     [Fact]
     public void ActionRequired_StillTakesTheNotBeforeAFailedProbeNamed_WithoutChangingState()
     {
-        var lost = Fail(new ConnectionHealth(), ProviderFailure.CredentialDefinitive("HTTP_401"), T0).Health;
+        var lost = CredentialLost(new ConnectionHealth(), "HTTP_401", T0);
         var probeAt = T0.AddDays(1);
 
         var evaluation = Fail(lost, ProviderFailure.RateLimited("HTTP_429", probeAt.AddHours(1)), probeAt);
@@ -171,7 +178,7 @@ public class ConnectionHealthRetryClassesTests
     [Fact]
     public void ScheduledRun_TakesTheLaterOfNotBeforeAndTheActionRequiredProbe()
     {
-        var lost = Fail(new ConnectionHealth(), ProviderFailure.CredentialDefinitive("HTTP_401"), T0).Health;
+        var lost = CredentialLost(new ConnectionHealth(), "HTTP_401", T0);
         var probeAt = T0.AddDays(1);
 
         var earlierThanProbe = lost with { NotBefore = T0.AddHours(3) };
@@ -184,7 +191,7 @@ public class ConnectionHealthRetryClassesTests
     [Fact]
     public void NotBeforePausedUntil_IgnoresTheActionRequiredProbe()
     {
-        var lost = Fail(new ConnectionHealth(), ProviderFailure.CredentialDefinitive("HTTP_401"), T0).Health;
+        var lost = CredentialLost(new ConnectionHealth(), "HTTP_401", T0);
 
         ConnectionHealthPolicy.NotBeforePausedUntil(lost, T0.AddHours(1)).Should().BeNull();
         ConnectionHealthPolicy.NotBeforePausedUntil(lost with { NotBefore = T0.AddHours(2) }, T0.AddHours(1))
@@ -320,7 +327,7 @@ public class ConnectionHealthRetryClassesTests
     [Fact]
     public void NotReady_OnAnActionRequiredConnection_RenewsTheProbeClock_AndKeepsTheState()
     {
-        var lost = Fail(SucceededAt(T0), ProviderFailure.CredentialDefinitive("1012"), T0.AddHours(1), Flex).Health;
+        var lost = CredentialLost(SucceededAt(T0), "1012", T0.AddHours(1), Flex);
         var probeAt = T0.AddDays(1).AddHours(1);
 
         var evaluation = Fail(lost, ProviderFailure.NotReady("1003"), probeAt, Flex);

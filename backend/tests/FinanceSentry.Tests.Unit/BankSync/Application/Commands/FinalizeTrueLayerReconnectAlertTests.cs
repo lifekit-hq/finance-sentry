@@ -37,6 +37,7 @@ public class FinalizeTrueLayerReconnectAlertTests
     private readonly TrueLayerConnection _old;
     private readonly TrueLayerConnection _new;
     private readonly BankAccount _account;
+    private ConnectionHealth _oldHealth = new();
 
     public FinalizeTrueLayerReconnectAlertTests()
     {
@@ -59,7 +60,7 @@ public class FinalizeTrueLayerReconnectAlertTests
         _preferences.Setup(p => p.GetAsync(_userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserAlertPreferences(false, 0m, true));
 
-        ConnectionHealthStores.Back(Mock.Get(_connections.Object), _old.Id, () => new ConnectionHealth(), _ => { });
+        ConnectionHealthStores.Back(Mock.Get(_connections.Object), _old.Id, () => _oldHealth, h => _oldHealth = h);
         _connections.Setup(c => c.GetByReferenceUnscopedAsync("ref-new", It.IsAny<CancellationToken>())).ReturnsAsync(_new);
         _connections.Setup(c => c.UpdateAsync(It.IsAny<TrueLayerConnection>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TrueLayerConnection c, CancellationToken _) => c);
@@ -92,8 +93,11 @@ public class FinalizeTrueLayerReconnectAlertTests
             Options.Create(new TrueLayerOptions()), NullLogger<FinalizeTrueLayerConnectCommandHandler>.Instance);
     }
 
+    /// <summary>The consent is refused by the previous cycle and again now, which confirms the loss.</summary>
     private async Task RaiseCredentialLossOnOldConnectionAsync(BankConnectionHealth health)
     {
+        _oldHealth = ConnectionHealthPolicy.RecordFailure(
+            new ConnectionHealth(), ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"), Now.AddHours(-1), new()).Health;
         var consentLost = new TrueLayerException("TRUELAYER_AUTH", "invalid_grant", 400);
         await health.RecordConnectionFailureAsync(
             new BankConnectionRef("truelayer", _old.Id, _userId, "AIB"), consentLost);

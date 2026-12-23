@@ -26,7 +26,7 @@ public sealed record ConnectionHealth
 
     public string? LastFailureCode { get; init; }
 
-    /// <summary>When the first unconfirmed suspect credential failure of the current streak was seen.</summary>
+    /// <summary>When the first unconfirmed credential failure of the current streak was seen, definitive or suspect.</summary>
     public DateTimeOffset? SuspectSince { get; init; }
 
     /// <summary>When <see cref="State"/> last changed; null until the first change.</summary>

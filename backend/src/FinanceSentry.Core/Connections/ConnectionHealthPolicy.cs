@@ -5,9 +5,12 @@ namespace FinanceSentry.Core.Connections;
 /// and returns the next health and the outcome, which fires only on the transition that earns it.
 /// <list type="bullet">
 /// <item>One success makes any state Healthy; it resolves only a state the user was told about.</item>
-/// <item>A definitive credential failure, a suspect one seen again after
-/// <see cref="ConnectionHealthOptions.SuspectConfirmationWindow"/>, or a suspect one followed by a probe that fails on
-/// the credential too, makes any state ActionRequired, which holds until a success.</item>
+/// <item>One failed request is never told, whatever it said: a credential failure is confirmed only when a later attempt
+/// fails on the credential too (<see cref="IsConfirmedCredentialLoss"/>). A definitive one is confirmed by any credential
+/// failure at least <see cref="ProbeMinSpacing"/> later (a probe, an early re-check or the next run); a suspect one by a
+/// suspect one seen again after <see cref="ConnectionHealthOptions.SuspectConfirmationWindow"/>, or by a probe that fails
+/// on the credential. Confirmation makes any state ActionRequired, which holds until a success; until then the
+/// connection is Degraded (silent) and keeps syncing.</item>
 /// <item>Any other counted failure makes Healthy Degraded (silent); Failing once there are
 /// <see cref="ConnectionHealthOptions.FailingMinConsecutiveFailures"/> failures and
 /// <see cref="ConnectionHealthOptions.FailingMinTimeWithoutSuccess"/> without a success; Dormant once the streak
@@ -22,7 +25,7 @@ namespace FinanceSentry.Core.Connections;
 /// probe per <see cref="ConnectionHealthOptions.ActionRequiredProbeInterval"/>; a success clears the state as usual.
 /// An active provider's Dormant connection is slowed the same way, to one run per
 /// <see cref="ConnectionHealthOptions.DormantSyncInterval"/> (<see cref="DormantPausedUntil"/>).</item>
-/// <item>A suspect credential failure, or a Dormant connection, is probed (<see cref="ProbeDue"/>): a cheap authenticated
+/// <item>An unconfirmed credential failure, or a Dormant connection, is probed (<see cref="ProbeDue"/>): a cheap authenticated
 /// call per provider, at most one per connection per <see cref="ConnectionHealthOptions.ProbeInterval"/>. A failed probe
 /// that is a credential failure confirms the suspicion (<see cref="RecordProbeFailure"/>); a successful one clears it
 /// but never heals a Dormant connection (<see cref="RecordProbeSuccess"/>).</item>
@@ -103,10 +106,7 @@ public static class ConnectionHealthPolicy
 
         if (failure.Class == FailureClass.Credential)
         {
-            var confirmed = failure.Strength == FailureStrength.Definitive
-                || (current.SuspectSince is { } since && at - since >= options.SuspectConfirmationWindow);
-
-            if (confirmed)
+            if (IsConfirmedCredentialLoss(current, failure, at, options))
             {
                 return new ConnectionHealthEvaluation(
                     current,
@@ -211,7 +211,7 @@ public static class ConnectionHealthPolicy
     /// connection per <see cref="ConnectionHealthOptions.ProbeInterval"/>, and none for a connection that is neither
     /// suspect nor Dormant:
     /// <list type="bullet">
-    /// <item><see cref="ConnectionHealthProbeReason.Suspect"/>: a suspect credential failure stands unconfirmed. The first
+    /// <item><see cref="ConnectionHealthProbeReason.Suspect"/>: a credential failure stands unconfirmed. The first
     /// probe may follow the failure that raised it after <see cref="ProbeMinSpacing"/>; once another failed attempt came
     /// after it (a probe that failed for some other reason, or a scheduled run), not before a probe window has passed since
     /// that attempt.</item>
@@ -257,6 +257,18 @@ public static class ConnectionHealthPolicy
         ArgumentNullException.ThrowIfNull(health);
         return health.NotBefore is { } named && now < named ? named : null;
     }
+
+    /// <summary>
+    /// Whether this credential failure confirms the loss: only a standing suspicion from an earlier attempt can be
+    /// confirmed, so the first refusal never is. A definitive refusal confirms it once the suspicion is at least
+    /// <see cref="ProbeMinSpacing"/> old: an answer inside the minute is the same moment asked twice, not a second attempt.
+    /// A suspect one needs <see cref="ConnectionHealthOptions.SuspectConfirmationWindow"/>, unless a failed probe made it
+    /// definitive (<see cref="RecordProbeFailure"/>).
+    /// </summary>
+    private static bool IsConfirmedCredentialLoss(
+        ConnectionHealth current, ProviderFailure failure, DateTimeOffset at, ConnectionHealthOptions options) =>
+        current.SuspectSince is { } since
+        && at - since >= (failure.Strength == FailureStrength.Definitive ? ProbeMinSpacing : options.SuspectConfirmationWindow);
 
     /// <summary>
     /// A not-ready answer is the provider still preparing what we asked for. It is not counted while the last

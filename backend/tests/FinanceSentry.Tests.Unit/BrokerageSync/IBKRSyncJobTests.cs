@@ -311,12 +311,16 @@ public class IBKRSyncJobTests
     }
 
     [Fact]
-    public async Task Active_UnreadableStoredCredential_EscalatesAtOnce()
+    public async Task Active_UnreadableStoredCredential_EscalatesOnceTheNextTickCannotReadItEither()
     {
         var userId = Guid.NewGuid();
         var credential = GivenOneCredential(userId);
         GivenSyncFails(new BrokerCredentialUnreadableException("IBKR", new CryptographicException("tag mismatch")));
 
+        await RunTicksAsync(1);
+        VerifyEscalated(userId, Times.Never());
+
+        _time.Advance(Tick);
         await RunTicksAsync(1);
 
         VerifyEscalated(userId, Times.Once());
