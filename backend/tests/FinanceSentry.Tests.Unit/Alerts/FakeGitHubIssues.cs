@@ -19,6 +19,9 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
 
     public bool Refusing { get; set; }
 
+    /// <summary>Refuses only writes: reads answer, as in an outage that begins after the listing was read.</summary>
+    public bool RefusingPosts { get; set; }
+
     /// <summary>
     /// As on the real API: an issue opened while this is set is missing from the open-issues listing until
     /// <see cref="Settle"/>, though it can be commented on at once.
@@ -45,6 +48,9 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
 
         if (request.Method == HttpMethod.Post)
         {
+            if (RefusingPosts)
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
             var sent = await request.Content!.ReadAsStringAsync(cancellationToken);
             Sent.Add(sent);
             using var json = JsonDocument.Parse(sent);

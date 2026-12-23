@@ -296,4 +296,23 @@ public class SyncFailureIssueTests
 
         _github.Issues.Should().HaveCount(2, "an issue that is still unlisted after the window was closed or never opened");
     }
+
+    // A refused write may still have created the issue (the answer can be lost), so the first retry must not file
+    // while the listing could be missing it; only the first retry after the window files again.
+    [Fact]
+    public async Task ARefusedWrite_IsNotFiledAgainInsideTheWindow_ButIsAfterIt()
+    {
+        await FailHourly(Guid.NewGuid(), 3);
+        var report = _queued.Dequeue();
+        _github.RefusingPosts = true;
+        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<HttpRequestException>();
+
+        _github.RefusingPosts = false;
+        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<InvalidOperationException>();
+        _github.Sent.Should().BeEmpty();
+
+        _time.Advance(SyncFailureFilings.ListingLag + TimeSpan.FromMinutes(1));
+        await File(report);
+        _github.Issues.Should().ContainSingle();
+    }
 }
