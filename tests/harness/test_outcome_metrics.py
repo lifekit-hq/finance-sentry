@@ -216,9 +216,9 @@ class ScorecardOutcomeTable(unittest.TestCase):
                                      "shortest_days": 2, "all_meet_target": False})]}
         els = self.render(data)
         table = rows(els["outcomes"])
-        self.assertEqual(["2026-W49", "2026-11-30", "1", "1", "50%", "1", "0", "2", "36", "37", "1 of 3", "2"], table[1])
+        self.assertEqual(["2026-W49", "2026-11-30", "1", "1", "50%", "1", "0", "2", "36", "37", "3", "1", "2"], table[1])
         # A week with no streak reading shows dashes, not zeros.
-        self.assertEqual(["2026-W48", "2026-11-23", "3", "1", "25%", "0", "0", "2", "20.5", "21.5", "-", "-"], table[2])
+        self.assertEqual(["2026-W48", "2026-11-23", "3", "1", "25%", "0", "0", "2", "20.5", "21.5", "-", "-", "-"], table[2])
         self.assertIn("abcdef0", els["outcomes-source"])
 
     def test_missing_file_warns_instead_of_rendering_an_empty_table(self):
