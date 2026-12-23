@@ -99,13 +99,18 @@ public class OwnerReconnectSyncStreakTests
         // The last expiry reminder: the reminder job stops once the consent has expired (4 December).
         await WarnedOnTheThirdAsync(oldConnection.Id);
 
-        var lapsedAt = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
+        // The consent lapses on 4 December: refused at 08:00, and the attempt half an hour later confirms it.
+        var subject = new ConnectionHealthSubject(
+            TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id, _user, ConnectionId: oldConnection.Id);
         var lapse = ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED");
-        await _recorder.RecordAsync(
-            new ConnectionHealthSubject(
-                TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id, _user, ConnectionId: oldConnection.Id),
-            ConnectionHealthPolicy.RecordFailure(new ConnectionHealth(), lapse, lapsedAt, new ConnectionHealthOptions()),
-            lapse, true, lapsedAt);
+        var health = new ConnectionHealth();
+        var firstRefusal = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
+        foreach (var refusedAt in new[] { firstRefusal, firstRefusal.AddMinutes(30) })
+        {
+            var evaluation = ConnectionHealthPolicy.RecordFailure(health, lapse, refusedAt, new ConnectionHealthOptions());
+            await _recorder.RecordAsync(subject, evaluation, lapse, true, refusedAt);
+            health = evaluation.Health;
+        }
 
         // The owner renews the consent 16 days after it lapsed, past the warning window.
         _time.SetUtcNow(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
