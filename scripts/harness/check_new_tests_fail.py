@@ -182,10 +182,11 @@ def check(repo, base, head, solution, runner):
     try:
         git(repo, "worktree", "add", "--detach", tree, head_sha)
         revert_production(tree, mb, production)
-        # The reverted solution file lists the test projects the change deleted, so restoring them keeps it loadable.
-        # They compile against the base code they were written for and are not selected, so they never run.
-        deleted_tests = git(repo, "diff", "--name-only", "--diff-filter=D", "--no-renames", mb, head_sha, "--", TEST_ROOT).splitlines()
-        revert_production(tree, mb, deleted_tests)
+        # The reverted solution file lists the test projects the change deleted, so restoring those projects keeps it
+        # loadable. A file deleted from a project that survives stays deleted: put back, it could fail to compile there.
+        deleted = git(repo, "diff", "--name-only", "--diff-filter=D", "--no-renames", mb, head_sha, "--", TEST_ROOT).splitlines()
+        project_dirs = [os.path.dirname(f) + "/" for f in deleted if f.endswith(".csproj")]
+        revert_production(tree, mb, [f for f in deleted if any(f.startswith(d) for d in project_dirs)])
         rc, output = runner(tree, solution, names, results_dir)
         results = read_outcomes(results_dir)
     finally:
