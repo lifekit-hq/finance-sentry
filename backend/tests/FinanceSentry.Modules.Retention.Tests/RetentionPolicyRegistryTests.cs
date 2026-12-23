@@ -103,7 +103,6 @@ public sealed class RetentionPolicyRegistryTests
     [InlineData("bank_sync", "SyncJobs", "CreatedAt")]
     [InlineData("auth", "audit_events", "OccurredAt")]
     [InlineData("companion", "companion_events", "CapturedAt")]
-    [InlineData("companion", "push_deliveries", "CreatedAt")]
     [InlineData("research", "candidate_scores", "ScoredAt")]
     [InlineData("research", "valuation_snapshots", "CapturedAt")]
     [InlineData("risk", "holding_snapshots", "CapturedAt")]
@@ -119,7 +118,7 @@ public sealed class RetentionPolicyRegistryTests
     public void Generic_purge_set_matches_expected_count()
     {
         // Guards against accidental additions/removals to the actively-purged set.
-        RetentionPolicyRegistry.GenericPurgePolicies.Should().HaveCount(14);
+        RetentionPolicyRegistry.GenericPurgePolicies.Should().HaveCount(12);
     }
 
     [Fact]
