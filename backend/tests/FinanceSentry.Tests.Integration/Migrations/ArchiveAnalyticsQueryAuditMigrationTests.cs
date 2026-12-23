@@ -1,5 +1,6 @@
 namespace FinanceSentry.Tests.Integration.Migrations;
 
+using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
 using FinanceSentry.Modules.Retention.Infrastructure.Persistence;
 using FinanceSentry.Tests.Integration.Auth;
 using FinanceSentry.Tests.Integration.Shared;
@@ -21,6 +22,7 @@ public sealed class ArchiveAnalyticsQueryAuditMigrationTests : IAsyncLifetime
 {
     private const string Before = "20260806210425_M001_InitialSchema";
     private const string Migration = "20261122120000_M002_ArchiveAnalyticsQueryAudit";
+    private const string BudgetsBeforeDrop = "20260706131315_M003_RemapBudgetCategories";
     private static readonly string[] Views = ["v_transactions", "v_holdings", "v_analyst_actions", "v_net_worth_daily", "v_budgets"];
 
     private TestDatabase? _database;
@@ -41,6 +43,9 @@ public sealed class ArchiveAnalyticsQueryAuditMigrationTests : IAsyncLifetime
         using var client = factory.CreateClient(); // startup migrates every module, Retention M002 included
         using var scope = factory.Services.CreateScope();
         var migrator = scope.ServiceProvider.GetRequiredService<RetentionDbContext>().GetService<IMigrator>();
+
+        // Down recreates v_budgets over budgets.budgets, which Budgets M004 dropped: roll Budgets back first, as the runbook says.
+        await scope.ServiceProvider.GetRequiredService<BudgetsDbContext>().GetService<IMigrator>().MigrateAsync(BudgetsBeforeDrop);
 
         await using var conn = new NpgsqlConnection(_database.ConnectionString);
         await conn.OpenAsync();
