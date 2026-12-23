@@ -350,22 +350,26 @@ public class CryptoExchangeSyncJobTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_RevolutXLocalFailure_AlertsImmediatelyWithUnknownClassNotReconnect()
+    public async Task ExecuteAsync_RevolutXLocalFailure_TellsNobodyUntilTheNextTickFailsToo_ThenAlertsWithUnknownClassNotReconnect()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.RevolutX, MakeCredential(userId, CryptoExchangeProvider.RevolutX));
         GivenAlertsOn(userId);
         GivenSyncFails(new RevolutXException("Revolut X returned an unreadable response for /balances."));
 
-        await RunTicks(() => CreateRevolutXJob().ExecuteAsync(), 1);
+        await RunShadowTicksAsync(CryptoExchangeProvider.RevolutX, 1);
+        VerifyAnyAlerts(userId, CryptoExchangeProvider.RevolutX, Times.Never());
 
+        _time.Advance(Tick);
+        await RunShadowTicksAsync(CryptoExchangeProvider.RevolutX, 1);
         VerifyAlerts(userId, CryptoExchangeProvider.RevolutX, SyncFailureClass.Unknown, Times.Once());
     }
 
     [Theory]
     [InlineData(-1021, 400)]
     [InlineData(null, 418)]
-    public async Task ExecuteAsync_BinanceNonCredentialFailure_AlertsImmediatelyWithUnknownClassNotReconnect(
+    public async Task ExecuteAsync_BinanceNonCredentialFailure_TellsNobodyUntilTheNextTickFailsToo_ThenAlertsWithUnknownClass(
         int? binanceCode, int status)
     {
         var userId = Guid.NewGuid();
@@ -373,8 +377,11 @@ public class CryptoExchangeSyncJobTests
         GivenAlertsOn(userId);
         GivenSyncFails(new BinanceException("Binance refused the call.", binanceErrorCode: binanceCode, venueStatusCode: status));
 
-        await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 1);
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
+        VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
 
+        _time.Advance(Tick);
+        await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
         VerifyAlerts(userId, CryptoExchangeProvider.Binance, SyncFailureClass.Unknown, Times.Once());
     }
 
@@ -505,8 +512,8 @@ public class CryptoExchangeSyncJobTests
             ? new BinanceException("Binance refused the call.", binanceErrorCode: -1021, venueStatusCode: 400)
             : new RevolutXException("Revolut X API error (HTTP 400): bad", new HttpRequestException("bad", null, HttpStatusCode.BadRequest)));
 
-        // Shadow: the legacy streak alerts a non-transient failure at once, and the all-failed run throws.
-        await RunTicks(() => RunPolicyTicksAsync(provider, 1), 1);
+        // Shadow: the legacy streak alerts a non-transient failure once the next tick fails too, and the all-failed run throws.
+        await RunShadowTicksAsync(provider, 2);
         VerifyAlerts(userId, provider, SyncFailureClass.Unknown, Times.Once());
 
         // Active: the policy holds an unknown failure until it has persisted, and the run succeeds.

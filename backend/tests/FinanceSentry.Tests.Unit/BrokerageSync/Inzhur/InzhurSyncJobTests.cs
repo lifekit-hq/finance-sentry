@@ -192,6 +192,36 @@ public class InzhurSyncJobTests
     }
 
     [Fact]
+    public async Task One_unexpected_answer_is_recorded_and_tells_nobody()
+    {
+        // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
+        SyncFails(InzhurFailureKind.Unexpected);
+
+        await Job().SyncUserAsync(_userId, Context(0));
+
+        _credential.Health.ConsecutiveFailures.Should().Be(1);
+        _credential.Health.LastFailureClass.Should().Be(FailureClass.Unknown);
+        _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<SyncFailureClass>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task An_unexpected_answer_after_the_last_read_failed_too_alerts_the_owner_without_ending_the_session()
+    {
+        // Yesterday's read got an answer it could not use; today's is the later failure that confirms it.
+        _credential.ApplyHealth(ConnectionHealthPolicy.RecordFailure(
+            new ConnectionHealth(), ProviderFailure.Unknown(nameof(InzhurApiException)), Now.AddDays(-1),
+            new ConnectionHealthOptions()).Health);
+        SyncFails(InzhurFailureKind.Unexpected);
+
+        await Job().SyncUserAsync(_userId, Context(0));
+
+        VerifyAlert(SyncFailureClass.Unknown, Times.Once());
+        _sessions.Verify(s => s.EndSessionAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task A_read_for_a_connection_that_lapsed_meanwhile_does_nothing()
     {
         _credential.MarkReauthRequired("expired");

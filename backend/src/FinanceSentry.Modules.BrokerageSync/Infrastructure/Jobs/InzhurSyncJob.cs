@@ -15,10 +15,11 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// The once-a-day read of each connected Inzhur cabinet (design report §4): refresh the session, read holdings and
 /// cash, store them. It never signs in — a broken refresh chain flips the connection to reauth_required and tells
 /// the owner, who reconnects from the app, once the connection-health policy confirms it (a later refresh refused
-/// too, usually the next hourly keep-alive); one refusal alone tells nobody. Keeping the session alive between the
-/// reads is the hourly <see cref="InzhurKeepAliveJob"/>'s work, not this once-a-day run's. Inzhur being busy or down
-/// (429/5xx/network) is retried by Hangfire once after an hour and once more four hours later, then the day is
-/// skipped and the job fails; nothing else retries.
+/// too, usually the next hourly keep-alive); one refusal alone tells nobody. An unexpected answer is told likewise
+/// only once the next read fails too. Keeping the session alive between the reads is the hourly
+/// <see cref="InzhurKeepAliveJob"/>'s work, not this once-a-day run's. Inzhur being busy or down (429/5xx/network) is
+/// retried by Hangfire once after an hour and once more four hours later, then the day is skipped and the job fails;
+/// nothing else retries.
 /// </summary>
 public sealed class InzhurSyncJob(
     IInzhurCredentialRepository credentialRepository,
@@ -113,14 +114,17 @@ public sealed class InzhurSyncJob(
 
                 retry = ExceptionDispatchInfo.Capture(ex);
             }
+            else if (ConnectionHealthPolicy.IsUnconfirmedFailure(providerFailure, evaluation?.Health))
+            {
+                // One failed read tells nobody: a refusal keeps the session for the next refresh, and anything else
+                // waits for the next read; either confirms or clears it.
+                logger.LogInformation(
+                    "Inzhur sync for user {UserId} failed once; the next attempt confirms or clears it", credential.UserId);
+            }
             else if (failure is { Kind: InzhurFailureKind.ReauthRequired })
             {
-                // One refusal keeps the session for the next refresh, which confirms or clears it.
-                if (!ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(providerFailure, evaluation?.Health))
-                {
-                    await sessions.EndSessionAsync(credential.UserId, ex.Message);
-                    await TryGenerateSyncFailureAsync(credential.UserId, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential);
-                }
+                await sessions.EndSessionAsync(credential.UserId, ex.Message);
+                await TryGenerateSyncFailureAsync(credential.UserId, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential);
             }
             else
             {

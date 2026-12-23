@@ -826,11 +826,15 @@ bespoke engine): Microsoft.Extensions.Http.Resilience (Polly v8) inside the call
 3. Nobody is told about a single failure, a definitive credential loss included: one refused request can be the
    provider's own glitch, so even a plain "access is gone" waits for a later attempt to be refused too.
 4. A provider still in shadow mode (not in `ConnectionHealth:ActiveProviders`) keeps its own alerting and account
-   status, but a credential refusal waits for the same confirmation before that path tells anyone or parks anything
-   (`ConnectionHealthPolicy.IsUnconfirmedCredentialFailure`): the bank sync retries the account on its next cycle as
-   it would after a transient failure, account discovery leaves the consent linked, Binance, Revolut X and the IBKR
-   shadow streak hold the alert, and Inzhur keeps its session for the next refresh. The sync streak records owner
-   action only once the loss is confirmed, dated from the day of the first refusal when that day did not sync.
+   status, but a failure waits for the policy's confirmation before that path tells anyone, parks anything or shows
+   an error (`ConnectionHealthPolicy.IsUnconfirmedFailure`): a credential refusal until a later attempt is refused too,
+   any other failure that is not transient until a later attempt fails too. Until then the bank sync retries the
+   account on its next cycle as it would after a transient failure, account discovery leaves the consent linked,
+   Binance, Revolut X and the IBKR shadow streak hold the alert, Inzhur keeps its session for the next refresh and
+   holds the alert of an unexpected answer until the next read, and `get_sync_health` reads the venue as no error
+   (`ConnectionHealthPolicy.HoldsUnconfirmedFailure`). An internal failure is never counted, so in shadow mode too it
+   tells nobody, as the Internal row below says. The sync streak records owner action only once the loss is
+   confirmed, dated from the day of the first refusal when that day did not sync.
 
 **Failure classes** (`RateLimited` and `NotReady` came with R12 PR 2; the early re-checks with PR 3; the pause on a lost credential with PR 1):
 
@@ -912,7 +916,7 @@ again) are its looks.
 
 **What the person is told** (connection-health slice S5), again only for a provider in
 `ConnectionHealth:ActiveProviders`: a shadow provider's labels, alerts, Companion relay and MCP read stay
-what its own sync path gives (which waits for the policy to confirm a credential refusal, rule 4 above), except
+what its own sync path gives (which waits for the policy to confirm a failure, rule 4 above), except
 that an account its module holds Dormant (closed at the bank) is labelled `dormant` on the Accounts page, so it does not fail its working siblings' institution; with the list empty nothing
 else a person can see changes. Every surface reads the
 health its module stores, through one port per module (`IConnectionHealthReader`: bank tokens, consents and
@@ -967,7 +971,7 @@ settings the way Flex does in `BrokerageSyncModule`):
 | Monobank | Only 429, within 180 s | Per-account schedule, every 30 min | 403 suspect; rate limit RateLimited | shared defaults | Shadow |
 | TrueLayer | 2 retries on GETs; the token POST never | Same schedule | `invalid_grant` with consent marker definitive; 401/403 suspect; 404 ResourceGone | shared defaults | Shadow |
 | Binance, Revolut X | No retries (signed) | Every 15 min | Revolut X 401/403 suspect; unreadable key definitive | shared defaults | Shadow |
-| Inzhur | Default handler's 2 retries | `[AutomaticRetry]` after 1 h and 4 h, then the outage alert; **not on the policy**: when it joins, move that onto `EarlyRechecks` (1 h, 4 h) and the policy | A refused session refresh definitive; its own `reauth_required` status once a later refresh (the hourly keep-alive or the daily read) is refused too | not yet | No |
+| Inzhur | Default handler's 2 retries | `[AutomaticRetry]` after 1 h and 4 h, then the outage alert; **not on the policy**: when it joins, move that onto `EarlyRechecks` (1 h, 4 h) and the policy | A refused session refresh definitive; its own `reauth_required` status once a later refresh (the hourly keep-alive or the daily read) is refused too; an unexpected answer Unknown, told once the next read fails too | not yet | No |
 
 The IBKR rule, "retry once, then confirm at 30 minutes", is one instance of this contract: a 401/403
 without "backend down" is a suspect credential failure; the signed call never retries inside itself; the

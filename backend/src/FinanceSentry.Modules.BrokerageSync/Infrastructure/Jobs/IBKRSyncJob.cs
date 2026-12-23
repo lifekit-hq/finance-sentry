@@ -22,10 +22,10 @@ namespace FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 /// <list type="bullet">
 /// <item>With <c>ibkr</c> active, the policy's verdict does: a confirmed credential loss at once, any other
 /// failure once it has persisted (by default 3 failures and 2 h without a success).</item>
-/// <item>Otherwise (shadow mode) this job's own streak does, as before the policy existed: a non-transient
-/// failure at once, a transient one after <see cref="TransientFailureAlertThreshold"/> consecutive ticks. A credential
-/// refusal waits for the policy's confirmation here too (<see cref="ConnectionHealthPolicy.IsUnconfirmedCredentialFailure"/>),
-/// so one refused request is never told.</item>
+/// <item>Otherwise (shadow mode) this job's own streak does, as before the policy existed: a transient failure after
+/// <see cref="TransientFailureAlertThreshold"/> consecutive ticks, any other once the policy confirms it
+/// (<see cref="ConnectionHealthPolicy.IsUnconfirmedFailure"/>): a credential refusal when a later tick is refused too,
+/// anything else when the next tick fails too, so one failed request is never told.</item>
 /// </list>
 /// A credential whose health is ActionRequired is skipped (<see cref="ConnectionHealthScheduledRunGate"/>), in either
 /// mode, except for one probe a day. With <c>ibkr</c> active, a Dormant credential is tried once a day
@@ -106,15 +106,15 @@ public sealed class IBKRSyncJob(
                 else
                 {
                     await HandleFailureAsync(
-                        credential.UserId, ex, ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(failure, evaluation?.Health));
+                        credential.UserId, ex, ConnectionHealthPolicy.IsUnconfirmedFailure(failure, evaluation?.Health));
                 }
             }
         }
     }
 
     /// <param name="awaitingConfirmation">
-    /// The policy holds this as a credential refusal it has not confirmed: it counts in the streak but tells nobody, and a
-    /// later run that is refused too confirms it and alerts.
+    /// The policy holds this failure unconfirmed: it counts in the streak but tells nobody, and a later run that fails too
+    /// (refused too, for a credential) confirms it and alerts.
     /// </param>
     private async Task HandleFailureAsync(Guid userId, Exception ex, bool awaitingConfirmation)
     {

@@ -42,6 +42,7 @@ public sealed class GetSyncHealthTool(
         "For a provider whose connection health is policy-driven it also returns health: healthy, retrying (failing, retried " +
         "automatically, nothing to do), reconnect_needed (only the user can fix it by reconnecting) or dormant (failing for days, " +
         "possibly closed); status is then error only for a failure the user is told about. " +
+        "For every provider, one failed request is not an error until a later attempt fails too. " +
         "It also lists the external data sources behind fundamentals and filings (kind data_source, e.g. sec-edgar): status ok, " +
         "error or never_synced, health healthy, stale (refresh failing, an older copy is still served) or unavailable (nothing " +
         "usable: dependent reads such as get_fundamentals fail with map_unavailable), lastSyncAt = last successful refresh.")]
@@ -106,7 +107,8 @@ public sealed class GetSyncHealthTool(
     /// For a provider in <see cref="ConnectionHealthOptions.ActiveProviders"/>, the entry is read from the connection health its
     /// module stores (<see cref="IConnectionHealthReader"/>, labelled by <see cref="ConnectionHealthSurface"/>, as the app's
     /// Accounts page is): a failure the policy has not told the user about (Degraded, or one of ours) is not an error. Every
-    /// other provider's entry is returned exactly as its own columns give it, with no health field.
+    /// other provider's entry is returned as its own columns give it, where one failed request is not an error yet either,
+    /// with no health field.
     /// </summary>
     private async Task<IReadOnlyList<SyncHealthEntry>> WithConnectionHealthAsync(
         Guid userId, IReadOnlyList<SyncHealthEntry> entries, CancellationToken ct)
@@ -289,8 +291,9 @@ public sealed class GetSyncHealthTool(
                 return new SyncHealthEntry(provider, null, "never_synced", null);
 
             // MarkSyncFailed sets LastSyncError without updating LastSyncAt, so an error can exist
-            // before a first successful sync.
-            if (credential.LastSyncError is not null)
+            // before a first successful sync. One failed request is not an error until a later attempt fails too,
+            // the same wait the venue's own alert keeps.
+            if (credential.LastSyncError is not null && !ConnectionHealthPolicy.HoldsUnconfirmedFailure(credential.Health))
                 return new SyncHealthEntry(provider, credential.LastSyncAt, "error", credential.LastSyncError);
 
             if (credential.LastSyncAt is null)
@@ -316,8 +319,9 @@ public sealed class GetSyncHealthTool(
             if (credential is null)
                 return new SyncHealthEntry("ibkr", null, "never_synced", null);
 
-            // RecordSyncError sets LastSyncError without updating LastSyncAt, matching ExchangeCredential.
-            if (credential.LastSyncError is not null)
+            // RecordSyncError sets LastSyncError without updating LastSyncAt, matching ExchangeCredential, and one
+            // failed request is not an error yet there either.
+            if (credential.LastSyncError is not null && !ConnectionHealthPolicy.HoldsUnconfirmedFailure(credential.Health))
                 return new SyncHealthEntry("ibkr", credential.LastSyncAt, "error", credential.LastSyncError);
 
             if (credential.LastSyncAt is null)

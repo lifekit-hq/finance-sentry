@@ -87,7 +87,7 @@ public sealed class InzhurKeepAliveJob(
                 return credentialRepository.SaveHealthUnscopedAsync(credential.Id, health, ct);
             });
 
-        if (ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(failure, evaluation?.Health))
+        if (ConnectionHealthPolicy.IsUnconfirmedFailure(failure, evaluation?.Health))
         {
             logger.LogInformation(
                 "Inzhur refused the session refresh for user {UserId} once; the next run confirms or clears it", userId);
