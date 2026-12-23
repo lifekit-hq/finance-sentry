@@ -183,6 +183,7 @@ public class SyncStreakCalculatorTests
         List<SyncDay> history = [.. Synced(1, 17), new SyncDay(Dec(18), false, false, "HTTP_401"),
             new SyncDay(Dec(19), false, false, "HTTP_401"), new SyncDay(Dec(20), false, false, "HTTP_401")];
 
-        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(0, 17, "owner_action:HTTP_401", Dec(20), Dec(1)));
+        SyncStreakCalculator.Compute(history, Today)
+            .Should().Be(new SyncStreak(0, 17, "owner_action:HTTP_401", Dec(20), Dec(1), AwaitingOwner: true));
     }
 }

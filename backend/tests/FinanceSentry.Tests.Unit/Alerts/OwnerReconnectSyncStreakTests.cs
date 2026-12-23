@@ -42,15 +42,15 @@ using Xunit;
 /// VISION.md, Done measure 1, and issue #1623: a manual reconnect resets the sync streak, a re-consent the owner was
 /// warned about does not. Each reconnect path that keeps its rows (so the streak would otherwise go on under the same
 /// id) runs for real against the real daily record: the subject synced 1..5 December, the owner reconnects it on
-/// 6 December while it is healthy, and the streak is read that day.
+/// 6 December while it is healthy, and the streak is read on the day of the reconnect.
 /// </summary>
 public class OwnerReconnectSyncStreakTests
 {
     private static readonly DateTimeOffset ReconnectedAt = new(2026, 12, 6, 10, 0, 0, TimeSpan.Zero);
-    private static readonly DateOnly Dec6 = new(2026, 12, 6);
+    private static readonly DateOnly Dec1 = new(2026, 12, 1);
 
     private static readonly SyncStreak EndedByTheReconnect =
-        new(0, 5, "owner_action:RECONNECT", Dec6, new DateOnly(2026, 12, 1), AwaitingOwner: true);
+        new(0, 5, "owner_action:RECONNECT", new DateOnly(2026, 12, 6), Dec1, AwaitingOwner: true);
 
     private readonly Guid _user = Guid.NewGuid();
     private readonly FakeTimeProvider _time = new(ReconnectedAt);
@@ -82,30 +82,45 @@ public class OwnerReconnectSyncStreakTests
     public async Task RenewingAConsentTheOwnerWasWarnedWouldExpire_KeepsTheStreak()
     {
         var (finalize, account, oldConnection) = await TrueLayerReconnectAsync();
-        await using (var scope = _sp.CreateAsyncScope())
-        {
-            // The expiry reminder raised on 3 December for the consent the account is leaving.
-            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
-            db.Alerts.Add(new Alert
-            {
-                UserId = _user, Type = AlertType.ConsentExpiring, ReferenceId = oldConnection.Id,
-                CreatedAt = new DateTimeOffset(2026, 12, 3, 7, 0, 0, TimeSpan.Zero),
-            });
-            await db.SaveChangesAsync();
-        }
+        await WarnedOnTheThirdAsync(oldConnection.Id);
 
         await finalize.Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
 
         // 1..5 December counted; the 6th has no sync yet and is still open.
         (await StreakAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id))
-            .Should().Be(new SyncStreak(5, 5, null, null, new DateOnly(2026, 12, 1)));
+            .Should().Be(new SyncStreak(5, 5, null, null, Dec1));
+    }
+
+    [Fact]
+    public async Task ReconsentingLongAfterTheWarnedConsentLapsed_KeepsTheStreak()
+    {
+        var (finalize, account, oldConnection) = await TrueLayerReconnectAsync(syncedThrough: 3);
+
+        // The last expiry reminder: the reminder job stops once the consent has expired (4 December).
+        await WarnedOnTheThirdAsync(oldConnection.Id);
+
+        var lapsedAt = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
+        var lapse = ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED");
+        await _recorder.RecordAsync(
+            new ConnectionHealthSubject(
+                TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id, _user, ConnectionId: oldConnection.Id),
+            ConnectionHealthPolicy.RecordFailure(new ConnectionHealth(), lapse, lapsedAt, new ConnectionHealthOptions()),
+            lapse, true, lapsedAt);
+
+        // The owner renews the consent 16 days after it lapsed, past the warning window.
+        _time.SetUtcNow(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
+        await finalize.Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+
+        // 1..3 December counted; held since the lapse, with no sync yet on the new consent.
+        (await StreakAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id))
+            .Should().Be(new SyncStreak(3, 3, null, null, Dec1, AwaitingReconsent: true));
     }
 
     [Fact]
     public async Task IbkrFlexTokenReplacedOnAHealthyCredential_EndsItsStreak()
     {
         var credential = new IBKRFlexCredential(_user, "123456", [1], [2], [3], 1);
-        await SyncedFirstToFifthAsync(IbkrFlexFailureClassifier.ProviderName, nameof(IBKRFlexCredential), credential.Id);
+        await SyncedFromTheFirstAsync(IbkrFlexFailureClassifier.ProviderName, nameof(IBKRFlexCredential), credential.Id);
         var repository = new Mock<IIBKRFlexCredentialRepository>();
         repository.Setup(r => r.GetByUserIdAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(credential);
         var jobs = new Mock<IBackgroundJobClient>();
@@ -126,7 +141,7 @@ public class OwnerReconnectSyncStreakTests
         var credential = new IBKRCredential(
             _user, "FINSENTRY", "access-token", "dh-pem", [1], [2], [3], [4], [5], [6], [7], [8], [9], keyVersion: 1);
         credential.Deactivate();
-        await SyncedFirstToFifthAsync(IbkrFailureClassifier.ProviderName, nameof(IBKRCredential), credential.Id);
+        await SyncedFromTheFirstAsync(IbkrFailureClassifier.ProviderName, nameof(IBKRCredential), credential.Id);
         var repository = new Mock<IIBKRCredentialRepository>();
         repository.Setup(r => r.GetByUserIdAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(credential);
         var connector = new IBKRConnector(repository.Object, StubEncryption(), NullLogger<IBKRConnector>.Instance, [_recorder], _time);
@@ -144,7 +159,7 @@ public class OwnerReconnectSyncStreakTests
     {
         var credential = ExchangeCredential.Create(_user, CryptoExchangeProvider.Binance, [1], [2], [3], [4], [5], [6], 1);
         credential.Deactivate();
-        await SyncedFirstToFifthAsync(CryptoExchangeProvider.Binance, nameof(ExchangeCredential), credential.Id);
+        await SyncedFromTheFirstAsync(CryptoExchangeProvider.Binance, nameof(ExchangeCredential), credential.Id);
         var repository = new Mock<IExchangeCredentialRepository>();
         repository.Setup(r => r.GetAsync(_user, CryptoExchangeProvider.Binance, It.IsAny<CancellationToken>()))
             .ReturnsAsync(credential);
@@ -168,7 +183,7 @@ public class OwnerReconnectSyncStreakTests
     {
         var credential = new InzhurCredential(_user);
         credential.StartSession(new EncryptedSecret([1], [2], [3], 1), new DateTime(2026, 11, 30, 8, 0, 0, DateTimeKind.Utc));
-        await SyncedFirstToFifthAsync(InzhurHoldingsMapper.Provider, nameof(InzhurCredential), credential.Id);
+        await SyncedFromTheFirstAsync(InzhurHoldingsMapper.Provider, nameof(InzhurCredential), credential.Id);
         var repository = new Mock<IInzhurCredentialRepository>();
         repository.Setup(r => r.GetByUserIdAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(credential);
         var api = new Mock<IInzhurApiClient>();
@@ -185,9 +200,9 @@ public class OwnerReconnectSyncStreakTests
             .Should().Be(EndedByTheReconnect);
     }
 
-    /// <summary>A healthy TrueLayer account on its old consent, and the finalize of the new consent the owner granted.</summary>
+    /// <summary>A TrueLayer account on its old consent, and the finalize of the new consent the owner granted.</summary>
     private async Task<(FinalizeTrueLayerConnectCommandHandler Finalize, BankAccount Account, TrueLayerConnection Old)>
-        TrueLayerReconnectAsync()
+        TrueLayerReconnectAsync(int syncedThrough = 5)
     {
         var oldConnection = new TrueLayerConnection(_user, "ob-aib", "AIB", "ref-old");
         var newConnection = new TrueLayerConnection(_user, "ob-aib", "AIB", "ref-new");
@@ -195,7 +210,7 @@ public class OwnerReconnectSyncStreakTests
         {
             TrueLayerConnectionId = oldConnection.Id,
         };
-        await SyncedFirstToFifthAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id);
+        await SyncedFromTheFirstAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id, syncedThrough);
 
         var client = new Mock<ITrueLayerClient>();
         client.Setup(c => c.ExchangeCodeAsync("auth-code", It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -220,6 +235,20 @@ public class OwnerReconnectSyncStreakTests
         return (finalize, account, oldConnection);
     }
 
+    private async Task WarnedOnTheThirdAsync(Guid connectionId)
+    {
+        await using var scope = _sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+        db.Alerts.Add(new Alert
+        {
+            UserId = _user,
+            Type = AlertType.ConsentExpiring,
+            ReferenceId = connectionId,
+            CreatedAt = new DateTimeOffset(2026, 12, 3, 7, 0, 0, TimeSpan.Zero),
+        });
+        await db.SaveChangesAsync();
+    }
+
     private static ICredentialEncryptionService StubEncryption()
     {
         var encryption = new Mock<ICredentialEncryptionService>();
@@ -227,11 +256,11 @@ public class OwnerReconnectSyncStreakTests
         return encryption.Object;
     }
 
-    private async Task SyncedFirstToFifthAsync(string provider, string kind, Guid subjectId)
+    private async Task SyncedFromTheFirstAsync(string provider, string kind, Guid subjectId, int throughDay = 5)
     {
         await using var scope = _sp.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
-        for (var day = 1; day <= 5; day++)
+        for (var day = 1; day <= throughDay; day++)
         {
             db.SyncDays.Add(new SyncDayRecord
             {
@@ -251,7 +280,8 @@ public class OwnerReconnectSyncStreakTests
     {
         await using var scope = _sp.CreateAsyncScope();
         var read = await new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()).GetAsync(
-            _user, [new ConnectionHealthEntry(provider, kind, subjectId, new ConnectionHealth())], Dec6);
+            _user, [new ConnectionHealthEntry(provider, kind, subjectId, new ConnectionHealth())],
+            DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime));
         return read.Single().Streak;
     }
 }
