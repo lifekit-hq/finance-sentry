@@ -143,7 +143,7 @@ derive them and no seed stylesheet sets them. They are never seed-derived (rule 
   as a gain or a loss. `@lifekit-hq/charts-core` defaults to that order (`CATEGORICAL_STEPS`).
   Categories that must keep one colour across screens and ranges (spending categories) take the
   fixed `category-N` palette instead.
-- Finance Sentry's seed is Petrol `#175a6d`, A user can pick
+- Finance Sentry's seed is Petrol `#175a6d`. A user can pick
   another colour in Settings > Appearance, and the fixed colours above do not move
   with it.
 
@@ -156,7 +156,7 @@ derive them and no seed stylesheet sets them. They are never seed-derived (rule 
 - **Below 600px**, a table renders as list rows in a `cmn-list-section` with continuous paging
   (`lk-infinite-list`) and no pager. A day of transactions is one section, and its
   `cmnListSectionAside` slot carries the day's total.
-- **Stat card:** the balance is the content. Value in the text face with tabular figures; no
+- **Stat card:** the balance is the content. Value in the headline face (Source Serif 4 under Warm) with tabular figures; no
   uppercase label, no decorative accent. The hero-metric layout is deliberately kept for this
   product. A stat card's delta carries an icon, and a money delta a sign (rule C4).
 - **Period reports** are a month stepper, a few headline tiles and a table, not a new screen.

@@ -98,6 +98,38 @@ test.describe('Settings > Appearance', () => {
     expect(await accent(page)).toBe(APP_ACCENT);
   });
 
+  // The captain's "Two: your base plus one second look": Warm is the default and Calm the second.
+  test('a stored linear design reads as Calm at first paint and the Warm or Calm pick survives a reload', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('cmn-preset')) localStorage.setItem('cmn-preset', 'linear');
+    });
+    await page.route(`${API}/**`, route => route.fulfill(json({})));
+    await page.route(`${API}/auth/me`, route => route.fulfill(json(AUTH_RESPONSE)));
+    await page.route(`${API}/auth/refresh`, route => route.fulfill(json(AUTH_RESPONSE)));
+    await page.route(`${API}/profile`, route => route.fulfill(json(PROFILE)));
+    await mockPreferences(page);
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', {name: 'Appearance'})).toBeVisible();
+
+    const design = page.getByRole('radiogroup', {name: 'Design'});
+    await expect(design.getByRole('radio', {name: 'Calm'})).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+
+    await design.getByText('Warm', {exact: true}).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-preset', /.+/);
+    await page.reload();
+    await expect(design.getByRole('radio', {name: 'Warm'})).toBeChecked();
+    await expect(page.locator('html')).not.toHaveAttribute('data-preset', /.+/);
+
+    await design.getByText('Calm', {exact: true}).click();
+    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+    await page.reload();
+    await expect(design.getByRole('radio', {name: 'Calm'})).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+  });
+
   test('the colour pick leaves the layout where it was', async ({page}) => {
     await openSettings(page);
     // The click scrolls the page, so the layout is read relative to the section heading.
