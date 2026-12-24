@@ -1,5 +1,6 @@
 namespace FinanceSentry.Tests.Unit.BankSync.Commands;
 
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BankSync.Application.Commands;
@@ -33,7 +34,8 @@ public class FinalizeEnableBankingConnectTests
     private sealed record Harness(
         FinalizeEnableBankingConnectCommandHandler Sut,
         Mock<IBankAccountRepository> Accounts,
-        EnableBankingConnection Connection);
+        EnableBankingConnection Connection,
+        Mock<ISyncDayRecorder> Recorder);
 
     private static Harness Build(EnableBankingSession session, BankAccount? existingCard = null)
     {
@@ -56,10 +58,12 @@ public class FinalizeEnableBankingConnectTests
         sync.Setup(s => s.PerformFullSyncAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ReturnsAsync(new SyncResult(true, 0, 0, null, null));
 
+        var recorder = new Mock<ISyncDayRecorder>();
         var sut = new FinalizeEnableBankingConnectCommandHandler(
             client.Object, adapter, connections.Object, encryption.Object, accounts.Object, sync.Object,
-            Mock.Of<IBankConnectionHealth>(), TimeProvider.System, NullLogger<FinalizeEnableBankingConnectCommandHandler>.Instance);
-        return new Harness(sut, accounts, connection);
+            Mock.Of<IBankConnectionHealth>(), TimeProvider.System, NullLogger<FinalizeEnableBankingConnectCommandHandler>.Instance,
+            [recorder.Object]);
+        return new Harness(sut, accounts, connection, recorder);
     }
 
     private static BankAccount CardOf(Guid userId) => new(
@@ -114,5 +118,32 @@ public class FinalizeEnableBankingConnectTests
         Assert.Equal(h.Connection.Id, existing.EnableBankingConnectionId);
         h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
         h.Accounts.Verify(r => r.UpdateAsync(existing, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Intent (review of FIS-28, VISION.md Done measure 1): an owner's renewal ends the card's sync streak unless
+    // the consent it leaves was warned about, so the reconnect is recorded with the consent being left.
+    [Fact]
+    public async Task Finalize_ARenewalRecordsTheReconnectWithTheConsentItLeaves()
+    {
+        var existing = CardOf(Owner);
+        var previous = Guid.NewGuid();
+        existing.MarkReconnectedEnableBanking(previous, 0m);
+        var h = Build(Session, existing);
+
+        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+
+        h.Recorder.Verify(r => r.RecordReconnectAsync(
+            Owner, existing.Id, previous, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Finalize_AFirstLinkRecordsNoReconnect()
+    {
+        var h = Build(Session);
+
+        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+
+        h.Recorder.Verify(r => r.RecordReconnectAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

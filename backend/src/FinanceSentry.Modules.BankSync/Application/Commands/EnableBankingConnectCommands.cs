@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.Application.Commands;
 
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BankSync.Application.Connections;
@@ -67,7 +68,8 @@ public class FinalizeEnableBankingConnectCommandHandler(
     IScheduledSyncService syncService,
     IBankConnectionHealth connectionHealth,
     TimeProvider time,
-    ILogger<FinalizeEnableBankingConnectCommandHandler> logger)
+    ILogger<FinalizeEnableBankingConnectCommandHandler> logger,
+    IEnumerable<ISyncDayRecorder>? syncDays = null)
     : ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>
 {
     public async Task<FinalizeEnableBankingConnectResult> Handle(
@@ -103,6 +105,10 @@ public class FinalizeEnableBankingConnectCommandHandler(
             {
                 if (existing.EnableBankingConnectionId is { } previous && previous != connection.Id)
                     replacedConnectionIds.Add(previous);
+                // Before the card moves: the consent it leaves is the one whose expiry warning makes this the warned renewal.
+                foreach (var recorder in syncDays ?? [])
+                    await recorder.RecordReconnectAsync(
+                        existing.UserId, existing.Id, existing.EnableBankingConnectionId, time.GetUtcNow(), cancellationToken);
                 existing.MarkReconnectedEnableBanking(connection.Id, info.CurrentBalance ?? existing.CurrentBalance ?? 0m);
                 existing.CreditLimit = info.CreditLimit ?? existing.CreditLimit;
                 await accounts.UpdateAsync(existing, cancellationToken);
