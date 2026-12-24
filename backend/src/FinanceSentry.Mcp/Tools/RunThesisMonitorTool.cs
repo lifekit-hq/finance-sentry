@@ -22,7 +22,8 @@ public sealed class RunThesisMonitorTool(
         + "run could not evaluate: status UNMONITORABLE (no trigger evaluable) or PARTIALLY_MONITORABLE, and "
         + "per blind trigger its metric, periodType, subject ticker, reason (e.g. no_fundamentals, "
         + "concept_not_reported, insufficient_periods) and, for fundamentals metrics, the data coverage behind it: "
-        + "concept_not_reported means the provider named for that basis serves the name but not the metric's line. "
+        + "concept_not_reported means the provider named for that basis serves the name but not the metric's line; "
+        + "non_positive_base means a growth trigger's prior-year value was zero or a loss, so no growth rate exists. "
         + "Such a thesis is NOT intact - it is unwatched on those triggers; say so. For a read-only view that does NOT "
         + "re-evaluate or fire alerts, use list_thesis_breaks instead.")]
     public async Task<ThesisMonitorResult?> ExecuteAsync(
