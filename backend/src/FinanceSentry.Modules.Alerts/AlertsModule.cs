@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Alerts;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Modules.Alerts.Application.DataSourceFailures;
 using FinanceSentry.Modules.Alerts.Application.Services;
 using FinanceSentry.Modules.Alerts.Domain.Ports;
 using FinanceSentry.Modules.Alerts.Domain.Repositories;
@@ -69,6 +70,17 @@ public static class AlertsModule
 
         services.AddSingleton<IJobRegistrar, JobRegistrar>();
 
+        return services;
+    }
+
+    /// <summary>
+    /// Scans the data sources held in this process every 15 minutes and files them as <paramref name="processName"/>, for a
+    /// host that holds data sources of its own and runs no Hangfire server, such as the MCP host.
+    /// </summary>
+    public static IServiceCollection AddDataSourceIssueScanner(this IServiceCollection services, string processName)
+    {
+        services.Replace(ServiceDescriptor.Singleton(new DataSourceIssueProcess(processName)));
+        services.AddHostedService<DataSourceIssueScanner>();
         return services;
     }
 }

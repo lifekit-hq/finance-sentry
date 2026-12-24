@@ -10,6 +10,7 @@ using FinanceSentry.Modules.Alerts.Infrastructure.GitHub;
 using FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 internal static class SyncFailureIssuesRegistration
@@ -24,6 +25,7 @@ internal static class SyncFailureIssuesRegistration
         services.AddScoped<SyncFailureIssueJob>();
         services.AddScoped<DataSourceIssueService>();
         services.AddScoped<DataSourceIssueJob>();
+        services.TryAddSingleton(DataSourceIssueProcess.Api);
         services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptionsMonitor<SyncFailureIssueOptions>>().CurrentValue;
