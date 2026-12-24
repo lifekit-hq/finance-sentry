@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Tests.Unit;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
+using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -42,10 +43,16 @@ public sealed class NarrativeFalsifierEvaluabilityTests
             new ThesisInvalidationTrigger("price_drawdown", "greaterThan", 0.30m),
             new ThesisInvalidationTrigger("management loses credibility", string.Empty, 0m),
         };
-        var without = await ReportFor(new InvestmentThesis { Id = Guid.NewGuid(), UserId = UserId, Ticker = "A", InvalidationTriggers = [.. triggers] });
+        // The monitor's last run evaluated the price trigger; the free-text one is rejected as unsupported.
+        var snapshot = new ThesisMonitorSnapshot(
+            new DateTimeOffset(2026, 12, 24, 9, 4, 0, TimeSpan.Zero), 2, [ThesisMonitorSnapshot.TriggerKey("A", triggers[0])]);
+        var without = await ReportFor(new InvestmentThesis
+        {
+            Id = Guid.NewGuid(), UserId = UserId, Ticker = "A", InvalidationTriggers = [.. triggers], MonitorSnapshot = snapshot,
+        });
         var with = await ReportFor(new InvestmentThesis
         {
-            Id = Guid.NewGuid(), UserId = UserId, Ticker = "A", InvalidationTriggers = [.. triggers],
+            Id = Guid.NewGuid(), UserId = UserId, Ticker = "A", InvalidationTriggers = [.. triggers], MonitorSnapshot = snapshot,
             NarrativeFalsifiers = ["Loses the contract"],
         });
 

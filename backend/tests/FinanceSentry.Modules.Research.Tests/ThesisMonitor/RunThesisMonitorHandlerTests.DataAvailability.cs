@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Tests.ThesisMonitor;
 
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Commands;
+using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
@@ -9,9 +10,10 @@ using FluentAssertions;
 using Xunit;
 
 /// <summary>
-/// The monitor run of 2026-12-24 reported a coin thesis's price_drawdown trigger blind (no_price_history): it asked
-/// the price source for the bare coin symbol, which the source quotes as an unrelated listed security. Here the
-/// monitor reads a held coin's price under its dollar pair.
+/// The monitor run of 2026-12-24 reported a coin thesis's price_drawdown trigger blind (no_price_history), while
+/// get_thesis_evaluability reported the same thesis fully covered: the report checked only that each trigger was
+/// well formed. Here the monitor reads a coin's price where the price source quotes it, and the report says what
+/// the monitor's run found.
 /// </summary>
 public partial class RunThesisMonitorHandlerTests
 {
@@ -66,5 +68,28 @@ public partial class RunThesisMonitorHandlerTests
         summary.Unmonitorable.Should().BeEmpty();
         repo.Snapshots.Should().ContainSingle().Which.EvaluableKeys.Should().ContainSingle()
             .Which.Should().StartWith(ThesisMetric.PriceDrawdown + "|SOL|");
+    }
+
+    [Fact]
+    public async Task Evaluability_ReportsWhatTheMonitorsLastRunFound_NotOnlyThatEachTriggerIsWellFormed()
+    {
+        // The quarter's gross margin evaluates; revenue_yoy has no quarter a year earlier, so the run is blind on it.
+        var yoy = new ThesisInvalidationTrigger(ThesisMetric.RevenueYoy, ThesisTriggerDirection.LessThan, 0m);
+        var thesis = Thesis([GrossMarginTrigger, yoy]);
+        var repo = new FakeThesisRepository([thesis]);
+        var monitor = BuildHandler(repo, new StubFundamentalsService(HealthyGrossMarginFacts()), new FakeAlertGeneratorService());
+
+        var summary = await monitor.Handle(new RunThesisMonitorCommand(UserId), CancellationToken.None);
+        var report = (await new GetThesisEvaluabilityQueryHandler(repo)
+            .Handle(new GetThesisEvaluabilityQuery(UserId), CancellationToken.None)).Single();
+
+        var blind = summary.Unmonitorable.Single().Triggers.Single();
+        blind.Metric.Should().Be(ThesisMetric.RevenueYoy);
+        report.FullyCovered.Should().BeFalse();
+        report.EvaluableCount.Should().Be(1);
+        report.Triggers.Single(t => t.Metric == ThesisMetric.GrossMargin).IsEvaluable.Should().BeTrue();
+        report.Triggers.Single(t => t.Metric == ThesisMetric.RevenueYoy)
+            .Should().Match<ThesisTriggerEvaluabilityView>(t => !t.IsEvaluable && t.Reason == blind.Reason);
+        report.MonitoredAt.Should().Be(repo.Snapshots.Single().At);
     }
 }

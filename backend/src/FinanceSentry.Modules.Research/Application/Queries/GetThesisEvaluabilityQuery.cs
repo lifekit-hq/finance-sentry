@@ -8,10 +8,13 @@ using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 public record GetThesisEvaluabilityQuery(Guid UserId) : IQuery<IReadOnlyList<ThesisEvaluabilityReport>>;
 
 /// <summary>
-/// Per-trigger structural evaluability for every thesis a user owns. Reports what
-/// <see cref="Validation.ThesisTriggerVocabulary"/> would reject on save, so a thesis carrying
-/// triggers saved before that gate existed shows the gap instead of silently claiming coverage
-/// it doesn't have.
+/// Per-trigger evaluability for every thesis a user owns, as the thesis monitor found it. A trigger
+/// <see cref="Validation.ThesisTriggerVocabulary"/> would reject on save (one saved before that gate
+/// existed) is reported with that reason. Every other trigger is evaluable only when the monitor's last
+/// run produced a verdict for it: a well-formed trigger whose data is missing (no fundamentals, too few
+/// periods, no price history) carries the monitor's reason, so the report never claims coverage the
+/// monitor does not have. A trigger the monitor has not run since it was added or changed is
+/// <see cref="ThesisEvaluabilityReasons.NotYetMonitored"/>.
 /// </summary>
 public record ThesisTriggerEvaluabilityView(
     string Metric,
@@ -28,6 +31,11 @@ public static class NarrativeFalsifierStatus
 
 public record NarrativeFalsifierView(string Text, string Status);
 
+public static class ThesisEvaluabilityReasons
+{
+    public const string NotYetMonitored = "not_yet_monitored";
+}
+
 public record ThesisEvaluabilityReport(
     Guid ThesisId,
     string Ticker,
@@ -36,7 +44,9 @@ public record ThesisEvaluabilityReport(
     bool FullyCovered,
     IReadOnlyList<ThesisTriggerEvaluabilityView> Triggers,
     // Reported beside the triggers, never counted in them: TriggerCount, EvaluableCount and FullyCovered are unchanged.
-    IReadOnlyList<NarrativeFalsifierView>? NarrativeFalsifiers = null);
+    IReadOnlyList<NarrativeFalsifierView>? NarrativeFalsifiers = null,
+    // When the monitor's run the report reads finished; null before the thesis was first monitored.
+    DateTimeOffset? MonitoredAt = null);
 
 public class GetThesisEvaluabilityQueryHandler(IThesisRepository repo)
     : IQueryHandler<GetThesisEvaluabilityQuery, IReadOnlyList<ThesisEvaluabilityReport>>
@@ -50,10 +60,11 @@ public class GetThesisEvaluabilityQueryHandler(IThesisRepository repo)
 
     private static ThesisEvaluabilityReport ToReport(InvestmentThesis thesis)
     {
+        var snapshot = thesis.MonitorSnapshot;
         var views = thesis.InvalidationTriggers
             .Select(trigger =>
             {
-                var isEvaluable = ThesisTriggerEvaluability.IsStructurallyEvaluable(trigger, out var reason);
+                var (isEvaluable, reason) = Evaluability(thesis.Ticker, trigger, snapshot);
                 return new ThesisTriggerEvaluabilityView(
                     trigger.Metric, trigger.Direction, trigger.Threshold, isEvaluable, reason);
             })
@@ -70,6 +81,31 @@ public class GetThesisEvaluabilityQueryHandler(IThesisRepository repo)
             views,
             thesis.NarrativeFalsifiers
                 .Select(f => new NarrativeFalsifierView(f, NarrativeFalsifierStatus.ModelCheckedNotMonitored))
-                .ToList());
+                .ToList(),
+            snapshot?.At);
+    }
+
+    private static (bool IsEvaluable, string? Reason) Evaluability(
+        string thesisTicker, ThesisInvalidationTrigger trigger, ThesisMonitorSnapshot? snapshot)
+    {
+        if (!ThesisTriggerEvaluability.IsStructurallyEvaluable(trigger, out var structural))
+        {
+            return (false, structural);
+        }
+
+        var key = ThesisMonitorSnapshot.TriggerKey(thesisTicker, trigger);
+        if (snapshot is null)
+        {
+            return (false, ThesisEvaluabilityReasons.NotYetMonitored);
+        }
+
+        if (snapshot.EvaluableKeys.Contains(key, StringComparer.Ordinal))
+        {
+            return (true, null);
+        }
+
+        return snapshot.NonEvaluableReasons?.TryGetValue(key, out var reason) == true
+            ? (false, reason)
+            : (false, ThesisEvaluabilityReasons.NotYetMonitored);
     }
 }

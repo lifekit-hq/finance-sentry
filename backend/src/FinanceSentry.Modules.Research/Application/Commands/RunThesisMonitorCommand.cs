@@ -195,6 +195,14 @@ public class RunThesisMonitorCommandHandler(
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
+        var nonEvaluableReasons = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (trigger, verdict) in evaluations)
+        {
+            if (verdict is TriggerVerdict.NonEvaluable { Reason: var reason })
+            {
+                nonEvaluableReasons.TryAdd(TriggerKey(thesis, trigger), reason);
+            }
+        }
 
         CoverageDegradation? regression = null;
         if (thesis.MonitorSnapshot is { } previous && blind is not null)
@@ -223,7 +231,7 @@ public class RunThesisMonitorCommandHandler(
         try
         {
             await thesisRepo.SaveMonitorSnapshotAsync(
-                thesis.UserId, thesis.Id, new ThesisMonitorSnapshot(runAt, evaluations.Count, evaluableKeys), ct);
+                thesis.UserId, thesis.Id, new ThesisMonitorSnapshot(runAt, evaluations.Count, evaluableKeys, nonEvaluableReasons), ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -326,18 +334,8 @@ public class RunThesisMonitorCommandHandler(
     private static string Truncate(string value, int max)
         => value.Length <= max ? value : string.Concat(value.AsSpan(0, max - 1), "…");
 
-    // A trigger's identity for the run-over-run diff: what it reads and how, not its threshold, so editing a
-    // threshold never reads as a coverage change.
     private static string TriggerKey(InvestmentThesis thesis, ThesisInvalidationTrigger trigger)
-        => string.Join(
-            '|',
-            trigger.Metric,
-            trigger.ProxyTicker ?? thesis.Ticker,
-            trigger.PeriodType,
-            trigger.Direction,
-            trigger.ConsecutivePeriods,
-            trigger.BenchmarkTicker,
-            trigger.WindowDays);
+        => ThesisMonitorSnapshot.TriggerKey(thesis.Ticker, trigger);
 
     /// <summary>
     /// The thesis's blind spots this run, or null when every trigger was evaluated. A fundamentals
