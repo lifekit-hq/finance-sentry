@@ -8,8 +8,7 @@ using FinanceSentry.Core.Connections;
 /// <summary>
 /// The words of a sync-failure issue. The issue can be public, so every value in it is either one of the app's own
 /// constants, a number, a date, the internal row id, or a provider code that passed <see cref="SafeCode"/>.
-/// The hidden markers are how a later run finds the issue (<see cref="SubjectMarker"/>) and knows it has already
-/// written this moment (<see cref="OccurrenceMarker"/>).
+/// <see cref="DeduplicatedIssueFiler"/> writes the hidden markers above the body and the comment.
 /// </summary>
 public static partial class SyncFailureIssueText
 {
@@ -30,10 +29,10 @@ public static partial class SyncFailureIssueText
         $"Sync failing: {report.Provider} {report.Kind} {report.SubjectId.ToString("N")[..8]} ({report.FailureClass})";
 
     public static string Body(SyncFailureReport report, SyncStreak streak) =>
-        $"{SubjectMarker(report)}\n{OccurrenceMarker(report)}\nA sync keeps failing.\n\n{Facts(report, streak)}";
+        $"A sync keeps failing.\n\n{Facts(report, streak)}";
 
     public static string Comment(SyncFailureReport report, SyncStreak streak) =>
-        $"{OccurrenceMarker(report)}\nThe same sync is failing.\n\n{Facts(report, streak)}";
+        $"The same sync is failing.\n\n{Facts(report, streak)}";
 
     /// <summary>
     /// A code as it may be published: a short identifier of letters, digits and <c>_.:-</c> and spaces with fewer than six digits

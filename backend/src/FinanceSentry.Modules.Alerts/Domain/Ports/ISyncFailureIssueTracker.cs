@@ -3,7 +3,7 @@ namespace FinanceSentry.Modules.Alerts.Domain.Ports;
 /// <summary>An open issue the app filed earlier.</summary>
 public sealed record TrackedIssue(int Number, string Body);
 
-/// <summary>The issue tracker a failing sync is filed in. Every method throws when the tracker refuses or is unreachable.</summary>
+/// <summary>The issue tracker a failing sync or data source is filed in. Every method throws when the tracker refuses or is unreachable.</summary>
 public interface ISyncFailureIssueTracker
 {
     /// <summary>

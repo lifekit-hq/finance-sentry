@@ -104,9 +104,11 @@ public class SyncFailureIssueTests
         using var http = new HttpClient(_github, disposeHandler: false) { BaseAddress = new Uri("https://api.github.test/") };
         await using var scope = _sp.CreateAsyncScope();
         var service = new SyncFailureIssueService(
-            new GitHubSyncFailureIssueTracker(http, Mock.Of<IOptionsMonitor<SyncFailureIssueOptions>>(m => m.CurrentValue == _options)),
+            new DeduplicatedIssueFiler(
+                new GitHubSyncFailureIssueTracker(http, Mock.Of<IOptionsMonitor<SyncFailureIssueOptions>>(m => m.CurrentValue == _options)),
+                _filings,
+                _time),
             new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()),
-            _filings,
             _time);
         await new SyncFailureIssueJob(service).ExecuteAsync(report, CancellationToken.None);
     }
