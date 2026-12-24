@@ -35,10 +35,12 @@ public partial class RunThesisMonitorHandlerTests
         FakeThesisRepository repo,
         StubFundamentalsService fundamentals,
         FakeAlertGeneratorService alerts,
-        FakeMarketDataService? marketData = null, Persistence.InMemoryThesisEventRepository? journal = null)
+        FakeMarketDataService? marketData = null, Persistence.InMemoryThesisEventRepository? journal = null,
+        IReadOnlyList<CryptoHoldingSummary>? cryptoHoldings = null)
         => new(
             repo, fundamentals, marketData ?? new FakeMarketDataService(), alerts, new FakeThesisEventRecorder(),
-            journal ?? new Persistence.InMemoryThesisEventRepository(), NullLogger<RunThesisMonitorCommandHandler>.Instance);
+            journal ?? new Persistence.InMemoryThesisEventRepository(), new FakeCryptoHoldingsReader(cryptoHoldings ?? []),
+            NullLogger<RunThesisMonitorCommandHandler>.Instance);
 
     [Fact]
     public async Task StillBroken_RaisesNoNewAlert_AndLeavesBrokenAtUnchanged()
@@ -887,6 +889,12 @@ public partial class RunThesisMonitorHandlerTests
                 closesByTicker is not null && closesByTicker.TryGetValue(ticker, out var closes)
                     ? closes.Where(c => c.Date >= since).ToList()
                     : []);
+    }
+
+    private sealed class FakeCryptoHoldingsReader(IReadOnlyList<CryptoHoldingSummary> holdings) : ICryptoHoldingsReader
+    {
+        public Task<IReadOnlyList<CryptoHoldingSummary>> GetHoldingsAsync(Guid userId, CancellationToken ct = default)
+            => Task.FromResult(holdings);
     }
 
     private sealed class FakeThesisEventRecorder : IThesisEventRecorder

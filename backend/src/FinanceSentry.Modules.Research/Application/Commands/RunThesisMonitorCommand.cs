@@ -28,6 +28,7 @@ public class RunThesisMonitorCommandHandler(
     IAlertGeneratorService alertGenerator,
     IThesisEventRecorder eventRecorder,
     IThesisEventRepository thesisEvents,
+    ICryptoHoldingsReader cryptoHoldings,
     ILogger<RunThesisMonitorCommandHandler> logger)
     : ICommandHandler<RunThesisMonitorCommand, ThesisMonitorRunSummary>
 {
@@ -48,8 +49,13 @@ public class RunThesisMonitorCommandHandler(
         var degraded = new List<CoverageDegradation>();
         var runAt = DateTimeOffset.UtcNow;
 
+        var coins = (await cryptoHoldings.GetHoldingsAsync(cmd.UserId, ct))
+            .Where(h => !h.IsVenueFiat)
+            .Select(h => h.Asset)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         // One per run: every thesis sharing a subject ticker shares its fundamentals and price reads.
-        var evaluator = new LiveThesisTriggerEvaluator(fundamentals, marketData);
+        var evaluator = new LiveThesisTriggerEvaluator(fundamentals, marketData, coins);
 
         var dismissedBreaks = await DismissedBreakReader.ReadAsync(thesisEvents, cmd.UserId, ct);
 

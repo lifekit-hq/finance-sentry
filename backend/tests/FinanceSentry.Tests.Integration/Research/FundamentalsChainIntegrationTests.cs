@@ -145,6 +145,8 @@ public sealed class FundamentalsChainIntegrationTests
             Mock.Of<IAlertGeneratorService>(),
             Mock.Of<IThesisEventRecorder>(),
             journal.Object,
+            Mock.Of<ICryptoHoldingsReader>(r => r.GetHoldingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())
+                == Task.FromResult<IReadOnlyList<CryptoHoldingSummary>>(Array.Empty<CryptoHoldingSummary>())),
             NullLogger<RunThesisMonitorCommandHandler>.Instance);
         return await handler.Handle(new RunThesisMonitorCommand(Guid.NewGuid()), CancellationToken.None);
     }
