@@ -4,7 +4,7 @@ using FinanceSentry.Core.Auth;
 using FinanceSentry.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-public sealed class BrokerageSyncDbContextFactory() : DesignTimeDbContextFactoryBase<BrokerageSyncDbContext>("__ef_migrations_history")
+public sealed class BrokerageSyncDbContextFactory() : DesignTimeDbContextFactoryBase<BrokerageSyncDbContext>(BrokerageSyncModule.MigrationsHistoryTable)
 {
     protected override BrokerageSyncDbContext Create(DbContextOptions<BrokerageSyncDbContext> options, ICurrentUser currentUser)
         => new(options, currentUser);

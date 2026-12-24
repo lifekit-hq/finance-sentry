@@ -6,21 +6,27 @@ using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 
 /// <summary>
-/// The <c>dotnet ef</c> factory every module repeated: connection string from configuration, the module's own
-/// migrations history table in <c>public</c>, no person in scope.
+/// The <c>dotnet ef</c> factory every module repeated: connection string from configuration, the migrations history
+/// table in <c>public</c> that the module's registration names, no person in scope.
 /// </summary>
+/// <remarks>
+/// <c>migrationsHistoryTable</c> must be the table the module's <c>AddDbContext</c> names, which several modules share.
+/// Given another one, <c>dotnet ef</c> reads a table the app never wrote: it lists every applied migration as pending,
+/// and <c>database update &lt;earlier migration&gt;</c> applies them again instead of running <c>Down</c>.
+/// </remarks>
 public abstract class DesignTimeDbContextFactoryBase<TContext>(string migrationsHistoryTable) : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
     public TContext CreateDbContext(string[] args)
-    {
-        var configuration = new ConfigurationBuilder()
+        => CreateDbContext(new ConfigurationBuilder()
             .SetBasePath(Directory.GetCurrentDirectory())
             .AddJsonFile("appsettings.json", optional: false)
             .AddJsonFile("appsettings.Development.json", optional: true)
             .AddEnvironmentVariables()
-            .Build();
+            .Build());
 
+    public TContext CreateDbContext(IConfiguration configuration)
+    {
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' not found in configuration");
 
