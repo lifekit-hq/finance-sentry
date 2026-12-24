@@ -1045,7 +1045,7 @@ public class ScheduledSyncServiceTests
     }
 
     // ── Failure handling, shadow mode (the default config): alerts and status as before the policy, except that
-    // a credential refusal waits for the policy to confirm it ──
+    // one failed request waits for the policy to confirm it ──
 
     private static Harness ShadowFailingWith(Exception ex, string provider = "truelayer") =>
         FailingWith(ex, provider, policyDriven: false);
@@ -1074,14 +1074,19 @@ public class ScheduledSyncServiceTests
     }
 
     [Fact]
-    public async Task Shadow_HardError_MarksFailedAndAlertsAtOnceOnTheAccount()
+    public async Task Shadow_HardError_KeepsTheAccountActiveAndSilent_UntilTheNextCycleFailsToo()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
         var h = ShadowFailingWith(new MonobankException(
             "MONOBANK_HTTP_ERROR", "Monobank API error (400): {\"errorDescription\":\"Unknown account\"}", 400), "monobank");
 
-        var result = await SyncAsync(h);
+        (await SyncAsync(h)).ErrorCode.Should().Be("MONOBANK_HTTP_ERROR");
+        h.Account.SyncStatus.Should().Be("active");
+        VerifyNoSyncFailureAlert(h);
 
-        result.ErrorCode.Should().Be("MONOBANK_HTTP_ERROR");
+        h.Time.Advance(Cycle);
+        await SyncAsync(h);
+
         h.Account.LastSyncError.Should().Contain("400").And.Contain("Unknown account");
         h.Account.SyncStatus.Should().Be("failed");
         VerifySyncFailureAlert(h, h.Account.Id, "MONOBANK_HTTP_ERROR", SyncFailureClass.Unknown);
@@ -1104,14 +1109,14 @@ public class ScheduledSyncServiceTests
     [Theory]
     [InlineData("TRUELAYER_PARSE_ERROR", 500)]
     [InlineData("TRUELAYER_NOT_CONFIGURED", 503)]
-    public async Task Shadow_TrueLayerLocalFailure_MarksFailedAndAlerts(string code, int status)
+    public async Task Shadow_TrueLayerLocalFailure_KeepsTheAccountActiveAndSilentAfterOneFailure(string code, int status)
     {
         var h = ShadowFailingWith(new TrueLayerException(code, "local failure", status));
 
         await SyncAsync(h);
 
-        h.Account.SyncStatus.Should().Be("failed");
-        VerifySyncFailureAlert(h, h.Account.Id, code, SyncFailureClass.Unknown);
+        h.Account.SyncStatus.Should().Be("active");
+        VerifyNoSyncFailureAlert(h);
     }
 
     [Theory]
@@ -1136,11 +1141,11 @@ public class ScheduledSyncServiceTests
     }
 
     [Fact]
-    public async Task Shadow_UnclassifiedError_AlertsWithoutTheReconnectCopy()
+    public async Task Shadow_UnclassifiedError_AlertsOnTheSecondFailureWithoutTheReconnectCopy()
     {
         var h = ShadowFailingWith(new InvalidOperationException("boom"));
 
-        await SyncAsync(h);
+        await SyncAtAsync(h, Cycle);
 
         h.Account.SyncStatus.Should().Be("failed");
         VerifySyncFailureAlert(h, h.Account.Id, null, SyncFailureClass.Unknown);

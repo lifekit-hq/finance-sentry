@@ -12,6 +12,7 @@ using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Connections;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence.Repositories;
+using FinanceSentry.Modules.CryptoSync.Domain;
 using FinanceSentry.Modules.CryptoSync.Domain.Repositories;
 using FinanceSentry.Modules.CryptoSync.Infrastructure.Connections;
 using FinanceSentry.Modules.CryptoSync.Infrastructure.Persistence;
@@ -27,7 +28,7 @@ namespace FinanceSentry.Mcp.Tests;
 /// <summary>
 /// <c>get_sync_health</c> reads a policy-driven provider from the connection health its module stores (slice S5), through
 /// every module's <see cref="IConnectionHealthReader"/>, and labels it as the app's Accounts page does; a shadow provider's
-/// entry stays exactly what its own columns give, with no health field.
+/// entry stays what its own columns give, with no health field, except that one failed request is no error yet.
 /// </summary>
 public sealed class GetSyncHealthConnectionHealthTests
 {
@@ -207,6 +208,37 @@ public sealed class GetSyncHealthConnectionHealthTests
         entry.ErrorMessage.Should().Be("BrokerAuthException");
         entry.Health.Should().BeNull();
         JsonSerializer.Serialize(entry).Should().NotContain("Health", "a shadow entry serialises exactly as before");
+    }
+
+    [Theory]
+    [InlineData(1, "ok")]
+    [InlineData(2, "error")]
+    public async Task A_shadow_venue_reads_one_failed_request_as_no_error_until_a_later_attempt_fails_too(int failures, string status)
+    {
+        // The owner's ask (FIS-32): one failed request is never reported, so it is no error here either.
+        await using var sp = BuildProvider("ibkr");
+        await using var scope = sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CryptoSyncDbContext>();
+        var binance = ExchangeCredential.Create(_userId, "binance", [1], [2], [3], [4], [5], [6], 1);
+        var syncedAt = new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
+        binance.MarkSynced(syncedAt.UtcDateTime);
+        var health = ConnectionHealthPolicy.RecordSuccess(new ConnectionHealth(), syncedAt).Health;
+        for (var tick = 1; tick <= failures; tick++)
+        {
+            binance.MarkSyncFailed("Timestamp for this request was 1000ms ahead of the server's time.");
+            health = ConnectionHealthPolicy.RecordFailure(
+                health, ProviderFailure.Unknown("-1021"), syncedAt.AddMinutes(15 * tick), new ConnectionHealthOptions()).Health;
+        }
+
+        binance.ApplyHealth(health);
+        db.ExchangeCredentials.Add(binance);
+        await db.SaveChangesAsync();
+
+        var entry = (await scope.ServiceProvider.GetRequiredService<GetSyncHealthTool>().ExecuteAsync())
+            .Single(e => e.Provider == "binance");
+
+        entry.Status.Should().Be(status);
+        entry.Health.Should().BeNull();
     }
 
     [Fact]

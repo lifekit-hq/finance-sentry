@@ -136,14 +136,14 @@ public class ScheduledSyncService(
             // Every failure is recorded with the connection-health policy (Option B). For a provider in
             // ConnectionHealth:ActiveProviders the policy also raises the alert it earns and decides reauth_required;
             // for one still in shadow mode the sync's own classification decides both, as before, except that a
-            // credential refusal the policy has not confirmed is retried next cycle like a transient failure: one
-            // refused request neither alerts nor parks the account, and the later attempt that is refused too does.
+            // failure the policy has not confirmed is retried next cycle like a transient failure: one failed request
+            // neither alerts nor marks the account failed or parked, and the later attempt that fails too does.
             // A cancellation of ours says nothing about the provider.
             var cancelledByCaller = ex is OperationCanceledException && ct.IsCancellationRequested;
             var verdict = await _connectionHealth.RecordSyncFailureAsync(account, ex, cancelledByCaller, CancellationToken.None);
             var policyDriven = _connectionHealth.IsActive(account.Provider);
             var (legacyCode, legacyKind) = Classify(ex, account.Provider);
-            if (!policyDriven && ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(verdict.Failure, verdict.Connection))
+            if (!policyDriven && verdict.Unconfirmed)
                 legacyKind = FailureKind.Transient;
             var errorCode = policyDriven ? verdict.Failure.Code : legacyCode;
 
@@ -192,7 +192,7 @@ public class ScheduledSyncService(
             _logger.SyncFailed(correlationId, accountId, errorCode ?? "UNKNOWN", ex.Message, job.RetryCount);
 
             // Shadow mode: throttling, provider 5xx, network and timeout failures are self-healing — the next
-            // scheduled cycle retries, as it does an unconfirmed credential refusal — so only a genuine failure
+            // scheduled cycle retries, as it does an unconfirmed failure — so only a genuine, confirmed failure
             // alerts, on the account.
             if (!policyDriven && legacyKind != FailureKind.Transient)
             {
@@ -506,7 +506,7 @@ public class ScheduledSyncService(
         /// </summary>
         CredentialSuspect,
 
-        /// <summary>Anything else: the account is marked failed and the user is told.</summary>
+        /// <summary>Anything else: once the account's next sync fails too, it is marked failed and the user is told.</summary>
         Other,
     }
 

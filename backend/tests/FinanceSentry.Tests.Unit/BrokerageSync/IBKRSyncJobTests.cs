@@ -239,7 +239,8 @@ public class IBKRSyncJobTests
         await CreatePolicyJob().ExecuteAsync();
         VerifyNoAlert();
 
-        // Shadow: the job's own streak alerts a failure that is neither transient nor a credential refusal at once.
+        // Shadow: the job's own streak alerts a failure that is neither transient nor a credential refusal once a later
+        // attempt fails too, as this one does after the active run's.
         GivenShadowMode();
         await CreatePolicyJob().ExecuteAsync();
         VerifyAlerts(userId, SyncFailureClass.Unknown, Times.Once());
@@ -457,15 +458,19 @@ public class IBKRSyncJobTests
     }
 
     [Fact]
-    public async Task Shadow_NonCredentialFailure_AlertsImmediatelyWithUnknownClassNotReconnect()
+    public async Task Shadow_NonCredentialFailure_TellsNobodyUntilTheNextTickFailsToo_ThenAlertsWithUnknownClassNotReconnect()
     {
+        // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
         GivenShadowMode();
         var userId = Guid.NewGuid();
         GivenOneCredential(userId);
         GivenSyncFails(new InvalidOperationException("Unexpected holdings payload."));
 
         await CreatePolicyJob().ExecuteAsync();
+        VerifyNoAlert();
 
+        _time.Advance(Tick);
+        await CreatePolicyJob().ExecuteAsync();
         VerifyAlerts(userId, SyncFailureClass.Unknown, Times.Once());
     }
 

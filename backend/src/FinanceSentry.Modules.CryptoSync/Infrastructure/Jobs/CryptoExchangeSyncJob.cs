@@ -24,11 +24,12 @@ namespace FinanceSentry.Modules.CryptoSync.Infrastructure.Jobs;
 ///
 /// Shadow mode (the venue is not in <see cref="ConnectionHealthOptions.ActiveProviders"/>), as before the
 /// policy existed: the user gets an in-app sync-failure alert only after <see cref="TransientFailureAlertThreshold"/>
-/// consecutive ticks when it was a throttle, 5xx, timeout or network failure, and at once for any other failure (the
-/// same per-user streak shape as <c>IBKRSyncJob</c>), except a rejected credential: that waits for the policy to
-/// confirm it (<see cref="ConnectionHealthPolicy.IsUnconfirmedCredentialFailure"/>), so one refused request is never
-/// told and a later tick that is refused too is. A run in which EVERY user failed produced nothing, so it fails the
-/// job: that is what <c>ConsecutiveFailureGaugeFilter</c> counts toward the job's failure-streak gauge.
+/// consecutive ticks when it was a throttle, 5xx, timeout or network failure (the same per-user streak shape as
+/// <c>IBKRSyncJob</c>), and for any other failure once the policy confirms it
+/// (<see cref="ConnectionHealthPolicy.IsUnconfirmedFailure"/>): a rejected credential when a later tick is refused too,
+/// anything else when the next tick fails too, so one failed request is never told. A run in which EVERY user failed
+/// produced nothing, so it fails the job: that is what <c>ConsecutiveFailureGaugeFilter</c> counts toward the job's
+/// failure-streak gauge.
 ///
 /// With the venue active, the policy's verdict is the one signal a failure raises: the sync-failure alert,
 /// at once for a confirmed credential loss, otherwise once the failure has persisted (by default 3 failures
@@ -117,7 +118,7 @@ public abstract class CryptoExchangeSyncJob(
                 {
                     failures.Add(ex);
                     await HandleFailureAsync(
-                        credential.UserId, ex, ConnectionHealthPolicy.IsUnconfirmedCredentialFailure(failure, evaluation?.Health));
+                        credential.UserId, ex, ConnectionHealthPolicy.IsUnconfirmedFailure(failure, evaluation?.Health));
                 }
             }
         }
@@ -133,8 +134,8 @@ public abstract class CryptoExchangeSyncJob(
     }
 
     /// <param name="awaitingConfirmation">
-    /// The policy holds this as a credential refusal it has not confirmed: it counts in the streak but tells nobody, and a
-    /// later run that is refused too confirms it and alerts.
+    /// The policy holds this failure unconfirmed: it counts in the streak but tells nobody, and a later run that fails too
+    /// (refused too, for a credential) confirms it and alerts.
     /// </param>
     private async Task HandleFailureAsync(Guid userId, Exception ex, bool awaitingConfirmation)
     {

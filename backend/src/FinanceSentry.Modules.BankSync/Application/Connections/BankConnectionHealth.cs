@@ -15,8 +15,9 @@ using Microsoft.Extensions.Options;
 /// connections show, and run through <see cref="ConnectionHealthPolicy"/>.
 /// <para>
 /// Shadow mode is the default: the verdict is recorded and logged and nothing else, so the sync keeps its own alert and
-/// account status, which wait only for the verdict to confirm a credential refusal
-/// (<see cref="ConnectionHealthPolicy.IsUnconfirmedCredentialFailure"/>). A provider listed in
+/// account status, which wait only for the verdict to confirm the failure (<see cref="BankHealthVerdict.Unconfirmed"/>):
+/// a credential refusal until a later attempt on the connection is refused too, any other failure until the account's
+/// next sync fails too. A provider listed in
 /// <see cref="ConnectionHealthOptions.ActiveProviders"/> is policy-driven: the verdict decides its <c>SyncFailure</c>
 /// alert, replacing the per-failure alert the sync raised before, and the sync parks an account
 /// (<c>reauth_required</c>) only on a confirmed credential loss.
@@ -107,10 +108,21 @@ public sealed record BankConnectionRef(string Provider, Guid Id, Guid UserId, st
 /// <summary>What the policy made of a failed attempt.</summary>
 /// <param name="Failure">The failure as classified and corrected; its code is the attempt's error code.</param>
 /// <param name="Connection">The connection's health after the attempt; null when the connection was not charged or could not be read.</param>
-public sealed record BankHealthVerdict(ProviderFailure Failure, ConnectionHealth? Connection)
+/// <param name="Account">
+/// The account's own health after an account's sync; null for a connection-level call or when it could not be recorded.
+/// </param>
+public sealed record BankHealthVerdict(ProviderFailure Failure, ConnectionHealth? Connection, ConnectionHealth? Account = null)
 {
     /// <summary>The connection's credential is confirmed lost: only the user can restore it by reconnecting.</summary>
     public bool CredentialLost => Connection?.State == ConnectionHealthState.ActionRequired;
+
+    /// <summary>
+    /// Nobody may be told of the failure yet and nothing parked on it (<see cref="ConnectionHealthPolicy.IsUnconfirmedFailure"/>):
+    /// a credential refusal until the connection, which owns the credential, confirms it; any other failure until the
+    /// account's own next sync fails too, since that is what its alert and status are about.
+    /// </summary>
+    public bool Unconfirmed => ConnectionHealthPolicy.IsUnconfirmedFailure(
+        Failure, Failure.Class == FailureClass.Credential ? Connection : Account);
 }
 
 /// <inheritdoc />
@@ -217,8 +229,8 @@ public sealed class BankConnectionHealth(
 
         if (connection is null || stored is null)
         {
-            await RecordOnAccountAsync(account, failure, ct);
-            return new BankHealthVerdict(failure, null);
+            var alone = await RecordOnAccountAsync(account, failure, ct);
+            return new BankHealthVerdict(failure, null, alone?.Health);
         }
 
         if (SiblingProvedConnectionWorks(failure, stored.Health, account.Health, at))
@@ -241,11 +253,11 @@ public sealed class BankConnectionHealth(
                     break;
             }
 
-            return new BankHealthVerdict(failure, null);
+            return new BankHealthVerdict(failure, null, evaluation?.Health);
         }
 
-        await RecordOnAccountAsync(account, failure, ct, mirrorsConnection: true);
-        return await ChargeConnectionAsync(connection, stored, failure, at, ct);
+        var mirrored = await RecordOnAccountAsync(account, failure, ct, mirrorsConnection: true);
+        return await ChargeConnectionAsync(connection, stored, failure, at, ct) with { Account = mirrored?.Health };
     }
 
     private Task<ConnectionHealthEvaluation?> RecordOnAccountAsync(

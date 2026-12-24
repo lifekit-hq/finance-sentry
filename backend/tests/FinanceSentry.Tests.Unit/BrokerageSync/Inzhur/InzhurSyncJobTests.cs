@@ -34,6 +34,7 @@ public class InzhurSyncJobTests
     private readonly List<(Job Job, IState State)> _created = [];
     private readonly Mock<IStorageConnection> _connection = new();
     private readonly InzhurCredential _credential;
+    private readonly ManualClock _clock = new(Now);
 
     public InzhurSyncJobTests()
     {
@@ -51,7 +52,7 @@ public class InzhurSyncJobTests
             .Returns("job-id");
 
         // The real policy judges each refusal, so a test sees what one refusal and a confirmed one each lead to.
-        var policy = ShadowRecorders.Create(new ManualClock(Now));
+        var policy = ShadowRecorders.Create(_clock);
         _health.Setup(h => h.RecordFailureAsync(
                 It.IsAny<ConnectionHealthSubject>(), It.IsAny<ConnectionHealth>(), It.IsAny<ProviderFailure>(),
                 It.IsAny<Func<ConnectionHealth, CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
@@ -61,7 +62,7 @@ public class InzhurSyncJobTests
 
     private InzhurSyncJob Job() => new(
         _credentials.Object, _sync.Object, _sessions.Object, _jobs.Object, _alerts.Object, _prefs.Object, _health.Object,
-        new ManualClock(Now), NullLogger<InzhurSyncJob>.Instance);
+        _clock, NullLogger<InzhurSyncJob>.Instance);
 
     private void SyncFails(InzhurFailureKind kind)
         => _sync.Setup(s => s.SyncAsync(_userId, It.IsAny<CancellationToken>())).ThrowsAsync(new InzhurApiException(kind, "fake failure"));
@@ -189,6 +190,27 @@ public class InzhurSyncJobTests
         _sessions.Verify(s => s.EndSessionAsync(_userId, "fake failure", It.IsAny<CancellationToken>()), Times.Once);
         _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
             _userId, "inzhur", null, null, InzhurConnectionStatus.ReauthRequired, SyncFailureClass.Credential, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task One_unexpected_answer_tells_nobody_until_the_next_daily_read_fails_too_then_alerts_without_ending_the_session()
+    {
+        // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
+        SyncFails(InzhurFailureKind.Unexpected);
+
+        await Job().SyncUserAsync(_userId, Context(0));
+
+        _credential.Health.ConsecutiveFailures.Should().Be(1);
+        _credential.Health.LastFailureClass.Should().Be(FailureClass.Unknown);
+        _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<SyncFailureClass>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        _clock.Now = Now.AddDays(1);
+        await Job().SyncUserAsync(_userId, Context(0));
+
+        VerifyAlert(SyncFailureClass.Unknown, Times.Once());
+        _sessions.Verify(s => s.EndSessionAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

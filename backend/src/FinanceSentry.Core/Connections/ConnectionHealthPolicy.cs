@@ -259,16 +259,38 @@ public static class ConnectionHealthPolicy
     }
 
     /// <summary>
-    /// Whether <paramref name="failure"/> is a credential failure the policy has not confirmed, read from the health the
-    /// attempt left (<paramref name="after"/>): nobody is told about it and nothing is parked on it, by the policy or by a
-    /// provider's own alerting in shadow mode, until a later attempt is refused too and the health reads ActionRequired.
-    /// An attempt whose health could not be recorded (null) confirms nothing either.
+    /// Failures in a row, this one included, before a failure other than a credential refusal is confirmed: one failed
+    /// request is never told, the next one that fails too may be.
     /// </summary>
-    public static bool IsUnconfirmedCredentialFailure(ProviderFailure failure, ConnectionHealth? after)
+    public const int ConfirmingFailures = 2;
+
+    /// <summary>
+    /// Whether <paramref name="failure"/> is one the policy has not confirmed, read from the health the attempt left
+    /// (<paramref name="after"/>): nobody is told about it, nothing is parked on it and nothing shows it as an error, by the
+    /// policy or by a provider's own handling in shadow mode. A credential refusal stays unconfirmed until a later attempt
+    /// is refused too and the health reads ActionRequired; any other failure until a later attempt fails too
+    /// (<see cref="ConfirmingFailures"/>). An attempt whose health could not be recorded (null) confirms nothing either,
+    /// and neither does a failure the health does not count (an internal one), unless counted failures came before it.
+    /// </summary>
+    public static bool IsUnconfirmedFailure(ProviderFailure failure, ConnectionHealth? after)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return failure.Class == FailureClass.Credential && after?.State != ConnectionHealthState.ActionRequired;
+        return IsUnconfirmed(failure.Class, after);
     }
+
+    /// <summary>
+    /// Whether the failure <paramref name="health"/> last recorded is still unconfirmed (<see cref="IsUnconfirmedFailure"/>),
+    /// for a reader that has only the stored health. False when it records no failure since the last success.
+    /// </summary>
+    public static bool HoldsUnconfirmedFailure(ConnectionHealth health)
+    {
+        ArgumentNullException.ThrowIfNull(health);
+        return health is { ConsecutiveFailures: > 0, LastFailureClass: { } last } && IsUnconfirmed(last, health);
+    }
+
+    private static bool IsUnconfirmed(FailureClass failureClass, ConnectionHealth? after) =>
+        after?.State != ConnectionHealthState.ActionRequired
+        && (failureClass == FailureClass.Credential || after is not { ConsecutiveFailures: >= ConfirmingFailures });
 
     /// <summary>
     /// Whether this credential failure confirms the loss: only a standing suspicion from an earlier attempt can be
