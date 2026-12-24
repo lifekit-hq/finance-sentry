@@ -16,8 +16,8 @@ using Microsoft.Extensions.Options;
 /// stops the fall-through: a later provider's numbers never stand in for an unreachable earlier one,
 /// which would make a deterministic monitor read a different series on a bad night.
 /// A ticker the first source covers fully never reaches the others. A rolling-window source's answer is kept in
-/// <see cref="IFundamentalsHistoryStore"/> and extended with the periods it served earlier and has since dropped:
-/// those are its own facts, so a series is still one provider's.
+/// <see cref="IFundamentalsHistoryStore"/> and extended, line by line, with the earlier periods it served and has
+/// since dropped: those are its own facts, so a series is still one provider's.
 /// </summary>
 public sealed class FundamentalsChainService(
     IEnumerable<IFundamentalsSource> sources,
@@ -184,7 +184,17 @@ public sealed class FundamentalsChainService(
         try
         {
             var kept = await history.KeepAsync(provider, ticker, live, ct);
-            return kept.Count == 0 ? live : [.. live, .. kept];
+
+            // A kept period only extends a line back from the oldest period the source still serves for it. A line
+            // the source stopped serving then reads as not reported, never as its last kept periods, which the
+            // monitor would take for the newest.
+            var oldestLive = live
+                .GroupBy(f => (f.Concept, Basis: BasisOf(f)))
+                .ToDictionary(g => g.Key, g => g.Min(f => f.PeriodEnd));
+            var earlier = kept
+                .Where(f => oldestLive.TryGetValue((f.Concept, BasisOf(f)), out var oldest) && f.PeriodEnd < oldest)
+                .ToList();
+            return earlier.Count == 0 ? live : [.. live, .. earlier];
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
