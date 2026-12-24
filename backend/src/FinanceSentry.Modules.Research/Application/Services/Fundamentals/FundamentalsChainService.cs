@@ -15,10 +15,13 @@ using Microsoft.Extensions.Options;
 /// series, the freshest stale one is used and flagged. A source that fails (an outage, not "no data")
 /// stops the fall-through: a later provider's numbers never stand in for an unreachable earlier one,
 /// which would make a deterministic monitor read a different series on a bad night.
-/// A ticker the first source covers fully never reaches the others.
+/// A ticker the first source covers fully never reaches the others. A rolling-window source's answer is kept in
+/// <see cref="IFundamentalsHistoryStore"/> and extended with the periods it served earlier and has since dropped:
+/// those are its own facts, so a series is still one provider's.
 /// </summary>
 public sealed class FundamentalsChainService(
     IEnumerable<IFundamentalsSource> sources,
+    IFundamentalsHistoryStore history,
     IOptions<FundamentalsOptions> options,
     TimeProvider clock,
     ILogger<FundamentalsChainService> logger) : IFundamentalsService
@@ -45,6 +48,7 @@ public sealed class FundamentalsChainService(
         string? issuerType = null;
         string? failure = null;
         string? failureCode = null;
+        var historyNotes = new List<string>();
 
         foreach (var source in orderedSources)
         {
@@ -69,10 +73,13 @@ public sealed class FundamentalsChainService(
                 continue;
             }
 
-            answers[source.Name] = result.Facts;
+            var facts = source.ServesRollingWindow
+                ? await WithKeptPeriodsAsync(source.Name, upper, result.Facts, historyNotes, ct)
+                : result.Facts;
+            answers[source.Name] = facts;
             foreach (var basis in Bases.Where(b => !chosen.ContainsKey(b)))
             {
-                var periodEnds = result.Facts.Where(f => BasisOf(f) == basis).Select(f => f.PeriodEnd).ToList();
+                var periodEnds = facts.Where(f => BasisOf(f) == basis).Select(f => f.PeriodEnd).ToList();
                 if (periodEnds.Count == 0)
                 {
                     continue;
@@ -103,7 +110,7 @@ public sealed class FundamentalsChainService(
             .SelectMany(provider => answers[provider].Where(f =>
                 chosen.TryGetValue(BasisOf(f), out var series) && series.Provider == provider))
             .ToList();
-        var coverage = BuildCoverage(upper, chosen, issuerType, failure, failureCode, noData);
+        var coverage = BuildCoverage(upper, chosen, issuerType, failure, failureCode, noData, historyNotes);
 
         logger.LogDebug(
             "Fundamentals for {Ticker}: {Status}; {Bases}",
@@ -134,7 +141,8 @@ public sealed class FundamentalsChainService(
         string? issuerType,
         string? failure,
         string? failureCode,
-        IReadOnlyList<string> noData)
+        IReadOnlyList<string> noData,
+        IReadOnlyList<string> historyNotes)
     {
         var bases = Bases
             .Where(chosen.ContainsKey)
@@ -144,7 +152,7 @@ public sealed class FundamentalsChainService(
         if (bases.Count > 0)
         {
             var missing = Bases.Where(b => !chosen.ContainsKey(b)).Select(b => $"no source has {b} periods");
-            var notes = missing.Concat(failure is null ? [] : [failure]).ToList();
+            var notes = missing.Concat(failure is null ? [] : [failure]).Concat(historyNotes).ToList();
             return new FundamentalsCoverage(
                 FundamentalsCoverageStatus.Covered, issuerType, notes.Count == 0 ? null : string.Join("; ", notes), bases);
         }
@@ -166,6 +174,24 @@ public sealed class FundamentalsChainService(
 
         var tried = noData.Count == 0 ? "no source is configured" : string.Join("; ", noData);
         return new FundamentalsCoverage(FundamentalsCoverageStatus.NoSourceAvailable, issuerType, tried, bases);
+    }
+
+    // The live answer stands alone when the store cannot be reached: the coverage reason says the earlier periods are
+    // missing, so a trigger that needed them reads insufficient_periods with the cause beside it, not a source outage.
+    private async Task<IReadOnlyList<FundamentalFact>> WithKeptPeriodsAsync(
+        string provider, string ticker, IReadOnlyList<FundamentalFact> live, List<string> notes, CancellationToken ct)
+    {
+        try
+        {
+            var kept = await history.KeepAsync(provider, ticker, live, ct);
+            return kept.Count == 0 ? live : [.. live, .. kept];
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Kept {Provider} periods for {Ticker} could not be read or written", provider, ticker);
+            notes.Add($"{provider} periods kept from earlier reads are unavailable");
+            return live;
+        }
     }
 
     private async Task<FundamentalsSourceResult> FetchAsync(IFundamentalsSource source, string ticker, CancellationToken ct)

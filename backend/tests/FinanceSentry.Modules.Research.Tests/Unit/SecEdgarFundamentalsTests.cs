@@ -613,6 +613,7 @@ public sealed class SecEdgarFundamentalsTests
                 new SecEdgarFundamentalsSource(edgar, FundamentalFact.UsGaapTaxonomy),
                 new SecEdgarFundamentalsSource(edgar, FundamentalFact.IfrsTaxonomy),
             ],
+            InMemoryFundamentalsHistory.Create(new FixedTimeProvider(CaptureDate)),
             Options.Create(new FundamentalsOptions()),
             new FixedTimeProvider(CaptureDate),
             NullLogger<FundamentalsChainService>.Instance);

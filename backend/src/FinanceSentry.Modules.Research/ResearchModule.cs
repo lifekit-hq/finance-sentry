@@ -262,8 +262,9 @@ public static class ResearchModule
     /// <summary>
     /// The fundamentals provider chain (#837): every <see cref="IFundamentalsSource"/> plus the
     /// <see cref="IFundamentalsService"/> readers use, ordered by <c>Fundamentals:SourceOrder</c>.
-    /// Needs <see cref="ISecEdgarService"/> and a <see cref="TimeProvider"/> registered. A new source is
-    /// one more <see cref="IFundamentalsSource"/> registration here and a name in the order.
+    /// Needs <see cref="ISecEdgarService"/>, a <see cref="TimeProvider"/> and <see cref="ResearchDbContext"/>
+    /// registered: the last holds what a rolling-window source served. A new source is one more
+    /// <see cref="IFundamentalsSource"/> registration here and a name in the order.
     /// </summary>
     public static IServiceCollection AddFundamentalsChain(this IServiceCollection services, IConfiguration config)
     {
@@ -289,6 +290,7 @@ public static class ResearchModule
         services.AddSingleton<IFundamentalsSource>(sp => new SecEdgarFundamentalsSource(
             sp.GetRequiredService<ISecEdgarService>(), FundamentalFact.IfrsTaxonomy));
         services.AddSingleton<IFundamentalsSource, YahooFundamentalsSource>();
+        services.AddSingleton<IFundamentalsHistoryStore, FundamentalsHistoryStore>();
         services.AddSingleton<IFundamentalsService, FundamentalsChainService>();
 
         // The DCF's statement history (#1269): the same key-less Yahoo timeseries endpoint and HTTP client, asked

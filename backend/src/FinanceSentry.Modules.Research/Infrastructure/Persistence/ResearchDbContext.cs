@@ -7,6 +7,7 @@ using FinanceSentry.Infrastructure.Persistence.Conventions;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Catalyst;
 using FinanceSentry.Modules.Research.Domain.Coverage;
+using FinanceSentry.Modules.Research.Domain.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.PolicyReviews;
 using FinanceSentry.Modules.Research.Domain.ReferenceUniverse;
 using FinanceSentry.Modules.Research.Domain.Recommendations;
@@ -44,6 +45,8 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
     public DbSet<NewsSource> NewsSources { get; set; } = null!;
 
     public DbSet<ValuationSnapshot> ValuationSnapshots { get; set; } = null!;
+
+    public DbSet<StoredFundamentalFact> StoredFundamentalFacts { get; set; } = null!;
 
     public DbSet<RecommendationTrend> RecommendationTrends { get; set; } = null!;
 
@@ -547,6 +550,24 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
         vsb.Property(x => x.ConsensusTarget).HasColumnType("numeric(18,4)");
         vsb.Property(x => x.IsStale).IsRequired();
         vsb.HasIndex(x => new { x.Ticker, x.CapturedAt }).HasDatabaseName("idx_valuation_snapshots_ticker_captured");
+
+        var sfb = modelBuilder.Entity<StoredFundamentalFact>();
+        sfb.ToTable("fundamental_facts");
+        sfb.HasKey(x => x.Id);
+        sfb.Property(x => x.Provider).IsRequired().HasMaxLength(40);
+        sfb.Property(x => x.Ticker).IsRequired().HasMaxLength(20);
+        sfb.Property(x => x.Concept).IsRequired().HasMaxLength(60);
+        sfb.Property(x => x.FiscalPeriod).IsRequired().HasMaxLength(8);
+        sfb.Property(x => x.Label).IsRequired().HasMaxLength(200);
+        sfb.Property(x => x.Unit).IsRequired().HasMaxLength(40);
+        // Unbounded numeric keeps the provider's value exactly, so a re-read of an unchanged period compares equal.
+        sfb.Property(x => x.Value).HasColumnType("numeric");
+        sfb.Property(x => x.Form).IsRequired().HasMaxLength(20);
+        sfb.Property(x => x.Taxonomy).IsRequired().HasMaxLength(40);
+        sfb.Property(x => x.DocumentUrl).HasMaxLength(2000);
+        sfb.HasIndex(x => new { x.Provider, x.Ticker, x.Concept, x.FiscalPeriod, x.PeriodEnd })
+            .IsUnique()
+            .HasDatabaseName("idx_fundamental_facts_period");
 
         var rtb = modelBuilder.Entity<RecommendationTrend>();
         rtb.ToTable("recommendation_trends");
