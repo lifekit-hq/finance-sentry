@@ -22,12 +22,22 @@ using Microsoft.Extensions.Options;
 /// (the endpoint and the MCP tool need <c>ai.use</c>). Input is capped at <see cref="MaxSymbols"/>, held names first.
 /// The dossier-section pass runs the whole dossier handler per symbol, so it is off unless <see cref="IncludeDossier"/>
 /// asks for it and then reads only the first <see cref="MaxDossierSymbols"/> rows.
+/// A call reads rows from <see cref="Offset"/> for at most <see cref="ReadBudget"/>, then answers with what it read and
+/// <see cref="VerdictCoverageAudit.NextOffset"/> to continue from: a cold symbol costs some 26 SEC EDGAR requests, paced
+/// under the SEC's fair-access limit, so a cold pass over the whole universe outlasts the MCP client's 60-second wait.
 /// </summary>
-public sealed record GetVerdictCoverageAuditQuery(Guid UserId, bool IncludeDossier = false) : IQuery<VerdictCoverageAudit>
+public sealed record GetVerdictCoverageAuditQuery(Guid UserId, bool IncludeDossier = false, int Offset = 0)
+    : IQuery<VerdictCoverageAudit>
 {
     public const int MaxSymbols = 100;
 
     public const int MaxDossierSymbols = 20;
+
+    /// <summary>
+    /// When a call stops starting rows. The symbol in progress still finishes (one cold symbol has taken up to about
+    /// ten seconds), so the answer lands inside the MCP client's 60-second wait.
+    /// </summary>
+    public static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(35);
 }
 
 public sealed class GetVerdictCoverageAuditQueryHandler(
@@ -43,6 +53,7 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
     IFundHoldingsSource fundHoldings,
     IQueryHandler<GetAssetDossierQuery, AssetDossierResult> dossier,
     IOptions<VerdictOptions> verdictOptions,
+    TimeProvider clock,
     ILogger<GetVerdictCoverageAuditQueryHandler> logger)
     : IQueryHandler<GetVerdictCoverageAuditQuery, VerdictCoverageAudit>
 {
@@ -62,10 +73,18 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
         candidates.Add(await coverage.ListTickersAsync(userId, ct), VerdictCoverageOrigins.Coverage);
 
         // One after another: the structure, fundamentals and valuation reads share this request's scoped DbContext.
+        var started = clock.GetTimestamp();
+        var offset = Math.Clamp(query.Offset, 0, candidates.Ordered.Count);
         var rows = new List<VerdictCoverageRow>();
         var dossierSkipped = 0;
-        foreach (var candidate in candidates.Ordered.Take(GetVerdictCoverageAuditQuery.MaxSymbols))
+        foreach (var candidate in candidates.Ordered.Skip(offset).Take(GetVerdictCoverageAuditQuery.MaxSymbols))
         {
+            // At least one row per call, so continuing from NextOffset always moves forward.
+            if (rows.Count > 0 && clock.GetElapsedTime(started) >= GetVerdictCoverageAuditQuery.ReadBudget)
+            {
+                break;
+            }
+
             var readDossier = query.IncludeDossier && rows.Count < GetVerdictCoverageAuditQuery.MaxDossierSymbols;
             if (query.IncludeDossier && !readDossier)
             {
@@ -77,8 +96,10 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
             rows.Add(await AuditAsync(userId, candidate, position, brokerageRow, readDossier, ct));
         }
 
+        var next = offset + rows.Count;
+        var more = next < candidates.Ordered.Count;
         return new VerdictCoverageAudit(
-            DateTimeOffset.UtcNow, candidates.Ordered.Count, candidates.Ordered.Count > rows.Count, rows, dossierSkipped);
+            clock.GetUtcNow(), candidates.Ordered.Count, more, rows, dossierSkipped, offset, more ? next : null);
     }
 
     private async Task<VerdictCoverageRow> AuditAsync(

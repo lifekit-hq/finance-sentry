@@ -7,7 +7,9 @@ using FinanceSentry.Modules.Research.Domain.Scoring;
 /// every axis and section a verdict reads and, where a section has no usable data, a gap reason from the closed
 /// <see cref="VerdictCoverageGap"/>. Computed at request time from the owner's own readers and persisted nowhere. It is
 /// a read of what the verdict could see, not a recommendation: nothing here acts on a price or a word.
-/// <see cref="SymbolCount"/> is the universe size before the cap; <see cref="Truncated"/> says rows were left out.
+/// <see cref="SymbolCount"/> is the whole universe's size; <see cref="Rows"/> are the symbols from <see cref="Offset"/>
+/// this call read before its cap or its time budget, and <see cref="Truncated"/> says symbols after them were left out:
+/// <see cref="NextOffset"/> is where the next call continues, null once the last symbol is read.
 /// <see cref="DossierSkipped"/> is how many rows had no dossier read because the opt-in pass is bounded
 /// (<see cref="Application.Queries.GetVerdictCoverageAuditQuery.MaxDossierSymbols"/>); 0 when the pass is off or nothing was skipped.
 /// </summary>
@@ -16,7 +18,9 @@ public sealed record VerdictCoverageAudit(
     int SymbolCount,
     bool Truncated,
     IReadOnlyList<VerdictCoverageRow> Rows,
-    int DossierSkipped = 0);
+    int DossierSkipped = 0,
+    int Offset = 0,
+    int? NextOffset = null);
 
 /// <summary>
 /// One symbol of the audit. <see cref="Origins"/> are the lists it came from (<see cref="VerdictCoverageOrigins"/>).
