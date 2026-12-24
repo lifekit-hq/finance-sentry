@@ -8,7 +8,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ERROR_MESSAGES_REGISTRY} from '../../../../core/errors/error-messages.registry';
 import {AuthStore} from '../../../auth/store/auth.store';
-import {AccountService} from '../../services/account.service';
+import {AccountDataService} from '../../services/account-data.service';
 import {SettingsService} from '../../services/settings.service';
 import {SettingsStore} from './settings.store';
 
@@ -30,7 +30,7 @@ describe('SettingsStore', () => {
       providers: [
         SettingsStore,
         {provide: SettingsService, useValue: service},
-        {provide: AccountService, useValue: account},
+        {provide: AccountDataService, useValue: account},
         {provide: AuthStore, useValue: {setProfileName: vi.fn()}},
         {provide: ToastService, useValue: {show: vi.fn()}},
         {provide: ERROR_MESSAGES, useValue: ERROR_MESSAGES_REGISTRY},

@@ -8,10 +8,8 @@ const LABEL_MAP: Record<SyncStatus, string> = {
   syncing: 'Syncing',
   stale: 'Stale',
   failed: 'Failed',
-
   reauth_required: 'Reauth',
   retrying: 'Retrying',
-
   reconnect_needed: 'Reconnect needed',
   dormant: 'Dormant',
 };

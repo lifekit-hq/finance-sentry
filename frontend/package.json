@@ -43,11 +43,11 @@
   "dependencies": {
     "@angular/animations": "^22.3.4",
     "@angular/platform-browser-dynamic": "^22.3.4",
-    "@lifekit-hq/charts-core": "^6.0.1",
-    "@lifekit-hq/core": "^5.8.0",
-    "@lifekit-hq/elements": "^5.8.0",
-    "@lifekit-hq/tokens": "^6.0.1",
-    "@lifekit-hq/ui": "^5.8.0",
+    "@lifekit-hq/charts-core": "^7.0.1",
+    "@lifekit-hq/core": "^7.0.1",
+    "@lifekit-hq/elements": "^7.0.1",
+    "@lifekit-hq/tokens": "^7.0.1",
+    "@lifekit-hq/ui": "^7.0.1",
     "@ngrx/signals": "^22.0.1",
     "chart.js": "^4.6.3",
     "deep-chat": "^2.5.1",
@@ -67,7 +67,7 @@
     "@angular/service-worker": "^22.3.4"
   },
   "devDependencies": {
-    "@lifekit-hq/config": "^6.0.1",
+    "@lifekit-hq/config": "^7.0.1",
     "@playwright/test": "^1.65.0",
     "@smarttools/eslint-plugin-rxjs": "^1.0.22",
     "@storybook/angular": "^11.1.0",

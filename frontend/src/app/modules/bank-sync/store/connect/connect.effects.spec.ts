@@ -33,7 +33,6 @@ function buildBankSync() {
 const ACTIVE_RESPONSE: AccountsResponse = {
   accounts: [{accountId: 'a1', syncStatus: 'active'} as unknown as BankAccount],
   totalCount: 1,
-
   currency_totals: {},
 };
 
@@ -77,7 +76,7 @@ describe('connectEffects.connect', () => {
     expect(store.selectProvider).toHaveBeenCalledWith('monobank');
     expect(store.setInstitutionType).toHaveBeenCalledWith('bank');
     expect(store.setSyncing).toHaveBeenCalled();
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- the assertion reads the spy, it does not call the method unbound
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the strategy is a vi.fn mock, so the method reference is the spy
     expect(strategy.submit).toHaveBeenCalledWith(undefined);
     expect(store.setPolling).toHaveBeenCalled();
   });

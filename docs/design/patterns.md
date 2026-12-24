@@ -50,14 +50,14 @@ number is derived. This page is display only. The frontend gates that apply to e
   [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/) (the Revolut
   bar, rule X3). Which number is primary is a product decision, so review holds it.
 - The numbers in a finance app are refreshed daily over cached data, so cached data stays on screen
-  during a refresh: offline beats error, and error beats empty. (lifekit guardrails area 1: Carbon
-  is silent on refreshing over cached data, "the daily case in a finance app".)
+  during a refresh: offline beats error, and error beats empty. (lifekit guardrails area 1: the
+  adopted sources are silent on refreshing over cached data, "the daily case in a finance app".)
 
 ## Figures
 
-- Money is set in the text face (IBM Plex Sans), never in monospace. Plex Mono is for code only.
+- Money is set in the text face (Instrument Sans, with Source Serif 4 for big figures), never in monospace. Plex Mono is for code only.
 - Tabular figures everywhere, so amount columns align even where a component forgets
-  `tabular-nums`. Plex figures are tabular by default.
+  `tabular-nums`.
 - A stat value is a **headline** (600, 1.5rem, line height 1.25): stat values and section titles
   share that role.
 - A figure's label is sentence case, 12px minimum: no uppercase or tracked micro-labels, and no
@@ -143,8 +143,8 @@ derive them and no seed stylesheet sets them. They are never seed-derived (rule 
   as a gain or a loss. `@lifekit-hq/charts-core` defaults to that order (`CATEGORICAL_STEPS`).
   Categories that must keep one colour across screens and ranges (spending categories) take the
   fixed `category-N` palette instead.
-- Finance Sentry's seed is Petrol `#175a6d`, default intensity Quiet (0.12). A user can pick
-  another colour and intensity in Settings > Appearance, and the fixed colours above do not move
+- Finance Sentry's seed is Petrol `#175a6d`, A user can pick
+  another colour in Settings > Appearance, and the fixed colours above do not move
   with it.
 
 ## Lists, tables and stat cards
@@ -163,13 +163,13 @@ derive them and no seed stylesheet sets them. They are never seed-derived (rule 
 
 ## Charts
 
-The library adopts Carbon data visualization. These are the parts that make a chart a money chart.
+The library's chart rules follow its own data-visualization guidance. These are the parts that make a chart a money chart.
 
 - Bars and areas start at zero (a line may not); gaps are never interpolated (rule Ch2).
 - **Scrub-to-read** on touch: hold a finger on the chart to read a past point, the headline number
   follows and snaps back on release; arrow keys do the same (rule Ch3). Phone-first finance has no
   hover.
-- **Fixed asset and `category-N` colours** replace Carbon's sequence, keeping its count of 14
+- **Fixed asset and `category-N` colours** replace a single sequence of 14
   (ruled 2026-10-07), so a category keeps one colour across screens.
 - Every chart has an accessible name stating the trend, plus a data-table view (rule Ch1).
 
@@ -181,7 +181,7 @@ it, **review-only** a rule no check can decide.
 
 | #   | Rule                                                                                | Enforcement                                                                                                    |
 | --- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| T1  | Amounts are right-aligned with tabular figures                                      | **exists**: the `AlignedColumns` story; Plex figures are tabular by default                                    |
+| T1  | Amounts are right-aligned with tabular figures                                      | **exists**: the `AlignedColumns` story; the app sets `tabular-nums`                                            |
 | T2  | An empty cell shows "-"                                                             | **enforced**: the data-table "empty cells" specs and the `EmptyCells` story                                    |
 | C2  | Fixed-meaning colours are never seed-derived                                        | **exists**: `fixed-colours.spec.mjs`                                                                           |
 | C4  | Colour is never the only signal                                                     | **review-only**: axe cannot see meaning. Stat-card deltas carry an icon, and money deltas a sign ($2)          |

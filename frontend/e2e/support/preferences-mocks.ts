@@ -5,7 +5,6 @@ const API = '**/api/v1';
 export interface MockAppearance {
   theme: 'system' | 'light' | 'dark';
   seed: string | null;
-  intensity: number | null;
 }
 
 export type MockVerdictDisplay = 'simple' | 'detailed';
@@ -17,7 +16,7 @@ export type MockVerdictDisplay = 'simple' | 'detailed';
  */
 export async function mockPreferences(
   page: Page,
-  initial: MockAppearance = {theme: 'system', seed: null, intensity: null},
+  initial: MockAppearance = {theme: 'system', seed: null},
   initialVerdictDisplay: MockVerdictDisplay = 'simple'
 ): Promise<{patches: unknown[]}> {
   let appearance = initial;
@@ -31,7 +30,7 @@ export async function mockPreferences(
       };
       patches.push(body);
       if (body.appearance) {
-        appearance = {theme: 'system', seed: null, intensity: null, ...body.appearance};
+        appearance = {theme: 'system', seed: null, ...body.appearance};
       }
       if (body.verdictDisplay) {
         verdictDisplay = body.verdictDisplay;
