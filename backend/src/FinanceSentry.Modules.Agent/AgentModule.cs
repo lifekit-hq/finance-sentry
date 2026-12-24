@@ -6,12 +6,10 @@ using FinanceSentry.Mcp;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Agent.Application.Services;
 using FinanceSentry.Modules.Agent.Infrastructure;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Server;
-using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Infrastructure.Http;
 
 /// <summary>
@@ -31,12 +29,6 @@ public static class AgentModule
 
     public static IServiceCollection AddAgentModule(this IServiceCollection services, IConfiguration config)
     {
-        services.AddUpdatedAtStamping();
-        services.AddDbContext<AgentDbContext>(
-            (sp, o) => o.UseNpgsql(
-                config.GetConnectionString("Default")!,
-                b => b.MigrationsHistoryTable("__ef_migrations_history_agent", "public")).UseUpdatedAtStamping(sp));
-
         services.Configure<AgentOptions>(config.GetSection(AgentOptions.SectionName));
 
         services.AddScoped<ILlmClient, AnthropicLlmClient>();

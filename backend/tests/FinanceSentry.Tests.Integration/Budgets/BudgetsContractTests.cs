@@ -66,8 +66,6 @@ public class BudgetsApiFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureServices(services =>
         {
-            ReplaceDbContextWithInMemory<FinanceSentry.Modules.Budgets.Infrastructure.Persistence.BudgetsDbContext>(
-                services, $"BudgetsTest_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.BankSync.Infrastructure.Persistence.BankSyncDbContext>(
                 services, $"BudgetsTestBankSync_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.Auth.Infrastructure.Persistence.AuthDbContext>(

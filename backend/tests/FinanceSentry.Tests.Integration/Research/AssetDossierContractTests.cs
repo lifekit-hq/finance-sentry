@@ -379,8 +379,6 @@ public class AssetDossierApiFactory : WebApplicationFactory<Program>
                 services, $"DossierTestSubs_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.Alerts.Infrastructure.Persistence.AlertsDbContext>(
                 services, $"DossierTestAlerts_{Guid.NewGuid()}");
-            ReplaceDbContextWithInMemory<FinanceSentry.Modules.Budgets.Infrastructure.Persistence.BudgetsDbContext>(
-                services, $"DossierTestBudgets_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.Research.Infrastructure.Persistence.ResearchDbContext>(
                 services, $"DossierTestResearch_{Guid.NewGuid()}");
         });

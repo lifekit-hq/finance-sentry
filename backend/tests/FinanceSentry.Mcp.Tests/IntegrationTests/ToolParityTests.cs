@@ -22,7 +22,6 @@ using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence.Repositories;
 using FinanceSentry.Modules.Budgets.Application.Estimates;
 using FinanceSentry.Modules.Budgets.Application.Services;
-using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
 using FinanceSentry.Modules.CryptoSync.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
@@ -110,8 +109,6 @@ public sealed class ToolParityTests
             o.UseInMemoryDatabase($"brokerage-{dbKey}"));
         services.AddDbContext<AlertsDbContext>(o =>
             o.UseInMemoryDatabase($"alerts-{dbKey}"));
-        services.AddDbContext<BudgetsDbContext>(o =>
-            o.UseInMemoryDatabase($"budgets-{dbKey}"));
         services.AddDbContext<SubscriptionsDbContext>(o =>
             o.UseInMemoryDatabase($"subscriptions-{dbKey}"));
         services.AddDbContext<WealthDbContext>(o =>
