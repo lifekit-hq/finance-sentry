@@ -34,6 +34,7 @@ public class InzhurSyncJobTests
     private readonly List<(Job Job, IState State)> _created = [];
     private readonly Mock<IStorageConnection> _connection = new();
     private readonly InzhurCredential _credential;
+    private readonly ManualClock _clock = new(Now);
 
     public InzhurSyncJobTests()
     {
@@ -51,7 +52,7 @@ public class InzhurSyncJobTests
             .Returns("job-id");
 
         // The real policy judges each refusal, so a test sees what one refusal and a confirmed one each lead to.
-        var policy = ShadowRecorders.Create(new ManualClock(Now));
+        var policy = ShadowRecorders.Create(_clock);
         _health.Setup(h => h.RecordFailureAsync(
                 It.IsAny<ConnectionHealthSubject>(), It.IsAny<ConnectionHealth>(), It.IsAny<ProviderFailure>(),
                 It.IsAny<Func<ConnectionHealth, CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
@@ -61,7 +62,7 @@ public class InzhurSyncJobTests
 
     private InzhurSyncJob Job() => new(
         _credentials.Object, _sync.Object, _sessions.Object, _jobs.Object, _alerts.Object, _prefs.Object, _health.Object,
-        new ManualClock(Now), NullLogger<InzhurSyncJob>.Instance);
+        _clock, NullLogger<InzhurSyncJob>.Instance);
 
     private void SyncFails(InzhurFailureKind kind)
         => _sync.Setup(s => s.SyncAsync(_userId, It.IsAny<CancellationToken>())).ThrowsAsync(new InzhurApiException(kind, "fake failure"));
@@ -192,7 +193,7 @@ public class InzhurSyncJobTests
     }
 
     [Fact]
-    public async Task One_unexpected_answer_is_recorded_and_tells_nobody()
+    public async Task One_unexpected_answer_tells_nobody_until_the_next_daily_read_fails_too_then_alerts_without_ending_the_session()
     {
         // The owner's ask (FIS-32): one failed request is never reported, whatever it said.
         SyncFails(InzhurFailureKind.Unexpected);
@@ -204,17 +205,8 @@ public class InzhurSyncJobTests
         _alerts.Verify(a => a.GenerateSyncFailureAlertAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<SyncFailureClass>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
 
-    [Fact]
-    public async Task An_unexpected_answer_after_the_last_read_failed_too_alerts_the_owner_without_ending_the_session()
-    {
-        // Yesterday's read got an answer it could not use; today's is the later failure that confirms it.
-        _credential.ApplyHealth(ConnectionHealthPolicy.RecordFailure(
-            new ConnectionHealth(), ProviderFailure.Unknown(nameof(InzhurApiException)), Now.AddDays(-1),
-            new ConnectionHealthOptions()).Health);
-        SyncFails(InzhurFailureKind.Unexpected);
-
+        _clock.Now = Now.AddDays(1);
         await Job().SyncUserAsync(_userId, Context(0));
 
         VerifyAlert(SyncFailureClass.Unknown, Times.Once());
