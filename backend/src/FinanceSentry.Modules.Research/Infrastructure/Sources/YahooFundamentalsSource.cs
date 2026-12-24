@@ -39,13 +39,11 @@ public sealed class YahooFundamentalsSource(
 
     // Yahoo series name -> the chain's concept. NetIncome is attributable to the parent's common
     // holders and StockholdersEquity excludes minority interest, matching the EDGAR concepts.
-    // A concept read from two series takes the earlier one's point for a period both report: Yahoo
-    // stopped serving TotalRevenue for every symbol in December 2026 while OperatingRevenue (the same
-    // line for a filer with no excise or other non-operating revenue) kept its history.
+    // A concept read from two series (revenue, see YahooRevenueSeries) takes the earlier one's point
+    // for a period both report.
     private static readonly (string YahooType, string Concept)[] Concepts =
     [
-        ("TotalRevenue", "Revenue"),
-        ("OperatingRevenue", "Revenue"),
+        .. YahooRevenueSeries.Ranked.Select(series => (series, "Revenue")),
         ("GrossProfit", "GrossProfit"),
         ("OperatingIncome", "OperatingIncome"),
         ("NetIncomeCommonStockholders", "NetIncome"),
