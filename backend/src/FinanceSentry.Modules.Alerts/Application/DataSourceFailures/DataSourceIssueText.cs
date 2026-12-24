@@ -7,8 +7,9 @@ using FinanceSentry.Modules.Alerts.Application.SyncFailures;
 
 /// <summary>
 /// When a data source's health is filed as an issue, and its words. The issue can be public, so it holds the source's name,
-/// its state and the process that read it (the app's own constants), a count and dates. The reader's <see cref="DataSourceHealth.Detail"/> is never
-/// written: it carries the exception message, which can name a proxy, an internal address or a provider's own words.
+/// its state and the process that read it (the app's own constants), a count and dates. The reader's
+/// <see cref="DataSourceHealth.Detail"/> is never written: it carries the exception message, which can name a proxy, an
+/// internal address or a provider's own words.
 /// </summary>
 public static class DataSourceIssueText
 {

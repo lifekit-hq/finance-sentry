@@ -30,6 +30,9 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
 {
     private const string OpenIssue = "POST /repos/example/app/issues";
 
+    // The API scans every 15 minutes (DataSourceIssueJob.Schedule, */15), and this host scans on the same period.
+    private static readonly TimeSpan ScanPeriod = TimeSpan.FromMinutes(15);
+
     private static readonly EdgarTickerMapOptions MapOptions = new() { RetryDelays = [] };
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero));
@@ -125,12 +128,12 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task TwoFailedRefreshesOfTheMcpHostsMap_OpenTheMcpHostsOwnIssue_AtItsNextScan()
+    public async Task TwoFailedRefreshesOfTheMcpHostsMap_OpenTheMcpHostsOwnIssue_WithinFifteenMinutes()
     {
         await _scanner.StartAsync(CancellationToken.None);
         await FailTheMcpHostsMapTwice();
 
-        _time.Advance(DataSourceIssueScanner.Period);
+        _time.Advance(ScanPeriod);
         await _github.WaitForAsync(OpenIssue);
 
         var issue = _github.Issues.Should().ContainSingle().Subject;
@@ -151,7 +154,7 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
 
         await _scanner.StartAsync(CancellationToken.None);
         await FailTheMcpHostsMapTwice();
-        _time.Advance(DataSourceIssueScanner.Period);
+        _time.Advance(ScanPeriod);
         await _github.WaitForAsync(OpenIssue);
 
         _github.Issues.Select(i => i.Title).Should()
@@ -166,10 +169,10 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
         await FailTheMcpHostsMapTwice();
         _github.Refusing = true;
 
-        _time.Advance(DataSourceIssueScanner.Period);
+        _time.Advance(ScanPeriod);
         await _github.WaitForAsync("GET /user");
         _github.Refusing = false;
-        _time.Advance(DataSourceIssueScanner.Period);
+        _time.Advance(ScanPeriod);
         await _github.WaitForAsync(OpenIssue);
 
         _github.Issues.Should().ContainSingle();

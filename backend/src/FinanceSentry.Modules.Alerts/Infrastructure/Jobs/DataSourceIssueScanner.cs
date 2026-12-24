@@ -15,12 +15,15 @@ public sealed class DataSourceIssueScanner(
     /// <summary>The period of the API's <see cref="DataSourceIssueJob.Schedule"/>.</summary>
     public static readonly TimeSpan Period = TimeSpan.FromMinutes(15);
 
+    // Made with the scanner, so the first scan is one Period after the host starts: .NET 10 runs all of ExecuteAsync on the
+    // thread pool after StartAsync returns, so a timer made there would start at a moment nothing can know.
+    private readonly PeriodicTimer _timer = new(Period, time);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Period, time);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            while (await _timer.WaitForNextTickAsync(stoppingToken))
             {
                 try
                 {
@@ -36,5 +39,11 @@ public sealed class DataSourceIssueScanner(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
         }
+    }
+
+    public override void Dispose()
+    {
+        _timer.Dispose();
+        base.Dispose();
     }
 }
