@@ -105,11 +105,11 @@ public sealed class UserDataExportTests : IAsyncLifetime
             exported[name].Should().Be(expected, $"the export of {table} holds A's rows only");
         }
 
-        // A child row with no UserId of its own is written inside its owner: A's conversations carry A's messages.
-        var conversations = root.GetProperty("modules").GetProperty("Agent").GetProperty("agent_conversations");
-        conversations.GetArrayLength().Should().BeGreaterThan(0);
-        conversations.EnumerateArray().Sum(c => c.GetProperty("messages").GetArrayLength()).Should().BeGreaterThan(0,
-            "a conversation's messages have no person column and are exported with it");
+        // A child row with no UserId of its own is written inside its owner: A's counterparties carry A's rules.
+        var counterparties = root.GetProperty("modules").GetProperty("BankSync").GetProperty("counterparties");
+        counterparties.GetArrayLength().Should().BeGreaterThan(0);
+        counterparties.EnumerateArray().Sum(c => c.GetProperty("rules").GetArrayLength()).Should().BeGreaterThan(0,
+            "a counterparty's rules have no person column and are exported with it");
 
         // The excluded credential tables never appear, whatever they are called.
         foreach (var name in NotExported.Keys)

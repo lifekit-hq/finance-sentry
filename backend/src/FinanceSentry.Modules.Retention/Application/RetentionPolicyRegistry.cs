@@ -9,7 +9,7 @@ using FinanceSentry.Modules.Retention.Domain;
 ///
 /// Windows here are defaults; <see cref="RetentionOptions.WindowOverrides"/> retunes any table at runtime.
 /// FR-008 is honored: only derived/observational data is purged/downsampled; user-initiated financial
-/// records (transactions, accounts, theses, budgets, holdings, IPS) are Keep.
+/// records (transactions, accounts, theses, holdings, IPS) are Keep.
 /// </summary>
 public static class RetentionPolicyRegistry
 {
@@ -21,11 +21,9 @@ public static class RetentionPolicyRegistry
     private const string Companion = "companion";
     private const string CryptoSync = "crypto_sync";
     private const string BrokerageSync = "brokerage_sync";
-    private const string Budgets = "budgets";
     private const string Auth = "auth";
     private const string Public = "public";
     private const string Retention = "retention";
-    private const string Agent = "agent";
     private const string Events = "events";
 
     /// <summary>
@@ -47,8 +45,6 @@ public static class RetentionPolicyRegistry
         // ── Generic purge: derived/observational rows the engine deletes on a schedule ───────────
         Purge(BankSync, "SyncJobs", "CreatedAt", 90, "Per-sync run history; grows fast, low long-term value."),
         Purge(Companion, "companion_events", "CapturedAt", 90, "Dispatched outbox rows; watermark in companion_capture_state survives."),
-        Purge(Companion, "push_deliveries", "CreatedAt", 90, "Old push delivery rows; matches the 90d companion_events they point at."),
-        Purge(Companion, "problem_reports", "CreatedAt", 90, "Saved problem reports; nothing writes new ones."),
         Purge(Research, "candidate_scores", "ScoredAt", 180, "Opportunity scoring history."),
         Purge(Research, "valuation_snapshots", "CapturedAt", 365, "Point-in-time valuation observations."),
         Purge(Research, "macro_events", "EventDate", 365, "Past macro-calendar entries."),
@@ -89,15 +85,12 @@ public static class RetentionPolicyRegistry
         Keep(BrokerageSync, "BrokerageHoldings", "Current-state holdings."),
         Keep(BrokerageSync, "IBKRCredentials", "Provider credentials."),
 
-        Keep(Budgets, "budgets", "User budgets."),
         Keep(Public, "detected_subscriptions", "Derived but small + user-facing; keep by decision."),
         Keep(Public, "net_worth_snapshot_sources", "Per-source rows; cascade with their net_worth_snapshots row, including its weekly downsample."),
-        Keep(Public, "manual_holdings", "Values the person entered by hand."),
 
         Keep(Companion, "companion_capture_state", "Capture watermark; tiny."),
         Keep(Companion, "companion_notification_settings", "User settings."),
         Keep(Companion, "ledger_corrections", "Owner's corrections of Ledger; reviewed into its persona and tests, and the monthly correction rate is counted from them."),
-        Keep(Companion, "push_subscriptions", "User device state; the sender prunes dead endpoints itself."),
 
         Keep(Radar, "radar_universe_members", "Universe config."),
 
@@ -111,15 +104,10 @@ public static class RetentionPolicyRegistry
         Keep(Research, "news_sources", "Source config."),
         Keep(Research, "quote_cache", "Quote cache; growing — revisit window later."),
         Keep(Research, "research_documents", "RAG corpus."),
-        Keep(Research, "research_chunks", "RAG corpus."),
-        Keep(Research, "research_embeddings", "RAG corpus."),
 
         Keep(Risk, "risk_rule_sets", "User risk rules."),
         Keep(Risk, "policy_violation_acks", "User acknowledgements."),
 
-        // Agent (040): browser Ledger chat threads — user-facing financial-context conversations.
-        Keep(Agent, "agent_conversations", "User agent conversations; user-facing, keep by decision."),
-        Keep(Agent, "agent_messages", "Agent conversation messages; cascade with their conversation."),
 
         // Auth: identity + tokens. Small; managed by the auth flow. Keep by decision.
         Keep(Auth, "AspNetUsers", "Identity."),

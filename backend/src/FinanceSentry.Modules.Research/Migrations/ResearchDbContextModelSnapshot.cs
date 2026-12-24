@@ -19,7 +19,7 @@ namespace FinanceSentry.Modules.Research.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("research")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -641,73 +641,6 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .HasDatabaseName("ux_coverage_members_user_ticker");
 
                     b.ToTable("coverage_members", "research");
-                });
-
-            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.Coverage.CoverageMemo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasDefaultValueSql("gen_random_uuid()");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<decimal>("CostUsd")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<int>("InputTokens")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("JournalEntryId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ModelId")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<int>("OutputTokens")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(12)
-                        .HasColumnType("character varying(12)");
-
-                    b.Property<string>("Ticker")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Verdict")
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt")
-                        .HasDatabaseName("idx_coverage_memos_created");
-
-                    b.HasIndex("UserId", "JournalEntryId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_coverage_memos_entry");
-
-                    b.HasIndex("UserId", "Ticker", "CreatedAt")
-                        .IsDescending(false, false, true)
-                        .HasDatabaseName("idx_coverage_memos_user_ticker_created");
-
-                    b.ToTable("coverage_memos", "research");
                 });
 
             modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.Coverage.CoverageVerdictObservation", b =>
@@ -1701,51 +1634,6 @@ namespace FinanceSentry.Modules.Research.Migrations
                     b.ToTable("reference_refresh_runs", "research");
                 });
 
-            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ResearchChunk", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasDefaultValueSql("gen_random_uuid()");
-
-                    b.Property<string>("ContentHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<Guid>("DocumentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int?>("EndOffset")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Ordinal")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("StartOffset")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("TokenEstimate")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DocumentId", "Ordinal", "ContentHash")
-                        .IsUnique()
-                        .HasDatabaseName("idx_research_chunks_doc_ordinal_hash");
-
-                    b.ToTable("research_chunks", "research");
-                });
-
             modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ResearchDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1828,50 +1716,6 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .HasDatabaseName("idx_research_documents_source_identity");
 
                     b.ToTable("research_documents", "research");
-                });
-
-            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ResearchEmbedding", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasDefaultValueSql("gen_random_uuid()");
-
-                    b.Property<Guid>("ChunkId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<int>("Dimensions")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("EmbeddingVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Model")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("Provider")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.PrimitiveCollection<float[]>("Vector")
-                        .IsRequired()
-                        .HasColumnType("real[]");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ChunkId", "Provider", "Model", "EmbeddingVersion")
-                        .IsUnique()
-                        .HasDatabaseName("idx_research_embeddings_chunk_provider_model_version");
-
-                    b.ToTable("research_embeddings", "research");
                 });
 
             modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.Revisions.ThesisRevision", b =>
@@ -2130,24 +1974,6 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .WithMany()
                         .HasForeignKey("ThesisId")
                         .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ResearchChunk", b =>
-                {
-                    b.HasOne("FinanceSentry.Modules.Research.Domain.ResearchDocument", null)
-                        .WithMany()
-                        .HasForeignKey("DocumentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ResearchEmbedding", b =>
-                {
-                    b.HasOne("FinanceSentry.Modules.Research.Domain.ResearchChunk", null)
-                        .WithMany()
-                        .HasForeignKey("ChunkId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

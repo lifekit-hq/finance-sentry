@@ -20,9 +20,9 @@ using Microsoft.Extensions.DependencyInjection;
 /// A row is written as its mapped columns only: no navigation to another entity (a related row is written under its own
 /// table), no computed property, and never a stored secret. Every <c>byte[]</c> column is dropped - the encrypted
 /// provider keys, their IVs and auth tags - along with the few plaintext credential columns in <see cref="Redacted"/>
-/// and the embedding vectors; <c>OwnedRowExporterTests</c> scans every mapped column in the solution for a
+/// and every <c>float[]</c> column; <c>OwnedRowExporterTests</c> scans every mapped column in the solution for a
 /// secret-looking name that is neither dropped nor reviewed, so a new credential column fails the build, not the privacy
-/// notice. A child row with no <c>UserId</c> of its own (an Agent message) is written nested in its owner.
+/// notice. A child row with no <c>UserId</c> of its own (a counterparty's rule) is written nested in its owner.
 /// </para>
 /// </summary>
 public static class OwnedRowExporter
@@ -42,9 +42,6 @@ public static class OwnedRowExporter
         "IBKRCredential.ConsumerKey",
         "IBKRCredential.AccessToken",
         "IBKRCredential.DhParam",
-        "PushSubscription.Endpoint",
-        "PushSubscription.P256dh",
-        "PushSubscription.Auth",
     ];
 
     /// <summary>Writes <paramref name="userId"/>'s rows from each owned root entity, one array per table.</summary>

@@ -86,7 +86,7 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
         // Every entity type, not only those with a UserId: a source row has none and is filtered through its snapshot.
         var perUser = ctx.Model.GetEntityTypes().ToList();
 
-        perUser.Should().HaveCount(6);
+        perUser.Should().HaveCount(2);
         perUser.Should().OnlyContain(
             e => e.GetDeclaredQueryFilters().Any(f => f.Key == OwnerQueryFilter.Name),
             "a per-user entity without the Owner filter would be readable across people");
@@ -163,31 +163,6 @@ public sealed class WealthOwnerQueryFilterTests : IAsyncLifetime
         (await unscoped.GetSourcesUnscopedAsync(_userA, both)).Select(r => r.Total).Should().Equal(
             [1_000m], "the unscoped read keeps its own user predicate");
         (await unscoped.GetSourcesUnscopedAsync(_userA, [])).Should().BeEmpty();
-    }
-
-    [DockerRequiredFact]
-    public async Task Manual_holdings_follow_the_acting_person()
-    {
-        await using (var seed = CreateContext())
-        {
-            var removed = ManualHolding.Create(_userA, "Old wallet", 500m, "USD", Today, Convertibility.InEconomy);
-            removed.Remove();
-            seed.ManualHoldings.AddRange(
-                ManualHolding.Create(_userA, "Steam wallet", 40m, "USD", Today, Convertibility.InEconomy),
-                ManualHolding.Create(_userB, "Steam wallet", 90m, "USD", Today, Convertibility.InEconomy),
-                removed);
-            await seed.SaveChangesAsync();
-        }
-
-        await using (var asA = CreateContext(_userA))
-        {
-            (await asA.ManualHoldings.Select(h => h.Amount).ToListAsync()).Should().Equal(40m);
-            (await asA.ManualHoldings.Where(h => h.UserId == _userB).ToListAsync())
-                .Should().BeEmpty("naming another person does not lift the owner scope");
-        }
-
-        await using var asNoOne = CreateContext();
-        (await asNoOne.ManualHoldings.ToListAsync()).Should().BeEmpty("no person in scope matches no row");
     }
 
     [DockerRequiredFact]

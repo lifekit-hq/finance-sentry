@@ -52,12 +52,6 @@ public sealed class ResearchDocumentJsonbCollectionTests : IAsyncLifetime
             VALUES (gen_random_uuid(), 'NewsArticle', {0}, {0}, {0}, 'body', {1}, 'Indexed', {2}::jsonb, {3}::jsonb)
             """,
             sourceId, capturedAt, tickersJson, thesisIdsJson);
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO research.research_chunks ("Id", "DocumentId", "Ordinal", "Text", "ContentHash", "TokenEstimate")
-            SELECT gen_random_uuid(), "Id", 0, 'chunk', 'h', 1 FROM research.research_documents WHERE "SourceId" = {0}
-            """,
-            sourceId);
     }
 
     private async Task SeedAsync()

@@ -10,7 +10,7 @@ the pool candidates are drawn from, not the list being watched.
 - `coverage_members` - `Ticker`, `AddedAt`, `AddedReason` (`Held`, `Watchlist`, `Screen`, `Ledger`; `User` is reserved), `LastEventAt`, `LastScoreId`, `CorrelationToBook` (63-day, rule D1, null when the bars cannot support it), `RemoveAfter`. Unique per (user, ticker).
 - `coverage_journal` - one row per add or remove with the rule that fired, the reason, a detail sentence, and the correlation and rank when a cap-bound add was ranked. Never rewritten.
 - `coverage_events` (M027) - one row per deterministic hit on a covered name and what the review did about it (see Events). Unique per (user, ticker, source, reference); retained `Coverage:EventRetentionDays` (120).
-- `coverage_memos` (M030, no longer written or read) - one research memo per ranked coverage add (unique per user and journal entry), with the model, token counts, cost at the configured list price, `Status` (`Structured` or `Unstructured`), the verdict word and the body (see Research memos).
+- `coverage_memos` (M030, dropped by M031; kept here as the record of what it held) - one research memo per ranked coverage add (unique per user and journal entry), with the model, token counts, cost at the configured list price, `Status` (`Structured` or `Unstructured`), the verdict word and the body (see Research memos).
 - `coverage_verdict_observations` - one scorecard verdict reading per (user, ticker, day), retained `Coverage:ObservationRetentionDays` (120). The scorecard is computed on demand, so "Buy twice" and "two consecutive Avoids" need a stored history; this is it.
 
 ## Rules (`CoverageRules`, pure; ids in `CoverageRuleIds`)
@@ -68,7 +68,7 @@ The book is meant to hold at most 12 names (`Coverage:HeldSoftCap`). It is a sof
 
 ## Research memos on entrants (removed)
 
-The stage 6 memo job, its model call and the `memo` and `latestMemoAt` fields of `explain_coverage` and `list_coverage` are gone. The `coverage_memos` table and its entity stay until a later change drops them.
+The stage 6 memo job, its model call and the `memo` and `latestMemoAt` fields of `explain_coverage` and `list_coverage` are gone. The `coverage_memos` table was dropped (Research M031).
 
 ## Consumers
 

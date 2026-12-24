@@ -87,7 +87,6 @@ public sealed class RetentionPolicyRegistryTests
     [InlineData("research", "theses")]
     [InlineData("research", "investment_policy_statements")]
     [InlineData("research", "watchlist_items")]
-    [InlineData("budgets", "budgets")]
     [InlineData("crypto_sync", "CryptoHoldings")]
     [InlineData("brokerage_sync", "BrokerageHoldings")]
     [InlineData("risk", "risk_rule_sets")]
@@ -103,7 +102,6 @@ public sealed class RetentionPolicyRegistryTests
     [InlineData("bank_sync", "SyncJobs", "CreatedAt")]
     [InlineData("auth", "audit_events", "OccurredAt")]
     [InlineData("companion", "companion_events", "CapturedAt")]
-    [InlineData("companion", "push_deliveries", "CreatedAt")]
     [InlineData("research", "candidate_scores", "ScoredAt")]
     [InlineData("research", "valuation_snapshots", "CapturedAt")]
     [InlineData("risk", "holding_snapshots", "CapturedAt")]
@@ -119,7 +117,7 @@ public sealed class RetentionPolicyRegistryTests
     public void Generic_purge_set_matches_expected_count()
     {
         // Guards against accidental additions/removals to the actively-purged set.
-        RetentionPolicyRegistry.GenericPurgePolicies.Should().HaveCount(14);
+        RetentionPolicyRegistry.GenericPurgePolicies.Should().HaveCount(12);
     }
 
     [Fact]
