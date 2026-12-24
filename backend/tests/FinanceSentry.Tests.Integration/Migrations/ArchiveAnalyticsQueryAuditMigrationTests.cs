@@ -1,6 +1,5 @@
 namespace FinanceSentry.Tests.Integration.Migrations;
 
-using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
 using FinanceSentry.Modules.Retention.Infrastructure.Persistence;
 using FinanceSentry.Tests.Integration.Auth;
 using FinanceSentry.Tests.Integration.Shared;
@@ -22,8 +21,7 @@ public sealed class ArchiveAnalyticsQueryAuditMigrationTests : IAsyncLifetime
 {
     private const string Before = "20260806210425_M001_InitialSchema";
     private const string Migration = "20261122120000_M002_ArchiveAnalyticsQueryAudit";
-    private const string BudgetsBeforeDrop = "20260706131315_M003_RemapBudgetCategories";
-    private static readonly string[] Views = ["v_transactions", "v_holdings", "v_analyst_actions", "v_net_worth_daily", "v_budgets"];
+    private static readonly string[] Views = ["v_transactions", "v_holdings", "v_analyst_actions", "v_net_worth_daily"];
 
     private TestDatabase? _database;
 
@@ -44,18 +42,15 @@ public sealed class ArchiveAnalyticsQueryAuditMigrationTests : IAsyncLifetime
         using var scope = factory.Services.CreateScope();
         var migrator = scope.ServiceProvider.GetRequiredService<RetentionDbContext>().GetService<IMigrator>();
 
-        // Down recreates v_budgets over budgets.budgets, which Budgets M004 dropped: roll Budgets back first, as the runbook says.
-        await scope.ServiceProvider.GetRequiredService<BudgetsDbContext>().GetService<IMigrator>().MigrateAsync(BudgetsBeforeDrop);
-
         await using var conn = new NpgsqlConnection(_database.ConnectionString);
         await conn.OpenAsync();
 
         // Fresh database: the Analytics objects never existed, and nothing is left behind.
         (await ObjectsPresentAsync(conn)).Should().Be(new State(false, false, 0, false));
 
-        // Down restores the table, the five views and the role; an audit row written now is the one to archive.
+        // Down restores the table, the four views and the role; an audit row written now is the one to archive.
         await migrator.MigrateAsync(Before);
-        (await ObjectsPresentAsync(conn)).Should().Be(new State(true, false, 5, true));
+        (await ObjectsPresentAsync(conn)).Should().Be(new State(true, false, 4, true));
         var id = Guid.NewGuid();
         await ExecuteAsync(conn,
             """INSERT INTO analytics.query_audit ("Id","UserId","Sql","Outcome","CreatedAt") VALUES (@id, gen_random_uuid(), 'select 1', 'ok', now())""",
@@ -69,7 +64,7 @@ public sealed class ArchiveAnalyticsQueryAuditMigrationTests : IAsyncLifetime
 
         // And Down once more brings the very same row back.
         await migrator.MigrateAsync(Before);
-        (await ObjectsPresentAsync(conn)).Should().Be(new State(true, false, 5, true));
+        (await ObjectsPresentAsync(conn)).Should().Be(new State(true, false, 4, true));
         (await ScalarAsync(conn, "SELECT count(*) FROM analytics.query_audit WHERE \"Id\" = @id", ("id", id)))
             .Should().Be(1L);
 

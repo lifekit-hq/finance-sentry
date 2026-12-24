@@ -225,8 +225,6 @@ public class WealthApiFactory : WebApplicationFactory<Program>
                 services, $"WealthTestSubs_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.Alerts.Infrastructure.Persistence.AlertsDbContext>(
                 services, $"WealthTestAlerts_{Guid.NewGuid()}");
-            ReplaceDbContextWithInMemory<FinanceSentry.Modules.Budgets.Infrastructure.Persistence.BudgetsDbContext>(
-                services, $"WealthTestBudgets_{Guid.NewGuid()}");
             ReplaceDbContextWithInMemory<FinanceSentry.Modules.Wealth.Infrastructure.Persistence.WealthDbContext>(
                 services, $"WealthTestWealth_{Guid.NewGuid()}");
 

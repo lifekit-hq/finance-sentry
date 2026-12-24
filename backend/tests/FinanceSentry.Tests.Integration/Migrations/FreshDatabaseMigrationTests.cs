@@ -4,7 +4,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using FinanceSentry.API.Migrations;
-using FinanceSentry.Modules.Agent.Infrastructure;
+using FinanceSentry.Modules.Events;
+using FinanceSentry.Modules.Events.Infrastructure.Persistence;
 using FinanceSentry.Modules.Research.Infrastructure.Persistence;
 using FinanceSentry.Modules.Risk.Infrastructure.Persistence;
 using FinanceSentry.Tests.Integration.Shared;
@@ -174,7 +175,7 @@ public sealed class FreshDatabaseMigrationTests : IAsyncLifetime
     /// <summary>
     /// Losing the database after earlier modules have already migrated leaves a half-migrated
     /// application, which must halt startup the same way a failed migration does. Reproduced by
-    /// pointing only the last-migrated context (Agent) at an unreachable server while every earlier
+    /// pointing only the last-migrated context (Events) at an unreachable server while every earlier
     /// context migrates against the real one.
     /// </summary>
     [DockerRequiredFact]
@@ -187,16 +188,16 @@ public sealed class FreshDatabaseMigrationTests : IAsyncLifetime
                 services =>
                 {
                     var toRemove = services
-                        .Where(d => d.ServiceType == typeof(DbContextOptions<AgentDbContext>)
-                                 || d.ServiceType == typeof(AgentDbContext)
-                                 || d.ServiceType == typeof(IDbContextOptionsConfiguration<AgentDbContext>))
+                        .Where(d => d.ServiceType == typeof(DbContextOptions<EventsDbContext>)
+                                 || d.ServiceType == typeof(EventsDbContext)
+                                 || d.ServiceType == typeof(IDbContextOptionsConfiguration<EventsDbContext>))
                         .ToList();
                     foreach (var d in toRemove)
                         services.Remove(d);
 
-                    services.AddDbContext<AgentDbContext>(o => o.UseNpgsql(
+                    services.AddDbContext<EventsDbContext>(o => o.UseNpgsql(
                         "Host=127.0.0.1;Port=1;Database=unreachable;Username=test;Password=test;Timeout=1",
-                        b => b.MigrationsHistoryTable("__ef_migrations_history_agent", "public")));
+                        b => b.MigrationsHistoryTable(EventsModule.MigrationsHistoryTable, "public")));
                 });
             using var client = factory.CreateClient();
         };

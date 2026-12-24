@@ -6,8 +6,6 @@ using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Domain;
 using FinanceSentry.Infrastructure.Auditing;
 using FinanceSentry.Infrastructure.Persistence;
-using FinanceSentry.Modules.Agent;
-using FinanceSentry.Modules.Agent.Infrastructure;
 using FinanceSentry.Modules.Alerts;
 using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
 using FinanceSentry.Modules.Auth;
@@ -16,8 +14,6 @@ using FinanceSentry.Modules.BankSync;
 using FinanceSentry.Modules.BankSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
-using FinanceSentry.Modules.Budgets;
-using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
 using FinanceSentry.Modules.Companion;
 using FinanceSentry.Modules.Companion.Infrastructure.Persistence;
 using FinanceSentry.Modules.CryptoSync;
@@ -61,12 +57,10 @@ public sealed class UpdatedAtStampingWiringTests
 
     private static readonly Dictionary<string, (Action<IServiceCollection, IConfiguration> Register, Type Context)> Registrations = new()
     {
-        ["Agent"] = ((s, c) => s.AddAgentModule(c), typeof(AgentDbContext)),
         ["Alerts"] = ((s, c) => s.AddAlertsModule(c), typeof(AlertsDbContext)),
         ["Auth"] = ((s, c) => s.AddAuthModule(c), typeof(AuthDbContext)),
         ["BankSync"] = ((s, c) => s.AddBankSyncModule(c), typeof(BankSyncDbContext)),
         ["BrokerageSync"] = ((s, c) => s.AddBrokerageSyncModule(c), typeof(BrokerageSyncDbContext)),
-        ["Budgets"] = ((s, c) => s.AddBudgetsModule(c), typeof(BudgetsDbContext)),
         ["Companion"] = ((s, c) => s.AddCompanionModule(c), typeof(CompanionDbContext)),
         ["CryptoSync"] = ((s, c) => s.AddCryptoSyncModule(c), typeof(CryptoSyncDbContext)),
         ["Events"] = ((s, c) => s.AddEventsModule(c), typeof(EventsDbContext)),
