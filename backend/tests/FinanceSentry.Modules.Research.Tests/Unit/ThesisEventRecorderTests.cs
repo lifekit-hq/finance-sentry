@@ -28,7 +28,8 @@ public class ThesisEventRecorderTests
             .Setup(m => m.GetQuotesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Yahoo is down"));
 
-        var sut = new ThesisEventRecorder(repo.Object, marketData.Object, NullLogger<ThesisEventRecorder>.Instance);
+        var sut = new ThesisEventRecorder(
+            repo.Object, marketData.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
 
         var act = async () => await sut.RecordAsync(
             Guid.NewGuid(), ThesisSubjectType.Thesis, Guid.NewGuid(), "MU", ThesisEventType.Created);
@@ -59,7 +60,8 @@ public class ThesisEventRecorderTests
             .Setup(m => m.GetQuotesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, QuoteCacheEntry>()); // neither ticker resolved
 
-        var sut = new ThesisEventRecorder(repo.Object, marketData.Object, NullLogger<ThesisEventRecorder>.Instance);
+        var sut = new ThesisEventRecorder(
+            repo.Object, marketData.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
 
         await sut.RecordAsync(Guid.NewGuid(), ThesisSubjectType.Thesis, Guid.NewGuid(), "MU", ThesisEventType.Created);
 
@@ -92,15 +94,39 @@ public class ThesisEventRecorderTests
             .Setup(m => m.GetQuotesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, QuoteCacheEntry>
             {
-                ["MU"] = new() { Ticker = "MU", Price = 100m },
-                ["SPY"] = new() { Ticker = "SPY", Price = 500m },
+                ["MU"] = new() { Ticker = "MU", Price = 760.19m },
+                ["SPY"] = new() { Ticker = "SPY", Price = 740.21m },
             });
 
-        var sut = new ThesisEventRecorder(repo.Object, marketData.Object, NullLogger<ThesisEventRecorder>.Instance);
+        var sut = new ThesisEventRecorder(
+            repo.Object, marketData.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
 
         await sut.RecordAsync(Guid.NewGuid(), ThesisSubjectType.Thesis, subjectId, "MU", ThesisEventType.Created);
         await sut.RecordAsync(Guid.NewGuid(), ThesisSubjectType.Thesis, subjectId, "MU", ThesisEventType.Created);
 
         appendCount.Should().Be(1);
+    }
+
+    // Bug fixed: a coin subject was stamped at the fund that answers to its bare symbol (ETH at 15.02), not the coin.
+    [Fact]
+    public async Task RecordAsync_StampsACoinSubject_AtItsDollarPair_AndKeepsTheThesisTicker()
+    {
+        ThesisEvent? appended = null;
+        var repo = new Mock<IThesisEventRepository>();
+        repo.Setup(r => r.AppendAsync(It.IsAny<ThesisEvent>(), It.IsAny<CancellationToken>()))
+            .Callback<ThesisEvent, CancellationToken>((e, _) => appended = e)
+            .Returns(Task.CompletedTask);
+
+        var sut = new ThesisEventRecorder(
+            repo.Object, CoinPairReadings.MarketData(), new FixedCoinSymbolReader("ETH"),
+            NullLogger<ThesisEventRecorder>.Instance);
+
+        await sut.RecordAsync(Guid.NewGuid(), ThesisSubjectType.Thesis, Guid.NewGuid(), "ETH", ThesisEventType.Snapshot);
+
+        appended.Should().NotBeNull();
+        appended!.Ticker.Should().Be("ETH");
+        appended.SubjectPrice.Should().Be(1569.32m);
+        appended.BenchmarkPrice.Should().Be(740.21m);
+        appended.PricesPending.Should().BeFalse();
     }
 }

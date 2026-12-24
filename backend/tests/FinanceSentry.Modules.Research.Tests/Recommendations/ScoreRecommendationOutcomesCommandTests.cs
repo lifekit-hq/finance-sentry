@@ -22,7 +22,7 @@ public sealed class ScoreRecommendationOutcomesCommandTests
     private ScoreRecommendationOutcomesCommandHandler Handler()
         => new(_repo, _events.Object, _ledger.Object,
             new FixedQuotes(new Dictionary<string, decimal> { ["GRAB"] = 2.5m, ["SPY"] = 550m }),
-            NullLogger<ScoreRecommendationOutcomesCommandHandler>.Instance);
+            FixedCoinSymbolReader.None, NullLogger<ScoreRecommendationOutcomesCommandHandler>.Instance);
 
     private Recommendation Decided(RecommendationStatus status = RecommendationStatus.Confirmed, RecommendationAction action = RecommendationAction.Trim)
     {
@@ -113,5 +113,39 @@ public sealed class ScoreRecommendationOutcomesCommandTests
         r.SubjectReturnPct.Should().Be(-20m);
         r.OutcomeScoredAt.Should().NotBeNull();
         _ledger.Verify(l => l.ReadForSymbolAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Goal: a coin's price reads under its dollar pair, so the decision's stamp and today's quote are the same coin.
+    [Fact]
+    public async Task A_coin_proposal_is_scored_from_its_dollar_pair_not_the_fund_that_shares_its_symbol()
+    {
+        var decidedAt = new DateTimeOffset(2026, 12, 15, 16, 0, 0, TimeSpan.Zero);
+        var r = new Recommendation
+        {
+            UserId = User,
+            Ticker = "ETH",
+            Action = RecommendationAction.Add,
+            Status = RecommendationStatus.Rejected,
+            DecidedAt = decidedAt,
+            Execution = RecommendationExecution.NotApplicable,
+        };
+        _repo.Rows.Add(r);
+        _events.Setup(e => e.ListUnscopedAsync(User, r.Id, It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new ThesisEvent
+            {
+                UserId = User, SubjectType = ThesisSubjectType.Recommendation, SubjectId = r.Id, Ticker = "ETH",
+                EventType = ThesisEventType.Rejected, Timestamp = decidedAt,
+                SubjectPrice = 1379.5851m, BenchmarkPrice = 688.57m,
+            },
+        ]);
+        var handler = new ScoreRecommendationOutcomesCommandHandler(
+            _repo, _events.Object, _ledger.Object, CoinPairReadings.MarketData(), new FixedCoinSymbolReader("ETH"),
+            NullLogger<ScoreRecommendationOutcomesCommandHandler>.Instance);
+
+        await handler.Handle(new ScoreRecommendationOutcomesCommand(decidedAt.AddDays(9)), CancellationToken.None);
+
+        r.SubjectReturnPct.Should().Be(13.7530m);
+        r.BenchmarkReturnPct.Should().Be(7.4996m);
     }
 }

@@ -1,18 +1,21 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
-/// Records price-stamped lifecycle events (R1/R2). Quote lookups go through <see cref="IMarketDataService"/>;
-/// any failure (exception or missing quote) still appends the event, marked <see cref="ThesisEvent.PricesPending"/>
-/// so the weekly snapshot job can backfill later (FR-003) — the originating write is never blocked.
+/// Records price-stamped lifecycle events (R1/R2). Quote lookups go through <see cref="IMarketDataService"/>, the
+/// subject under <see cref="SubjectQuoteSymbols"/> (a coin under its dollar pair); any failure (exception or missing
+/// quote) still appends the event, marked <see cref="ThesisEvent.PricesPending"/> so the weekly snapshot job can
+/// backfill later (FR-003) — the originating write is never blocked.
 /// </summary>
 public class ThesisEventRecorder(
     IThesisEventRepository repo,
     IMarketDataService marketData,
+    ICoinSymbolReader coinSymbols,
     ILogger<ThesisEventRecorder> logger) : IThesisEventRecorder
 {
     public const string DefaultBenchmarkTicker = "SPY";
@@ -51,7 +54,7 @@ public class ThesisEventRecorder(
 
         var stamped = eventType is not (ThesisEventType.Revised or ThesisEventType.Reverted or ThesisEventType.BreakDismissed);
         var (subjectPrice, benchmarkPrice, pricesPending) = stamped
-            ? await TryGetPricesAsync(ticker, ct)
+            ? await TryGetPricesAsync(userId, ticker, ct)
             : (null, null, false);
 
         var thesisEvent = new ThesisEvent
@@ -75,13 +78,14 @@ public class ThesisEventRecorder(
     }
 
     private async Task<(decimal? SubjectPrice, decimal? BenchmarkPrice, bool PricesPending)> TryGetPricesAsync(
-        string ticker, CancellationToken ct)
+        Guid userId, string ticker, CancellationToken ct)
     {
         try
         {
-            var quotes = await marketData.GetQuotesAsync([ticker, DefaultBenchmarkTicker], ct);
+            var symbol = (await SubjectQuoteSymbols.ReadAsync(coinSymbols, userId, ct)).For(ticker);
+            var quotes = await marketData.GetQuotesAsync([symbol, DefaultBenchmarkTicker], ct);
 
-            var hasSubject = quotes.TryGetValue(ticker, out var subjectQuote);
+            var hasSubject = quotes.TryGetValue(symbol, out var subjectQuote);
             var hasBenchmark = quotes.TryGetValue(DefaultBenchmarkTicker, out var benchmarkQuote);
 
             if (hasSubject && hasBenchmark)
@@ -91,7 +95,7 @@ public class ThesisEventRecorder(
 
             logger.LogWarning(
                 "ThesisEventRecorder: quote missing for {Ticker} or {Benchmark} — recording pending",
-                LogValue.Escape(ticker), DefaultBenchmarkTicker);
+                LogValue.Escape(symbol), DefaultBenchmarkTicker);
             return (null, null, true);
         }
         catch (Exception ex)

@@ -503,6 +503,7 @@ public static class ResearchModule
         services.Configure<RelativePerformanceConfig>(config.GetSection(RelativePerformanceConfig.SectionName));
         services.AddScoped<BenchmarkRelativeCalculator>();
         services.AddScoped<IBenchmarkTrackRecordMaterializer, BenchmarkTrackRecordMaterializer>();
+        services.AddScoped<CoinEventRepriceService>();
 
         // Singleton: holds the cached Yahoo crumb + per-ticker event cache across requests.
         services.AddSingleton<IEarningsCalendarService, YahooEarningsCalendarService>();

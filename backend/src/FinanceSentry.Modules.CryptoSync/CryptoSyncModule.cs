@@ -87,6 +87,7 @@ public static class CryptoSyncModule
         services.AddScoped<ICryptoTradeRepository, CryptoTradeRepository>();
         services.AddScoped<ICryptoFlowEventRepository, CryptoFlowEventRepository>();
         services.AddScoped<ICryptoHoldingsReader, CryptoHoldingsReader>();
+        services.AddScoped<ICoinSymbolReader, CoinSymbolReader>();
         services.AddScoped<IAccountScopeChangeReader, ExchangeScopeChangeReader>();
         services.AddScoped<ICryptoFlowReader, CryptoFlowReader>();
         services.AddScoped<ICryptoIncomeReader, CryptoIncomeReader>();

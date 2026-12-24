@@ -1,6 +1,5 @@
 namespace FinanceSentry.Modules.Research.Tests.ThesisMonitor;
 
-using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
@@ -36,7 +35,7 @@ public partial class RunThesisMonitorHandlerTests
     ];
 
     [Fact]
-    public async Task ACoinTheOwnerHolds_IsPricedUnderItsDollarPair_NotTheListedSymbolOfTheSameName()
+    public async Task ACoinTheOwnersVenuesRecorded_IsPricedUnderItsDollarPair_NotTheListedSymbolOfTheSameName()
     {
         var thesis = new InvestmentThesis
         {
@@ -55,13 +54,9 @@ public partial class RunThesisMonitorHandlerTests
         {
             ["SOL-USD"] = SolUsdCloses,
         });
-        var holdings = new List<CryptoHoldingSummary>
-        {
-            new("SOL", 10m, 0m, 603.20m, new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc), "binance"),
-            new("USD", 50m, 0m, 50m, new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc), "binance", IsVenueFiat: true),
-        };
         var handler = BuildHandler(
-            repo, new StubFundamentalsService([]), new FakeAlertGeneratorService(), marketData, cryptoHoldings: holdings);
+            repo, new StubFundamentalsService([]), new FakeAlertGeneratorService(), marketData,
+            coins: new FixedCoinSymbolReader("SOL"));
 
         var summary = await handler.Handle(new RunThesisMonitorCommand(UserId), CancellationToken.None);
 

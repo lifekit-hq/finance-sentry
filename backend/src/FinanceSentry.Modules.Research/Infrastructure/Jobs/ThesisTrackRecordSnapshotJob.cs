@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -8,16 +9,18 @@ using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Weekly job (R5): (1) backfills any <see cref="ThesisEvent"/> rows still marked
-/// <see cref="ThesisEvent.PricesPending"/>, and (2) appends a <see cref="ThesisEventType.Snapshot"/>
-/// event for every thesis with no terminal event yet, so history plots have a regular cadence
-/// independent of lifecycle event density (User Story 3, Acceptance Scenario 3), then (3) stores
+/// <see cref="ThesisEvent.PricesPending"/> at their own day's closes (<see cref="EventDayPricer"/>), and (2) appends a
+/// <see cref="ThesisEventType.Snapshot"/> event for every thesis with no terminal event yet, so history plots have a
+/// regular cadence independent of lifecycle event density (User Story 3, Acceptance Scenario 3), then (3) stores
 /// the benchmark-relative track record read off that series (fs-699), so the API and the agent read
-/// persisted figures instead of recomputing them per request.
+/// persisted figures instead of recomputing them per request. Subjects are quoted under
+/// <see cref="SubjectQuoteSymbols"/>, a coin under its dollar pair.
 /// </summary>
 public sealed class ThesisTrackRecordSnapshotJob(
     IThesisEventRepository eventRepo,
     IThesisRepository thesisRepo,
     IMarketDataService marketData,
+    ICoinSymbolReader coinSymbols,
     IBenchmarkTrackRecordMaterializer trackRecord,
     ILogger<ThesisTrackRecordSnapshotJob> logger)
 {
@@ -57,24 +60,31 @@ public sealed class ThesisTrackRecordSnapshotJob(
     private async Task BackfillPendingAsync(CancellationToken ct)
     {
         var pending = await eventRepo.ListPendingUnscopedAsync(ct);
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        var pricer = new EventDayPricer(marketData, DateOnly.FromDateTime(pending.Min(e => e.Timestamp).UtcDateTime));
+        var symbolsByUser = new Dictionary<Guid, SubjectQuoteSymbols>();
 
         foreach (var thesisEvent in pending)
         {
             try
             {
-                var quotes = await marketData.GetQuotesAsync(
-                    [thesisEvent.Ticker, thesisEvent.BenchmarkTicker], ct);
+                if (!symbolsByUser.TryGetValue(thesisEvent.UserId, out var symbols))
+                {
+                    symbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, thesisEvent.UserId, ct);
+                    symbolsByUser[thesisEvent.UserId] = symbols;
+                }
 
-                var hasSubject = quotes.TryGetValue(thesisEvent.Ticker, out var subjectQuote);
-                var hasBenchmark = quotes.TryGetValue(thesisEvent.BenchmarkTicker, out var benchmarkQuote);
-
-                if (!hasSubject || !hasBenchmark)
+                if (await pricer.PriceAsync(thesisEvent, symbols, ct) is not { } prices)
                 {
                     continue;
                 }
 
-                thesisEvent.SubjectPrice = subjectQuote!.Price;
-                thesisEvent.BenchmarkPrice = benchmarkQuote!.Price;
+                thesisEvent.SubjectPrice = prices.Subject;
+                thesisEvent.BenchmarkPrice = prices.Benchmark;
                 thesisEvent.PricesPending = false;
 
                 await eventRepo.UpdatePricesAsync(thesisEvent, ct);
@@ -96,6 +106,7 @@ public sealed class ThesisTrackRecordSnapshotJob(
         {
             var theses = await thesisRepo.ListUnscopedAsync(userId, ct);
             var events = await eventRepo.ListUnscopedAsync(userId, subjectId: null, ct);
+            var symbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, userId, ct);
             var eventsBySubject = events
                 .GroupBy(e => e.SubjectId)
                 .ToDictionary(g => g.Key, g => g.ToList());
@@ -112,10 +123,10 @@ public sealed class ThesisTrackRecordSnapshotJob(
 
                 try
                 {
-                    var quotes = await marketData.GetQuotesAsync(
-                        [thesis.Ticker, ThesisEventRecorder.DefaultBenchmarkTicker], ct);
+                    var symbol = symbols.For(thesis.Ticker);
+                    var quotes = await marketData.GetQuotesAsync([symbol, ThesisEventRecorder.DefaultBenchmarkTicker], ct);
 
-                    var hasSubject = quotes.TryGetValue(thesis.Ticker, out var subjectQuote);
+                    var hasSubject = quotes.TryGetValue(symbol, out var subjectQuote);
                     var hasBenchmark = quotes.TryGetValue(
                         ThesisEventRecorder.DefaultBenchmarkTicker, out var benchmarkQuote);
 

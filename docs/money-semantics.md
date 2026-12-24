@@ -1472,6 +1472,28 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   carries the subject price and the SPY price captured at the same moment (`Created`,
   `Snapshot`, `Closed`, …). No quote is fetched to compute a row. Points still
   `PricesPending`, missing a price, or paired with a benchmark other than SPY are skipped.
+- **A coin is quoted under its dollar pair.** The price source quotes a bare coin symbol as an
+  unrelated listed security (`ETH` and `XRP` are funds, `SOL` an equity with no price), so
+  every reader of a thesis subject's price (the event stamp, the weekly snapshot and backfill,
+  `get_thesis_performance`, the track record's live leg, the monitor's closes and recommendation
+  scoring) reads a coin under `SYM-USD` (`SubjectQuoteSymbols`). A subject is a coin when the
+  owner's crypto venues recorded it as a non-fiat asset: held now, held once (the closed row stays
+  until the venue is disconnected), traded, or moved in or out (`ICoinSymbolReader`). The event
+  keeps the thesis ticker; only the quote symbol changes. A coin no venue ever recorded still
+  reads the bare symbol.
+- **Backfill at the event's day.** An event recorded `PricesPending` is priced by the weekly job
+  at the first daily close on or after its UTC day, subject and SPY alike (`EventDayPricer`), the
+  rule the monitor anchors a drawdown to. It stays pending while either has no close yet. Before
+  this rule the job stamped it at that day's live quote, so a July event carried December prices.
+- **Repairing coin events stamped at the fund** (verb `reprice-coin-events [--apply | --undo]`,
+  `scripts/reprice-coin-events.sh`; `CoinEventRepriceService`, one-off): only the subject leg of a
+  stamped coin event is wrong, so only it is replaced, with the pair's price at 00:00 UTC on the
+  event's day (the close of the pair's bar dated the day before, the latest close at or before the
+  event, so no stamp reads a later price). The SPY leg was quoted live at the event and stays. A dry
+  run (the default) prints old against new and writes nothing, not even the backup; `--apply` copies
+  the original rows to `research.thesis_events_backup_coin_pair` (a row already backed up is never
+  copied again), then writes the new prices in one transaction. A second apply changes nothing.
+  `--undo` puts the backed-up prices back.
 - **Materialized, not ad hoc.** The weekly `ThesisTrackRecordSnapshotJob` computes one run
   per user after appending that week's snapshots and stores it in
   `research.benchmark_relative_records` (one run per UTC day, replaced if the job runs twice).

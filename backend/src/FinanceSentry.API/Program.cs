@@ -157,6 +157,12 @@ if (args.Length > 0 && args[0] == RepairCoverageHoleStartCommand.Verb)
     return;
 }
 
+if (args.Length > 0 && args[0] == RepriceCoinEventsCommand.Verb)
+{
+    await RepriceCoinEventsCommand.RunAsync(app.Services, args);
+    return;
+}
+
 if (args.Length > 0 && args[0] == RecordDataFixCommand.Verb)
 {
     await RecordDataFixCommand.RunAsync(app.Services, args);

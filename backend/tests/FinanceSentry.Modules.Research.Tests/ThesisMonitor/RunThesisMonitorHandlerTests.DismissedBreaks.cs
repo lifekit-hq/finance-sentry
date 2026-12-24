@@ -32,7 +32,8 @@ public partial class RunThesisMonitorHandlerTests
         thesis.BrokenAt.Should().NotBeNull();
         alerts.GenerateCalls.Should().Be(1);
 
-        var recorder = new ThesisEventRecorder(journal, new FakeMarketDataService(), NullLogger<ThesisEventRecorder>.Instance);
+        var recorder = new ThesisEventRecorder(
+            journal, new FakeMarketDataService(), FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
         var dismissed = await new DismissThesisBreakCommandHandler(repo, recorder, alerts).Handle(
             new DismissThesisBreakCommand(UserId, thesis.Id, "Not a break: the margin is seasonal."), CancellationToken.None);
         dismissed.DismissedBreak.Should().Be("gross_margin lessThan 0.35 — observed [0.3] over [2026Q2]");
@@ -63,7 +64,8 @@ public partial class RunThesisMonitorHandlerTests
     {
         var thesis = Thesis([new ThesisInvalidationTrigger(ThesisMetric.GrossMargin, "lessThan", 0.35m)]);
         var journal = new InMemoryThesisEventRepository();
-        var recorder = new ThesisEventRecorder(journal, new FakeMarketDataService(), NullLogger<ThesisEventRecorder>.Instance);
+        var recorder = new ThesisEventRecorder(
+            journal, new FakeMarketDataService(), FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
 
         var act = () => new DismissThesisBreakCommandHandler(new FakeThesisRepository([thesis]), recorder, new FakeAlertGeneratorService())
             .Handle(new DismissThesisBreakCommand(UserId, thesis.Id, "Not a break."), CancellationToken.None);

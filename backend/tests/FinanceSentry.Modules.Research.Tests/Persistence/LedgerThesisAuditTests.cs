@@ -70,7 +70,7 @@ public sealed class LedgerThesisAuditTests
             var quotes = new Mock<IMarketDataService>();
             quotes.Setup(q => q.GetQuotesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Dictionary<string, QuoteCacheEntry>());
-            return new ThesisEventRecorder(Journal, quotes.Object, NullLogger<ThesisEventRecorder>.Instance);
+            return new ThesisEventRecorder(Journal, quotes.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
         }
     }
 

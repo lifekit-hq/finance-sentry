@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Ports;
@@ -13,7 +14,8 @@ using Microsoft.Extensions.Logging;
 /// the right direction (a buy for Add, a sell for Trim/Exit) lands from a day before the decision (a broker fill is often
 /// stamped at midnight, or placed before the owner confirms here) to <see cref="ExecutionWindowDays"/> after it, and Unexecuted once the window closes without one - Finance Sentry only observes the owner's own trades.
 /// Confirmed and rejected proposals alike are scored against the S&amp;P 500 from the decision's journal price stamp to
-/// today's quote, refreshed daily until <see cref="HorizonDays"/> have passed. Runs with no person in scope.
+/// today's quote, refreshed daily until <see cref="HorizonDays"/> have passed. The quote is read under the symbol the
+/// stamp was (<see cref="SubjectQuoteSymbols"/>, a coin under its dollar pair). Runs with no person in scope.
 /// </summary>
 public sealed record ScoreRecommendationOutcomesCommand(DateTimeOffset AsOf) : ICommand<int>;
 
@@ -22,6 +24,7 @@ public sealed class ScoreRecommendationOutcomesCommandHandler(
     IThesisEventRepository events,
     IPositionLedgerSource ledger,
     IMarketDataService marketData,
+    ICoinSymbolReader coinSymbols,
     ILogger<ScoreRecommendationOutcomesCommandHandler> logger)
     : ICommandHandler<ScoreRecommendationOutcomesCommand, int>
 {
@@ -64,8 +67,9 @@ public sealed class ScoreRecommendationOutcomesCommandHandler(
             .FirstOrDefault();
         if (decision is { PricesPending: false, SubjectPrice: > 0m, BenchmarkPrice: > 0m })
         {
-            var quotes = await marketData.GetQuotesAsync([recommendation.Ticker, decision.BenchmarkTicker], ct);
-            if (quotes.TryGetValue(recommendation.Ticker, out var subject)
+            var symbol = (await SubjectQuoteSymbols.ReadAsync(coinSymbols, recommendation.UserId, ct)).For(recommendation.Ticker);
+            var quotes = await marketData.GetQuotesAsync([symbol, decision.BenchmarkTicker], ct);
+            if (quotes.TryGetValue(symbol, out var subject)
                 && quotes.TryGetValue(decision.BenchmarkTicker, out var benchmark))
             {
                 recommendation.SubjectReturnPct = Return(decision.SubjectPrice!.Value, subject.Price);
