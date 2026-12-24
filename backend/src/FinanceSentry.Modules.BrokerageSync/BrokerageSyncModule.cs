@@ -29,6 +29,10 @@ using FinanceSentry.Infrastructure.Persistence;
 
 public static class BrokerageSyncModule
 {
+    // The table the app has always recorded these migrations in, shared with other modules. The design-time factory
+    // reads it too; a new name would make the app apply every migration again on a database that has them.
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+
     internal sealed class ModuleRegistrar : IModuleRegistrar
     {
         public void Register(IServiceCollection services, IConfiguration config)
@@ -75,7 +79,7 @@ public static class BrokerageSyncModule
         });
         services.AddUpdatedAtStamping();
         services.AddDbContext<BrokerageSyncDbContext>(
-            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "public")).UseUpdatedAtStamping(sp));
+            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable(MigrationsHistoryTable, "public")).UseUpdatedAtStamping(sp));
         services.AddOwnedRowEraser<BrokerageSyncDbContext>("BrokerageSync");
         services.AddOwnedRowExporter<BrokerageSyncDbContext>("BrokerageSync");
         services.AddScoped<IUserCredentialRevoker, BrokerageSyncCredentialRevoker>();

@@ -34,6 +34,10 @@ using FinanceSentry.Infrastructure.Persistence;
 
 public static class BankSyncModule
 {
+    // The table the app has always recorded these migrations in, shared with other modules. The design-time factory
+    // reads it too; a new name would make the app apply every migration again on a database that has them.
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+
     internal sealed class ModuleRegistrar : IModuleRegistrar
     {
         public void Register(IServiceCollection services, IConfiguration config)
@@ -151,7 +155,7 @@ public static class BankSyncModule
         var connectionString = config.GetConnectionString("Default")!;
 
         services.AddUpdatedAtStamping();
-        services.AddDbContext<BankSyncDbContext>((sp, o) => o.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "public")).UseUpdatedAtStamping(sp));
+        services.AddDbContext<BankSyncDbContext>((sp, o) => o.UseNpgsql(connectionString, b => b.MigrationsHistoryTable(MigrationsHistoryTable, "public")).UseUpdatedAtStamping(sp));
         services.AddScoped<IUserDataEraser, BankSyncUserDataEraser>();
         services.AddOwnedRowExporter<BankSyncDbContext>("BankSync");
         services.AddScoped<IUserCredentialRevoker, BankSyncCredentialRevoker>();

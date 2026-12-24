@@ -15,6 +15,10 @@ using FinanceSentry.Infrastructure.Persistence;
 
 public static class SubscriptionsModule
 {
+    // The table the app has always recorded these migrations in, shared with other modules. The design-time factory
+    // reads it too; a new name would make the app apply every migration again on a database that has them.
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+
     internal sealed class ModuleRegistrar : IModuleRegistrar
     {
         public void Register(IServiceCollection services, IConfiguration config)
@@ -26,7 +30,7 @@ public static class SubscriptionsModule
     {
         services.AddUpdatedAtStamping();
         services.AddDbContext<SubscriptionsDbContext>(
-            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "public")).UseUpdatedAtStamping(sp));
+            (sp, o) => o.UseNpgsql(config.GetConnectionString("Default")!, b => b.MigrationsHistoryTable(MigrationsHistoryTable, "public")).UseUpdatedAtStamping(sp));
         services.AddScoped<IUserDataEraser, SubscriptionsUserDataEraser>();
         services.AddScoped<IUserDataExporter, SubscriptionsUserDataExporter>();
 

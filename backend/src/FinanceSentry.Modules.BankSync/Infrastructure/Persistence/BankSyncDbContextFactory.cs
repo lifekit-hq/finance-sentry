@@ -4,7 +4,7 @@ using FinanceSentry.Core.Auth;
 using FinanceSentry.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-public class BankSyncDbContextFactory() : DesignTimeDbContextFactoryBase<BankSyncDbContext>("__ef_migrations_history")
+public class BankSyncDbContextFactory() : DesignTimeDbContextFactoryBase<BankSyncDbContext>(BankSyncModule.MigrationsHistoryTable)
 {
     protected override BankSyncDbContext Create(DbContextOptions<BankSyncDbContext> options, ICurrentUser currentUser)
         => new(options, currentUser);
