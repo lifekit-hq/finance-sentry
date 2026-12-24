@@ -98,24 +98,25 @@ test.describe('Settings > Appearance', () => {
     expect(await accent(page)).toBe(APP_ACCENT);
   });
 
-  // The captain's "Two: your base plus one second look": Warm is the default and Calm the second.
-  test('a stored linear design reads as Calm at first paint and the Warm or Calm pick survives a reload', async ({
+  // Warm is the default look and Calm the one second look; a design stored as `linear` (the old
+  // name of Calm) must paint as Calm from the first frame, not flash Warm first.
+  test('a stored linear design paints as Calm from the first frame and the Warm or Calm pick survives a reload', async ({
     page,
   }) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem('cmn-preset')) localStorage.setItem('cmn-preset', 'linear');
+      const seen: string[] = [];
+      (window as unknown as {presets: string[]}).presets = seen;
+      new MutationObserver(() => {
+        seen.push(document.documentElement.getAttribute('data-preset') ?? '');
+      }).observe(document, {attributes: true, attributeFilter: ['data-preset'], subtree: true});
     });
-    await page.route(`${API}/**`, route => route.fulfill(json({})));
-    await page.route(`${API}/auth/me`, route => route.fulfill(json(AUTH_RESPONSE)));
-    await page.route(`${API}/auth/refresh`, route => route.fulfill(json(AUTH_RESPONSE)));
-    await page.route(`${API}/profile`, route => route.fulfill(json(PROFILE)));
-    await mockPreferences(page);
-    await page.goto('/settings');
-    await expect(page.getByRole('heading', {name: 'Appearance'})).toBeVisible();
+    await openSettings(page);
 
     const design = page.getByRole('radiogroup', {name: 'Design'});
     await expect(design.getByRole('radio', {name: 'Calm'})).toBeChecked();
-    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+    const presets = await page.evaluate(() => (window as unknown as {presets: string[]}).presets);
+    expect(new Set(presets)).toEqual(new Set(['calm']));
 
     await design.getByText('Warm', {exact: true}).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-preset', /.+/);
