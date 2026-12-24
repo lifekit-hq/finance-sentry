@@ -5,9 +5,9 @@ using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 /// <summary>
 /// Pure, deterministic 0-100 fundamentals sub-score from EDGAR <see cref="FundamentalFact"/>s
 /// (revenue YoY, gross margin level + trend, diluted EPS YoY). Reuses <see cref="FundamentalMath"/>'s
-/// concept table and ratio helpers — no re-derivation of 017's concept mapping. Missing data or
-/// divide-by-zero surface as null components (never faked), and the whole score is null when
-/// nothing at all is evaluable (FR-002/FR-006).
+/// concept table and ratio helpers — no re-derivation of 017's concept mapping. Missing data,
+/// divide-by-zero and growth off a zero or negative prior year surface as null components (never
+/// faked), and the whole score is null when nothing at all is evaluable (FR-002/FR-006).
 /// </summary>
 public static class FundamentalsScorer
 {
