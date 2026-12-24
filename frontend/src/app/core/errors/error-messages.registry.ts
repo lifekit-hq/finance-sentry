@@ -107,7 +107,6 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
   WATCHLIST_ITEM_ALREADY_EXISTS: 'That ticker is already on your watchlist.',
   WATCHLIST_ITEM_NOT_FOUND: 'That watchlist item no longer exists.',
   // Feature 040 agent error codes are lowercase snake_case by contract (chat-endpoint.md).
-
   agent_not_configured:
     'Ledger is not configured. An Anthropic API key must be set on the server to enable chat.',
   llm_unavailable: 'Ledger is temporarily unavailable. Try again in a moment.',

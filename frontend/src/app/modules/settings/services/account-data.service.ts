@@ -10,7 +10,7 @@ import {
 
 /** The signed-in person's own account. */
 @Injectable({providedIn: 'root'})
-export class AccountService extends ApiService {
+export class AccountDataService extends ApiService {
   constructor() {
     super('account');
   }

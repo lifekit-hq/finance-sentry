@@ -67,7 +67,6 @@ const ACCOUNTS: AccountsResponse = {
     },
   ],
   totalCount: 1,
-
   currency_totals: {USD: 10},
 };
 

@@ -5,7 +5,7 @@ import {
   provideAppInitializer,
 } from '@angular/core';
 import {Router} from '@angular/router';
-import {ThemeService} from '@lifekit-hq/ui';
+import {AppearanceService} from '@lifekit-hq/ui';
 import {catchError, EMPTY, finalize, tap} from 'rxjs';
 
 import {AuthService} from '../../modules/auth/services/auth.service';
@@ -16,7 +16,7 @@ export function provideAppInit(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideAppInitializer(() => {
       // Instantiated at start so the stored/OS theme and theme-color meta apply on every route, guest pages included.
-      inject(ThemeService);
+      inject(AppearanceService);
       const authService = inject(AuthService);
       const authStore = inject(AuthStore);
       const router = inject(Router);

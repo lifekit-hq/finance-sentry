@@ -191,7 +191,7 @@ test.describe('Theme bootstrap', () => {
     await page.route(`${API}/auth/me`, route => route.fulfill(json(AUTH_RESPONSE)));
     await page.route(`${API}/auth/refresh`, route => route.fulfill(json(AUTH_RESPONSE)));
     await page.route(`${API}/profile`, route => route.fulfill(json(PROFILE)));
-    await mockPreferences(page, {theme: 'dark', seed: null, intensity: null});
+    await mockPreferences(page, {theme: 'dark', seed: null});
 
     await page.goto('/dashboard');
 

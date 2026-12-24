@@ -8,7 +8,7 @@ import {catchError, concatMap, EMPTY, exhaustMap, pipe, switchMap, tap} from 'rx
 import {DownloadUtils} from '../../../../shared/utils/download.utils';
 import {AuthStore} from '../../../auth/store/auth.store';
 import {type AccountClosureOptions} from '../../models/account-closure/account-closure.model';
-import {AccountService} from '../../services/account.service';
+import {AccountDataService} from '../../services/account-data.service';
 import {SettingsService} from '../../services/settings.service';
 import {ProfileUtils} from '../../utils/profile.utils';
 
@@ -43,7 +43,7 @@ interface ProfileWrite {
 
 export function settingsEffects(store: EffectsStore) {
   const service = inject(SettingsService);
-  const accountService = inject(AccountService);
+  const accountService = inject(AccountDataService);
   const authStore = inject(AuthStore);
   const toast = inject(ToastService);
 

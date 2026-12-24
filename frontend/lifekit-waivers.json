@@ -1,34 +1,10 @@
 {
   "waivers": [
     {
-      "rule": "version-lag",
-      "path": "package.json",
-      "reason": "The @lifekit-hq/* packages move to the new design base in SCR-201 (Move finance-sentry to the new design base), which takes the 7.x line. This PR keeps 6.0.1 to match its dependency-update scope. Remove this waiver when SCR-201 merges.",
-      "expires": "2027-01-15"
-    },
-    {
-      "rule": "design-presets",
-      "path": "src/index.html",
-      "reason": "The Carbon preset stays the default until SCR-201 (Move finance-sentry to the new design base) moves the app to the new base and removes its Carbon mention. Remove this waiver when SCR-201 merges.",
-      "expires": "2027-01-15"
-    },
-    {
-      "rule": "theme-service",
-      "path": "src/app/core/providers/app-init.provider.ts",
-      "reason": "The app reads the resolved theme through ThemeService until SCR-201 (Move finance-sentry to the new design base) replaces it with AppearanceService. Remove this waiver when SCR-201 merges.",
-      "expires": "2027-01-15"
-    },
-    {
       "rule": "theme-service",
       "path": "src/app/modules/assets/components/price-chart-canvas",
-      "reason": "The price chart repaints on the resolved light or dark theme, which only ThemeService exposes until SCR-201 (Move finance-sentry to the new design base) lands. Remove this waiver when SCR-201 merges.",
-      "expires": "2027-01-15"
-    },
-    {
-      "rule": "account-service",
-      "path": "src/app/modules/settings/services/account.service.ts",
-      "reason": "The app keeps its own AccountService until SCR-201 (Move finance-sentry to the new design base) moves it to provideGatewayAccount. Remove this waiver when SCR-201 merges.",
-      "expires": "2027-01-15"
+      "reason": "The price chart repaints its canvas on the resolved light or dark theme, which only ThemeService.activeTheme$ exposes; AppearanceService offers the chosen mode, not the resolved one.",
+      "expires": "2027-03-20"
     }
   ]
 }

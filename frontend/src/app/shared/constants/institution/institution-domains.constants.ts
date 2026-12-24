@@ -16,7 +16,6 @@ export const PROVIDER_DOMAINS: Readonly<Record<string, string>> = {
   inzhur: 'inzhur.reit',
   binance: 'binance.com',
   // Provider slugs are the backend's snake_case wire values.
-
   revolut_x: 'revolut.com',
 };
 

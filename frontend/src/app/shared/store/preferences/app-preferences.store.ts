@@ -5,7 +5,7 @@ import {type AppPreferences} from '../../models/preferences/app-preferences.mode
 
 /**
  * The signed-in person's account-tier preferences (`GET`/`PATCH /api/v1/me/preferences`). Today that is
- * the appearance (theme mode, seed colour, intensity) and how a verdict is shown (`verdictDisplay`);
+ * the appearance (theme mode, seed colour) and how a verdict is shown (`verdictDisplay`);
  * `AppearanceService` writes the appearance, the shell loads it after sign-in and clears it on sign-out. The path carries the API prefix because the kit store uses its
  * endpoint as given.
  */
