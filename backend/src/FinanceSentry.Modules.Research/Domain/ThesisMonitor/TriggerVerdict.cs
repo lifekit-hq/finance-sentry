@@ -45,6 +45,14 @@ public abstract record TriggerVerdict
 public static class NonEvaluableReason
 {
     public const string NoFundamentals = "no_fundamentals";
+
+    /// <summary>
+    /// The trigger's period basis carries the subject's statements, but not the line its metric reads: the source
+    /// serving that basis does not report it (Yahoo's quarters carry no diluted EPS). Never
+    /// <see cref="NoFundamentals"/>, which says the basis has no facts at all.
+    /// </summary>
+    public const string ConceptNotReported = "concept_not_reported";
+
     public const string InsufficientPeriods = "insufficient_periods";
     public const string DivideByZero = "divide_by_zero";
     public const string NoPriceHistory = "no_price_history";

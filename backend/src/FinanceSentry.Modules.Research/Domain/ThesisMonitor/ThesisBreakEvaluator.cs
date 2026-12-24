@@ -71,7 +71,7 @@ public static class ThesisBreakEvaluator
         var periods = SelectPeriods(fundamentals, concept, trigger.PeriodType);
         if (periods.Count == 0)
         {
-            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.NoFundamentals);
+            return NotReported(fundamentals, trigger.PeriodType);
         }
 
         if (periods.Count < trigger.ConsecutivePeriods)
@@ -111,7 +111,7 @@ public static class ThesisBreakEvaluator
 
         if (numeratorPeriods.Count == 0 || denominatorPeriods.Count == 0)
         {
-            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.NoFundamentals);
+            return NotReported(fundamentals, trigger.PeriodType);
         }
 
         var values = new List<decimal>();
@@ -154,7 +154,7 @@ public static class ThesisBreakEvaluator
         var periods = SelectPeriods(fundamentals, concept, trigger.PeriodType);
         if (periods.Count == 0)
         {
-            return new TriggerVerdict.NonEvaluable(NonEvaluableReason.NoFundamentals);
+            return NotReported(fundamentals, trigger.PeriodType);
         }
 
         var values = new List<decimal>();
@@ -375,6 +375,14 @@ public static class ThesisBreakEvaluator
     private static IReadOnlyList<FundamentalFact> SelectPeriods(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
         => FundamentalMath.SelectMonitorPeriods(facts, concept, periodType);
+
+    // The chain hands each basis whole to one source, so facts on the trigger's basis with none for its concept mean
+    // that source serves the name but not this line; only a basis with no facts at all is a name without fundamentals.
+    private static TriggerVerdict.NonEvaluable NotReported(
+        IReadOnlyList<FundamentalFact> facts, ThesisPeriodType periodType)
+        => new(facts.Any(f => FundamentalMath.MatchesPeriodType(f, periodType))
+            ? NonEvaluableReason.ConceptNotReported
+            : NonEvaluableReason.NoFundamentals);
 
     private static string Label(FundamentalFact fact) => FundamentalMath.Label(fact);
 

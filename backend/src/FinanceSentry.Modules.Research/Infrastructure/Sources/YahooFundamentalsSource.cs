@@ -41,6 +41,10 @@ public sealed class YahooFundamentalsSource(
     // holders and StockholdersEquity excludes minority interest, matching the EDGAR concepts.
     // A concept read from two series (revenue, see YahooRevenueSeries) takes the earlier one's point
     // for a period both report.
+    // Yahoo stopped serving DilutedEPS for every symbol in December 2026, and no other Yahoo series carries filed
+    // EPS: BasicEPS, the normalized EPS lines and the average share counts are empty too, and quoteSummary's
+    // earnings history is the analysts' adjusted figure. It stays asked for, so EPS comes back on its own if Yahoo
+    // serves it again; until then an EPS trigger on Yahoo's quarters reads concept_not_reported.
     private static readonly (string YahooType, string Concept)[] Concepts =
     [
         .. YahooRevenueSeries.Ranked.Select(series => (series, "Revenue")),
