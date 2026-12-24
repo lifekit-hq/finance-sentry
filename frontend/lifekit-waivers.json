@@ -3,7 +3,7 @@
     {
       "rule": "theme-service",
       "path": "src/app/modules/assets/components/price-chart-canvas",
-      "reason": "The price chart repaints its canvas on the resolved light or dark theme, which only ThemeService.activeTheme$ exposes; AppearanceService offers the chosen mode, not the resolved one.",
+      "reason": "The price chart repaints its canvas on the resolved light or dark theme, which only ThemeService.activeTheme$ exposes; AppearanceService offers the chosen mode, not the resolved one; remove this waiver once lifekit-common exposes the resolved theme to apps.",
       "expires": "2027-03-20"
     }
   ]
