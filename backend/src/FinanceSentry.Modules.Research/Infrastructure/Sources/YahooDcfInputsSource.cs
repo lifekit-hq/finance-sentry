@@ -11,8 +11,9 @@ using Microsoft.Extensions.Logging;
 /// client the fundamentals chain's Yahoo source reads, asked for the income-statement and cash-flow lines the chain
 /// does not carry (tax provision, pretax income, interest expense, depreciation and amortization, capital
 /// expenditure, change in working capital). One provider and one annual basis, so no ratio mixes sources. Quarterly
-/// revenue is read only to build the trailing-twelve-month base year. Results (and "no data") are cached per ticker
-/// for 12 hours; a failure is not cached.
+/// revenue is read only to build the trailing-twelve-month base year. Revenue comes from one series for every period
+/// and for the quarters: the first of <see cref="YahooRevenueSeries.Ranked"/> with an annual point. Results (and
+/// "no data") are cached per ticker for 12 hours; a failure is not cached.
 /// </summary>
 public sealed class YahooDcfInputsSource(
     IHttpClientFactory httpFactory,
@@ -34,12 +35,13 @@ public sealed class YahooDcfInputsSource(
 
     private static readonly string[] AnnualSeries =
     [
-        "TotalRevenue", "OperatingIncome", "TaxProvision", "PretaxIncome", "InterestExpense",
+        .. YahooRevenueSeries.Ranked, "OperatingIncome", "TaxProvision", "PretaxIncome", "InterestExpense",
         "DepreciationAndAmortization", "CapitalExpenditure", "ChangeInWorkingCapital",
     ];
 
     private static readonly string TypeQuery = string.Join(
-        ',', AnnualSeries.Select(s => AnnualPrefix + s).Append(QuarterlyPrefix + "TotalRevenue"));
+        ',',
+        AnnualSeries.Select(s => AnnualPrefix + s).Concat(YahooRevenueSeries.Ranked.Select(s => QuarterlyPrefix + s)));
 
     private readonly TtlCache<DcfInputs?> cache = new(clock, ResultTtl, MaxCachedTickers);
 
@@ -91,7 +93,7 @@ public sealed class YahooDcfInputsSource(
         }
 
         var annual = new Dictionary<DateOnly, Dictionary<string, decimal>>();
-        var quarterlyRevenue = new Dictionary<DateOnly, decimal>();
+        var quarterlyRevenue = new Dictionary<string, Dictionary<DateOnly, decimal>>(StringComparer.Ordinal);
         foreach (var series in results.EnumerateArray())
         {
             var type = SeriesType(series);
@@ -113,11 +115,17 @@ public sealed class YahooDcfInputsSource(
                     period[name] = value;
                 }
             }
-            else if (type == QuarterlyPrefix + "TotalRevenue")
+            else if (type.StartsWith(QuarterlyPrefix, StringComparison.Ordinal))
             {
+                var name = type[QuarterlyPrefix.Length..];
+                if (!quarterlyRevenue.TryGetValue(name, out var quarters))
+                {
+                    quarterlyRevenue[name] = quarters = new Dictionary<DateOnly, decimal>();
+                }
+
                 foreach (var (end, value) in ReadPoints(points, QuarterlyPeriodType))
                 {
-                    quarterlyRevenue[end] = value;
+                    quarters[end] = value;
                 }
             }
         }
@@ -127,12 +135,15 @@ public sealed class YahooDcfInputsSource(
             return null;
         }
 
+        // One series for every period and for the TTM: margins, capex and working capital are ratios to this
+        // revenue, so a base year or a growth rate read from the other series would sit on a different basis.
+        var revenue = YahooRevenueSeries.Ranked.FirstOrDefault(s => annual.Values.Any(p => p.ContainsKey(s)));
         var periods = annual
             .OrderByDescending(p => p.Key)
             .Take(MaxAnnualPeriods)
             .Select(p => new DcfAnnualPeriod(
                 p.Key,
-                Line(p.Value, "TotalRevenue"),
+                revenue is null ? null : Line(p.Value, revenue),
                 Line(p.Value, "OperatingIncome"),
                 Line(p.Value, "TaxProvision"),
                 Line(p.Value, "PretaxIncome"),
@@ -142,7 +153,9 @@ public sealed class YahooDcfInputsSource(
                 Line(p.Value, "ChangeInWorkingCapital")))
             .ToList();
 
-        var (ttm, latestQuarter) = TrailingTwelveMonths(quarterlyRevenue);
+        var (ttm, latestQuarter) = revenue is not null && quarterlyRevenue.TryGetValue(revenue, out var revenueQuarters)
+            ? TrailingTwelveMonths(revenueQuarters)
+            : (null, null);
         return new DcfInputs(periods, ttm, latestQuarter);
     }
 
