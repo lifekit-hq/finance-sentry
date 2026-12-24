@@ -176,12 +176,12 @@ public static class ThesisBreakEvaluator
                 continue;
             }
 
-            if (prior.Value == 0)
+            if (FundamentalMath.PositiveBaseYoy(fact.Value, prior.Value) is not { } growth)
             {
-                return new TriggerVerdict.NonEvaluable(NonEvaluableReason.DivideByZero);
+                return new TriggerVerdict.NonEvaluable(NonEvaluableReason.NonPositiveBase);
             }
 
-            values.Add((fact.Value - prior.Value) / prior.Value);
+            values.Add(growth);
             labels.Add(Label(fact));
             ends.Add(fact.PeriodEnd);
         }

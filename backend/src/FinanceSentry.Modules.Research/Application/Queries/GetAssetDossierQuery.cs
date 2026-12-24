@@ -334,8 +334,8 @@ public sealed class GetAssetDossierQueryHandler(
 
     /// <summary>
     /// Latest year-over-year change of a concept, or null when the same period a year earlier is missing or not
-    /// positive: growth off a zero or loss-making base is not a meaningful rate (a loss-to-profit turnaround
-    /// would otherwise read as a collapse), so a check shows "no comparable filing" rather than a wrong figure.
+    /// positive (<see cref="FundamentalMath.PositiveBaseYoy(decimal, decimal)"/>), so a check shows "no comparable
+    /// filing" rather than a wrong figure.
     /// </summary>
     public static decimal? PositiveBaseYoy(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
@@ -347,7 +347,7 @@ public sealed class GetAssetDossierQueryHandler(
         }
 
         var prior = FundamentalMath.PriorYearFact(periods[0], periods);
-        return prior is { Value: > 0m } ? FundamentalMath.SafeYoy(periods[0].Value, prior.Value) : null;
+        return prior is null ? null : FundamentalMath.PositiveBaseYoy(periods[0].Value, prior.Value);
     }
 
     private static ValuationSnapshotResult? InMajorUnits(ValuationSnapshotResult? valuation)

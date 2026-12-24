@@ -55,6 +55,9 @@ public static class NonEvaluableReason
 
     public const string InsufficientPeriods = "insufficient_periods";
     public const string DivideByZero = "divide_by_zero";
+
+    /// <summary>A growth trigger whose prior-year value is zero or negative: no growth rate exists off that base.</summary>
+    public const string NonPositiveBase = "non_positive_base";
     public const string NoPriceHistory = "no_price_history";
     public const string UnsupportedMetric = "unsupported_metric";
     public const string InvalidDirection = "invalid_direction";
