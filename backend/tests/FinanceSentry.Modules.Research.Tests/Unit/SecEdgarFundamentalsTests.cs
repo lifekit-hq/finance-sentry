@@ -9,6 +9,7 @@ using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.Scoring;
+using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,11 @@ using Xunit;
 /// GRAB is a foreign private issuer filing IFRS 20-Fs with no us-gaap fundamentals; DUOL is a
 /// domestic 10-K/10-Q filer whose chain output is pinned to the snapshot taken before the 20-F path
 /// existed.
+/// MU, ACN and KR were captured 2026-12-24, when the thesis monitor reported triggers on the first two
+/// blind, keeping the facts whose period ends on or after 2023-06-01; KR keeps only the rows filed by
+/// 2026-08-31, what EDGAR served before its second-quarter 10-Q. Each is a fiscal calendar the monitor
+/// misread: MU (52/53-week year) reports its fourth quarter only inside the 10-K's year, ACN's 10-K lists
+/// every quarter under fp FY beside the year, and KR's first quarter runs 16 weeks.
 /// </summary>
 public sealed class SecEdgarFundamentalsTests
 {
@@ -135,6 +141,73 @@ public sealed class SecEdgarFundamentalsTests
             && f.SourceProvenance!.Provider == FundamentalsSourceNames.SecEdgarUsGaap);
         result.Coverage.Status.Should().Be(FundamentalsCoverageStatus.Covered);
         result.Coverage.IssuerType.Should().Be(FundamentalsIssuerType.DomesticFiler);
+    }
+
+    [Fact]
+    public async Task TenKListingEachQuarterUnderFy_KeepsTheYear_AndReadsItsLastQuarterAsTheFourth()
+    {
+        var chain = CreateEdgarChain(CreateFixtureSut());
+
+        var facts = (await chain.GetFundamentalsAsync("ACN", MaxPerConcept)).Facts;
+
+        // ACN's 10-K tags the year and the three-month figure ending with it both fp FY. Read by (period end, fp)
+        // alone, the quarter replaced the year: FY2026 revenue read 18,679,110,000.
+        var revenue = facts.Where(f => f.Concept == "Revenue" && f.PeriodEnd == new DateOnly(2026, 8, 31)).ToList();
+        revenue.Should().HaveCount(2);
+        revenue.Single(f => f.FiscalPeriod == "FY").Value.Should().Be(74_183_445_000m);
+        revenue.Single(f => f.FiscalPeriod == "Q4").Value.Should().Be(18_679_110_000m);
+        facts.Single(f => f.Concept == "Revenue" && f.FiscalPeriod == "FY" && f.PeriodEnd == new DateOnly(2025, 8, 31))
+            .Value.Should().Be(69_672_977_000m);
+    }
+
+    [Fact]
+    public async Task MonitorRead_GrossMarginOfAFilerWhoseFourthQuarterIsOnlyInsideThe10KYear_ReadsAdjacentQuarters()
+    {
+        // MU's fourth quarter of FY2026 is the year less its three 10-Q quarters, for gross profit as for revenue:
+        // (107,504 - 7,646 - 17,755 - 35,056) / (133,188 - 13,643 - 23,860 - 41,456) million = 47,047 / 54,229.
+        // Without it, the two newest quarters were Q1 FY2027 and Q3 FY2026, 189 days apart: insufficient_periods.
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.GrossMargin, ThesisTriggerDirection.LessThan, 0.9m, ConsecutivePeriods: 2);
+
+        var verdict = await MonitorReadAsync(trigger, "MU");
+
+        var breached = verdict.Should().BeOfType<TriggerVerdict.Breached>().Subject;
+        breached.Periods.Should().Equal("2027Q1", "2026Q4");
+        breached.ObservedValues[0].Should().BeApproximately(55_165m / 63_613m, 0.000001m);
+        breached.ObservedValues[1].Should().BeApproximately(47_047m / 54_229m, 0.000001m);
+    }
+
+    [Fact]
+    public async Task MonitorRead_RevenueYoyOfAFilerWhose10KListsEachQuarterUnderFy_ComparesAdjacentQuarters()
+    {
+        // Q1 FY2027 on Q1 FY2026: 19,436,395 / 18,742,125 thousand; Q4 FY2026 on Q4 FY2025, both read from the
+        // 10-Ks' quarter lists: 18,679,110 / 17,596,260 thousand.
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.RevenueYoy, ThesisTriggerDirection.LessThan, 0.1m, ConsecutivePeriods: 2);
+
+        var verdict = await MonitorReadAsync(trigger, "ACN");
+
+        var breached = verdict.Should().BeOfType<TriggerVerdict.Breached>().Subject;
+        breached.Periods.Should().Equal("2027Q1", "2026Q4");
+        breached.ObservedValues[0].Should().BeApproximately((19_436_395m / 18_742_125m) - 1m, 0.000001m);
+        breached.ObservedValues[1].Should().BeApproximately((18_679_110m / 17_596_260m) - 1m, 0.000001m);
+    }
+
+    [Fact]
+    public async Task MonitorRead_RevenueYoyAcrossASixteenWeekFirstQuarter_ReadsItAdjacentToTheFourth()
+    {
+        // KR's Q1 2026 (111 days, to 2026-05-23) on Q1 2025: 46,121 / 45,118 million. Q4 FY2025 is the year less
+        // its quarters, 147,642 - 45,118 - 33,940 - 33,859 = 34,725, on Q4 FY2024's 147,123 - 45,269 - 33,912
+        // - 33,634 = 34,308. The two quarter ends are 112 days apart, which the monitor read as a skipped quarter.
+        var trigger = new ThesisInvalidationTrigger(
+            ThesisMetric.RevenueYoy, ThesisTriggerDirection.LessThan, 0.05m, ConsecutivePeriods: 2);
+
+        var verdict = await MonitorReadAsync(trigger, "KR");
+
+        var breached = verdict.Should().BeOfType<TriggerVerdict.Breached>().Subject;
+        breached.Periods.Should().Equal("2026Q1", "2025Q4");
+        breached.ObservedValues[0].Should().BeApproximately((46_121m / 45_118m) - 1m, 0.000001m);
+        breached.ObservedValues[1].Should().BeApproximately((34_725m / 34_308m) - 1m, 0.000001m);
     }
 
     [Fact]
@@ -480,6 +553,11 @@ public sealed class SecEdgarFundamentalsTests
 
     private static FundamentalFact Fact(IReadOnlyList<FundamentalFact> facts, string concept, DateOnly periodEnd)
         => facts.Single(f => f.Concept == concept && f.PeriodEnd == periodEnd);
+
+    // The read run_thesis_monitor makes: the live evaluator, its per-concept window, over the EDGAR chain.
+    private async Task<TriggerVerdict> MonitorReadAsync(ThesisInvalidationTrigger trigger, string ticker)
+        => await new LiveThesisTriggerEvaluator(CreateEdgarChain(CreateFixtureSut()), new Companion.FakeMarketDataService())
+            .EvaluateAsync(trigger, ticker, CaptureDate, entryPrice: null, CancellationToken.None);
 
     private static FundamentalsChainService CreateEdgarChain(SecEdgarService edgar)
         => new(

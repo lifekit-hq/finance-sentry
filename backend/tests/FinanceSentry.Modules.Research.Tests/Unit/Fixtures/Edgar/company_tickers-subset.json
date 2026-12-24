@@ -1,4 +1,19 @@
 {
+  "12": {
+    "cik_str": 723125,
+    "ticker": "MU",
+    "title": "MICRON TECHNOLOGY INC"
+  },
+  "118": {
+    "cik_str": 1467373,
+    "ticker": "ACN",
+    "title": "Accenture plc"
+  },
+  "401": {
+    "cik_str": 56873,
+    "ticker": "KR",
+    "title": "KROGER CO"
+  },
   "824": {
     "cik_str": 1855612,
     "ticker": "GRAB",

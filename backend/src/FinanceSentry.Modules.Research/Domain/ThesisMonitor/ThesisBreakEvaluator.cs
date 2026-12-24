@@ -347,9 +347,10 @@ public static class ThesisBreakEvaluator
 
     // "Consecutive" means adjacent fiscal periods (#1569): a window whose readings skip a period — a quarter
     // dropped because it has no prior-year pair or no denominator — is not evidence of a sustained condition,
-    // so it cannot be evaluated. Ends are newest-first; a 52/53-week year keeps every gap inside the bounds.
+    // so it cannot be evaluated. Ends are newest-first; a 52/53-week year keeps every gap inside the bounds, and
+    // so does a 16-week first quarter (Kroger's 112 days) beside 12-week ones, while a skipped quarter's ~182 does not.
     private const int MinQuarterGapDays = 80;
-    private const int MaxQuarterGapDays = 100;
+    private const int MaxQuarterGapDays = 120;
     private const int MinYearGapDays = 350;
     private const int MaxYearGapDays = 380;
 
@@ -373,7 +374,7 @@ public static class ThesisBreakEvaluator
 
     private static IReadOnlyList<FundamentalFact> SelectPeriods(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
-        => FundamentalMath.SelectPeriods(facts, concept, periodType);
+        => FundamentalMath.SelectMonitorPeriods(facts, concept, periodType);
 
     private static string Label(FundamentalFact fact) => FundamentalMath.Label(fact);
 

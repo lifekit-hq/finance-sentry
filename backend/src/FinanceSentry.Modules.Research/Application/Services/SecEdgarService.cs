@@ -357,13 +357,9 @@ public sealed class SecEdgarService(
             return new ConceptFetch(CashFlowMath.DiscretePeriods(merged), failures);
         }
 
-        // Collapse restatements + cross-tag overlap: keep one row per (period, fiscal period), newest first.
-        var facts = merged
-            .GroupBy(f => (f.PeriodEnd, f.FiscalPeriod))
-            .Select(g => g.Last())
-            .OrderByDescending(f => f.PeriodEnd)
-            .ToList();
-        return new ConceptFetch(facts, failures);
+        // Everything else: one row per period, each duration placed by its own start and end (a 10-K's quarter
+        // tagged FY is a fourth quarter, not the year), restatements and cross-tag overlap collapsed.
+        return new ConceptFetch(FiscalDurations.ReportedPeriods(merged), failures);
     }
 
     private static IReadOnlyList<FundamentalFact> ParseConcept(
@@ -411,9 +407,7 @@ public sealed class SecEdgarService(
                 ? conceptUrl
                 : $"https://www.sec.gov/Archives/edgar/data/{cikNoPad}/{accession.Replace("-", string.Empty)}/{accession}-index.htm";
 
-            var start = CashFlowMath.IsCashFlowConcept(concept)
-                ? ParseDate(point.TryGetProperty("start", out var st) ? st.GetString() : null)
-                : null;
+            var start = ParseDate(point.TryGetProperty("start", out var st) ? st.GetString() : null);
 
             facts.Add(new FundamentalFact(
                 ticker,

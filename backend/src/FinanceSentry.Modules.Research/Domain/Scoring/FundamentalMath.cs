@@ -20,6 +20,9 @@ public static class FundamentalMath
     private const string FourthQuarterPeriod = "Q4";
     private const int QuartersPerYear = 4;
 
+    private static readonly HashSet<string> AdditiveConcepts =
+        new(StringComparer.Ordinal) { RevenueConcept, GrossProfitConcept, "OperatingIncome", "NetIncome" };
+
     // A 52/53-week fiscal year ends up to a week either side of the calendar anniversary, so the window of a
     // year's own quarters opens a little after the previous year's end — otherwise a filer that does report a
     // discrete Q4 for the previous year would be counted as a quarter of this one.
@@ -68,29 +71,40 @@ public static class FundamentalMath
         }
 
         return periodType != ThesisPeriodType.Annual && string.Equals(concept, RevenueConcept, StringComparison.Ordinal)
-            ? DeriveFourthQuarter(facts, reported, concept)
+            ? DeriveFourthQuarter(SelectReportedPeriods(facts, concept, ThesisPeriodType.Annual), reported)
             : reported;
     }
 
-    // #1571: a 10-K reports the fiscal year and the 10-Qs report Q1-Q3, so revenue had no fourth quarter of its
-    // own: the quarterly series jumped from one year's Q3 to the next year's Q1, a two-quarter window read two
-    // non-adjacent quarters as consecutive, and revenue_yoy paired a quarter with the wrong quarter a year back.
-    // Capex and operating cash flow already derive theirs (CashFlowMath.DiscretePeriods: the year-to-date figure
-    // less the one before it); revenue cannot, because the chain keeps one fact per (period end, fiscal period)
-    // and income-statement facts carry no PeriodStart, so the year-to-date figures are gone before this is
-    // reached (.devclaw/memory/edgar-facts-one-per-period-end.md). It is derived instead from the year less the
-    // three quarters the filer reported inside it, by period end rather than by EDGAR's fy/fp labels - a
-    // non-calendar fiscal year labels its first quarter with the year it ends in.
+    /// <summary>
+    /// What the thesis monitor reads: <see cref="SelectPeriods"/>, with the quarterly series of every concept
+    /// whose quarters add up to its year (revenue, gross profit, operating income, net income) gaining the
+    /// fiscal fourth quarter its filer reports only inside the year (see <see cref="DeriveFourthQuarter"/>).
+    /// Not EPS: the share count moves through the year, so a remainder is not the fourth quarter's EPS.
+    /// </summary>
+    public static IReadOnlyList<FundamentalFact> SelectMonitorPeriods(
+        IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType)
+    {
+        var periods = SelectPeriods(facts, concept, periodType);
+        return periodType == ThesisPeriodType.Annual || !AdditiveConcepts.Contains(concept)
+            ? periods
+            : DeriveFourthQuarter(SelectPeriods(facts, concept, ThesisPeriodType.Annual), periods);
+    }
+
+    // #1571: a 10-K reports the fiscal year and the 10-Qs report Q1-Q3, so a quarterly series had no fourth
+    // quarter of its own: it jumped from one year's Q3 to the next year's Q1, a two-quarter window read two
+    // non-adjacent quarters as consecutive, and a year-over-year pair matched a quarter with the wrong quarter a
+    // year back. The chain drops year-to-date income-statement figures (FiscalDurations.ReportedPeriods), so the
+    // fourth quarter is the year less the three quarters the filer reported inside it, matched by period end
+    // rather than by EDGAR's fy/fp labels - a non-calendar fiscal year labels its first quarter with the year it
+    // ends in.
     //
-    // Revenue only, for now: it is the metric the monitor pairs year-over-year, net income and operating income
-    // would silently move 019's quarterly scorer with no test asking for it, and EPS is not additive across
-    // quarters (the share count moves), so a remainder would not be the fourth quarter's EPS.
+    // SelectPeriods derives it for revenue alone and SelectMonitorPeriods for every additive concept: 019's
+    // quarterly scorer reads SelectPeriods, and a 10-K landing must not move its margin or growth figures.
     // Never guessed: a year missing one of its quarters, reported in another unit, or already carrying the
     // filer's own fourth quarter derives nothing.
     private static IReadOnlyList<FundamentalFact> DeriveFourthQuarter(
-        IReadOnlyList<FundamentalFact> facts, IReadOnlyList<FundamentalFact> reportedQuarters, string concept)
+        IReadOnlyList<FundamentalFact> years, IReadOnlyList<FundamentalFact> reportedQuarters)
     {
-        var years = SelectReportedPeriods(facts, concept, ThesisPeriodType.Annual);
         if (years.Count == 0)
         {
             return reportedQuarters;
@@ -119,6 +133,7 @@ public static class FundamentalMath
                 FiscalPeriod = FourthQuarterPeriod,
                 Value = year.Value - inside.Sum(q => q.Value),
                 Label = $"{year.Label} ({DerivedFourthQuarterNote})",
+                PeriodStart = inside.Max(q => q.PeriodEnd).AddDays(1),
             });
         }
 
