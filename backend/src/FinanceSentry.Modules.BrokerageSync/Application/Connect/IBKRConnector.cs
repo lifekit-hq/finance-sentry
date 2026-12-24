@@ -1,3 +1,4 @@
+using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BrokerageSync.Domain;
 using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
@@ -9,7 +10,9 @@ namespace FinanceSentry.Modules.BrokerageSync.Application.Connect;
 public sealed class IBKRConnector(
     IIBKRCredentialRepository credentialRepository,
     ICredentialEncryptionService encryption,
-    ILogger<IBKRConnector> logger) : IIBKRConnector
+    ILogger<IBKRConnector> logger,
+    IEnumerable<ISyncDayRecorder>? syncDays = null,
+    TimeProvider? time = null) : IIBKRConnector
 {
     public async Task<ConnectIBKRResult> ConnectAsync(
         Guid userId,
@@ -31,6 +34,10 @@ public sealed class IBKRConnector(
 
         if (existing is not null)
         {
+            var at = (time ?? TimeProvider.System).GetUtcNow();
+            foreach (var recorder in syncDays ?? [])
+                await recorder.RecordReconnectAsync(userId, existing.Id, null, at, ct);
+
             existing.Reactivate(
                 artifacts.ConsumerKey,
                 artifacts.AccessToken,

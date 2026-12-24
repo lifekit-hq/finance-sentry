@@ -56,7 +56,7 @@ public static class SyncStreakCalculator
             }
         }
 
-        return new SyncStreak(current, longest, reason, resetOn, first, awaitingReconsent);
+        return new SyncStreak(current, longest, reason, resetOn, first, awaitingReconsent, awaitingOwner);
 
         void Reset(DateOnly day, string why)
         {

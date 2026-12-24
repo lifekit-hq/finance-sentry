@@ -134,10 +134,11 @@ public class SyncStreakCalculatorTests
     [Fact]
     public void ParkedAfterALostKey_KeepsTheOwnerActionReason()
     {
-        // Synced Dec 1..10, key revoked on Dec 11, nothing recorded since.
+        // Synced Dec 1..10, key revoked on Dec 11, nothing recorded since: the owner's next reconnect answers it.
         List<SyncDay> history = [.. Synced(1, 10), new SyncDay(Dec(11), false, false, "HTTP_401")];
 
-        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(0, 10, "owner_action:HTTP_401", Dec(11), Dec(1)));
+        SyncStreakCalculator.Compute(history, Today)
+            .Should().Be(new SyncStreak(0, 10, "owner_action:HTTP_401", Dec(11), Dec(1), AwaitingOwner: true));
     }
 
     [Fact]
@@ -182,6 +183,7 @@ public class SyncStreakCalculatorTests
         List<SyncDay> history = [.. Synced(1, 17), new SyncDay(Dec(18), false, false, "HTTP_401"),
             new SyncDay(Dec(19), false, false, "HTTP_401"), new SyncDay(Dec(20), false, false, "HTTP_401")];
 
-        SyncStreakCalculator.Compute(history, Today).Should().Be(new SyncStreak(0, 17, "owner_action:HTTP_401", Dec(20), Dec(1)));
+        SyncStreakCalculator.Compute(history, Today)
+            .Should().Be(new SyncStreak(0, 17, "owner_action:HTTP_401", Dec(20), Dec(1), AwaitingOwner: true));
     }
 }

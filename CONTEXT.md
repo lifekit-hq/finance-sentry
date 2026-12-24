@@ -13,7 +13,7 @@ An external data source an account syncs from (TrueLayer, Monobank, Binance, Rev
 The provider-neutral state of one linked connection: `Healthy`, `Degraded`, `Failing`, `ActionRequired` or `Dormant`, driven by classified provider failures (`ConnectionHealthPolicy`, `ProviderFailure`).
 
 **Sync streak**:
-The consecutive UTC days an account synced with no owner action (`SyncStreakCalculator`; Done measure 1 in `VISION.md`). A day with no sync, a reconnect only the owner could make, or a **manual data fix** ends it: the owner reopening a retired account, or a repair made by hand outside the app and recorded with `scripts/record-data-fix.sh`. A bank re-consent the owner was warned about holds it instead.
+The consecutive UTC days an account synced with no owner action (`SyncStreakCalculator`; Done measure 1 in `VISION.md`). A day with no sync, a failure only the owner can fix, a reconnect the owner makes (new credentials or a new consent, asked for or not), or a **manual data fix** ends it: the owner reopening a retired account, or a repair made by hand outside the app and recorded with `scripts/record-data-fix.sh`. A bank re-consent the owner was warned about holds it instead, whether renewed before or after the consent lapsed.
 
 **Sleeve**:
 One kind of wealth source that makes up net worth: banking, brokerage or crypto. Each is a registered `IWealthSource`; the three stored sleeve columns are frozen history, not extended.
