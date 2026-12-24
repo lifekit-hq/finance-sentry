@@ -1,6 +1,7 @@
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Mcp.Authentication;
 using FinanceSentry.Mcp.Middleware;
+using FinanceSentry.Modules.Alerts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,11 @@ public static class McpHttpHost
     {
         McpServiceRegistration.RegisterShared(services, configuration);
         services.AddMcpPlatformEndpoints(configuration);
+
+        // This host's SEC ticker map is its own, held in its memory, so it files its own data-source issues. Only this
+        // transport scans: stdio sessions are short-lived and several can run at once under the same name, and two processes
+        // filing one subject could each open an issue before GitHub lists the other's.
+        services.AddDataSourceIssueScanner(McpPlatformEndpoints.ServiceName);
 
         // After RegisterShared: Identity (Auth module) registers its cookie scheme as the default; this host
         // authenticates with JwtBearer (aud=mcp).

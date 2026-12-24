@@ -3,6 +3,7 @@ namespace FinanceSentry.Tests.Unit.Alerts;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading.Channels;
 
 /// <summary>
 /// The part of GitHub's issues REST API the sync-failure report uses, held in memory: the token's account, open issues
@@ -11,6 +12,8 @@ using System.Text.Json;
 internal sealed class FakeGitHubIssues : HttpMessageHandler
 {
     public const string TokenAccount = "owner-account";
+
+    private readonly Channel<string> _answered = Channel.CreateUnbounded<string>();
 
     public List<FakeIssue> Issues { get; } = [];
 
@@ -30,6 +33,18 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
 
     public void Settle() => Issues.ForEach(i => i.Listed = true);
 
+    /// <summary>
+    /// Waits until a request matching <paramref name="request"/> (<c>"POST /repos/example/app/issues"</c>) has been answered,
+    /// for work the test does not call itself, such as a scan on a timer. Fails after 30 seconds.
+    /// </summary>
+    public async Task WaitForAsync(string request)
+    {
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (await _answered.Reader.ReadAsync(bound.Token) != request)
+        {
+        }
+    }
+
     public sealed record FakeIssue(string Title, string Body, string[] Labels, string Creator)
     {
         public List<string> Comments { get; } = [];
@@ -38,6 +53,13 @@ internal sealed class FakeGitHubIssues : HttpMessageHandler
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await AnswerAsync(request, cancellationToken);
+        _answered.Writer.TryWrite($"{request.Method} {request.RequestUri!.AbsolutePath}");
+        return response;
+    }
+
+    private async Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (Refusing)
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
