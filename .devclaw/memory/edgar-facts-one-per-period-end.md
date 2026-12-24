@@ -1,20 +1,28 @@
-# EDGAR fundamentals arrive as one fact per (period end, fiscal period)
+# EDGAR fundamentals arrive placed by their own duration
 
-`SecEdgarService.FetchConceptAsync` collapses every concept except the cash-flow ones with
-`GroupBy((PeriodEnd, FiscalPeriod)).Select(g => g.Last())`. A 10-Q reports both the year-to-date
-figure and the discrete three-month figure for the same period end under the same `fp`, so that
-collapse keeps exactly one of them — the later row in EDGAR's array, which for the filers checked
-(DUOL revenue, `Unit/Fixtures/Edgar`) is the discrete quarter. The year-to-date figure is gone by
-the time any consumer sees the facts.
+`SecEdgarService.FetchConceptAsync` parses every datapoint's `start`, so every duration fact carries
+`PeriodStart`. Outside the cash-flow concepts it hands the merged facts to
+`FiscalDurations.ReportedPeriods`, which places each fact by its own length, not by its `fp` tag:
 
-The datapoint's `start` is parsed only when `CashFlowMath.IsCashFlowConcept(concept)`, so
-income-statement facts (revenue, net income, operating income, EPS) carry no `PeriodStart` at all
-and a fact's own duration cannot be read off it.
+- one quarter (91 days, give or take 20, so Kroger's 16-week first quarter of 111 days counts) is
+  labelled Q1 to Q4 by where it starts inside its fiscal year;
+- twelve months from a 10-K or 20-F is the year (FY);
+- anything else, a 10-Q's year-to-date figure or its trailing twelve months, is dropped;
+- an instant fact (no `start`) keeps the label EDGAR gave it.
 
-So: deriving a period for an income-statement concept — a fiscal Q4, which only the 10-K covers —
-cannot use the year-to-date differencing `CashFlowMath.DiscretePeriods` uses for capex and
-operating cash flow. It has to work from the reported discrete quarters plus the FY fact, which is
-what `FundamentalMath.SelectPeriods` does for quarterly revenue.
+Why: EDGAR tags each row with the `fp` of the filing it came from, not of the period. A 10-Q lists
+its year-to-date figure and its discrete quarter under the same period end and `fp`, and a 10-K
+can list each quarter of the year under `FY` (ACN revenue, `Unit/Fixtures/Edgar`). The old
+`GroupBy((PeriodEnd, FiscalPeriod)).Last()` collapse kept whichever row came last, which for ACN
+was the three-month figure tagged FY, so the year was lost.
+
+The cash-flow concepts still go through `CashFlowMath.DiscretePeriods`, which differences the
+year-to-date figures; both read quarter lengths from `FiscalDurations`.
+
+A fiscal Q4 exists only inside the 10-K year. `FundamentalMath.SelectPeriods` derives it for
+quarterly revenue only (the scorer reads that); `FundamentalMath.SelectMonitorPeriods` derives it
+for every additive concept the thesis monitor reads (revenue, gross profit, operating income, net
+income). EPS and ratios are not additive, so no Q4 is derived for them.
 
 Mind the read window too: pairing a derived Q4 with the one a year earlier needs both years' Q1-Q3
 AND both 10-Ks, so eight facts per concept was exactly the minimum and a filer one quarter into the

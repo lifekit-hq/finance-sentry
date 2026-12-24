@@ -6,8 +6,9 @@ namespace FinanceSentry.Modules.Research.Domain;
 // Provenance: Form is the filing it came from (10-K, 10-Q, 20-F, 40-F, …/A; empty for a non-filing
 // source), Taxonomy the XBRL taxonomy it was tagged in (us-gaap, ifrs-full) or the provider's own
 // normalization, and SourceProvenance the provider, document and fetch time. A fact returned by the
-// fundamentals chain always carries SourceProvenance. PeriodStart is the first day of a duration fact
-// (cash-flow concepts only, #1376: needed to tell a quarter from a year-to-date figure).
+// fundamentals chain always carries SourceProvenance. PeriodStart is the first day of a duration fact as
+// the source reported it (null for a balance-sheet instant, and for a source that gives none): it tells a
+// quarter from a year-to-date figure or a year (#1376).
 public sealed record FundamentalFact(
     string Ticker,
     string Concept,

@@ -13,7 +13,9 @@ using Xunit;
 /// <summary>
 /// #837: <see cref="YahooFundamentalsSource"/> over recorded fundamentals-timeseries responses
 /// (<c>Fixtures/Yahoo/</c>, captured 2026-10-07): GRAB (a foreign private issuer whose quarters EDGAR
-/// cannot supply) and TLT (an ETF — every series empty).
+/// cannot supply) and TLT (an ETF — every series empty). <c>GRAB-fundamentals-timeseries-2026-12-24.json</c>
+/// is the same query with OperatingRevenue added, captured the day the thesis monitor reported GRAB's
+/// revenue_yoy trigger blind: Yahoo then served TotalRevenue empty for every symbol.
 /// </summary>
 public sealed class YahooFundamentalsSourceTests
 {
@@ -41,6 +43,21 @@ public sealed class YahooFundamentalsSourceTests
             .Should().Match<FundamentalFact>(f => f.Value == 0.06m && f.Unit == "USD/shares");
         result.Facts.Select(f => f.Concept).Distinct().Should().BeEquivalentTo(
             "Revenue", "GrossProfit", "OperatingIncome", "NetIncome", "DilutedEPS", "StockholdersEquity");
+    }
+
+    [Fact]
+    public async Task Grab_WithTotalRevenueEmpty_ReadsRevenueFromOperatingRevenue()
+    {
+        var (sut, _) = CreateSut(_ => Json(File.ReadAllText(
+            Path.Combine(FixtureDir, "GRAB-fundamentals-timeseries-2026-12-24.json"))));
+
+        var facts = (await sut.FetchAsync("GRAB", CancellationToken.None)).Facts;
+
+        facts.Where(f => f.Concept == "Revenue" && f.FiscalPeriod == "3M").Select(f => f.Value).Should().Equal(
+            1_112_000_000m, 998_000_000m, 955_000_000m, 906_000_000m, 873_000_000m);
+        facts.Where(f => f.Concept == "Revenue" && f.FiscalPeriod == "FY").Select(f => f.Value).Should().Equal(
+            3_370_000_000m, 2_797_000_000m, 2_359_000_000m, 1_433_000_000m);
+        facts.Where(f => f.Concept == "Revenue").Should().OnlyContain(f => f.Label == "OperatingRevenue" && f.Unit == "USD");
     }
 
     [Fact]

@@ -39,9 +39,13 @@ public sealed class YahooFundamentalsSource(
 
     // Yahoo series name -> the chain's concept. NetIncome is attributable to the parent's common
     // holders and StockholdersEquity excludes minority interest, matching the EDGAR concepts.
+    // A concept read from two series takes the earlier one's point for a period both report: Yahoo
+    // stopped serving TotalRevenue for every symbol in December 2026 while OperatingRevenue (the same
+    // line for a filer with no excise or other non-operating revenue) kept its history.
     private static readonly (string YahooType, string Concept)[] Concepts =
     [
         ("TotalRevenue", "Revenue"),
+        ("OperatingRevenue", "Revenue"),
         ("GrossProfit", "GrossProfit"),
         ("OperatingIncome", "OperatingIncome"),
         ("NetIncomeCommonStockholders", "NetIncome"),
@@ -116,7 +120,7 @@ public sealed class YahooFundamentalsSource(
         }
 
         var provenance = new SourceProvenance(FundamentalsSourceNames.YahooFinance, documentUrl, ingestedAt);
-        var facts = new List<FundamentalFact>();
+        var facts = new List<(int Rank, FundamentalFact Fact)>();
         foreach (var series in results.EnumerateArray())
         {
             var type = SeriesType(series);
@@ -127,23 +131,25 @@ public sealed class YahooFundamentalsSource(
 
             var annual = type.StartsWith(AnnualPrefix, StringComparison.Ordinal);
             var yahooType = type[(annual ? AnnualPrefix : QuarterlyPrefix).Length..];
-            var concept = Concepts.FirstOrDefault(c => c.YahooType == yahooType).Concept;
-            if (concept is null)
+            var rank = Array.FindIndex(Concepts, c => c.YahooType == yahooType);
+            if (rank < 0)
             {
                 continue;
             }
 
             foreach (var point in points.EnumerateArray())
             {
-                var fact = ParsePoint(point, ticker, concept, yahooType, annual, provenance);
+                var fact = ParsePoint(point, ticker, Concepts[rank].Concept, yahooType, annual, provenance);
                 if (fact is not null)
                 {
-                    facts.Add(fact);
+                    facts.Add((rank, fact));
                 }
             }
         }
 
         return facts
+            .GroupBy(f => (f.Fact.Concept, f.Fact.PeriodEnd, f.Fact.FiscalPeriod))
+            .Select(g => g.MinBy(f => f.Rank).Fact)
             .OrderBy(f => f.Concept, StringComparer.Ordinal)
             .ThenByDescending(f => f.PeriodEnd)
             .ToList();

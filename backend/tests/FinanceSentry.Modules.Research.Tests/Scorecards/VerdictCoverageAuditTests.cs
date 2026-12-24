@@ -12,6 +12,7 @@ using FinanceSentry.Modules.Research.Domain.Scoring;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -79,6 +80,28 @@ public sealed class VerdictCoverageAuditTests
         audit.Rows.Should().HaveCount(GetVerdictCoverageAuditQuery.MaxSymbols);
         audit.SymbolCount.Should().Be(GetVerdictCoverageAuditQuery.MaxSymbols + 1);
         audit.Truncated.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ACallPastItsReadBudget_AnswersWithTheRowsItRead_AndTheNextCallContinuesFromNextOffset()
+    {
+        // The get_verdict_coverage_audit call that timed out: cold SEC EDGAR reads took the whole pass past the MCP
+        // client's 60-second wait. Each fundamentals read here takes 15 seconds: rows start at 0, 15 and 30 seconds,
+        // and the fourth would start at 45, past the 35-second budget.
+        var harness = new Harness { FundamentalsReadTakes = TimeSpan.FromSeconds(15) };
+        harness.Watched.AddRange(["W1", "W2", "W3", "W4", "W5"]);
+
+        var first = await harness.AuditAsync();
+        var second = await harness.AuditAsync(offset: first.NextOffset!.Value);
+
+        first.Rows.Select(r => r.Symbol).Should().Equal("W1", "W2", "W3");
+        first.SymbolCount.Should().Be(5);
+        first.Truncated.Should().BeTrue();
+        first.NextOffset.Should().Be(3);
+        second.Rows.Select(r => r.Symbol).Should().Equal("W4", "W5");
+        second.Offset.Should().Be(3);
+        second.Truncated.Should().BeFalse();
+        second.NextOffset.Should().BeNull();
     }
 
     [Fact]
@@ -490,6 +513,10 @@ public sealed class VerdictCoverageAuditTests
 
         public bool StructureCancels { get; set; }
 
+        public FakeTimeProvider Clock { get; } = new();
+
+        public TimeSpan FundamentalsReadTakes { get; init; }
+
         public IReadOnlyList<string> FundHoldingsAsked => fundAsked;
 
         public void Hold(
@@ -522,7 +549,7 @@ public sealed class VerdictCoverageAuditTests
             }
         }
 
-        public Task<VerdictCoverageAudit> AuditAsync(bool includeDossier = false, CancellationToken ct = default)
+        public Task<VerdictCoverageAudit> AuditAsync(bool includeDossier = false, CancellationToken ct = default, int offset = 0)
         {
             var book = new Mock<IBookFiguresService>();
             book.Setup(b => b.ReadAsync(User, It.IsAny<CancellationToken>()))
@@ -592,9 +619,9 @@ public sealed class VerdictCoverageAuditTests
 
             var handler = new GetVerdictCoverageAuditQueryHandler(
                 book.Object, holdings.Object, watch.Object, thesis.Object, coverage.Object, structure, fundamentals,
-                valuationReader, scorecards, source.Object, dossier.Object, verdictOptions,
+                valuationReader, scorecards, source.Object, dossier.Object, verdictOptions, Clock,
                 NullLogger<GetVerdictCoverageAuditQueryHandler>.Instance);
-            return handler.Handle(new GetVerdictCoverageAuditQuery(User, includeDossier), ct);
+            return handler.Handle(new GetVerdictCoverageAuditQuery(User, includeDossier, offset), ct);
         }
 
         private ValuationCurrentMetrics? MetricsFor(string symbol)
@@ -643,6 +670,7 @@ public sealed class VerdictCoverageAuditTests
         {
             public Task<FundamentalsResult> GetFundamentalsAsync(string ticker, int maxPerConcept, CancellationToken ct = default)
             {
+                owner.Clock.Advance(owner.FundamentalsReadTakes);
                 if (owner.FundamentalsThrow.Contains(ticker))
                 {
                     throw new InvalidOperationException("edgar down");

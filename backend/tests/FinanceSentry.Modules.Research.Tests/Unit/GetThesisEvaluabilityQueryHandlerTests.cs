@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Tests.Unit;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
+using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -26,6 +27,7 @@ public class GetThesisEvaluabilityQueryHandlerTests
                 new ThesisInvalidationTrigger("management loses credibility", string.Empty, 0m),
             ],
         };
+        thesis.MonitorSnapshot = MonitoredWith(thesis, evaluable: [thesis.InvalidationTriggers[0]]);
 
         var repo = new Mock<IThesisRepository>();
         repo.Setup(r => r.ListAsync(UserId, It.IsAny<CancellationToken>()))
@@ -56,6 +58,7 @@ public class GetThesisEvaluabilityQueryHandlerTests
             Ticker = "ACME",
             InvalidationTriggers = [new ThesisInvalidationTrigger("price_drawdown", "greaterThan", 0.30m)],
         };
+        thesis.MonitorSnapshot = MonitoredWith(thesis, evaluable: thesis.InvalidationTriggers);
 
         var repo = new Mock<IThesisRepository>();
         repo.Setup(r => r.ListAsync(UserId, It.IsAny<CancellationToken>()))
@@ -85,4 +88,41 @@ public class GetThesisEvaluabilityQueryHandlerTests
         report.TriggerCount.Should().Be(0);
         report.FullyCovered.Should().BeFalse("a thesis with no triggers monitors nothing");
     }
+
+    [Fact]
+    public async Task Handle_ReportsATriggerAddedSinceTheMonitorsLastRun_AsNotYetMonitored()
+    {
+        // Only a monitor run shows the data a trigger reads exists, so a trigger it has not run is not counted covered.
+        var monitored = new ThesisInvalidationTrigger("price_drawdown", "greaterThan", 0.30m);
+        var added = new ThesisInvalidationTrigger("gross_margin", "lessThan", 0.4m, ProxyTicker: "MU");
+        var thesis = new InvestmentThesis
+        {
+            Id = Guid.NewGuid(),
+            UserId = UserId,
+            Ticker = "DRAM",
+            InvalidationTriggers = [monitored],
+        };
+        thesis.MonitorSnapshot = MonitoredWith(thesis, evaluable: [monitored]);
+        thesis.InvalidationTriggers.Add(added);
+
+        var repo = new Mock<IThesisRepository>();
+        repo.Setup(r => r.ListAsync(UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([thesis]);
+
+        var report = (await new GetThesisEvaluabilityQueryHandler(repo.Object)
+            .Handle(new GetThesisEvaluabilityQuery(UserId), CancellationToken.None)).Single();
+
+        report.FullyCovered.Should().BeFalse();
+        report.Triggers.Should().SatisfyRespectively(
+            t => t.IsEvaluable.Should().BeTrue(),
+            t => t.Should().Match<ThesisTriggerEvaluabilityView>(v => !v.IsEvaluable && v.Reason == "not_yet_monitored"));
+    }
+
+    // What a monitor run stores when it produced a verdict for exactly these triggers.
+    private static ThesisMonitorSnapshot MonitoredWith(InvestmentThesis thesis, IEnumerable<ThesisInvalidationTrigger> evaluable)
+        => new(
+            new DateTimeOffset(2026, 12, 24, 9, 4, 0, TimeSpan.Zero),
+            thesis.InvalidationTriggers.Count,
+            evaluable.Select(t => ThesisMonitorSnapshot.TriggerKey(thesis.Ticker, t)).ToList(),
+            new Dictionary<string, string>());
 }
