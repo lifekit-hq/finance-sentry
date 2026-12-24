@@ -38,6 +38,8 @@ public static class AlertsModule
             // existing recurring-job row is updated in place rather than duplicated.
             sp.GetRequiredService<IRecurringJobManager>()
                 .AddOrUpdate<LiquiditySentinelJob>("liquidity-sentinel", job => job.ExecuteAsync(CancellationToken.None), Cron.Daily());
+            sp.GetRequiredService<IRecurringJobManager>()
+                .AddOrUpdate<DataSourceIssueJob>(DataSourceIssueJob.Id, job => job.ExecuteAsync(CancellationToken.None), DataSourceIssueJob.Schedule);
         }
     }
 

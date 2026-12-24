@@ -1,6 +1,6 @@
 namespace FinanceSentry.Modules.Alerts.Application.SyncFailures;
 
-/// <summary>Where a failing sync is filed as an issue, bound from <c>SyncFailureIssues</c>. Off without a token and a repository.</summary>
+/// <summary>Where a failing sync or data source is filed as an issue, bound from <c>SyncFailureIssues</c>. Off without a token and a repository.</summary>
 public sealed class SyncFailureIssueOptions
 {
     public const string SectionName = "SyncFailureIssues";
