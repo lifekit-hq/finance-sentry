@@ -68,6 +68,11 @@ public static class McpServiceRegistration
         // (finance-framework §3.2 rule 5), so this host needs the historical-rate feeds the API registers.
         services.AddExchangeRates(config);
 
+        // This host runs no Hangfire server, so the API's scheduled refresh never reaches its rate table: without this a CAD
+        // or JPY filer's valuation bridge reads FX_UNKNOWN, and EUR, GBP and UAH convert at the seed. Registered ahead of
+        // both transports' MCP services, since hosted services start in registration order.
+        services.AddExchangeRateRefresh();
+
         services.AddHttpContextAccessor();
         services.AddLocalMcpCredentialStore();
         services.AddMcpOAuthTokenClient();

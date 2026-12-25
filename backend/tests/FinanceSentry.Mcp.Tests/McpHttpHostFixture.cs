@@ -26,7 +26,7 @@ namespace FinanceSentry.Mcp.Tests;
 /// <summary>
 /// Boots the MCP HTTP host (<see cref="McpHttpHost"/>) on a test server with the Auth module's store in
 /// memory and its roles seeded; every other module keeps an unreachable Postgres, which listing tools never
-/// touches.
+/// touches. The rate refresh the host runs at start reads <see cref="RecordedExchangeRateFeed"/>.
 /// </summary>
 public sealed class McpHttpHostFixture : IAsyncLifetime
 {
@@ -55,6 +55,7 @@ public sealed class McpHttpHostFixture : IAsyncLifetime
 
         McpHttpHost.AddServices(builder.Services, builder.Configuration);
         ReplaceAuthStoreWithInMemory(builder.Services);
+        RecordedExchangeRateFeed.ServeTo(builder.Services);
 
         _app = builder.Build();
         McpHttpHost.UsePipeline(_app);
