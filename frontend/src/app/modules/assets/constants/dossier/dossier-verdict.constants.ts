@@ -1,6 +1,7 @@
 import {type TagVariant} from '@lifekit-hq/ui';
 
 import {
+  type ScorecardReadingView,
   type VerdictReasonStatus,
   type VerdictWord,
 } from '../../../../shared/models/scorecard/scorecard.model';
@@ -58,3 +59,14 @@ export const VERDICT_TRAIL_INTRO =
   'The rules are tried in this order, and the first one that matches decides.';
 export const VERDICT_TRAIL_FIRED_LABEL = 'Matches: this decides the word';
 export const VERDICT_TRAIL_MISS_LABEL = 'Does not match';
+
+/** The colour of a reading's headline: green when it clears the word's bar, red when it falls short, quiet otherwise. */
+export const READING_TONE_CLASS: Readonly<Record<ScorecardReadingView['tone'], string>> = {
+  positive: 'text-gain',
+  negative: 'text-loss',
+  neutral: 'text-text-primary',
+  unread: 'text-text-secondary',
+};
+
+/** The heading above the three readings the word comes from. */
+export const READINGS_HEADING = 'What the word reads';

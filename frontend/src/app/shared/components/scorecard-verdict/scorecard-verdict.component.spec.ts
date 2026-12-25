@@ -23,15 +23,15 @@ describe('ScorecardVerdictComponent', () => {
   it('reads the verdict word, the rules version and the rule that fired', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    expect(text(host, 'verdict-word')).toBe('AVOID');
-    expect(host.textContent).toContain('Rules v1');
-    expect(text(host, 'verdict-fired-rule')).toBe('Rule extended_and_rich.');
+    expect(text(host, 'verdict-word')).toBe('WAIT');
+    expect(host.textContent).toContain('Rules v3');
+    expect(text(host, 'verdict-fired-rule')).toBe('Rule rich.');
   });
 
   it('shows the trend-only note when the API sends one, and nothing when it does not', () => {
     const card = ScorecardFixtures.scorecard();
     const note =
-      'Trend-only: this AVOID comes from price structure alone. Fundamentals and valuation did not enter it.';
+      'A note the API sent with the word.';
 
     expect(text(render(card), 'verdict-trend-only-note')).toBe('');
     expect(
@@ -78,12 +78,15 @@ describe('ScorecardVerdictComponent', () => {
     expect(why?.querySelector('summary')?.textContent).toContain('Why this verdict');
   });
 
-  it('opens into the four axes, each with its headline and the facts behind it', () => {
+  it('opens into the readings and the facts behind them, each with its headline', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    for (const axis of ['Structure', 'Fundamentals', 'Crowding', 'Valuation']) {
+    for (const axis of ['Business', 'PriceTag', 'Timing', 'Structure', 'Fundamentals', 'Crowding', 'Valuation']) {
       expect(host.querySelector(`[data-testid="verdict-axis-${axis}"]`)).not.toBeNull();
     }
+    expect(text(host, 'verdict-axis-Business')).toContain('85 / 100');
+    expect(text(host, 'verdict-axis-PriceTag')).toContain('Rich');
+    expect(text(host, 'verdict-axis-Timing')).toContain('A timing note decides no word.');
     expect(text(host, 'verdict-axis-Structure')).toContain('88 / 100 (raw 92)');
     const facts = Array.from(
       host.querySelectorAll('[data-testid="verdict-axis-Structure"] dt'),
@@ -107,20 +110,24 @@ describe('ScorecardVerdictComponent', () => {
 
     expect(rules.map(r => r.getAttribute('data-testid'))).toEqual([
       'verdict-rule-outside_universe',
-      'verdict-rule-weak_structure',
-      'verdict-rule-extended_and_rich',
+      'verdict-rule-no_axis_data',
+      'verdict-rule-weak_business',
+      'verdict-rule-business_unread',
+      'verdict-rule-business_middling',
+      'verdict-rule-price_unread',
+      'verdict-rule-rich',
+      'verdict-rule-strong_buy',
       'verdict-rule-buy',
-      'verdict-rule-buy_fundamentals_missing',
       'verdict-rule-otherwise',
     ]);
     expect(
       rules
         .filter(r => r.getAttribute('data-fired') === 'true')
         .map(r => r.getAttribute('data-testid'))
-    ).toEqual(['verdict-rule-extended_and_rich']);
-    expect(text(host, 'verdict-rule-extended_and_rich')).toContain('Fired');
-    expect(text(host, 'verdict-rule-buy')).toContain('Also matched');
-    expect(text(host, 'verdict-rule-weak_structure')).not.toContain('matched');
+    ).toEqual(['verdict-rule-rich']);
+    expect(text(host, 'verdict-rule-rich')).toContain('Fired');
+    expect(text(host, 'verdict-rule-otherwise')).toContain('Also matched');
+    expect(text(host, 'verdict-rule-weak_business')).not.toContain('matched');
   });
 
   it('shows the verdict word once as the badge, tagging only the rules that did not fire', () => {
@@ -129,23 +136,21 @@ describe('ScorecardVerdictComponent', () => {
     const tag = (ruleId: string): Element | null =>
       host.querySelector(`[data-testid="verdict-rule-${ruleId}"] cmn-tag`);
 
-    expect(tag('extended_and_rich')).toBeNull();
-    expect(tag('weak_structure')?.textContent?.trim()).toBe('AVOID');
+    expect(tag('rich')).toBeNull();
+    expect(tag('weak_business')?.textContent?.trim()).toBe('AVOID');
     expect(tag('buy')).not.toBeNull();
   });
 
   it('shows each condition with its threshold, the value it read and whether it was met', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    expect(text(host, 'verdict-rule-extended_and_rich')).toContain(
-      'P/E premium to its 5-year average > 0% · read 29.2%: met'
-    );
-    expect(text(host, 'verdict-rule-weak_structure')).toContain(
-      'Adjusted structure < 30 · read 88: not met'
+    expect(text(host, 'verdict-rule-rich')).toContain('Price tag is Rich · read Rich: met');
+    expect(text(host, 'verdict-rule-weak_business')).toContain(
+      'Business < 30 · read 85: not met'
     );
   });
 
-  it('names which structure value the thresholds read', () => {
+  it('names which trend score the timing note reads', () => {
     const card = ScorecardFixtures.scorecard();
 
     expect(text(render(card), 'verdict-structure-basis')).toBe(

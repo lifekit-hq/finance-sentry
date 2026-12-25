@@ -2,15 +2,26 @@ import {type Nullable} from '@lifekit-hq/ui';
 /** The verdict vocabulary (spec 726 OQ-3); `NotScored` is the non-verdict. */
 export type VerdictWord = 'StrongBuy' | 'Buy' | 'Wait' | 'Avoid' | 'NotScored';
 
-/** The scorecard axis a verdict condition reads; `LookThrough` is the ETF table's share of top-10 weight reading BUY or better. */
-export type VerdictAxis =
-  'Structure' | 'Fundamentals' | 'Crowding' | 'Valuation' | 'Growth' | 'LookThrough';
+/**
+ * The reading a verdict condition or reason is about (rules v3): `Business`, the `PriceTag`, or the `Timing` note (a note,
+ * never a condition); `Universe` is the outside-universe test and `LookThrough` the ETF table's share of top-10 weight
+ * reading BUY or better.
+ */
+export type VerdictAxis = 'Business' | 'PriceTag' | 'Timing' | 'Universe' | 'LookThrough';
 
-/** The yardstick the valuation conditions read: the P/E against its own history, or the forward P/E against peers. */
-export type VerdictPriceLens = 'own_history' | 'peers';
+/** A part of the drill-down: the three readings, then the facts behind the timing note and the price. */
+export type ScorecardAxisName =
+  | VerdictAxis
+  | 'Structure'
+  | 'Fundamentals'
+  | 'Crowding'
+  | 'Valuation';
+
+/** What the price tag rests on: both fair-value models, one of them, or the own-history P/E premium as the fallback. */
+export type VerdictPriceLens = 'dcf_and_peers' | 'dcf_only' | 'peers_only' | 'own_history';
 
 export type VerdictOperator =
-  'LessThan' | 'GreaterThan' | 'AtLeast' | 'AtMost' | 'Is' | 'IsNot' | 'IsMissing';
+  'LessThan' | 'GreaterThan' | 'AtLeast' | 'AtMost' | 'Is' | 'IsNot' | 'IsOneOf' | 'IsMissing';
 
 /** Which structure value the verdict read: the regime-adjusted one, or raw when there was no regime reading. */
 export type VerdictStructureBasis = 'adjusted' | 'raw';
@@ -59,9 +70,9 @@ export interface VerdictDto {
   waitReason?: Nullable<string>;
   /** The short label of `waitReason`, ready to show beside the word. */
   waitReasonLabel?: Nullable<string>;
-  /** Which yardstick the valuation conditions read; null when the price lens had nothing to read. */
+  /** What the price tag rests on; null when it read nothing. */
   priceLens?: Nullable<VerdictPriceLens>;
-  /** Set only on an AVOID that the weak-structure rule alone produced: the word comes from price structure alone. */
+  /** Always null from rules v3: no word rests on the trend alone any more. Kept for payloads from before. */
   note?: Nullable<string>;
 }
 
@@ -130,6 +141,50 @@ export interface ScorecardCrowdingAxis {
   notEvaluableReason: Nullable<string>;
 }
 
+/** One Business check: `score` is null unless `state` is `Scored`; a check that is left out or unread is never a zero. */
+export interface ScorecardBusinessCheck {
+  id: 'profit' | 'return' | 'growth' | 'strength' | 'dilution';
+  state: 'Scored' | 'LeftOut' | 'Unread';
+  score: Nullable<number>;
+  failed: boolean;
+  detail: string;
+  inputs: Record<string, Nullable<string>>;
+}
+
+/** Business: the 0 to 100 average of the scored checks, or null with `unreadReason`; `capReason` says it was held below 50. */
+export interface ScorecardBusinessAxis {
+  score: Nullable<number>;
+  yearsRead: number;
+  capReason: Nullable<'strength_failed' | 'cash_burn_no_profit'>;
+  unreadReason: Nullable<string>;
+  checks: ScorecardBusinessCheck[];
+}
+
+/** The price tag: where the price sits against the fair-value range, in the quote currency's major unit. */
+export interface ScorecardPriceTagAxis {
+  class: 'Cheap' | 'Fair' | 'Rich' | 'Unread';
+  basis: 'dcf_and_peers' | 'dcf_only' | 'peers_only' | 'own_history' | 'none';
+  price: Nullable<number>;
+  fairLow: Nullable<number>;
+  fairHigh: Nullable<number>;
+  dcfLow: Nullable<number>;
+  dcfHigh: Nullable<number>;
+  peerValue: Nullable<number>;
+  ownHistoryPremiumPct: Nullable<number>;
+  /** For a Rich share: the price below which it reads Fair, so the word can turn BUY. */
+  turnsBuyBelow: Nullable<number>;
+  currency: Nullable<string>;
+  reason: string;
+}
+
+/** The timing note: the trend as a note that decides no word. */
+export interface ScorecardTimingAxis {
+  score: Nullable<number>;
+  crowding: Nullable<string>;
+  note: 'falling' | 'stretched' | 'steady' | 'unread';
+  reason: string;
+}
+
 /** Raw facts, never a 0-100 score. `premiumPct` and `impliedUpsidePct` are percents (29.2 = 29.2%). */
 export interface ScorecardValuationAxis {
   notApplicable: boolean;
@@ -185,8 +240,8 @@ export interface ScorecardLookThroughDto {
 }
 
 /**
- * One symbol's four axes and the verdict word they map to (spec 726 US2). There is no composite
- * number: the axes stay separate and the word comes from a published rule table.
+ * One symbol's readings and the verdict word they map to (spec 726 US2, rules v3). There is no composite
+ * number: Business, the price tag and the timing note stay separate and the word comes from a published rule table.
  */
 export interface ScorecardDto {
   symbol: string;
@@ -199,6 +254,20 @@ export interface ScorecardDto {
   verdict: VerdictDto;
   /** Set for an ETF only: the top holdings its word was read through. Absent from older API builds. */
   lookThrough?: Nullable<ScorecardLookThroughDto>;
+  /** The three readings the word comes from, side by side (rules v3). Business and the price tag are absent for a fund. */
+  business?: Nullable<ScorecardBusinessAxis>;
+  priceTag?: Nullable<ScorecardPriceTagAxis>;
+  timing?: Nullable<ScorecardTimingAxis>;
+}
+
+/** One of the three readings as the verdict block shows it beside the others. */
+export interface ScorecardReadingView {
+  key: 'business' | 'priceTag' | 'timing';
+  label: string;
+  value: string;
+  detail: string;
+  /** Whether the reading is a point for the word, a point against it, a note, or has nothing to read. */
+  tone: 'positive' | 'negative' | 'neutral' | 'unread';
 }
 
 /** One fact behind an axis, already formatted for display. */
@@ -209,7 +278,7 @@ export interface ScorecardFact {
 
 /** One axis as the drill-down shows it: a headline value, the facts behind it and any notes. */
 export interface ScorecardAxisView {
-  axis: VerdictAxis;
+  axis: ScorecardAxisName;
   label: string;
   summary: string;
   facts: ScorecardFact[];

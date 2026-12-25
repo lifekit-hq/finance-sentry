@@ -4,6 +4,13 @@ import {
   LOOK_THROUGH_SOURCE_LABEL,
   LOOK_THROUGH_UNAVAILABLE,
   LOOK_THROUGH_UNLISTED,
+  READING_BUSINESS_CAP_NOTE,
+  READING_BUSINESS_SUFFIX,
+  READING_LABEL,
+  READING_NOT_READ,
+  READING_PRICE_TAG_BASIS,
+  READING_TIMING_DECIDES_NOTHING,
+  READING_TIMING_LABEL,
   SCORECARD_MISSING,
   SCORECARD_NOT_APPLICABLE,
   SCORECARD_NOT_SCORED,
@@ -15,7 +22,6 @@ import {
   VERDICT_CONDITION_UNIT,
   VERDICT_HELD_ROW_PREFIX,
   VERDICT_OPERATOR_LABEL,
-  VERDICT_PEER_LENS_SUBJECT,
   VERDICT_TURNS_BUY_PREFIX,
 } from '../constants/scorecard/scorecard.constants';
 import {
@@ -23,18 +29,21 @@ import {
   type LookThroughHoldingView,
   type LookThroughView,
   type ScorecardAxisView,
+  type ScorecardBusinessAxis,
   type ScorecardCrowdingAxis,
   type ScorecardDto,
   type ScorecardFact,
   type ScorecardFundamentalsAxis,
   type ScorecardLookThroughDto,
+  type ScorecardPriceTagAxis,
+  type ScorecardReadingView,
   type ScorecardStructureAxis,
+  type ScorecardTimingAxis,
   type ScorecardValuationAxis,
   type ScorecardVerdictSummary,
   type VerdictConditionDto,
   type VerdictConditionView,
   type VerdictDto,
-  type VerdictPriceLens,
   type VerdictRuleView,
   type VerdictTrailStep,
 } from '../models/scorecard/scorecard.model';
@@ -44,9 +53,14 @@ const PERCENT = 100;
 const PERCENT_DIGITS = 1;
 const RATIO_DIGITS = 2;
 const PE_DIGITS = 1;
-const UNARY_OPERATORS = new Set(['Is', 'IsNot', 'IsMissing']);
+const UNARY_OPERATORS = new Set(['Is', 'IsNot', 'IsOneOf', 'IsMissing']);
+
+/** The Business score the BUY rules need; a reading below it shows as a point against the word. */
+const BUSINESS_BUY_BAR = 50;
 
 type MaybeFact = Nullable<ScorecardFact>;
+
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Turns a scorecard (spec 726 US2) into what its drill-down shows: each axis with the facts behind it,
@@ -54,13 +68,32 @@ type MaybeFact = Nullable<ScorecardFact>;
  * every condition's outcome come from the backend's rule table, never recomputed here.
  */
 export class ScorecardUtils {
-  /** The four axes in their fixed order: structure, fundamentals, crowding, valuation. */
+  /**
+   * The drill-down parts in their fixed order: the three readings the word comes from (Business, the price tag, the timing
+   * note; a fund has only the timing note), then the facts behind the timing note and the price: structure, fundamentals,
+   * crowding and valuation.
+   */
   public static axes(card: ScorecardDto): ScorecardAxisView[] {
     return [
+      ...(card.business ? [ScorecardUtils.businessAxis(card.business)] : []),
+      ...(card.priceTag ? [ScorecardUtils.priceTagAxis(card.priceTag)] : []),
+      ...(card.timing ? [ScorecardUtils.timingAxis(card.timing)] : []),
       ScorecardUtils.structure(card.structure),
       ScorecardUtils.fundamentals(card.fundamentals),
       ScorecardUtils.crowding(card.crowding),
       ScorecardUtils.valuation(card.valuation),
+    ];
+  }
+
+  /**
+   * The readings the word comes from, side by side: Business, the price tag and the timing note, each as a headline and one
+   * line behind it. A fund has no Business or price tag, so only its timing note shows. Empty when the API sent none.
+   */
+  public static readings(card: ScorecardDto): ScorecardReadingView[] {
+    return [
+      ...(card.business ? [ScorecardUtils.businessReading(card.business)] : []),
+      ...(card.priceTag ? [ScorecardUtils.priceTagReading(card.priceTag)] : []),
+      ...(card.timing ? [ScorecardUtils.timingReading(card.timing)] : []),
     ];
   }
 
@@ -91,7 +124,7 @@ export class ScorecardUtils {
       description: rule.description,
       matched: rule.matched,
       fired: rule.fired,
-      conditions: rule.conditions.map(c => ScorecardUtils.condition(c, verdict.priceLens)),
+      conditions: rule.conditions.map(c => ScorecardUtils.condition(c)),
     }));
   }
 
@@ -132,9 +165,9 @@ export class ScorecardUtils {
     return fraction === null ? null : ScorecardUtils.signed(fraction * PERCENT, '%');
   }
 
-  /** A snake_case reason code as words: "no_regime_data" → "no regime data". */
+  /** A snake_case reason code as words, and a "Cheap|Fair" list as "Cheap or Fair": "no_regime_data" → "no regime data". */
   public static humanize(code: string): string {
-    return code.replaceAll('_', ' ');
+    return code.replaceAll('_', ' ').replaceAll('|', ' or ');
   }
 
   private static lookThroughHeadline(basis: ScorecardLookThroughDto): string {
@@ -171,19 +204,13 @@ export class ScorecardUtils {
     return `${Number.isInteger(percent) ? percent : percent.toFixed(PERCENT_DIGITS)}%`;
   }
 
-  private static condition(
-    condition: VerdictConditionDto,
-    priceLens: Nullable<VerdictPriceLens> | undefined
-  ): VerdictConditionView {
+  private static condition(condition: VerdictConditionDto): VerdictConditionView {
     const unit = VERDICT_CONDITION_UNIT[condition.axis];
     const operator = VERDICT_OPERATOR_LABEL[condition.operator];
     const unary = UNARY_OPERATORS.has(condition.operator);
-    let subject = unary
+    const subject = unary
       ? VERDICT_AXIS_LABEL[condition.axis]
       : VERDICT_CONDITION_SUBJECT[condition.axis];
-    if (!unary && condition.axis === 'Valuation' && priceLens === 'peers') {
-      subject = VERDICT_PEER_LENS_SUBJECT;
-    }
     const threshold =
       condition.threshold === null
         ? ''
@@ -193,6 +220,117 @@ export class ScorecardUtils {
       actual = unary ? ScorecardUtils.humanize(condition.actual) : condition.actual + unit;
     }
     return {text: `${subject} ${operator}${threshold}`, actual, met: condition.met};
+  }
+
+  private static businessReading(axis: ScorecardBusinessAxis): ScorecardReadingView {
+    if (axis.score === null) {
+      return {
+        key: 'business',
+        label: READING_LABEL.business,
+        value: READING_NOT_READ,
+        detail: axis.unreadReason ?? '',
+        tone: 'unread',
+      };
+    }
+    const scored = axis.checks.filter(c => c.state === 'Scored').length;
+    const capNote = axis.capReason ? READING_BUSINESS_CAP_NOTE[axis.capReason] : null;
+    return {
+      key: 'business',
+      label: READING_LABEL.business,
+      value: `${axis.score}${READING_BUSINESS_SUFFIX}`,
+      detail: capNote ?? `${scored} of ${axis.checks.length} checks scored over ${axis.yearsRead} years.`,
+      tone: axis.score >= BUSINESS_BUY_BAR ? 'positive' : 'negative',
+    };
+  }
+
+  private static priceTagReading(axis: ScorecardPriceTagAxis): ScorecardReadingView {
+    const tones = {Cheap: 'positive', Fair: 'positive', Rich: 'negative', Unread: 'unread'} as const;
+    return {
+      key: 'priceTag',
+      label: READING_LABEL.priceTag,
+      value: axis.class === 'Unread' ? READING_NOT_READ : axis.class,
+      detail: capitalise(axis.reason),
+      tone: tones[axis.class],
+    };
+  }
+
+  private static timingReading(axis: ScorecardTimingAxis): ScorecardReadingView {
+    return {
+      key: 'timing',
+      label: READING_LABEL.timing,
+      value: READING_TIMING_LABEL[axis.note],
+      detail: `${axis.reason} ${READING_TIMING_DECIDES_NOTHING}`,
+      tone: axis.note === 'unread' ? 'unread' : 'neutral',
+    };
+  }
+
+  private static businessAxis(axis: ScorecardBusinessAxis): ScorecardAxisView {
+    const capNote = axis.capReason ? READING_BUSINESS_CAP_NOTE[axis.capReason] : null;
+    return {
+      axis: 'Business',
+      label: VERDICT_AXIS_LABEL.Business,
+      summary:
+        axis.score === null ? SCORECARD_NOT_SCORED : `${axis.score} / ${SCORECARD_SCORE_OUT_OF}`,
+      facts: axis.checks.map(check => ({
+        label: capitalise(check.id),
+        value: ScorecardUtils.checkValue(check),
+      })),
+      notes: [
+        ...(capNote ? [capNote] : []),
+        ...(axis.unreadReason ? [capitalise(axis.unreadReason)] : []),
+        ...axis.checks.filter(c => c.state !== 'Unread').map(c => capitalise(c.detail)),
+      ],
+    };
+  }
+
+  private static checkValue(check: ScorecardBusinessAxis['checks'][number]): string {
+    if (check.state === 'LeftOut') {
+      return 'Left out';
+    }
+    if (check.state === 'Unread' || check.score === null) {
+      return READING_NOT_READ;
+    }
+    return `${check.score} / ${SCORECARD_SCORE_OUT_OF}`;
+  }
+
+  private static priceTagAxis(axis: ScorecardPriceTagAxis): ScorecardAxisView {
+    const money = (value: Nullable<number>): Nullable<string> =>
+      value === null ? null : MoneyUtils.format(value, axis.currency);
+    const range = (low: Nullable<number>, high: Nullable<number>): Nullable<string> =>
+      low === null || high === null ? null : `${money(low)} to ${money(high)}`;
+    return {
+      axis: 'PriceTag',
+      label: VERDICT_AXIS_LABEL.PriceTag,
+      summary: axis.class === 'Unread' ? READING_NOT_READ : axis.class,
+      facts: ScorecardUtils.present([
+        ScorecardUtils.fact('Price', money(axis.price)),
+        ScorecardUtils.fact('Fair value', range(axis.fairLow, axis.fairHigh)),
+        ScorecardUtils.fact('DCF range', range(axis.dcfLow, axis.dcfHigh)),
+        ScorecardUtils.fact('Peer value', money(axis.peerValue)),
+        ScorecardUtils.fact(
+          'P/E vs own average',
+          axis.ownHistoryPremiumPct === null
+            ? null
+            : ScorecardUtils.signed(axis.ownHistoryPremiumPct, '%')
+        ),
+        ScorecardUtils.fact('Turns BUY below', money(axis.turnsBuyBelow)),
+        ScorecardUtils.fact('Rests on', READING_PRICE_TAG_BASIS[axis.basis]),
+      ]),
+      notes: [capitalise(axis.reason)],
+    };
+  }
+
+  private static timingAxis(axis: ScorecardTimingAxis): ScorecardAxisView {
+    return {
+      axis: 'Timing',
+      label: VERDICT_AXIS_LABEL.Timing,
+      summary: READING_TIMING_LABEL[axis.note],
+      facts: ScorecardUtils.present([
+        ScorecardUtils.fact('Trend score', axis.score?.toString() ?? null),
+        ScorecardUtils.fact('Crowding', axis.crowding),
+      ]),
+      notes: [axis.reason, READING_TIMING_DECIDES_NOTHING],
+    };
   }
 
   private static structure(axis: ScorecardStructureAxis): ScorecardAxisView {
@@ -294,7 +432,7 @@ export class ScorecardUtils {
     };
   }
 
-  /** The own-history premium, else the forward P/E against peers (the fallback the verdict reads), else unknown. */
+  /** The own-history premium, else the forward P/E against peers (shown as a fact, no rule reads it), else unknown. */
   private static valuationSummary(axis: ScorecardValuationAxis): string {
     if (axis.premiumPct !== null) {
       return `P/E ${ScorecardUtils.signed(axis.premiumPct, '%')} vs its own average`;

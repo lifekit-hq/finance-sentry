@@ -20,6 +20,7 @@ import {
   VERDICT_REASON_STATUS_LABEL,
 } from '../../constants/dossier/dossier-verdict.constants';
 import {DossierVerdictUtils} from '../../utils/dossier-verdict.utils';
+import {VerdictReadingsComponent} from '../verdict-readings/verdict-readings.component';
 import {VerdictTrailComponent} from '../verdict-trail/verdict-trail.component';
 
 /**
@@ -31,7 +32,7 @@ import {VerdictTrailComponent} from '../verdict-trail/verdict-trail.component';
  */
 @Component({
   selector: 'fns-verdict-block',
-  imports: [ScorecardVerdictComponent, TagComponent, VerdictTrailComponent],
+  imports: [ScorecardVerdictComponent, TagComponent, VerdictReadingsComponent, VerdictTrailComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {class: 'block'},
   templateUrl: './verdict-block.component.html',

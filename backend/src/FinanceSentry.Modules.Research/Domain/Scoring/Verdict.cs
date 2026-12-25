@@ -1,7 +1,5 @@
 namespace FinanceSentry.Modules.Research.Domain.Scoring;
 
-using FinanceSentry.Modules.Research.Domain.Opportunity;
-
 /// <summary>
 /// The verdict vocabulary (spec 726 OQ-3). <see cref="NotScored"/> is the non-verdict: the scorecard
 /// has nothing to read, or the name sits outside the v1 universe (a single equity, or an ETF read by look-through).
@@ -16,24 +14,21 @@ public enum VerdictWord
 }
 
 /// <summary>
-/// The scorecard axis a verdict condition reads. <see cref="LookThrough"/> is the share of an ETF's top-10 weight
-/// reading BUY or better; only the ETF rule table (<see cref="EtfVerdictRules"/>) reads it.
+/// The reading a verdict condition reads. <see cref="LookThrough"/> is the share of an ETF's top-10 weight with a given
+/// word; only the ETF rule table (<see cref="EtfVerdictRules"/>) reads it. <see cref="Universe"/> is the outside-the-universe test.
 /// </summary>
 public enum VerdictAxis
 {
-    Structure,
-    Fundamentals,
-    Crowding,
-    Valuation,
-
-    /// <summary>Revenue growth year over year (rules v2 growth gate on STRONG BUY).</summary>
-    Growth,
+    Business,
+    PriceTag,
+    Timing,
+    Universe,
     LookThrough,
 }
 
 /// <summary>
-/// How a condition compares an axis value with its threshold. <see cref="IsMissing"/> makes a null
-/// axis an explicit rule, never a mid value (spec 726 FR-008).
+/// How a condition compares a reading with its threshold. <see cref="IsMissing"/> makes an unread reading an explicit
+/// rule, never a mid value (spec 726 FR-008). <see cref="IsOneOf"/> takes a threshold of names joined with <c>|</c>.
 /// </summary>
 public enum VerdictOperator
 {
@@ -43,34 +38,31 @@ public enum VerdictOperator
     AtMost,
     Is,
     IsNot,
+    IsOneOf,
     IsMissing,
 }
 
 /// <summary>
-/// The axis facts the verdict reads. <see cref="StructureScore"/> is the regime-adjusted structure score
-/// (spec 726 OQ-8). <see cref="Crowding"/> is null when the crowding axis has no extension data to
-/// classify. <see cref="ValuationPremiumPct"/> is the trailing P/E's premium over its own five-year
-/// average, in percent; null when either side is missing. From rules v2, when that history is missing the
-/// forward P/E's premium over the peer median stands in for it: <see cref="ValuationPremiumPct"/> is then the
-/// peer premium and <see cref="PriceLens"/> names which yardstick it is. <see cref="RevenueYoyPct"/> is revenue
-/// growth year over year in percent, null when not evaluable.
+/// The readings the single-name rules (version 3) decide from: whether valuation applies at all, the Business reading,
+/// the price tag and the timing note. The word comes from Business and the price tag only; timing is carried so the
+/// table can say it was read and decided nothing.
 /// </summary>
 public sealed record VerdictInputs(
-    int? StructureScore,
-    int? FundamentalsScore,
-    CrowdingClass? Crowding,
     bool ValuationNotApplicable,
-    decimal? ValuationPremiumPct,
-    decimal? RevenueYoyPct = null,
-    string? PriceLens = null);
+    BusinessReading Business,
+    PriceTagReading PriceTag,
+    TimingReading Timing);
 
-/// <summary>The yardsticks the price lens can read (<see cref="Verdict.PriceLens"/>).</summary>
+/// <summary>The readings a verdict was decided from, kept with it so its reasons and its stored row carry them.</summary>
+public sealed record VerdictReadings(BusinessReading Business, PriceTagReading PriceTag, TimingReading Timing);
+
+/// <summary>The yardsticks the valuation axis's premium can read; facts beside the price tag, not read by the rules.</summary>
 public static class PriceLenses
 {
     /// <summary>The trailing P/E against the ticker's own five-year average.</summary>
     public const string OwnHistory = "own_history";
 
-    /// <summary>The forward P/E against the median of its peers (the fallback when the own history is missing).</summary>
+    /// <summary>The forward P/E against the median of its peers.</summary>
     public const string Peers = "peers";
 }
 
@@ -80,16 +72,18 @@ public static class PriceLenses
 /// </summary>
 public static class WaitReasons
 {
-    public const string StrongBusinessWeakTrend = "strong_business_weak_trend";
-    public const string TrendWithoutBusiness = "trend_without_business";
-    public const string NotEnoughData = "not_enough_data";
+    public const string BusinessUnread = "business_unread";
+    public const string BusinessMiddling = "business_middling";
+    public const string PriceUnread = "price_unread";
+    public const string Rich = "rich";
     public const string ShortOfBuyBar = "short_of_buy_bar";
 
     public static string? Label(string? reason) => reason switch
     {
-        StrongBusinessWeakTrend => "Strong business, weak trend",
-        TrendWithoutBusiness => "Trend without the business",
-        NotEnoughData => "Not enough data",
+        BusinessUnread => "Business not read",
+        BusinessMiddling => "Business middling",
+        PriceUnread => "Price tag not read",
+        Rich => "Price is rich",
         ShortOfBuyBar => "Short of the BUY bar",
         _ => null,
     };
@@ -120,8 +114,8 @@ public sealed record VerdictRuleOutcome(
 /// A verdict word with the rule table that produced it: the rules version, the first rule that matched
 /// (the one that fired) and every rule's outcome in order (spec 726 FR-005/FR-006). Never a number
 /// (FR-007). <see cref="WaitReason"/> is the named reason of a WAIT (a <see cref="WaitReasons"/> code), null for
-/// every other word; <see cref="PriceLens"/> is the yardstick the valuation conditions read (a
-/// <see cref="PriceLenses"/> code), null when the price lens had nothing to read.
+/// every other word; <see cref="PriceLens"/> is what the price tag rests on (a <see cref="PriceTagBases"/> code), null when
+/// it read nothing. <see cref="Readings"/> are the readings the word was decided from.
 /// </summary>
 public sealed record Verdict(
     VerdictWord Word,
@@ -129,4 +123,5 @@ public sealed record Verdict(
     string FiredRuleId,
     IReadOnlyList<VerdictRuleOutcome> Rules,
     string? WaitReason = null,
-    string? PriceLens = null);
+    string? PriceLens = null,
+    VerdictReadings? Readings = null);

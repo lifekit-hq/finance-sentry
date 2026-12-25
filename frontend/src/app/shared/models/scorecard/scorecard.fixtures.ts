@@ -2,6 +2,7 @@ import {type Nullable} from '@lifekit-hq/ui';
 
 import {
   type LookThroughHoldingDto,
+  type ScorecardBusinessCheck,
   type ScorecardDto,
   type ScorecardLookThroughDto,
   type VerdictConditionDto,
@@ -14,7 +15,7 @@ const BUY_HOLDING_COUNT = 6;
 
 /** Spec fixtures for the scorecard drill-down (spec 726 US2); never imported by app code. */
 export class ScorecardFixtures {
-  /** A chased, rich name: strong structure and fundamentals, Extended and 29.2% over its own P/E average. */
+  /** A sound business at a rich price: Business 85, price 260 against fair value 140 to 170, a stretched trend. The word is WAIT. */
   public static scorecard(overrides: Partial<ScorecardDto> = {}): ScorecardDto {
     return {
       symbol: 'NVDA',
@@ -70,65 +71,107 @@ export class ScorecardFixtures {
         isStale: false,
         notEvaluableReason: null,
       },
+      business: {
+        score: 85,
+        yearsRead: 3,
+        capReason: null,
+        unreadReason: null,
+        checks: [
+          ScorecardFixtures.check('profit', 92, 'operating margin 41% over 3 year(s)'),
+          ScorecardFixtures.check('return', 100, 'return on invested capital 33% averaged over 3 year(s)'),
+          ScorecardFixtures.check('growth', 90, 'revenue growth 38% a year over 2 years'),
+          ScorecardFixtures.check('strength', 100, 'net cash'),
+          ScorecardFixtures.check('dilution', 60, 'diluted share count changed 1% a year over 2 years'),
+        ],
+      },
+      priceTag: {
+        class: 'Rich',
+        basis: 'dcf_and_peers',
+        price: 260,
+        fairLow: 140,
+        fairHigh: 170,
+        dcfLow: 140,
+        dcfHigh: 170,
+        peerValue: 150,
+        ownHistoryPremiumPct: 29.2,
+        turnsBuyBelow: 204,
+        currency: 'USD',
+        reason: 'price 260 against fair value 140 to 170 from the DCF and the peer comparison',
+      },
+      timing: {
+        score: 88,
+        crowding: 'Extended',
+        note: 'stretched',
+        reason: 'The trend score is 88 and the price is stretched: crowding is Extended.',
+      },
       verdict: {
-        word: 'Avoid',
-        rulesVersion: 1,
-        firedRuleId: 'extended_and_rich',
+        word: 'Wait',
+        rulesVersion: 3,
+        firedRuleId: 'rich',
         structureBasis: 'adjusted',
+        waitReason: 'rich',
+        waitReasonLabel: 'Price is rich',
+        priceLens: 'dcf_and_peers',
         rules: [
           ScorecardFixtures.rule('outside_universe', 'NotScored', false, [
-            ScorecardFixtures.condition('Valuation', 'Is', 'not_applicable', 'applicable', false),
+            ScorecardFixtures.condition('Universe', 'Is', 'not_applicable', 'applicable', false),
           ]),
-          ScorecardFixtures.rule('weak_structure', 'Avoid', false, [
-            ScorecardFixtures.condition('Structure', 'LessThan', '30', '88', false),
+          ScorecardFixtures.rule('no_axis_data', 'NotScored', false, [
+            ScorecardFixtures.condition('Business', 'IsMissing', null, '85', false),
+            ScorecardFixtures.condition('PriceTag', 'Is', 'Unread', 'Rich', false),
+            ScorecardFixtures.condition('Timing', 'IsMissing', null, '88', false),
+          ]),
+          ScorecardFixtures.rule('weak_business', 'Avoid', false, [
+            ScorecardFixtures.condition('Business', 'LessThan', '30', '85', false),
+          ]),
+          ScorecardFixtures.rule('business_unread', 'Wait', false, [
+            ScorecardFixtures.condition('Business', 'IsMissing', null, '85', false),
+          ]),
+          ScorecardFixtures.rule('business_middling', 'Wait', false, [
+            ScorecardFixtures.condition('Business', 'AtLeast', '30', '85', true),
+            ScorecardFixtures.condition('Business', 'LessThan', '50', '85', false),
+          ]),
+          ScorecardFixtures.rule('price_unread', 'Wait', false, [
+            ScorecardFixtures.condition('PriceTag', 'Is', 'Unread', 'Rich', false),
           ]),
           ScorecardFixtures.rule(
-            'extended_and_rich',
-            'Avoid',
+            'rich',
+            'Wait',
             true,
-            [
-              ScorecardFixtures.condition('Crowding', 'Is', 'Extended', 'Extended', true),
-              ScorecardFixtures.condition('Valuation', 'GreaterThan', '0', '29.2', true),
-            ],
+            [ScorecardFixtures.condition('PriceTag', 'Is', 'Rich', 'Rich', true)],
             true
           ),
-          ScorecardFixtures.rule('buy', 'Buy', true, [
-            ScorecardFixtures.condition('Structure', 'AtLeast', '50', '88', true),
-            ScorecardFixtures.condition('Fundamentals', 'AtLeast', '50', '80', true),
+          ScorecardFixtures.rule('strong_buy', 'StrongBuy', false, [
+            ScorecardFixtures.condition('Business', 'AtLeast', '70', '85', true),
+            ScorecardFixtures.condition('PriceTag', 'Is', 'Cheap', 'Rich', false),
           ]),
-          ScorecardFixtures.rule('buy_fundamentals_missing', 'Buy', false, [
-            ScorecardFixtures.condition('Fundamentals', 'IsMissing', null, '80', false),
+          ScorecardFixtures.rule('buy', 'Buy', false, [
+            ScorecardFixtures.condition('Business', 'AtLeast', '50', '85', true),
+            ScorecardFixtures.condition('PriceTag', 'IsOneOf', 'Cheap|Fair', 'Rich', false),
           ]),
           ScorecardFixtures.rule('otherwise', 'Wait', true, []),
         ],
         reasons: [
           {
-            axis: 'Structure',
+            axis: 'Business',
             status: 'Pass',
-            text: 'Structure 88 clears the BUY bar of 50 and the STRONG BUY bar of 70.',
+            text: 'Business 85 clears the BUY bar of 50 and the STRONG BUY bar of 70.',
             decisive: false,
           },
           {
-            axis: 'Fundamentals',
-            status: 'Pass',
-            text: 'Fundamentals 80 clear the BUY bar of 50 and the STRONG BUY bar of 70.',
+            axis: 'PriceTag',
+            status: 'Fail',
+            text: 'Price tag Rich: price 260 against fair value 140 to 170 from the DCF and the peer comparison. It turns BUY below 204.',
+            decisive: true,
+          },
+          {
+            axis: 'Timing',
+            status: 'NotApplicable',
+            text: 'Timing: The trend score is 88 and the price is stretched: crowding is Extended. A timing note decides no word.',
             decisive: false,
-          },
-          {
-            axis: 'Crowding',
-            status: 'Fail',
-            text: 'Crowding is Extended: STRONG BUY needs it not Extended, and Extended with a P/E above its own average is AVOID.',
-            decisive: true,
-          },
-          {
-            axis: 'Valuation',
-            status: 'Fail',
-            text: 'P/E premium to its 5-year average is +29.2%: STRONG BUY allows at most 10%.',
-            decisive: true,
           },
         ],
-        turnsBuyWhen:
-          'crowding is no longer Extended or the P/E premium falls to 0% or below (reads +29.2%)',
+        turnsBuyWhen: 'the price falls below 204 (reads 260)',
       },
       ...overrides,
     };
@@ -142,47 +185,48 @@ export class ScorecardFixtures {
       symbol: 'SPY',
       fundamentals: {...base.fundamentals, score: null, revenueYoy: null, grossMarginLatest: null},
       valuation: {...base.valuation, notApplicable: true, trailingPe: null, premiumPct: null},
+      business: null,
+      priceTag: null,
+      timing: {
+        score: 88,
+        crowding: 'Normal',
+        note: 'steady',
+        reason: 'The trend score is 88: no timing warning.',
+      },
       verdict: {
         word: 'Buy',
-        rulesVersion: 1,
+        rulesVersion: 2,
         firedRuleId: 'etf_buy',
         structureBasis: 'adjusted',
         rules: [
           ScorecardFixtures.rule('etf_no_data', 'NotScored', false, [
-            ScorecardFixtures.condition('Structure', 'IsMissing', null, '88', false),
+            ScorecardFixtures.condition('Timing', 'IsMissing', null, '88', false),
             ScorecardFixtures.condition('LookThrough', 'IsMissing', null, '60', false),
           ]),
-          ScorecardFixtures.rule('etf_weak_structure', 'Avoid', false, [
-            ScorecardFixtures.condition('Structure', 'LessThan', '30', '88', false),
-          ]),
-          ScorecardFixtures.rule('etf_structure_missing', 'Wait', false, [
-            ScorecardFixtures.condition('Structure', 'IsMissing', null, '88', false),
+          ScorecardFixtures.rule('etf_avoid', 'Avoid', false, [
+            ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '10', false),
           ]),
           ScorecardFixtures.rule(
             'etf_buy',
             'Buy',
             true,
-            [
-              ScorecardFixtures.condition('Structure', 'AtLeast', '50', '88', true),
-              ScorecardFixtures.condition('Crowding', 'IsNot', 'Extended', 'Normal', true),
-              ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '60', true),
-            ],
+            [ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '60', true)],
             true
           ),
           ScorecardFixtures.rule('etf_otherwise', 'Wait', true, []),
         ],
         reasons: [
           {
-            axis: 'Structure',
-            status: 'Pass',
-            text: 'Fund structure 88 clears the BUY bar of 50.',
-            decisive: true,
-          },
-          {
             axis: 'LookThrough',
             status: 'Pass',
             text: '60% of the top 10 weight reads BUY or better, above the 50% BUY needs.',
             decisive: true,
+          },
+          {
+            axis: 'Timing',
+            status: 'NotApplicable',
+            text: 'Fund timing: The trend score is 88: no timing warning. A timing note decides no word.',
+            decisive: false,
           },
         ],
         turnsBuyWhen: null,
@@ -201,7 +245,7 @@ export class ScorecardFixtures {
       name: `Holding ${index + 1}`,
       weightPct: HOLDING_WEIGHT_PCT,
       word: index < BUY_HOLDING_COUNT ? 'Buy' : 'Wait',
-      firedRuleId: index < BUY_HOLDING_COUNT ? 'buy_fundamentals_missing' : 'otherwise',
+      firedRuleId: index < BUY_HOLDING_COUNT ? 'buy' : 'otherwise',
     }));
     return {
       status: 'complete',
@@ -215,6 +259,14 @@ export class ScorecardFixtures {
       note: null,
       ...overrides,
     };
+  }
+
+  public static check(
+    id: ScorecardBusinessCheck['id'],
+    score: number,
+    detail: string
+  ): ScorecardBusinessCheck {
+    return {id, state: 'Scored', score, failed: false, detail, inputs: {}};
   }
 
   public static rule(
