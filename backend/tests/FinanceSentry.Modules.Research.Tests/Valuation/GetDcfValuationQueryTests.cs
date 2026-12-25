@@ -21,8 +21,8 @@ using Xunit;
 /// typed reason and no number, the equity bridge, the exit-multiple cross-check and the short-reply shape.
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
 /// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax rate,
-/// the base-year flag, the cost-of-debt ceiling and the equity-investments flag run on Yahoo readings of BP, Eni,
-/// Equinor, Harbour Energy and American Airlines instead.
+/// the base-year flag, the cost-of-debt ceiling, the debt tax shield, and the equity-investments and depreciation flags
+/// run on Yahoo readings of BP, Eni, Equinor, Harbour Energy and American Airlines instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -595,14 +595,36 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var eni = await Run(target: EniMetrics(), history: EniHistory(), yield: 5.03m);
 
         eni.Assumptions!.Wacc.Should().Be(
-            0.0636m,
-            "7.03% on 68,806 of equity in euros and 7.03% x (1 - 42.6%) on 19,760 of net debt; 8,170 over 39,898 would give 8.08%");
+            0.0640m,
+            "7.03% on 68,804 of equity in euros and 7.03% x (1 - 40%) on 19,760 of net debt; 8,170 over 39,898 would give 8.08%");
         eni.Flags.Should().Contain(DcfFlags.CostOfDebtDefaulted);
 
         var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
 
         bp.Assumptions!.Wacc.Should().Be(0.0657m, "5,128 over 69,616 of debt is 7.37%, under 5.03% + 10pt, after tax 4.65% on 26,563 of net debt");
         bp.Flags.Should().NotContain(DcfFlags.CostOfDebtDefaulted);
+    }
+
+    // The defect behind Harbour Energy's DCF of December 2026, 45 times its price: the after-tax cost of debt shielded
+    // interest at its 80% petroleum rate, though the United Kingdom's and Norway's special taxes do not deduct interest.
+    // American Airlines' 28.1% is an ordinary rate and shields its interest whole.
+    [Fact]
+    public async Task Interest_is_shielded_at_no_more_than_an_ordinary_corporate_rate_of_forty_percent()
+    {
+        var harbour = await Run(target: HarbourMetrics(), history: HarbourHistory(), yield: 5.03m);
+
+        harbour.Assumptions!.TaxRate.Should().Be(0.80m, "the cash flows keep the filer's own rate");
+        harbour.Assumptions.Wacc.Should().Be(
+            0.0546m,
+            "7.03% on 4,823 of equity in dollars and 537 over 7,675 of debt, 7.00% x (1 - 40%), on 6,005 of net debt; an 80% shield gives 3.91%");
+        harbour.Flags.Should().Contain(DcfFlags.DebtTaxShieldCapped);
+
+        var airline = await Run(target: AmericanAirlinesMetrics(), history: AmericanAirlinesHistory(), yield: 5.03m);
+
+        airline.Assumptions!.Wacc.Should().Be(
+            0.0528m,
+            "12.14% on 8,163 of equity and 1,716 over 37,207 of debt, 4.61% x (1 - 28.1%), on 28,469 of net debt; a 40% shield gives 4.86%");
+        airline.Flags.Should().NotContain(DcfFlags.DebtTaxShieldCapped);
     }
 
     // The 10-year yield at the end of 2020, and debt that costs 30 of interest on 16,000: a balance sheet mostly of
@@ -797,6 +819,25 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
 
         bp.Flags.Should().NotContain(DcfFlags.EquityInvestmentsOmitted);
+    }
+
+    // The response names the input behind a value far from the price (December 2026): Harbour Energy's depreciation,
+    // 32.2% of revenue against 20.6% for capex, is cash every projected year and the terminal value add back without
+    // reinvesting it. BP's 8.6% against 7.3% is a smaller part of its cash flow.
+    [Fact]
+    public async Task Depreciation_above_capex_of_a_quarter_of_free_cash_flow_or_more_is_flagged()
+    {
+        var harbour = await Run(target: HarbourMetrics(), history: HarbourHistory(), yield: 5.03m);
+
+        harbour.Flags.Should().Contain(
+            DcfFlags.DepreciationAboveCapex,
+            "the 11.6% excess is 61% of a free cash flow before working capital of 37.1% x (1 - 80%) + 11.6% of revenue");
+
+        var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
+
+        bp.Flags.Should().NotContain(
+            DcfFlags.DepreciationAboveCapex,
+            "the 1.3% excess is 17% of a free cash flow before working capital of 10.1% x (1 - 36.8%) + 1.3% of revenue");
     }
 
     // --- overrides ---
