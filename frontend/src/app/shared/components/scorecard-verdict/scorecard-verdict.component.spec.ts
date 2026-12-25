@@ -30,8 +30,7 @@ describe('ScorecardVerdictComponent', () => {
 
   it('shows the trend-only note when the API sends one, and nothing when it does not', () => {
     const card = ScorecardFixtures.scorecard();
-    const note =
-      'A note the API sent with the word.';
+    const note = 'A note the API sent with the word.';
 
     expect(text(render(card), 'verdict-trend-only-note')).toBe('');
     expect(
@@ -81,7 +80,15 @@ describe('ScorecardVerdictComponent', () => {
   it('opens into the readings and the facts behind them, each with its headline', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    for (const axis of ['Business', 'PriceTag', 'Timing', 'Structure', 'Fundamentals', 'Crowding', 'Valuation']) {
+    for (const axis of [
+      'Business',
+      'PriceTag',
+      'Timing',
+      'Structure',
+      'Fundamentals',
+      'Crowding',
+      'Valuation',
+    ]) {
       expect(host.querySelector(`[data-testid="verdict-axis-${axis}"]`)).not.toBeNull();
     }
     expect(text(host, 'verdict-axis-Business')).toContain('85 / 100');
@@ -145,9 +152,7 @@ describe('ScorecardVerdictComponent', () => {
     const host = render(ScorecardFixtures.scorecard());
 
     expect(text(host, 'verdict-rule-rich')).toContain('Price tag is Rich · read Rich: met');
-    expect(text(host, 'verdict-rule-weak_business')).toContain(
-      'Business < 30 · read 85: not met'
-    );
+    expect(text(host, 'verdict-rule-weak_business')).toContain('Business < 30 · read 85: not met');
   });
 
   it('names which trend score the timing note reads', () => {

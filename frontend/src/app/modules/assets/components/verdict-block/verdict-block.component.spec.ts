@@ -52,8 +52,18 @@ function card(word: VerdictWord, turnsBuyWhen: string | null = null): ScorecardD
       word,
       reasons: [
         REASON,
-        {...REASON, axis: 'PriceTag', status: 'Fail', text: 'Price tag Rich: price 260 against fair value 140 to 170.'},
-        {...REASON, axis: 'Timing', status: 'NotApplicable', text: 'Timing: the price is stretched.'},
+        {
+          ...REASON,
+          axis: 'PriceTag',
+          status: 'Fail',
+          text: 'Price tag Rich: price 260 against fair value 140 to 170.',
+        },
+        {
+          ...REASON,
+          axis: 'Timing',
+          status: 'NotApplicable',
+          text: 'Timing: the price is stretched.',
+        },
       ],
       turnsBuyWhen,
     },

@@ -78,10 +78,18 @@ export class ScorecardFixtures {
         unreadReason: null,
         checks: [
           ScorecardFixtures.check('profit', 92, 'operating margin 41% over 3 year(s)'),
-          ScorecardFixtures.check('return', 100, 'return on invested capital 33% averaged over 3 year(s)'),
+          ScorecardFixtures.check(
+            'return',
+            100,
+            'return on invested capital 33% averaged over 3 year(s)'
+          ),
           ScorecardFixtures.check('growth', 90, 'revenue growth 38% a year over 2 years'),
           ScorecardFixtures.check('strength', 100, 'net cash'),
-          ScorecardFixtures.check('dilution', 60, 'diluted share count changed 1% a year over 2 years'),
+          ScorecardFixtures.check(
+            'dilution',
+            60,
+            'diluted share count changed 1% a year over 2 years'
+          ),
         ],
       },
       priceTag: {

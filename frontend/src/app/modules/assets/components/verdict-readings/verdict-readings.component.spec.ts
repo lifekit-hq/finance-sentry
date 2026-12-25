@@ -23,7 +23,9 @@ describe('VerdictReadingsComponent', () => {
 
     expect(text(host, 'verdict-reading-business')).toContain('85 / 100');
     expect(text(host, 'verdict-reading-priceTag')).toContain('Rich');
-    expect(text(host, 'verdict-reading-priceTag')).toContain('price 260 against fair value 140 to 170');
+    expect(text(host, 'verdict-reading-priceTag')).toContain(
+      'price 260 against fair value 140 to 170'
+    );
     expect(text(host, 'verdict-reading-timing')).toContain('Stretched');
   });
 

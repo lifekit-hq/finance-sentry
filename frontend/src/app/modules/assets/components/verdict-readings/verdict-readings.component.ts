@@ -2,7 +2,10 @@ import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core
 
 import {type ScorecardDto} from '../../../../shared/models/scorecard/scorecard.model';
 import {ScorecardUtils} from '../../../../shared/utils/scorecard.utils';
-import {READING_TONE_CLASS, READINGS_HEADING} from '../../constants/dossier/dossier-verdict.constants';
+import {
+  READING_TONE_CLASS,
+  READINGS_HEADING,
+} from '../../constants/dossier/dossier-verdict.constants';
 
 /**
  * The readings the verdict word comes from, side by side (rules v3): Business, the price tag and the timing note. They
