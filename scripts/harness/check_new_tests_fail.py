@@ -2,11 +2,13 @@
 """Checks that a pull request's new backend tests fail when its production code is put back to the merge base (#1615).
 
 A new test that still passes without the change it covers does not guard that change. The check takes each test
-attribute the diff adds under backend/tests, checks out the head in a scratch worktree, returns every non-test path
-to its state at the merge base and runs those tests. A test that passes there is named and the check exits 1.
-A test that fails there is the intended result. A test that does not compile without the change is named as
-build-broken: it cannot show anything about behaviour, so it does not fail the check. A test that never ran fails
-the check, and so does a test run that stopped for a reason other than a compile error (a restore failure, say).
+the diff adds under backend/tests (an attribute named Fact or Theory or ending in either, such as DockerRequiredFact,
+with whatever comments or attributes stand between it and its method), checks out the head in a scratch worktree,
+returns every non-test path to its state at the merge base and runs those tests. A test that passes there is named
+and the check exits 1. A test that fails there is the intended result. A test that does not compile without the
+change is named as build-broken: it cannot show anything about behaviour, so it does not fail the check. A test that
+never ran fails the check, and so does a test run that stopped for a reason other than a compile error (a restore
+failure, say).
 A test project the change deletes is put back too, so the base solution file still loads. A change with no production path has nothing to put back, so the check says so and passes. So does a change whose
 other paths CI's area classifier keeps out of the backend area, such as docs and frontend files.
 
@@ -26,8 +28,18 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 TEST_ROOT = "backend/tests/"
 SOLUTION = "backend/FinanceSentry.sln"
 AREAS = os.path.join(REPO, ".github", "scripts", "changed-areas.sh")
-TEST_ATTR = re.compile(r"^\s*\[(Fact|Theory|Test|TestMethod)\b")
-METHOD = re.compile(r"\b(\w+)\s*\(")
+# xunit discovers a method by FactAttribute or a subclass of it, whose names end in Fact or Theory by convention
+# ([DockerRequiredFact]). Test and TestMethod are NUnit's and MSTest's.
+TEST_ATTRIBUTE = re.compile(r"(?:\w+\.)*(?:\w*(?:Fact|Theory)|Test|TestMethod)(?:Attribute)?")
+IDENTIFIER = re.compile(r"@?[^\W\d]\w*")
+NUMBER = re.compile(r"\d[\w.]*")
+STRING_START = re.compile(r'(\$*)(@?)(\$*)"')
+QUOTES = re.compile(r'"+')
+# An attribute section starts a declaration, so it follows one of these tokens; a '[' after anything else is an
+# indexer or a collection expression.
+BEFORE_ATTRIBUTE = {None, "{", "}", ";", "]"}
+OPENERS, CLOSERS = {"[", "(", "{"}, {"]", ")", "}"}
+NOT_A_SIGNATURE = {"{", "}", ";", "=", "[", "]", ")"}
 COMPILE_ERROR = re.compile(r"error CS\d+")
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 FAILED_OUTCOMES = {"Failed", "Error", "Timeout", "Aborted"}
@@ -38,36 +50,201 @@ def git(repo, *args):
 
 
 def parse_added_tests(diff_text):
-    """(path, method) for each test attribute a unified diff adds under TEST_ROOT.
+    """(path, method) for each test a unified diff adds under TEST_ROOT.
 
-    The method is the first call-like name on the added line after the attribute; attributes stacked above it
-    ([Trait], [InlineData]) are skipped. An attribute and method on one line is taken as is.
+    A test is added when one run of added lines holds both its test attribute and its method's name. Each run is
+    read as C# code, so whatever stands between the attribute and the method is passed over: comment and blank
+    lines, preprocessor lines, more attribute sections such as [Trait] and [InlineData] rows, and attribute
+    arguments over several lines. A name inside a comment or an attribute argument is never taken as the method.
     """
     found = []
     path = None
-    pending = False
+    in_header = True
+    run = []
+
+    def end_run():
+        found.extend((path, name) for name in _test_methods(_tokens("\n".join(run))))
+        run.clear()
+
     for line in diff_text.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff --git"):
+            end_run()
+            path, in_header = None, True
+        elif in_header and line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else None
-            pending = False
-        elif line.startswith("@@") or line.startswith("diff --git"):
-            pending = False
-        elif line.startswith("+"):
-            body = line[1:]
-            if TEST_ATTR.match(body):
-                parts = body.split("]", 1)
-                method = METHOD.search(parts[1]) if len(parts) == 2 else None
-                if method:
-                    found.append((path, method.group(1)))
-                    pending = False
-                else:
-                    pending = True
-            elif pending and not body.lstrip().startswith("["):
-                method = METHOD.search(body)
-                if method:
-                    found.append((path, method.group(1)))
-                pending = False
+        elif line.startswith("@@"):
+            end_run()
+            in_header = False
+        elif not in_header and line.startswith("+"):
+            run.append(line[1:])
+        else:
+            end_run()
+    end_run()
     return [(p, n) for p, n in found if p and p.startswith(TEST_ROOT) and p.endswith(".cs")]
+
+
+def _tokens(text):
+    """The code tokens of C# text. Comments and preprocessor lines are dropped; a string or char literal is one '"'."""
+    tokens = []
+    i, n = 0, len(text)
+    line_start = True
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line_start, i = True, i + 1
+        elif c.isspace():
+            i += 1
+        elif (c == "#" and line_start) or text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i, line_start = (n if end < 0 else end + 2), False
+        else:
+            line_start = False
+            if c == "'":
+                i = _skip_char(text, i)
+                tokens.append('"')
+            elif STRING_START.match(text, i):
+                i = _skip_string(text, i)
+                tokens.append('"')
+            else:
+                word = IDENTIFIER.match(text, i) or NUMBER.match(text, i)
+                tokens.append(word.group() if word else c)
+                i = word.end() if word else i + 1
+    return tokens
+
+
+def _skip_char(text, i):
+    """The index after the char literal that opens at text[i]."""
+    j = i + 1
+    while j < len(text):
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "'":
+            return j + 1
+        elif text[j] == "\n":
+            return j
+        else:
+            j += 1
+    return len(text)
+
+
+def _skip_string(text, i):
+    """The index after the string literal that opens at text[i]: regular, verbatim, interpolated or raw.
+
+    A regular string cannot hold a line break, so one left open by a mistyped line ends at the line's end and the
+    rest of the code still reads.
+    """
+    prefix = STRING_START.match(text, i)
+    verbatim = prefix.group(2) == "@"
+    interpolated = "$" in prefix.group(1) + prefix.group(3)
+    q = prefix.end() - 1
+    quotes = QUOTES.match(text, q).end() - q
+    if not verbatim and quotes >= 3:
+        end = text.find('"' * quotes, q + quotes)
+        return len(text) if end < 0 else end + quotes
+    j = q + 1
+    while j < len(text):
+        c = text[j]
+        if verbatim and c == '"':
+            if not text.startswith('""', j):
+                return j + 1
+            j += 2
+        elif not verbatim and c == "\\":
+            j += 2
+        elif not verbatim and c in '"\n':
+            return j + 1 if c == '"' else j
+        elif interpolated and c == "{":
+            j = j + 2 if text.startswith("{{", j) else _skip_hole(text, j + 1, not verbatim)
+        else:
+            j += 1
+    return len(text)
+
+
+def _skip_hole(text, j, one_line):
+    """The index after the interpolation hole whose code starts at text[j], skipping strings nested in it."""
+    depth = 1
+    while j < len(text):
+        c = text[j]
+        if c == "'":
+            j = _skip_char(text, j)
+        elif STRING_START.match(text, j):
+            j = _skip_string(text, j)
+        elif c == "\n" and one_line:
+            return j
+        else:
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            j += 1
+            if depth == 0:
+                return j
+    return len(text)
+
+
+def _test_methods(tokens):
+    """The name of each method in tokens that carries a test attribute."""
+    found = []
+    i, before = 0, None
+    while i < len(tokens):
+        if tokens[i] == "[" and before in BEFORE_ATTRIBUTE:
+            is_test = False
+            while i < len(tokens) and tokens[i] == "[":
+                i, names = _attribute_section(tokens, i)
+                is_test = is_test or any(_is_test_attribute(name) for name in names)
+            name = _method_name(tokens, i) if is_test else None
+            if name:
+                found.append(name)
+            before = "]"
+        else:
+            before = tokens[i]
+            i += 1
+    return found
+
+
+def _attribute_section(tokens, i):
+    """(index after the section, its attribute names) for the attribute section that opens at tokens[i]."""
+    names, name, in_arguments, depth = [], [], False, 0
+    for j in range(i, len(tokens)):
+        t = tokens[j]
+        if t in OPENERS:
+            depth += 1
+            in_arguments = in_arguments or (depth == 2 and t == "(")
+        elif t in CLOSERS:
+            depth -= 1
+            if depth == 0:
+                names.append("".join(name))
+                return j + 1, names
+        elif depth == 1 and t == ",":
+            names.append("".join(name))
+            name, in_arguments = [], False
+        elif depth == 1 and not in_arguments:
+            name.append(t)
+    names.append("".join(name))
+    return len(tokens), names
+
+
+def _is_test_attribute(name):
+    """Whether an attribute name, with any target ('method:') and alias ('global::') taken off, is a test's."""
+    name = re.sub(r"^\w+:(?!:)", "", name).rsplit("::", 1)[-1]
+    return TEST_ATTRIBUTE.fullmatch(name) is not None
+
+
+def _method_name(tokens, i):
+    """The name of the method declared from tokens[i], or None when something other than a method follows."""
+    for j in range(i, len(tokens)):
+        if tokens[j] == "(":
+            k = j - 1
+            if k >= i and tokens[k] == ">":
+                depth = 0
+                while k >= i:
+                    depth += {">": 1, "<": -1}.get(tokens[k], 0)
+                    k -= 1
+                    if depth == 0:
+                        break
+            return tokens[k].lstrip("@") if k >= i and IDENTIFIER.fullmatch(tokens[k]) else None
+        if tokens[j] in NOT_A_SIGNATURE:
+            return None
+    return None
 
 
 def short_name(test_name):
