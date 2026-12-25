@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: lifekit-hq/.github/.github/workflows/standard.yml@v4
+    uses: lifekit-hq/.github/.github/workflows/standard.yml@v9.0.0
     with:
       # K3: these files were over 1,000 lines when the standard was adopted; they may not grow.
       k3-exceptions: |
