@@ -125,7 +125,7 @@ public sealed class RunRecommendationTriggersCommandHandler(
             return false;
         }
 
-        var position = await positions.ReadAsync(book, ticker, ct);
+        var position = await positions.ReadAsync(userId, book, ticker, ct);
         if (position is not { Held: true })
         {
             return false;
@@ -154,7 +154,7 @@ public sealed class RunRecommendationTriggersCommandHandler(
             return false;
         }
 
-        var position = await positions.ReadAsync(book, ticker, ct);
+        var position = await positions.ReadAsync(userId, book, ticker, ct);
         if (position is not { Held: true })
         {
             return false;

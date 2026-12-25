@@ -37,6 +37,7 @@ public sealed class GetAssetDossierQueryHandler(
     PositionReturnsReader returnsReader,
     DisposalTaxContextReader disposalTax,
     ScorecardReader scorecards,
+    ICoinSymbolReader coinSymbols,
     TimeProvider clock,
     ILogger<GetAssetDossierQueryHandler> logger,
     IOptions<NotableMoveOptions>? moveOptions = null)
@@ -65,8 +66,16 @@ public sealed class GetAssetDossierQueryHandler(
         // request's one scoped ResearchDbContext, which allows a single operation at a time. Each read is wrapped
         // so one failure cannot 500 the rest.
         var book = await Safe(failed, "book figures", () => bookFigures.ReadAsync(userId, ct));
+        var coins = await Safe(failed, "coin symbols", () => coinSymbols.ReadAsync(userId, ct));
+        var quoteSymbols = SubjectQuoteSymbols.WithHeldCoins(coins, book);
+        var isCoin = quoteSymbols.IsCoin(symbol);
         var allTheses = await Safe(failed, "theses", () => theses.Handle(new GetThesesQuery(userId), ct));
-        var valuationResult = await Safe(failed, "valuation", () => valuation.Handle(new GetValuationSnapshotQuery(symbol, null), ct));
+
+        // A coin has no company valuation, and the listed security sharing its symbol is not read. The not-applicable
+        // marker is what the page keys its crypto layout on when the coin is no longer held.
+        var valuationResult = isCoin
+            ? ValuationSnapshotResult.ForNonEquity(symbol)
+            : await Safe(failed, "valuation", () => valuation.Handle(new GetValuationSnapshotQuery(symbol, null), ct));
         var newsResult = await Safe(failed, "news", () => news.Handle(new GetNewsForTickerQuery(symbol, null, NewsLimit), ct));
         var earningsResult = await Safe(failed, "earnings calendar", () => earnings.Handle(
             new GetEarningsCalendarQuery([symbol], null, today, today.AddDays(EarningsDays), EarningsEventType.Earnings), ct));
@@ -79,24 +88,17 @@ public sealed class GetAssetDossierQueryHandler(
 
         var bookPosition = book?.Positions.FirstOrDefault(
             p => p.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
-        var isCrypto = DossierTickers.IsCrypto(bookPosition?.AssetClass) || valuationResult?.NotApplicable == true;
-
-        // Crypto has no analyst coverage or company fundamentals: its valuation is reduced to the not-applicable
-        // marker the page keys its crypto layout on, and the analyst source is not read.
-        if (isCrypto && valuationResult is { NotApplicable: false })
-        {
-            valuationResult = null;
-        }
-
+        var isCrypto = isCoin || valuationResult?.NotApplicable == true;
         valuationResult = InMajorUnits(valuationResult);
 
+        // Crypto has no analyst coverage or company fundamentals, so neither source is read.
         var analystResult = isCrypto
             ? null
             : await Safe(failed, "analyst actions", () => analystActions.Handle(
                 new GetAnalystActionsQuery(symbol, today.AddDays(-AnalystActionDays), null, AnalystActionLimit), ct));
 
         var yearHistory = await Safe(failed, "price history", () => priceHistory.GetAsync(
-            DossierTickers.ToChartTicker(symbol, bookPosition?.AssetClass), ChartRange.OneYear, ct)) ?? PriceHistory.Empty;
+            quoteSymbols.For(symbol), ChartRange.OneYear, ct)) ?? PriceHistory.Empty;
         var benchmarkHistory = await Safe(failed, "benchmark history", () => priceHistory.GetAsync(DossierTickers.Benchmark, ChartRange.OneYear, ct))
             ?? PriceHistory.Empty;
         var facts = isCrypto
@@ -111,7 +113,7 @@ public sealed class GetAssetDossierQueryHandler(
             ? await Safe(failed, "scorecard", () => scorecards.ReadAsync(
                 symbol, scorecardValuation, facts, ct, valuationResult?.Sector, valuationResult?.Industry,
                 valuationResult?.PeerSet?.Peers.Select(p => p.ForwardPe).ToList(),
-                lookThrough: !DossierTickers.IsCrypto(bookPosition?.AssetClass)))
+                lookThrough: !isCoin))
             : null;
         var scorecardGap = ScorecardGapFor(request.IncludeVerdicts, scorecard is not null);
 

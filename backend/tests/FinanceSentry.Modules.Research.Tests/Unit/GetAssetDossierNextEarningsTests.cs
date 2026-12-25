@@ -81,6 +81,7 @@ public class GetAssetDossierNextEarningsTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            FixedCoinSymbolReader.None,
             Clock,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 

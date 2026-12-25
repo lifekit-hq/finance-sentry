@@ -15,6 +15,7 @@ public sealed record GetAssetChartQuery(Guid UserId, string Symbol, string Range
 
 public sealed class GetAssetChartQueryHandler(
     IBookFiguresService bookFigures,
+    ICoinSymbolReader coinSymbols,
     IPriceHistoryService priceHistory,
     PositionReturnsReader returnsReader)
     : IQueryHandler<GetAssetChartQuery, AssetChartResult>
@@ -30,8 +31,9 @@ public sealed class GetAssetChartQueryHandler(
 
         var book = await bookFigures.ReadAsync(request.UserId, ct);
         var position = book.Positions.FirstOrDefault(p => p.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
+        var quoteSymbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, request.UserId, book, ct);
 
-        var history = await priceHistory.GetAsync(DossierTickers.ToChartTicker(symbol, position?.AssetClass), range, ct);
+        var history = await priceHistory.GetAsync(quoteSymbols.For(symbol), range, ct);
         var benchmark = await priceHistory.GetAsync(DossierTickers.Benchmark, range, ct);
 
         var points = Rebase(history, benchmark);
