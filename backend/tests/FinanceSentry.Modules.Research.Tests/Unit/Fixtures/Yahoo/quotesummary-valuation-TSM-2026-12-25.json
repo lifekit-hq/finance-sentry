@@ -1,0 +1,137 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "quoteType": "EQUITY",
+          "regularMarketPrice": {
+            "raw": 348.11,
+            "fmt": "348.11"
+          },
+          "regularMarketTime": 1798135202,
+          "longName": "Taiwan Semiconductor Manufacturing Company Limited",
+          "shortName": "Taiwan Semiconductor Manufactur",
+          "currency": "USD",
+          "marketCap": {
+            "raw": 1805463060480,
+            "fmt": "1.81T",
+            "longFmt": "1,805,463,060,480.00"
+          }
+        },
+        "summaryDetail": {
+          "trailingPE": {
+            "raw": 22.560595,
+            "fmt": "22.56"
+          },
+          "forwardPE": {
+            "raw": 14.860916,
+            "fmt": "14.86"
+          },
+          "dividendYield": {
+            "raw": 0.0116,
+            "fmt": "1.16%"
+          },
+          "marketCap": {
+            "raw": 1805463060480,
+            "fmt": "1.81T",
+            "longFmt": "1,805,463,060,480"
+          },
+          "beta": {
+            "raw": 1.236,
+            "fmt": "1.24"
+          }
+        },
+        "defaultKeyStatistics": {
+          "forwardPE": {
+            "raw": 14.860916,
+            "fmt": "14.86"
+          },
+          "enterpriseValue": {
+            "raw": 11541803958272,
+            "fmt": "11.54T",
+            "longFmt": "11,541,803,958,272"
+          },
+          "priceToBook": {
+            "raw": 66.86554,
+            "fmt": "66.87"
+          },
+          "trailingEps": {
+            "raw": 15.43,
+            "fmt": "15.43"
+          },
+          "bookValue": {
+            "raw": 5.2061195,
+            "fmt": "5.21"
+          },
+          "sharesOutstanding": {
+            "raw": 5186472994,
+            "fmt": "5.19B",
+            "longFmt": "5,186,472,994"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 5186472994,
+            "fmt": "5.19B",
+            "longFmt": "5,186,472,994"
+          },
+          "beta": {
+            "raw": 1.236,
+            "fmt": "1.24"
+          }
+        },
+        "financialData": {
+          "ebitda": {
+            "raw": 3600238510080,
+            "fmt": "3.6T",
+            "longFmt": "3,600,238,510,080"
+          },
+          "targetMeanPrice": {
+            "raw": 592.09296,
+            "fmt": "592.09"
+          },
+          "targetLowPrice": {
+            "raw": 440.0,
+            "fmt": "440.00"
+          },
+          "targetHighPrice": {
+            "raw": 1000.0,
+            "fmt": "1,000.00"
+          },
+          "numberOfAnalystOpinions": {
+            "raw": 20,
+            "fmt": "20",
+            "longFmt": "20"
+          },
+          "totalRevenue": {
+            "raw": 4944817553408,
+            "fmt": "4.94T",
+            "longFmt": "4,944,817,553,408"
+          },
+          "revenueGrowth": {
+            "raw": 0.509,
+            "fmt": "50.90%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.72808,
+            "fmt": "72.81%"
+          },
+          "totalDebt": {
+            "raw": 1069741834240,
+            "fmt": "1.07T",
+            "longFmt": "1,069,741,834,240"
+          },
+          "totalCash": {
+            "raw": 4016968302592,
+            "fmt": "4.02T",
+            "longFmt": "4,016,968,302,592"
+          },
+          "financialCurrency": "TWD"
+        },
+        "assetProfile": {
+          "sector": "Technology",
+          "industry": "Semiconductors"
+        }
+      }
+    ],
+    "error": null
+  }
+}

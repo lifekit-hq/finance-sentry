@@ -6,6 +6,7 @@ using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain.Valuation;
+using FinanceSentry.Modules.Research.Infrastructure.Sources;
 using FinanceSentry.Modules.Research.Tests.Companion;
 using FluentAssertions;
 using Xunit;
@@ -14,7 +15,8 @@ using Xunit;
 /// Trading-comps compose logic (#1269): peer set, per-multiple exclusions, P/E outlier, the three-peer
 /// floor, quartiles and implied value through the net-debt bridge, the not-applicable / not-evaluable paths,
 /// and the short-reply shape. Worked example: the target has EV 1,200, EBITDA 100 (12x), debt 300, cash 100
-/// and 10 shares, so a peer multiple m implies (100m - 200) / 10 per share.
+/// and 10 shares, so a peer multiple m implies (100m - 200) / 10 per share. A company's market cap is its EV less
+/// its net debt, so the enterprise value the tool builds from it is the EV the helper is given.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetCompsValuationQueryTests : IDisposable
@@ -47,9 +49,38 @@ public sealed class GetCompsValuationQueryTests : IDisposable
         decimal? marketCap = null) => new(
         ticker, price, trailingPe, forwardPe, EvToEbitda: null, DividendYield: null, ConsensusTarget: null,
         IsStale: false, NotApplicable: false, "Consumer Cyclical", industry, Name: ticker,
-        Currency: currency, MarketCap: marketCap,
+        Currency: currency, MarketCap: marketCap ?? ev - debt + cash,
         Comps: new ValuationCompsInputs(
-            ev, ebitda, revenue, growth, margin, pb, eps, BookValuePerShare: null, debt, cash, shares, financialCurrency));
+            ebitda, revenue, growth, margin, pb, eps, BookValuePerShare: null, debt, cash, shares, financialCurrency));
+
+    // Units per US dollar on open.er-api.com's table published 2026-12-25 00:02 UTC, installed as the refresh job
+    // installs them, as dollars per unit.
+    private const decimal NewTaiwanDollarsPerDollar = 33.032038m;
+    private const decimal EurosPerDollar = 0.934272m;
+
+    private static void InstallLiveRates() => CurrencyConverter.UpdateRates(new Dictionary<string, decimal>
+    {
+        ["TWD"] = 1m / NewTaiwanDollarsPerDollar, ["EUR"] = 1m / EurosPerDollar,
+    });
+
+    // Yahoo quoteSummary as served on 2026-12-25: TSM and ASML report in new Taiwan dollars and euros and quote in
+    // dollars; the US chip-equipment and chip makers below are their figures from the same day.
+    private static ValuationCurrentMetrics Recorded(string ticker) => YahooValuationDataService.Parse(
+        File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", $"quotesummary-valuation-{ticker}-2026-12-25.json")),
+        ticker)!;
+
+    private static ValuationCurrentMetrics Amat() => Company(
+        "AMAT", ebitda: 11_918_999_552m, revenue: 34_446_000_128m, debt: 7_306_999_808m, cash: 9_338_999_808m,
+        marketCap: 234_186_178_560m, shares: 787_127_571m, price: 297.52m, industry: "Semiconductor Equipment & Materials");
+
+    private static ValuationCurrentMetrics Lrcx() => Company(
+        "LRCX", ebitda: 10_116_395_008m, revenue: 26_127_935_488m, debt: 3_735_443_968m, cash: 7_437_384_192m,
+        marketCap: 223_664_062_464m, shares: 1_249_171_000m, price: 179.05m, industry: "Semiconductor Equipment & Materials");
+
+    private static ValuationCurrentMetrics Intc() => Company(
+        "INTC", ebitda: 19_135_000_576m, revenue: 59_891_998_720m, debt: 50_133_999_616m, cash: 54_004_998_144m,
+        marketCap: 303_327_051_776m, shares: 5_315_000_000m, price: 57.07m, industry: "Semiconductors");
 
     // A peer valued at `multiple` x its 100 EBITDA.
     private static ValuationCurrentMetrics PeerAt(string ticker, decimal multiple, decimal pe = 20m, decimal growth = 0.10m, decimal margin = 0.25m)
@@ -93,6 +124,68 @@ public sealed class GetCompsValuationQueryTests : IDisposable
         result.Summary.ImpliedUpsidePct.Should().Be(0m);
         result.Summary.EvToEbitdaPercentile.Should().Be(50m);
         result.Summary.Price.Should().Be(TargetPrice);
+    }
+
+    // The defect: Yahoo's enterpriseValue for a filer quoted in dollars but reporting in another currency is on mixed
+    // bases (TSM 11,541,803,958,272 for 3.21x EBITDA, ASML 28,605,520,281,600 for 1,767.85x), so TSM read cheapest and
+    // ASML's figure stretched the peer range to an implied 9,647.57 dollars a TSM share at the 75th percentile.
+    [Fact]
+    public async Task A_dollar_quoted_foreign_reporter_is_compared_on_market_cap_debt_and_cash_in_its_own_currency()
+    {
+        InstallLiveRates();
+        var data = Seed(Recorded("TSM"), Recorded("ASML"), Amat(), Lrcx(), Intc());
+
+        var result = await Run(data, "TSM");
+
+        var m = result.Multiples!.EvToEbitda;
+        m.Target.Should().Be(
+            15.75m,
+            "(1,805,463,060,480 dollars x 33.032038 + 1,069,741,834,240 debt - 4,016,968,302,592 cash) new Taiwan dollars "
+            + "over 3,600,238,510,080 EBITDA is 15.746");
+        m.Max.Should().Be(
+            29.26m, "ASML: (518,209,568,768 dollars x 0.934272 + 1,963,000,064 - 12,735,099,904) euros over 16,181,000,192 is 29.255");
+        (m.Min, m.Median, m.P75).Should().Be(
+            (15.65m, 20.61m, 23.62m), "INTC 15.65, AMAT 19.48, LRCX 21.74 and ASML 29.26, linear quartiles");
+        m.PercentileRank.Should().Be(25m, "one of the four peers is below 15.75");
+        m.ImpliedPerShare!.P75.Should().BeApproximately(
+            513.57m, 0.01m, "(23.62 x 3,600,238,510,080 + 2,947,226,468,352 net cash) / 5,186,472,994 ADRs / 33.032038");
+        result.Flags.Should().Contain(CompsFlags.FxConverted);
+    }
+
+    [Fact]
+    public async Task On_the_seed_table_a_new_taiwan_dollar_peer_is_left_out_and_a_euro_peer_is_graded_FX_SEED_RATE()
+    {
+        var data = Seed(Lrcx(), Recorded("TSM"), Recorded("ASML"), Amat(), Intc());
+
+        var result = await Run(data, "LRCX");
+
+        foreach (var measure in new[] { result.Multiples!.EvToEbitda, result.Multiples.EvToRevenue })
+        {
+            measure.Excluded.Should().ContainSingle().Which.Should().Be(new CompsExclusion("TSM", CompsReasons.FxUnknown));
+        }
+
+        result.Multiples.EvToEbitda.Max.Should().Be(
+            28.99m, "ASML: (518,209,568,768 dollars / 1.08 + 1,963,000,064 - 12,735,099,904) euros over 16,181,000,192");
+        result.Flags.Should().Contain(CompsFlags.FxSeedRate).And.NotContain(CompsFlags.FxConverted);
+    }
+
+    [Fact]
+    public async Task A_target_with_no_rate_for_its_reporting_currency_has_no_ev_multiple_of_its_own()
+    {
+        var data = Seed(Recorded("TSM"), Recorded("ASML"), Amat(), Lrcx(), Intc());
+
+        var result = await Run(data, "TSM");
+
+        foreach (var measure in new[] { result.Multiples!.EvToEbitda, result.Multiples.EvToRevenue })
+        {
+            measure.NotEvaluable.Should().BeTrue();
+            measure.NotEvaluableReason.Should().Be(CompsReasons.TargetPrefix + CompsReasons.FxUnknown);
+            measure.Target.Should().BeNull();
+            measure.ImpliedPerShare.Should().BeNull();
+            measure.UsableCount.Should().Be(4, "the peers' statistics stay for the follow-up question");
+        }
+
+        result.Flags.Should().Contain(CompsFlags.FxUnknown);
     }
 
     [Fact]

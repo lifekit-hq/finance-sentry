@@ -1,0 +1,137 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "quoteType": "EQUITY",
+          "regularMarketPrice": {
+            "raw": 1344.54,
+            "fmt": "1,344.54"
+          },
+          "regularMarketTime": 1798135201,
+          "longName": "ASML Holding N.V.",
+          "shortName": "ASML Holding N.V. - New York Re",
+          "currency": "USD",
+          "marketCap": {
+            "raw": 518209568768,
+            "fmt": "518.21B",
+            "longFmt": "518,209,568,768.00"
+          }
+        },
+        "summaryDetail": {
+          "trailingPE": {
+            "raw": 33.454594,
+            "fmt": "33.45"
+          },
+          "forwardPE": {
+            "raw": 20.987112,
+            "fmt": "20.99"
+          },
+          "dividendYield": {
+            "raw": 0.0069,
+            "fmt": "0.69%"
+          },
+          "marketCap": {
+            "raw": 518209568768,
+            "fmt": "518.21B",
+            "longFmt": "518,209,568,768"
+          },
+          "beta": {
+            "raw": 1.367,
+            "fmt": "1.37"
+          }
+        },
+        "defaultKeyStatistics": {
+          "forwardPE": {
+            "raw": 23.577341,
+            "fmt": "23.58"
+          },
+          "enterpriseValue": {
+            "raw": 28605520281600,
+            "fmt": "28.61T",
+            "longFmt": "28,605,520,281,600"
+          },
+          "priceToBook": {
+            "raw": 1154.4879,
+            "fmt": "1,154.49"
+          },
+          "trailingEps": {
+            "raw": 40.19,
+            "fmt": "40.19"
+          },
+          "bookValue": {
+            "raw": 1.1646203,
+            "fmt": "1.16"
+          },
+          "sharesOutstanding": {
+            "raw": 385417742,
+            "fmt": "385.42M",
+            "longFmt": "385,417,742"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 385417742,
+            "fmt": "385.42M",
+            "longFmt": "385,417,742"
+          },
+          "beta": {
+            "raw": 1.367,
+            "fmt": "1.37"
+          }
+        },
+        "financialData": {
+          "ebitda": {
+            "raw": 16181000192,
+            "fmt": "16.18B",
+            "longFmt": "16,181,000,192"
+          },
+          "targetMeanPrice": {
+            "raw": 1971.0347,
+            "fmt": "1,971.03"
+          },
+          "targetLowPrice": {
+            "raw": 828.66327,
+            "fmt": "828.66"
+          },
+          "targetHighPrice": {
+            "raw": 2815.5151,
+            "fmt": "2,815.52"
+          },
+          "numberOfAnalystOpinions": {
+            "raw": 16,
+            "fmt": "16",
+            "longFmt": "16"
+          },
+          "totalRevenue": {
+            "raw": 39473500160,
+            "fmt": "39.47B",
+            "longFmt": "39,473,500,160"
+          },
+          "revenueGrowth": {
+            "raw": 0.552,
+            "fmt": "55.20%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.40992,
+            "fmt": "40.99%"
+          },
+          "totalDebt": {
+            "raw": 1963000064,
+            "fmt": "1.96B",
+            "longFmt": "1,963,000,064"
+          },
+          "totalCash": {
+            "raw": 12735099904,
+            "fmt": "12.74B",
+            "longFmt": "12,735,099,904"
+          },
+          "financialCurrency": "EUR"
+        },
+        "assetProfile": {
+          "sector": "Technology",
+          "industry": "Semiconductor Equipment & Materials"
+        }
+      }
+    ],
+    "error": null
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "regularMarketTime": 1798106993,
+          "regularMarketPrice": {
+            "raw": 73551.0,
+            "fmt": "73,551.00"
+          },
+          "quoteType": "EQUITY",
+          "shortName": "Naspers Ltd -N-",
+          "longName": "Naspers Limited",
+          "currency": "ZAc",
+          "marketCap": {
+            "raw": 535474470912,
+            "fmt": "535.47B",
+            "longFmt": "535,474,470,912.00"
+          }
+        },
+        "summaryDetail": {
+          "dividendYield": {
+            "raw": 0.0088,
+            "fmt": "0.88%"
+          },
+          "beta": {
+            "raw": 0.657,
+            "fmt": "0.66"
+          },
+          "trailingPE": {
+            "raw": 8.188711,
+            "fmt": "8.19"
+          },
+          "forwardPE": {
+            "raw": 7.91954,
+            "fmt": "7.92"
+          },
+          "marketCap": {
+            "raw": 535474470912,
+            "fmt": "535.47B",
+            "longFmt": "535,474,470,912"
+          }
+        },
+        "defaultKeyStatistics": {
+          "enterpriseValue": {
+            "raw": 589717766144,
+            "fmt": "589.72B",
+            "longFmt": "589,717,766,144"
+          },
+          "forwardPE": {
+            "raw": 12971.157,
+            "fmt": "12,971.16"
+          },
+          "sharesOutstanding": {
+            "raw": 727070289,
+            "fmt": "727.07M",
+            "longFmt": "727,070,289"
+          },
+          "beta": {
+            "raw": 0.657,
+            "fmt": "0.66"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 728031482,
+            "fmt": "728.03M",
+            "longFmt": "728,031,482"
+          },
+          "bookValue": {
+            "raw": 554.63104,
+            "fmt": "554.63"
+          },
+          "priceToBook": {
+            "raw": 132.61249,
+            "fmt": "132.61"
+          },
+          "trailingEps": {
+            "raw": 89.82,
+            "fmt": "89.82"
+          }
+        },
+        "financialData": {
+          "targetHighPrice": {
+            "raw": 128845.375,
+            "fmt": "128,845.38"
+          },
+          "targetLowPrice": {
+            "raw": 77694.01,
+            "fmt": "77,694.01"
+          },
+          "targetMeanPrice": {
+            "raw": 107090.195,
+            "fmt": "107,090.20"
+          },
+          "numberOfAnalystOpinions": {
+            "raw": 10,
+            "fmt": "10",
+            "longFmt": "10"
+          },
+          "totalCash": {
+            "raw": 16931000320,
+            "fmt": "16.93B",
+            "longFmt": "16,931,000,320"
+          },
+          "ebitda": {
+            "raw": 529000000,
+            "fmt": "529M",
+            "longFmt": "529,000,000"
+          },
+          "totalDebt": {
+            "raw": 18589999104,
+            "fmt": "18.59B",
+            "longFmt": "18,589,999,104"
+          },
+          "totalRevenue": {
+            "raw": 13095999488,
+            "fmt": "13.1B",
+            "longFmt": "13,095,999,488"
+          },
+          "revenueGrowth": {
+            "raw": 0.546,
+            "fmt": "54.60%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.04039,
+            "fmt": "4.04%"
+          },
+          "financialCurrency": "USD"
+        },
+        "assetProfile": {
+          "industry": "Internet Retail",
+          "sector": "Consumer Cyclical"
+        }
+      }
+    ],
+    "error": null
+  }
+}

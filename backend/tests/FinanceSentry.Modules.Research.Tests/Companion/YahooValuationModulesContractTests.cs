@@ -27,7 +27,9 @@ public sealed class YahooValuationModulesContractTests
               "quoteType": "EQUITY",
               "longName": "McDonald's Corporation",
               "shortName": "McDonald's Corporation",
-              "regularMarketPrice": { "raw": 265.1, "fmt": "265.10" }
+              "regularMarketPrice": { "raw": 265.1, "fmt": "265.10" },
+              "currency": "USD",
+              "marketCap": { "raw": 195000000000, "fmt": "195B" }
             },
             "summaryDetail": {
               "trailingPE": { "raw": 24.1, "fmt": "24.10" },
@@ -35,11 +37,13 @@ public sealed class YahooValuationModulesContractTests
               "dividendYield": { "raw": 0.0295, "fmt": "2.95%" }
             },
             "defaultKeyStatistics": {
-              "enterpriseValue": { "raw": 249000000000, "fmt": "249B" },
               "forwardPE": { "raw": 21.7, "fmt": "21.70" }
             },
             "financialData": {
               "ebitda": { "raw": 15000000000, "fmt": "15B" },
+              "totalDebt": { "raw": 55000000000, "fmt": "55B" },
+              "totalCash": { "raw": 1000000000, "fmt": "1B" },
+              "financialCurrency": "USD",
               "targetMeanPrice": { "raw": 336.0, "fmt": "336.00" }
             },
             "assetProfile": {
@@ -66,7 +70,7 @@ public sealed class YahooValuationModulesContractTests
         metrics.ForwardPe.Should().Be(21.6m);
         metrics.DividendYield.Should().Be(0.0295m);
         metrics.ConsensusTarget.Should().Be(336.0m);
-        metrics.EvToEbitda.Should().Be(16.6m, "249B enterprise value / 15B EBITDA rounds to 16.60");
+        metrics.EvToEbitda.Should().Be(16.6m, "(195B market cap + 55B debt - 1B cash) / 15B EBITDA rounds to 16.60");
         metrics.Sector.Should().Be("Consumer Cyclical");
         metrics.Industry.Should().Be("Restaurants");
         metrics.Name.Should().Be("McDonald's Corporation");
@@ -267,11 +271,11 @@ public sealed class YahooValuationModulesContractTests
         var json = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", "quotesummary-valuation-MCD-2026-11-14.json"));
 
-        var comps = YahooValuationDataService.Parse(json, "MCD")!.Comps;
+        var metrics = YahooValuationDataService.Parse(json, "MCD")!;
+        var comps = metrics.Comps;
 
         comps.Should().NotBeNull();
-        comps!.EnterpriseValue.Should().Be(245302280192m);
-        comps.Ebitda.Should().Be(15075000320m);
+        comps!.Ebitda.Should().Be(15075000320m);
         comps.TotalRevenue.Should().Be(27782000640m);
         comps.RevenueGrowth.Should().Be(0.011m);
         comps.EbitdaMargin.Should().Be(0.54262m);
@@ -281,6 +285,10 @@ public sealed class YahooValuationModulesContractTests
         comps.TotalCash.Should().Be(1192999936m);
         comps.FinancialCurrency.Should().Be("USD");
         comps.PriceToBook.Should().BeNull("Yahoo returns an empty object for a negative book value, never a zero");
+        metrics.EvToEbitda.Should().Be(
+            16.27m,
+            "(191,952,289,792 market cap + 54,542,999,552 debt - 1,192,999,936 cash) / 15,075,000,320 EBITDA, "
+            + "for a dollar filer the same as Yahoo's own enterprise value of 245,302,280,192");
     }
 
     [Fact]
@@ -303,7 +311,6 @@ public sealed class YahooValuationModulesContractTests
         var comps = YahooValuationDataService.Parse(sparse, "BANK")!.Comps!;
 
         comps.PriceToBook.Should().Be(1.4m);
-        comps.EnterpriseValue.Should().BeNull();
         comps.Ebitda.Should().BeNull();
         comps.TotalRevenue.Should().BeNull();
         comps.RevenueGrowth.Should().BeNull();

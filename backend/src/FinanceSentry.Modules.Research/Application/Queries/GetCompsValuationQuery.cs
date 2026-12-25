@@ -25,8 +25,9 @@ public class GetCompsValuationQueryHandler(IValuationDataService valuation)
     private const int PercentDecimals = 1;
 
     // One extracted figure: the value when usable, the typed reason when not. A P/E outlier carries both:
-    // the number is real (shown for the target) but stays out of the peer statistics.
-    private readonly record struct Figure(decimal? Value, string? Reason)
+    // the number is real (shown for the target) but stays out of the peer statistics. Flag is the caveat the
+    // figure brings to the result when it is used, such as the grade of the rate its enterprise value used.
+    private readonly record struct Figure(decimal? Value, string? Reason, string? Flag = null)
     {
         public bool Usable => Value is not null && Reason is null;
     }
@@ -34,6 +35,8 @@ public class GetCompsValuationQueryHandler(IValuationDataService valuation)
     private sealed record Company(string Ticker, ValuationCurrentMetrics Metrics)
     {
         public ValuationCompsInputs? Inputs => Metrics.Comps;
+
+        public EnterpriseValueReading EnterpriseValue { get; } = ValuationBridge.EnterpriseValue(Metrics);
     }
 
     public async Task<CompsValuationResult> Handle(GetCompsValuationQuery query, CancellationToken ct)
@@ -166,20 +169,36 @@ public class GetCompsValuationQueryHandler(IValuationDataService valuation)
 
     private static Figure EvToEbitda(Company c)
     {
-        if (c.Inputs?.EnterpriseValue is not { } ev || c.Inputs.Ebitda is not { } ebitda)
+        var enterprise = c.EnterpriseValue;
+        if (enterprise.Value is not { } ev)
+        {
+            return new Figure(null, enterprise.Reason);
+        }
+
+        if (c.Inputs?.Ebitda is not { } ebitda)
         {
             return new Figure(null, CompsReasons.MissingData);
         }
 
         return ebitda <= 0m
             ? new Figure(null, CompsReasons.NegativeEbitda)
-            : ev <= 0m ? new Figure(null, CompsReasons.MissingData) : new Figure(Math.Round(ev / ebitda, MultipleDecimals), null);
+            : ev <= 0m
+                ? new Figure(null, CompsReasons.MissingData)
+                : new Figure(Math.Round(ev / ebitda, MultipleDecimals), null, enterprise.FxFlag);
     }
 
     private static Figure EvToRevenue(Company c)
-        => c.Inputs?.EnterpriseValue is { } ev && c.Inputs.TotalRevenue is { } revenue && revenue > 0m && ev > 0m
-            ? new Figure(Math.Round(ev / revenue, MultipleDecimals), null)
+    {
+        var enterprise = c.EnterpriseValue;
+        if (enterprise.Value is not { } ev)
+        {
+            return new Figure(null, enterprise.Reason);
+        }
+
+        return c.Inputs?.TotalRevenue is { } revenue && revenue > 0m && ev > 0m
+            ? new Figure(Math.Round(ev / revenue, MultipleDecimals), null, enterprise.FxFlag)
             : new Figure(null, CompsReasons.MissingData);
+    }
 
     private static Figure PriceToBook(Company c)
         => c.Inputs?.PriceToBook is not { } pb
@@ -233,6 +252,8 @@ public class GetCompsValuationQueryHandler(IValuationDataService valuation)
         {
             flags.Add(CompsFlags.TargetPeOutlier);
         }
+
+        flags.AddRange(peerFigures.Where(p => p.Figure.Usable).Select(p => p.Figure.Flag).Append(targetFigure.Flag).OfType<string>());
 
         var distribution = CompsMath.Describe(usable);
         string? reason = null;
@@ -298,9 +319,9 @@ public class GetCompsValuationQueryHandler(IValuationDataService valuation)
             : null;
     }
 
-    // An EV multiple implies an enterprise value on the target's own EBITDA / revenue, then the same net-debt
-    // bridge Yahoo's EV is built from: (EV - (debt - cash)) / shares, in the reporting currency, converted once
-    // to the quote currency (and its minor unit, so it sits beside the quoted price).
+    // An EV multiple implies an enterprise value on the target's own EBITDA / revenue, then the same debt less cash
+    // every compared enterprise value is built from: (EV - (debt - cash)) / shares, in the reporting currency,
+    // converted once to the quote currency (and its minor unit, so it sits beside the quoted price).
     private static Func<decimal, decimal?>? ImpliedFromEv(
         ValuationCurrentMetrics target, ValuationBridge bridge, Func<Company, decimal?> metric)
     {

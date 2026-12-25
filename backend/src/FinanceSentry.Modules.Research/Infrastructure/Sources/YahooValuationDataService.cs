@@ -7,11 +7,12 @@ using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Current valuation metrics from Yahoo's <c>quoteSummary</c> modules (feature 030, R3): trailing/
-/// forward P/E and dividend yield (<c>summaryDetail</c>), enterprise value (<c>defaultKeyStatistics</c>),
-/// EBITDA and consensus target (<c>financialData</c>), sector/industry (<c>assetProfile</c>), quote type
-/// (<c>price</c>). Same crumb + cookie dance as the analyst/earnings clients; registered as a singleton
-/// so the crumb is reused. Price and staleness are refined against the shared quote path so they match
-/// the rest of the app (FR-006). Non-equity quote types return <c>NotApplicable</c>.
+/// forward P/E and dividend yield (<c>summaryDetail</c>), market cap and quote type (<c>price</c>), EBITDA, debt,
+/// cash and consensus target (<c>financialData</c>), sector/industry (<c>assetProfile</c>). EV/EBITDA is built on
+/// <see cref="ValuationBridge.EnterpriseValue"/>, never on Yahoo's <c>enterpriseValue</c>. Same crumb + cookie dance
+/// as the analyst/earnings clients; registered as a singleton so the crumb is reused. Price and staleness are refined
+/// against the shared quote path so they match the rest of the app (FR-006). Non-equity quote types return
+/// <c>NotApplicable</c>.
 /// </summary>
 public sealed class YahooValuationDataService(
     IHttpClientFactory httpFactory,
@@ -126,7 +127,8 @@ public sealed class YahooValuationDataService(
     /// <summary>
     /// Parses a <c>quoteSummary</c> valuation response. Public + static so the contract test can assert
     /// the JSON shape against a recorded fixture. Every ratio is optional-tolerant; a missing field is
-    /// <c>null</c>, never zero. Returns <c>null</c> if the result block is absent.
+    /// <c>null</c>, never zero. Returns <c>null</c> if the result block is absent. EV/EBITDA of a filer quoted in
+    /// another currency than it reports in reads the process-wide rate table in force at the call.
     /// </summary>
     public static ValuationCurrentMetrics? Parse(string json, string ticker, DateTimeOffset? now = null)
     {
@@ -161,21 +163,16 @@ public sealed class YahooValuationDataService(
         var trailingPe = ReadRaw(summaryDetail, "trailingPE");
         var forwardPe = ReadRaw(summaryDetail, "forwardPE") ?? ReadRaw(keyStats, "forwardPE");
         var dividendYield = ReadRaw(summaryDetail, "dividendYield");
-        var enterpriseValue = ReadRaw(keyStats, "enterpriseValue");
         var ebitda = ReadRaw(financialData, "ebitda");
         var consensusTarget = ReadRaw(financialData, "targetMeanPrice");
         var marketPrice = ReadRaw(price, "regularMarketPrice");
 
-        decimal? evToEbitda = enterpriseValue is { } ev && ebitda is { } eb && eb != 0m
-            ? decimal.Round(ev / eb, 2)
-            : null;
-
-        return new ValuationCurrentMetrics(
+        var metrics = new ValuationCurrentMetrics(
             upper,
             marketPrice,
             trailingPe,
             forwardPe,
-            evToEbitda,
+            EvToEbitda: null,
             dividendYield,
             consensusTarget,
             IsStale: IsPriceStale(ReadUnixTime(price, "regularMarketTime"), now ?? DateTimeOffset.UtcNow),
@@ -189,7 +186,6 @@ public sealed class YahooValuationDataService(
             Currency: ReadString(price, "currency"),
             MarketCap: ReadRaw(price, "marketCap") ?? ReadRaw(summaryDetail, "marketCap"),
             Comps: new ValuationCompsInputs(
-                enterpriseValue,
                 ebitda,
                 ReadRaw(financialData, "totalRevenue"),
                 ReadRaw(financialData, "revenueGrowth"),
@@ -202,6 +198,14 @@ public sealed class YahooValuationDataService(
                 ReadRaw(keyStats, "impliedSharesOutstanding"),
                 ReadString(financialData, "financialCurrency")),
             Beta: ReadRaw(summaryDetail, "beta") ?? ReadRaw(keyStats, "beta"));
+
+        // The comps tool's enterprise value, so a snapshot's EV/EBITDA is the figure its peers are compared on.
+        return metrics with
+        {
+            EvToEbitda = ValuationBridge.EnterpriseValue(metrics).Value is { } ev && ebitda is { } eb && eb != 0m
+                ? decimal.Round(ev / eb, 2)
+                : null,
+        };
     }
 
     private static IReadOnlyList<string> ParsePeers(string json, string self)
