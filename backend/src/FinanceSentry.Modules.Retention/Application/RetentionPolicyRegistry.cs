@@ -34,9 +34,9 @@ public static class RetentionPolicyRegistry
     public static readonly IReadOnlySet<string> KnownContexts = new HashSet<string>
     {
         "AuthDbContext", "BankSyncDbContext", "CryptoSyncDbContext", "BrokerageSyncDbContext",
-        "AlertsDbContext", "BudgetsDbContext", "SubscriptionsDbContext", "WealthDbContext",
+        "AlertsDbContext", "SubscriptionsDbContext", "WealthDbContext",
         "ResearchDbContext", "RadarDbContext", "RiskDbContext", "CompanionDbContext",
-        "RetentionDbContext", "AgentDbContext", "EventsDbContext",
+        "RetentionDbContext", "EventsDbContext",
     };
 
     /// <summary>All retention decisions — exactly one per persistent table.</summary>

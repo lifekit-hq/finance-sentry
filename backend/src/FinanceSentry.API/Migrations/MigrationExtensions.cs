@@ -9,7 +9,6 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Seeding;
 using FinanceSentry.Modules.CryptoSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
-using FinanceSentry.Modules.Budgets.Infrastructure.Persistence;
 using FinanceSentry.Modules.Subscriptions.Infrastructure.Persistence;
 using FinanceSentry.Modules.Wealth.Infrastructure.Persistence;
 using FinanceSentry.Modules.Research.Infrastructure.Persistence;
@@ -17,7 +16,6 @@ using FinanceSentry.Modules.Radar.Infrastructure.Persistence;
 using FinanceSentry.Modules.Risk.Infrastructure.Persistence;
 using FinanceSentry.Modules.Companion.Infrastructure.Persistence;
 using FinanceSentry.Modules.Retention.Infrastructure.Persistence;
-using FinanceSentry.Modules.Agent.Infrastructure;
 using FinanceSentry.Modules.Events.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +50,6 @@ public static class MigrationExtensions
         MigrateContext<CryptoSyncDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<BrokerageSyncDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<AlertsDbContext>(sp, app.Logger, status, ref anyContextMigrated);
-        MigrateContext<BudgetsDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<SubscriptionsDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<WealthDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<ResearchDbContext>(sp, app.Logger, status, ref anyContextMigrated, targetMigration: ResearchMigrationBeforeRiskDependency);
@@ -61,7 +58,6 @@ public static class MigrationExtensions
         MigrateContext<RadarDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<CompanionDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<RetentionDbContext>(sp, app.Logger, status, ref anyContextMigrated);
-        MigrateContext<AgentDbContext>(sp, app.Logger, status, ref anyContextMigrated);
         MigrateContext<EventsDbContext>(sp, app.Logger, status, ref anyContextMigrated);
 
         SeedBankSyncCategories(sp, app.Logger);

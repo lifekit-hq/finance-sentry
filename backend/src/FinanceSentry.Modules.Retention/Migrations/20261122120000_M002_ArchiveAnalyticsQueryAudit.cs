@@ -148,34 +148,11 @@ WHERE s.""UserId"" = current_setting('app.current_user_id', true)::uuid;
 ");
 
             migrationBuilder.Sql(@"
-CREATE VIEW analytics.v_budgets WITH (security_barrier = true) AS
-SELECT
-    b.""Category""     AS category,
-    'monthly'          AS period,
-    b.""MonthlyLimit"" AS limit_amount,
-    COALESCE(spend.spent, 0) AS spent_amount,
-    (b.""MonthlyLimit"" - COALESCE(spend.spent, 0)) AS remaining
-FROM budgets.""budgets"" b
-LEFT JOIN LATERAL (
-    SELECT SUM(t.""Amount"") AS spent
-    FROM bank_sync.""Transactions"" t
-    WHERE t.""UserId"" = b.""UserId""
-      AND t.""IsActive""
-      AND t.""TransactionType"" = 'debit'
-      AND t.""MerchantCategory"" = b.""Category""
-      AND COALESCE(t.""PostedDate"", t.""TransactionDate"") >= date_trunc('month', CURRENT_DATE)
-      AND COALESCE(t.""PostedDate"", t.""TransactionDate"") <  (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month')
-) spend ON true
-WHERE b.""UserId"" = current_setting('app.current_user_id', true)::uuid;
-");
-
-            migrationBuilder.Sql(@"
 GRANT SELECT ON
     analytics.v_transactions,
     analytics.v_holdings,
     analytics.v_analyst_actions,
-    analytics.v_net_worth_daily,
-    analytics.v_budgets
+    analytics.v_net_worth_daily
 TO fs_readonly;
 ");
         }
