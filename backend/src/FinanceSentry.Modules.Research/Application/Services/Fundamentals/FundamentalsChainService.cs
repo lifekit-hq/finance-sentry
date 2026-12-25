@@ -198,7 +198,8 @@ public sealed class FundamentalsChainService(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Kept {Provider} periods for {Ticker} could not be read or written", provider, ticker);
+            logger.LogWarning(
+                ex, "Kept {Provider} periods for {Ticker} could not be read or written", provider, LogValue.Escape(ticker));
             notes.Add($"{provider} periods kept from earlier reads are unavailable");
             return live;
         }
