@@ -22,7 +22,7 @@ using Xunit;
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
 /// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax rate,
 /// the base-year flag, the cost-of-debt ceiling and the equity-investments flag run on Yahoo readings of BP, Eni,
-/// Equinor, Harbour Energy and Gilead instead.
+/// Equinor, Harbour Energy and American Airlines instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -106,17 +106,17 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         "HBR.L", price: 258.4m, beta: -0.215m, debt: 7_675m, cash: 1_670m, shares: 1_469.6687m, marketCap: 3_797.6m,
         industry: "Oil & Gas E&P", currency: "GBp", financialCurrency: "USD");
 
-    private static List<DcfAnnualPeriod> GileadHistory() =>
+    private static List<DcfAnnualPeriod> AmericanAirlinesHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 29_442m, 11_701m, 1_286m, 9_796m, -1_229m, 1_024m, 2_760m, -563m, -3_948m),
-        new(new DateOnly(2024, 12, 31), 28_754m, 10_596m, 211m, 690m, -9_208m, 977m, 2_767m, -523m, -880m),
-        new(new DateOnly(2023, 12, 31), 27_116m, 8_838m, 1_247m, 6_859m, -1_400m, 944m, 2_693m, -585m, -2_303m),
-        new(new DateOnly(2022, 12, 31), 27_281m, 10_974m, 1_248m, 5_814m, -4_301m, 935m, 2_103m, -728m, -1_763m),
+        new(new DateOnly(2025, 12, 31), 50_482m, 1_626m, 79m, 190m, -159m, 1_716m, 2_219m, -3_779m, 974m),
+        new(new DateOnly(2024, 12, 31), 50_390m, 3_224m, 308m, 1_154m, -610m, 1_934m, 2_245m, -2_683m, 1_115m),
+        new(new DateOnly(2023, 12, 31), 49_324m, 4_005m, 299m, 1_121m, -971m, 2_145m, 2_254m, -2_596m, 309m),
+        new(new DateOnly(2022, 12, 31), 45_801m, 1_800m, 59m, 186m, -193m, 1_962m, 2_298m, -2_546m, -177m),
     ];
 
-    private static ValuationCurrentMetrics GileadMetrics() => Metrics(
-        "GILD", price: 163.33m, beta: 0.364m, debt: 26_231m, cash: 7_952m, shares: 1_240.3386m, marketCap: 202_584.5m,
-        industry: "Drug Manufacturers - General");
+    private static ValuationCurrentMetrics AmericanAirlinesMetrics() => Metrics(
+        "AAL", price: 12.32m, beta: 1.422m, debt: 37_207m, cash: 8_738m, shares: 662.6184m, marketCap: 8_163.5m,
+        industry: "Airlines");
 
     private static ValuationCurrentMetrics Metrics(
         string ticker = "TGT",
@@ -575,13 +575,14 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     }
 
     // The tax-rate fix measures before unusual items only above 40%: below it most unusual charges are deductible, so
-    // taking them out of pretax income but not out of the tax would understate the rate (Gilead's would read 10%).
+    // taking them out of pretax income but not out of the tax would understate the rate (American Airlines' would read
+    // 16%).
     [Fact]
     public async Task A_rate_at_or_below_forty_percent_stays_on_pretax_income_as_reported()
     {
-        var r = await Run(target: GileadMetrics(), history: GileadHistory(), yield: 5.03m);
+        var r = await Run(target: AmericanAirlinesMetrics(), history: AmericanAirlinesHistory(), yield: 5.03m);
 
-        r.Assumptions!.TaxRate.Should().Be(0.1724m, "3,992 of tax over 23,159 of pretax income as reported");
+        r.Assumptions!.TaxRate.Should().Be(0.2810m, "745 of tax over 2,651 of pretax income as reported");
         r.Flags.Should().NotContain([DcfFlags.TaxRateBeforeUnusualItems, DcfFlags.TaxRateCapped, DcfFlags.TaxRateDefaulted]);
     }
 

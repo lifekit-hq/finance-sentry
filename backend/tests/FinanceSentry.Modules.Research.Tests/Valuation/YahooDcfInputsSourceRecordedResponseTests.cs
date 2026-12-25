@@ -84,8 +84,8 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
         inputs.Currency.Should().Be("EUR");
     }
 
-    // A DCF tax rate above 40% is measured again on pretax income before these items: write-offs cut BP's pretax
-    // income over the four years to 53,682 million against 36,635 million of tax.
+    // The December 2026 tax-rate fix measures a rate above 40% on pretax income before these items: write-offs cut
+    // BP's pretax income over the four years to 53,682 million against 36,635 million of tax.
     [Fact]
     public async Task Unusual_items_are_read_from_TotalUnusualItems()
     {

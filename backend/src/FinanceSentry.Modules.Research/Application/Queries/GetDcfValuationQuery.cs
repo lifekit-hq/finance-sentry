@@ -397,8 +397,8 @@ public class GetDcfValuationQueryHandler(
     // 2026: BP's 68% falls to 37%, close to the 36% of operating income it pays in tax, while Equinor keeps 69% under
     // Norway's 78% petroleum tax. Below the threshold the rate stays on pretax income as reported: most filers'
     // unusual charges are deductible, so leaving them out of income but not out of the tax would understate the rate
-    // (Gilead's 17% would read 10%). A year the provider names no unusual items for keeps its pretax income as
-    // reported. A rate still above the maximum is cut to it (flag TAX_RATE_CAPPED), never replaced by the lower
+    // (American Airlines' 28% would read 16%). A year the provider names no unusual items for keeps its pretax income
+    // as reported. A rate still above the maximum is cut to it (flag TAX_RATE_CAPPED), never replaced by the lower
     // default; missing, or below 0, falls back to the default rate (flag TAX_RATE_DEFAULTED).
     private decimal EffectiveTaxRate(IReadOnlyList<DcfAnnualPeriod> periods, List<string> flags)
     {
