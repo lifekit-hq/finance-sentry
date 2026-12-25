@@ -30,6 +30,7 @@ public sealed partial class SwallowedFailureGuardTests
         ["FinanceSentry.Modules.Auth/API/Controllers/AuthController.cs"] = (1, "the local sign-out completed; only the identity provider's end-session URL is missing, and it is logged"),
         ["FinanceSentry.Modules.Auth/Infrastructure/Authorization/MemberAccountCreator.cs"] = (1, "best-effort extra after the account exists"),
         ["FinanceSentry.Modules.Auth/Infrastructure/Jobs/AccountPurgeJob.cs"] = (1, Background),
+        ["FinanceSentry.Modules.BankSync/API/Controllers/BankSyncController.cs"] = (1, "a bank callback is a page in the person's browser: the failure is logged and they land on Accounts with its error code"),
         ["FinanceSentry.Modules.BankSync/Application/Commands/EnableBankingConnectCommands.cs"] = (1, "the inline first sync failed; the scheduler retries it and records its failure"),
         ["FinanceSentry.Modules.BankSync/Application/Commands/FinalizeTrueLayerConnectCommand.cs"] = (1, "the inline reconnect sync failed; the scheduler retries it and records its failure"),
         ["FinanceSentry.Modules.BankSync/Application/Connections/BankConnectionHealth.cs"] = (7, "this is the connection-health recorder: it must not throw into the sync that called it, and a read it cannot make is logged"),

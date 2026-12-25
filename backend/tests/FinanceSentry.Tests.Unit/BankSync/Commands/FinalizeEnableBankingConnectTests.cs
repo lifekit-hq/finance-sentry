@@ -10,18 +10,21 @@ using FinanceSentry.Modules.BankSync.Application.Services.CategoryMapping;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
+using FinanceSentry.Tests.Unit.BankSync.EnableBanking;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
 /// <summary>
 /// Intent (review of FIS-28): finalizing the Enable Banking consent imports only the credit card, because the consent
-/// also lists the current account TrueLayer already reads, and never moves another person's account.
+/// also lists the current account TrueLayer already reads, and never moves another person's account. The card carries
+/// an identification hash of the length Enable Banking documents, and is stored and found under the id made from it.
 /// </summary>
 public class FinalizeEnableBankingConnectTests
 {
     private static readonly Guid Owner = Guid.NewGuid();
-    private const string CardHash = "hash-card";
+    private const string CardHash = EnableBankingFixtures.DocumentedIdentificationHash;
+    private const string StoredCardId = EnableBankingFixtures.DocumentedHashStoredId;
 
     private static readonly EnableBankingSession Session = new(
         "session-1",
@@ -51,7 +54,7 @@ public class FinalizeEnableBankingConnectTests
         var encryption = new Mock<ICredentialEncryptionService>();
         encryption.Setup(e => e.Encrypt(It.IsAny<string>())).Returns(new EncryptionResult([1], [2], [3], 1));
         var accounts = new Mock<IBankAccountRepository>();
-        accounts.Setup(r => r.GetByExternalAccountIdUnscopedAsync(CardHash, It.IsAny<CancellationToken>())).ReturnsAsync(() => existingCard!);
+        accounts.Setup(r => r.GetByExternalAccountIdUnscopedAsync(StoredCardId, It.IsAny<CancellationToken>())).ReturnsAsync(() => existingCard!);
         accounts.Setup(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((BankAccount a, CancellationToken _) => a);
         var sync = new Mock<IScheduledSyncService>();
@@ -67,7 +70,7 @@ public class FinalizeEnableBankingConnectTests
     }
 
     private static BankAccount CardOf(Guid userId) => new(
-        userId, CardHash, "Revolut", "credit", "1234", string.Empty, "EUR", userId, EnableBankingAdapter.Name);
+        userId, StoredCardId, "Revolut", "credit", "1234", string.Empty, "EUR", userId, EnableBankingAdapter.Name);
 
     [Fact]
     public async Task Finalize_ImportsOnlyTheCardAndNotTheCurrentAccount()
@@ -78,7 +81,7 @@ public class FinalizeEnableBankingConnectTests
 
         Assert.Equal(1, result.AccountsConnected);
         h.Accounts.Verify(r => r.AddAsync(
-            It.Is<BankAccount>(a => a.ExternalAccountId == CardHash && a.AccountType == "credit" && a.CurrentBalance == 125m),
+            It.Is<BankAccount>(a => a.ExternalAccountId == StoredCardId && a.AccountType == "credit" && a.CurrentBalance == 125m),
             It.IsAny<CancellationToken>()), Times.Once);
         h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Once);
     }

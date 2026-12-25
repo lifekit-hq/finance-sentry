@@ -1,6 +1,7 @@
 namespace FinanceSentry.Tests.Unit.BankSync.Domain;
 
 using FinanceSentry.Modules.BankSync.Domain;
+using FinanceSentry.Tests.Unit.BankSync.EnableBanking;
 using FluentAssertions;
 using Xunit;
 
@@ -36,6 +37,16 @@ public class BankAccountTests
     {
         var act = () => new BankAccount(UserId, externalAccountId, "Bank", "checking", "1234", "John", "EUR", CreatorId, "truelayer");
         act.Should().Throw<ArgumentException>().WithMessage("*ExternalAccountId*");
+    }
+
+    // Intent (the owner's Revolut card link, refused by Postgres on insert): a provider id longer than the account id
+    // column is refused when the account is built, so a fixture of realistic length fails a unit test, not production.
+    [Fact]
+    public void Constructor_ExternalAccountIdLongerThanItsColumn_ThrowsArgumentException()
+    {
+        var act = () => new BankAccount(UserId, EnableBankingFixtures.DocumentedIdentificationHash, "Revolut", "credit", "0000",
+            string.Empty, "EUR", CreatorId, "enablebanking");
+        act.Should().Throw<ArgumentException>().WithParameterName("externalAccountId");
     }
 
     [Theory]

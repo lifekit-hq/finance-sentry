@@ -1,5 +1,7 @@
 namespace FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 
+using System.Security.Cryptography;
+using System.Text;
 using FinanceSentry.Core.Domain;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.BankSync.Application.Services;
@@ -8,8 +10,8 @@ using FinanceSentry.Modules.BankSync.Domain.Interfaces;
 
 /// <summary>
 /// <see cref="IBankProvider"/> for Enable Banking. The credential on every call is the connection's session id.
-/// An account's <c>ExternalAccountId</c> is its identification hash, not its uid: the uid changes with every session,
-/// the hash survives a re-approval, so a renewed consent finds the same stored account and its history.
+/// An account's <c>ExternalAccountId</c> comes from its identification hash, not its uid: the uid changes with every
+/// session, the hash survives a re-approval, so a renewed consent finds the same stored account and its history.
 /// </summary>
 public class EnableBankingAdapter(
     IEnableBankingClient client,
@@ -73,7 +75,7 @@ public class EnableBankingAdapter(
         await client.DeleteSessionAsync(credential, ct);
     }
 
-    /// <summary>The balance of one account by its identification hash: the owed amount of a card, the funds of an account.</summary>
+    /// <summary>The balance of one account by its stored id: the owed amount of a card, the funds of an account.</summary>
     public async Task<decimal?> GetBalanceAsync(string credential, string externalAccountId, bool isCard, CancellationToken ct = default)
     {
         var uid = await ResolveUidAsync(credential, externalAccountId, ct);
@@ -109,7 +111,7 @@ public class EnableBankingAdapter(
         }
 
         return new BankAccountInfo(
-            ExternalAccountId: a.IdentificationHash,
+            ExternalAccountId: ExternalAccountIdOf(a.IdentificationHash),
             Name: string.IsNullOrWhiteSpace(a.Name) ? "Revolut" : a.Name,
             AccountType: isCard ? "credit" : "checking",
             AccountNumberLast4: Last4(a.Iban),
@@ -120,10 +122,19 @@ public class EnableBankingAdapter(
             CreditLimit: isCard ? a.CreditLimit : null);
     }
 
-    private async Task<string> ResolveUidAsync(string sessionId, string identificationHash, CancellationToken ct)
+    /// <summary>
+    /// The stored id of an account: the lowercase SHA-256 hex of its identification hash, 64 characters. The hash
+    /// itself is a base64 field path, a dot and a base64 SHA-256, 97 characters in Enable Banking's own example, so it
+    /// does not fit <see cref="FinanceSentry.Modules.BankSync.Domain.BankAccount.ExternalAccountIdMaxLength"/>.
+    /// Stored rows are keyed by this value, so the derivation never changes.
+    /// </summary>
+    private static string ExternalAccountIdOf(string identificationHash) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identificationHash)));
+
+    private async Task<string> ResolveUidAsync(string sessionId, string externalAccountId, CancellationToken ct)
     {
         var session = await client.GetSessionAsync(sessionId, ct);
-        return session.Accounts.FirstOrDefault(a => a.IdentificationHash == identificationHash)?.Uid
+        return session.Accounts.FirstOrDefault(a => ExternalAccountIdOf(a.IdentificationHash) == externalAccountId)?.Uid
             ?? throw new EnableBankingException(
                 "ENABLEBANKING_ACCOUNT_NOT_IN_SESSION", "The account is not part of the stored session.", 404);
     }

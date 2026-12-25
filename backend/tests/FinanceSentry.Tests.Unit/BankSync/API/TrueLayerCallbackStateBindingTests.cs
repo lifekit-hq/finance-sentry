@@ -12,9 +12,11 @@ using FluentAssertions;
 using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Npgsql;
 using Xunit;
 using Microsoft.Extensions.Options;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
@@ -102,6 +104,25 @@ public class TrueLayerCallbackStateBindingTests
                 It.IsAny<CancellationToken>()),
             Times.Once);
         controller.Response.Headers.SetCookie.ToString().Should().Contain($"{StateCookie}=;");
+    }
+
+    // Intent (the Enable Banking callback's raw JSON on a failed card insert, the same defect here): a failure outside
+    // TrueLayer, such as a database write, lands on Accounts with a code instead of the API's JSON error body.
+    [Fact]
+    public async Task Callback_WhenFinalizingFailsOutsideTrueLayer_RedirectsToAccountsWithAConnectFailedCode()
+    {
+        _finalize
+            .Setup(h => h.Handle(It.IsAny<FinalizeTrueLayerConnectCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DbUpdateException(
+                "An error occurred while saving the entity changes. See the inner exception for details.",
+                new PostgresException(
+                    "value too long for type character varying(64)", "ERROR", "ERROR", PostgresErrorCodes.StringDataRightTruncation)));
+        var controller = CreateController(authenticated: false, stateCookie: OwnerState);
+
+        var result = await controller.TrueLayerCallback(Code, OwnerState, error: null);
+
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should()
+            .Be("http://localhost:4200/accounts/list?connectError=TRUELAYER_CONNECT_FAILED");
     }
 
     private BankSyncController CreateController(bool authenticated, string? stateCookie = null)

@@ -13,10 +13,12 @@ using FluentAssertions;
 using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Npgsql;
 using Xunit;
 
 /// <summary>
@@ -80,6 +82,28 @@ public class EnableBankingCallbackStateBindingTests
         result.Should().BeOfType<RedirectResult>().Which.Url.Should().EndWith("connectError=ENABLEBANKING_CONSENT_REFUSED");
         VerifyNotFinalized();
     }
+
+    // Intent (the owner's Revolut card link from Safari): saving the card failed in the database and the browser showed the
+    // API's raw JSON error; every failure of the callback lands on Accounts with a code instead.
+    [Fact]
+    public async Task Callback_WhenFinalizingFailsOutsideEnableBanking_RedirectsToAccountsWithAConnectFailedCode()
+    {
+        _finalize
+            .Setup(h => h.Handle(It.IsAny<FinalizeEnableBankingConnectCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(CardInsertRefused());
+        var controller = CreateController(stateCookie: OwnerState);
+
+        var result = await controller.EnableBankingCallback(Code, OwnerState, error: null);
+
+        result.Should().BeOfType<RedirectResult>().Which.Url.Should()
+            .Be("http://localhost:4200/accounts/list?connectError=ENABLEBANKING_CONNECT_FAILED");
+    }
+
+    /// <summary>What Postgres answered the card's insert with: the identification hash ran past its column.</summary>
+    private static DbUpdateException CardInsertRefused() => new(
+        "An error occurred while saving the entity changes. See the inner exception for details.",
+        new PostgresException(
+            "value too long for type character varying(64)", "ERROR", "ERROR", PostgresErrorCodes.StringDataRightTruncation));
 
     private void VerifyNotFinalized() =>
         _finalize.Verify(
