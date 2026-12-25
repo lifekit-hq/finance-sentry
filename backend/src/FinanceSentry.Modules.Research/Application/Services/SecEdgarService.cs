@@ -77,10 +77,11 @@ public sealed class SecEdgarService(
 
     // us-gaap tags read as a series of their own, never merged period by period into the concept's tags above.
     // RevenueFromContractWithCustomerIncludingAssessedTax counts the sales and excise taxes a filer collects (Boston
-    // Beer's runs about 6% above its net Revenues) and some banks tag one revenue component under it, so a quarter
-    // filled in from it would put two definitions in one growth or margin series. Per basis (fiscal years,
-    // quarters), its series replaces the concept's whole when it reports a newer period: a filer that moved its
-    // revenue to this tag (Donaldson after fiscal 2019) reads it, while one still reporting the other tags keeps them.
+    // Beer's runs about 6% above its net Revenues) and some banks tag one revenue component under it (ChoiceOne's
+    // is about a twelfth of its Revenues), so a quarter filled in from it would put two definitions in one growth or
+    // margin series. Per basis (fiscal years, quarters), its series replaces the concept's whole when it reports a
+    // newer period: a filer that moved its revenue to this tag (Donaldson after fiscal 2019) reads it, while one
+    // still reporting the other tags keeps them.
     private static readonly Dictionary<string, string[]> UsGaapAlternateSeries = new(StringComparer.Ordinal)
     {
         ["Revenue"] = ["RevenueFromContractWithCustomerIncludingAssessedTax"],
@@ -392,6 +393,9 @@ public sealed class SecEdgarService(
 
     // Fiscal years and quarters are chosen apart, as the provider chain chooses each basis apart: a filer can
     // tag its 10-K years under one tag and its 10-Q quarters under another. A tie keeps the concept's own tags.
+    // Where the concept's own tags still lead or tie a basis and report another figure than the alternate for the
+    // newest period both report there, the alternate is another definition and is not read on either basis: a bank
+    // that tags its years under Revenues and every quarter under its one-component tag keeps its Revenues quarters.
     private static IReadOnlyList<FundamentalFact> NewerSeriesPerBasis(
         IReadOnlyList<FundamentalFact> periods, IReadOnlyList<FundamentalFact> alternate)
     {
@@ -400,17 +404,30 @@ public sealed class SecEdgarService(
             return periods;
         }
 
-        var years = Newer(periods.Where(IsYear).ToList(), alternate.Where(IsYear).ToList());
-        var quarters = Newer(periods.Where(f => !IsYear(f)).ToList(), alternate.Where(f => !IsYear(f)).ToList());
-        return years.Concat(quarters).OrderByDescending(f => f.PeriodEnd).ToList();
+        var years = new Basis(periods.Where(IsYear).ToList(), alternate.Where(IsYear).ToList());
+        var quarters = new Basis(periods.Where(f => !IsYear(f)).ToList(), alternate.Where(f => !IsYear(f)).ToList());
+        if (years.ContradictsAlternate || quarters.ContradictsAlternate)
+        {
+            return periods;
+        }
+
+        return years.Chosen.Concat(quarters.Chosen).OrderByDescending(f => f.PeriodEnd).ToList();
 
         static bool IsYear(FundamentalFact f)
             => string.Equals(f.FiscalPeriod, FundamentalMath.FiscalYearPeriod, StringComparison.Ordinal);
+    }
 
-        static List<FundamentalFact> Newer(List<FundamentalFact> own, List<FundamentalFact> other)
-            => Newest(other) > Newest(own) ? other : own;
+    private sealed record Basis(List<FundamentalFact> Own, List<FundamentalFact> Alternate)
+    {
+        private bool AlternateIsNewer => Newest(Alternate) > Newest(Own);
 
-        static DateOnly Newest(List<FundamentalFact> facts)
+        public List<FundamentalFact> Chosen => AlternateIsNewer ? Alternate : Own;
+
+        public bool ContradictsAlternate => !AlternateIsNewer
+            && Own.Where(own => Alternate.Exists(other => other.PeriodEnd == own.PeriodEnd)).MaxBy(f => f.PeriodEnd) is { } shared
+            && Alternate.First(other => other.PeriodEnd == shared.PeriodEnd).Value != shared.Value;
+
+        private static DateOnly Newest(List<FundamentalFact> facts)
             => facts.Count == 0 ? DateOnly.MinValue : facts.Max(f => f.PeriodEnd);
     }
 

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Tests.Unit;
 
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -28,10 +29,11 @@ using Xunit;
 /// 2026-08-31, what EDGAR served before its second-quarter 10-Q. Each is a fiscal calendar the monitor
 /// misread: MU (52/53-week year) reports its fourth quarter only inside the 10-K's year, ACN's 10-K lists
 /// every quarter under fp FY beside the year, and KR's first quarter runs 16 weeks.
-/// DCI and SAM were captured 2026-12-25 for revenue tagged RevenueFromContractWithCustomerIncludingAssessedTax.
+/// DCI, SAM and COFS were captured 2026-12-25 for revenue tagged RevenueFromContractWithCustomerIncludingAssessedTax.
 /// DCI moved its revenue from Revenues to that tag after fiscal 2019: Revenues is whole, the including tag and
 /// GrossProfit keep the facts whose period ends on or after 2023-06-01. SAM reports net revenue under Revenues and
-/// revenue gross of excise taxes under the including tag; both are whole.
+/// revenue gross of excise taxes under the including tag; both are whole. COFS, a bank, tags its years and first
+/// quarters under Revenues and every quarter of one revenue component under the including tag; both are whole.
 /// </summary>
 public sealed class SecEdgarFundamentalsTests
 {
@@ -242,22 +244,28 @@ public sealed class SecEdgarFundamentalsTests
             .And.NotContain("gross_margin_trend_not_evaluable");
     }
 
-    [Fact]
-    public async Task FilerReportingNetRevenuesAndRevenueIncludingExciseTax_KeepsNetRevenueOnEveryPeriod()
+    // Source: revenue tagged RevenueFromContractWithCustomerIncludingAssessedTax is read only where it is the filer's
+    // current revenue, never mixed into the series of another definition.
+    // DCI moved its revenue to the including tag after fiscal 2019: Q1 FY2027 is 1,028,700 thousand there.
+    // SAM's Revenues are as new and net: Q3 2026 is 520,101 thousand, 555,458 thousand under the including tag.
+    // COFS's including tag carries every quarter to 2026-09-30 (5,635 thousand), but its fiscal 2025 there is
+    // 18,993 thousand against 227,624 thousand under Revenues, whose newest quarter is Q1 2026 at 59,091 thousand.
+    [Theory]
+    [InlineData("DCI", "2026-10-31", 1_028_700_000)]
+    [InlineData("SAM", "2026-09-26", 520_101_000)]
+    [InlineData("COFS", "2026-03-31", 59_091_000)]
+    public async Task NewestRevenueQuarter_IsTheIncludingAssessedTaxFigureOnlyWhereItIsTheFilersCurrentRevenue(
+        string ticker, string periodEnd, long revenue)
     {
-        // Source: a filer reporting both keeps its net revenue; the including tag never outranks it. Boston Beer's
-        // Q3 2026 is 520,101 thousand net under Revenues and 555,458 thousand under the including tag, FY2025
-        // 1,964,994 and 2,087,251. The including tag also lists a fourth quarter of 2017 that Revenues never tags;
-        // a per-period merge would stitch it into the net series.
         var sut = CreateFixtureSut();
 
-        var revenue = (await sut.GetTaxonomyFundamentalsAsync("SAM", FundamentalFact.UsGaapTaxonomy)).Facts
-            .Where(f => f.Concept == "Revenue").ToList();
+        var newestQuarter = (await sut.GetTaxonomyFundamentalsAsync(ticker, FundamentalFact.UsGaapTaxonomy)).Facts
+            .Where(f => f.Concept == "Revenue" && f.FiscalPeriod != "FY")
+            .MaxBy(f => f.PeriodEnd);
 
-        revenue.Single(f => f.PeriodEnd == new DateOnly(2026, 9, 26)).Value.Should().Be(520_101_000m);
-        revenue.Single(f => f.PeriodEnd == new DateOnly(2025, 12, 27) && f.FiscalPeriod == "FY")
-            .Value.Should().Be(1_964_994_000m);
-        revenue.Should().NotContain(f => f.PeriodEnd == new DateOnly(2017, 12, 30) && f.FiscalPeriod == "Q4");
+        newestQuarter.Should().NotBeNull();
+        newestQuarter!.PeriodEnd.Should().Be(DateOnly.Parse(periodEnd, CultureInfo.InvariantCulture));
+        newestQuarter.Value.Should().Be(revenue);
     }
 
     [Fact]
