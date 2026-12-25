@@ -75,6 +75,18 @@ public sealed class SecEdgarService(
         ("CashAndEquivalents", ["CashAndCashEquivalentsAtCarryingValue"]),
     ];
 
+    // us-gaap tags read as a series of their own, never merged period by period into the concept's tags above.
+    // RevenueFromContractWithCustomerIncludingAssessedTax counts the sales and excise taxes a filer collects (Boston
+    // Beer's runs about 6% above its net Revenues) and some banks tag one revenue component under it (ChoiceOne's
+    // is about a twelfth of its Revenues), so a quarter filled in from it would put two definitions in one growth or
+    // margin series. Per basis (fiscal years, quarters), its series replaces the concept's whole when it reports a
+    // newer period: a filer that moved its revenue to this tag (Donaldson after fiscal 2019) reads it, while one
+    // still reporting the other tags keeps them.
+    private static readonly Dictionary<string, string[]> UsGaapAlternateSeries = new(StringComparer.Ordinal)
+    {
+        ["Revenue"] = ["RevenueFromContractWithCustomerIncludingAssessedTax"],
+    };
+
     // The same friendly concepts in the ifrs-full taxonomy, read only when a filer reports none of
     // the us-gaap ones — a foreign private issuer filing 20-F/40-F under IFRS (e.g. GRAB). Each tag
     // matches its us-gaap counterpart's meaning: NetIncome and StockholdersEquity are the parent's
@@ -210,7 +222,9 @@ public sealed class SecEdgarService(
             await throttle.WaitAsync(ct);
             try
             {
-                return await FetchConceptAsync(ticker, cik, taxonomy, spec.Concept, spec.Tags, ct);
+                string[] alternateTags = taxonomy == FundamentalFact.UsGaapTaxonomy
+                    && UsGaapAlternateSeries.TryGetValue(spec.Concept, out var alternate) ? alternate : [];
+                return await FetchConceptAsync(ticker, cik, taxonomy, spec.Concept, spec.Tags, alternateTags, ct);
             }
             finally
             {
@@ -317,13 +331,36 @@ public sealed class SecEdgarService(
     }
 
     private async Task<ConceptFetch> FetchConceptAsync(
+        string ticker, string cik, string taxonomy, string concept, string[] tags, string[] alternateTags, CancellationToken ct)
+    {
+        var (merged, failures) = await ReadTagsAsync(ticker, cik, taxonomy, concept, tags, ct);
+
+        // Cash-flow facts are durations from the fiscal-year start: reduce them to discrete quarters + years.
+        if (CashFlowMath.IsCashFlowConcept(concept))
+        {
+            return new ConceptFetch(CashFlowMath.DiscretePeriods(merged), failures);
+        }
+
+        // Everything else: one row per period, each duration placed by its own start and end (a 10-K's quarter
+        // tagged FY is a fourth quarter, not the year), restatements and cross-tag overlap collapsed.
+        var periods = FiscalDurations.ReportedPeriods(merged);
+        if (alternateTags.Length == 0)
+        {
+            return new ConceptFetch(periods, failures);
+        }
+
+        var (alternate, alternateFailures) = await ReadTagsAsync(ticker, cik, taxonomy, concept, alternateTags, ct);
+        return new ConceptFetch(
+            NewerSeriesPerBasis(periods, FiscalDurations.ReportedPeriods(alternate)), failures + alternateFailures);
+    }
+
+    // Companies change XBRL tags over time (e.g. Revenues -> RevenueFromContractWith...), so a
+    // single tag can hold only an old slice. Merge datapoints from every candidate tag; the caller
+    // collapses duplicate periods, which gives continuous coverage regardless of which tag is current.
+    private async Task<(List<FundamentalFact> Facts, int Failures)> ReadTagsAsync(
         string ticker, string cik, string taxonomy, string concept, string[] tags, CancellationToken ct)
     {
         var client = httpFactory.CreateClient(HttpClientName);
-
-        // Companies change XBRL tags over time (e.g. Revenues -> RevenueFromContractWith...), so a
-        // single tag can hold only an old slice. Merge datapoints from every candidate tag, then
-        // collapse duplicate periods — this gives continuous coverage regardless of which tag is current.
         var merged = new List<FundamentalFact>();
         var failures = 0;
         foreach (var tag in tags)
@@ -351,15 +388,47 @@ public sealed class SecEdgarService(
             }
         }
 
-        // Cash-flow facts are durations from the fiscal-year start: reduce them to discrete quarters + years.
-        if (CashFlowMath.IsCashFlowConcept(concept))
+        return (merged, failures);
+    }
+
+    // Fiscal years and quarters are chosen apart, as the provider chain chooses each basis apart: a filer can
+    // tag its 10-K years under one tag and its 10-Q quarters under another. A tie keeps the concept's own tags.
+    // Where the concept's own tags still lead or tie a basis and report another figure than the alternate for the
+    // newest period both report there, the alternate is another definition and is not read on either basis: a bank
+    // that tags its years under Revenues and every quarter under its one-component tag keeps its Revenues quarters.
+    private static IReadOnlyList<FundamentalFact> NewerSeriesPerBasis(
+        IReadOnlyList<FundamentalFact> periods, IReadOnlyList<FundamentalFact> alternate)
+    {
+        if (alternate.Count == 0)
         {
-            return new ConceptFetch(CashFlowMath.DiscretePeriods(merged), failures);
+            return periods;
         }
 
-        // Everything else: one row per period, each duration placed by its own start and end (a 10-K's quarter
-        // tagged FY is a fourth quarter, not the year), restatements and cross-tag overlap collapsed.
-        return new ConceptFetch(FiscalDurations.ReportedPeriods(merged), failures);
+        var years = new Basis(periods.Where(IsYear).ToList(), alternate.Where(IsYear).ToList());
+        var quarters = new Basis(periods.Where(f => !IsYear(f)).ToList(), alternate.Where(f => !IsYear(f)).ToList());
+        if (years.ContradictsAlternate || quarters.ContradictsAlternate)
+        {
+            return periods;
+        }
+
+        return years.Chosen.Concat(quarters.Chosen).OrderByDescending(f => f.PeriodEnd).ToList();
+
+        static bool IsYear(FundamentalFact f)
+            => string.Equals(f.FiscalPeriod, FundamentalMath.FiscalYearPeriod, StringComparison.Ordinal);
+    }
+
+    private sealed record Basis(List<FundamentalFact> Own, List<FundamentalFact> Alternate)
+    {
+        private bool AlternateIsNewer => Newest(Alternate) > Newest(Own);
+
+        public List<FundamentalFact> Chosen => AlternateIsNewer ? Alternate : Own;
+
+        public bool ContradictsAlternate => !AlternateIsNewer
+            && Own.Where(own => Alternate.Exists(other => other.PeriodEnd == own.PeriodEnd)).MaxBy(f => f.PeriodEnd) is { } shared
+            && Alternate.First(other => other.PeriodEnd == shared.PeriodEnd).Value != shared.Value;
+
+        private static DateOnly Newest(List<FundamentalFact> facts)
+            => facts.Count == 0 ? DateOnly.MinValue : facts.Max(f => f.PeriodEnd);
     }
 
     private static IReadOnlyList<FundamentalFact> ParseConcept(

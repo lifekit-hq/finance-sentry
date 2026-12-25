@@ -19,9 +19,24 @@
     "ticker": "GRAB",
     "title": "Grab Holdings Ltd"
   },
+  "974": {
+    "cik_str": 29644,
+    "ticker": "DCI",
+    "title": "DONALDSON Co INC"
+  },
   "1203": {
     "cik_str": 1562088,
     "ticker": "DUOL",
     "title": "Duolingo, Inc."
+  },
+  "2080": {
+    "cik_str": 949870,
+    "ticker": "SAM",
+    "title": "BOSTON BEER CO INC"
+  },
+  "3297": {
+    "cik_str": 803164,
+    "ticker": "COFS",
+    "title": "CHOICEONE FINANCIAL SERVICES INC"
   }
 }
