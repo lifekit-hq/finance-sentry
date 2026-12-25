@@ -55,18 +55,17 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         decimal? debt = 400m,
         decimal? cash = 100m,
         decimal? shares = 100m,
-        decimal? marketCap = null,
+        decimal? marketCap = 2000m,
         string? industry = "Restaurants",
         string? currency = "USD",
         string? financialCurrency = "USD",
-        decimal? ev = 2300m,
         decimal? ebitda = 300m,
         bool notApplicable = false) => new(
         ticker, price, TrailingPe: null, ForwardPe: null, EvToEbitda: null, DividendYield: null, ConsensusTarget: null,
         IsStale: false, NotApplicable: notApplicable, "Consumer Cyclical", industry, Name: ticker,
         Currency: currency, MarketCap: marketCap,
         Comps: new ValuationCompsInputs(
-            ev, ebitda, 1200m, 0.09m, 0.25m, null, 2m, null, debt, cash, shares, financialCurrency),
+            ebitda, 1200m, 0.09m, 0.25m, null, 2m, null, debt, cash, shares, financialCurrency),
         Beta: beta);
 
     private sealed class StubInputs(DcfInputs? inputs) : IDcfInputsSource
@@ -127,7 +126,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         return handler.Handle(query ?? new GetDcfValuationQuery(tgt.Ticker), default);
     }
 
-    private static ValuationCurrentMetrics Peer(string ticker, decimal multiple) => Metrics(ticker, ev: multiple * 300m);
+    // A peer whose market cap plus its 300 of net debt is `multiple` x its 300 EBITDA.
+    private static ValuationCurrentMetrics Peer(string ticker, decimal multiple) => Metrics(ticker, marketCap: (multiple * 300m) - 300m);
 
     private static ValuationCurrentMetrics[] FourPeers() =>
         [Peer("P1", 8m), Peer("P2", 10m), Peer("P3", 14m), Peer("P4", 16m)];
@@ -366,7 +366,7 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         noDebt.NotEvaluableReason.Should().Be(DcfReasons.EquityBridgeUnavailable);
         noDebt.Flags.Should().Contain(CompsFlags.NetDebtUnavailable);
 
-        var noShares = await Run(target: Metrics(shares: null));
+        var noShares = await Run(target: Metrics(shares: null, marketCap: null));
         noShares.NotEvaluableReason.Should().Be(DcfReasons.SharesUnavailable);
     }
 

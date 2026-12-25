@@ -24,6 +24,8 @@ public interface IValuationDataService
 /// price targets around <see cref="ConsensusTarget"/> (their mean), from <see cref="AnalystCount"/>
 /// opinions; <see cref="Currency"/> is the quote currency every price is in. <see cref="Beta"/> is Yahoo's
 /// five-year monthly beta against the market (the DCF's cost-of-equity input); null when Yahoo has none.
+/// <see cref="EvToEbitda"/> is <see cref="ValuationBridge.EnterpriseValue"/> over Yahoo's EBITDA, both in the
+/// reporting currency; null when either is missing, a missing rate between the quote and reporting currencies included.
 /// </summary>
 public sealed record ValuationCurrentMetrics(
     string Ticker,
@@ -49,9 +51,10 @@ public sealed record ValuationCurrentMetrics(
 
 /// <summary>
 /// The raw trailing-twelve-month figures from the same Yahoo <c>quoteSummary</c> call that the comps
-/// tool compares across a peer set. Amounts (<see cref="EnterpriseValue"/>, <see cref="Ebitda"/>,
-/// <see cref="TotalRevenue"/>, <see cref="TotalDebt"/>, <see cref="TotalCash"/>) are in
-/// <see cref="FinancialCurrency"/> (the reporting currency); <see cref="TrailingEps"/> and
+/// tool compares across a peer set. Amounts (<see cref="Ebitda"/>, <see cref="TotalRevenue"/>,
+/// <see cref="TotalDebt"/>, <see cref="TotalCash"/>) are in <see cref="FinancialCurrency"/> (the reporting
+/// currency); the enterprise value is built from them and the market cap by
+/// <see cref="ValuationBridge.EnterpriseValue"/>, because Yahoo's own is on mixed bases. <see cref="TrailingEps"/> and
 /// <see cref="BookValuePerShare"/> are per share. <see cref="ImpliedSharesOutstanding"/> is Yahoo's market
 /// capitalisation over the quoted price: every share class, counted in units of the quoted listing (an ADR
 /// counts ADR equivalents), the count a per-share value must be divided by to sit beside that price. Yahoo's
@@ -60,7 +63,6 @@ public sealed record ValuationCurrentMetrics(
 /// zero.
 /// </summary>
 public sealed record ValuationCompsInputs(
-    decimal? EnterpriseValue,
     decimal? Ebitda,
     decimal? TotalRevenue,
     decimal? RevenueGrowth,

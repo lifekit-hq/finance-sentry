@@ -13,8 +13,10 @@ using Xunit;
 /// still flagged <c>FX_CONVERTED</c>, the flag a live rate gets; and on Petrobras as Yahoo served it on 2026-12-25
 /// (dollar statements in the fundamentals timeseries, debt and cash in reais in quoteSummary) the DCF subtracted
 /// the reais from a dollar enterprise value. Live rates are open.er-api.com's USD table published 2026-12-25
-/// 00:02 UTC (units per USD: EUR 0.934272, GBP 0.782334, CAD 1.434995, BRL 5.648479), installed as the refresh job
-/// installs them, as USD per unit.
+/// 00:02 UTC (units per USD: EUR 0.934272, GBP 0.782334, CAD 1.434995, BRL 5.648479, TWD 33.032038), installed as the
+/// refresh job installs them, as USD per unit. The enterprise value every valuation figure compares is built the same
+/// way: a third bug read Yahoo's own, which for TSM on the same day added a dollar market cap to new Taiwan dollar
+/// debt and cash, or worse.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class ValuationBridgeTests : IDisposable
@@ -23,6 +25,7 @@ public sealed class ValuationBridgeTests : IDisposable
     private const decimal GbpPerUsd = 0.782334m;
     private const decimal CadPerUsd = 1.434995m;
     private const decimal ReaisPerDollar = 5.648479m;
+    private const decimal NewTaiwanDollarsPerDollar = 33.032038m;
 
     private const decimal TotalDebtReais = 362_505_011_200m;
     private const decimal TotalCashReais = 62_635_999_232m;
@@ -35,15 +38,17 @@ public sealed class ValuationBridgeTests : IDisposable
         "TGT", price, TrailingPe: null, ForwardPe: null, EvToEbitda: null, DividendYield: null, ConsensusTarget: null,
         IsStale: false, NotApplicable: false, "Energy", "Oil & Gas E&P", Currency: quoteCurrency,
         Comps: new ValuationCompsInputs(
-            EnterpriseValue: null, Ebitda: null, TotalRevenue: null, RevenueGrowth: null, EbitdaMargin: null,
+            Ebitda: null, TotalRevenue: null, RevenueGrowth: null, EbitdaMargin: null,
             PriceToBook: null, TrailingEps: null, BookValuePerShare: null,
             TotalDebt: 400m, TotalCash: 100m, ImpliedSharesOutstanding: 100m, reportingCurrency));
 
-    private static ValuationCurrentMetrics Petrobras()
+    private static ValuationCurrentMetrics Petrobras() => Recorded("PBR");
+
+    private static ValuationCurrentMetrics Recorded(string ticker)
     {
         var json = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", "quotesummary-valuation-PBR-2026-12-25.json"));
-        return YahooValuationDataService.Parse(json, "PBR")!;
+            AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", $"quotesummary-valuation-{ticker}-2026-12-25.json"));
+        return YahooValuationDataService.Parse(json, ticker)!;
     }
 
     [Fact]
@@ -100,5 +105,38 @@ public sealed class ValuationBridgeTests : IDisposable
         bridge.NetDebt.Should().BeNull();
         bridge.Debt.Should().BeNull();
         flags.Should().Contain(CompsFlags.FxUnknown).And.NotContain(CompsFlags.NetDebtUnavailable);
+    }
+
+    [Fact]
+    public void Tsmc_quoted_in_dollars_has_its_enterprise_value_in_new_taiwan_dollars()
+    {
+        CurrencyConverter.UpdateRates(new Dictionary<string, decimal> { ["TWD"] = 1m / NewTaiwanDollarsPerDollar });
+
+        var reading = ValuationBridge.EnterpriseValue(Recorded("TSM"));
+
+        reading.Value.Should().BeApproximately(
+            56_690_897_953_019.66m,
+            1m,
+            "1,805,463,060,480 dollars of market cap x 33.032038 + 1,069,741,834,240 debt - 4,016,968,302,592 cash; "
+            + "Yahoo's own enterpriseValue reads 11,541,803,958,272");
+        reading.FxFlag.Should().Be(CompsFlags.FxConverted);
+    }
+
+    [Fact]
+    public void Without_a_new_taiwan_dollar_rate_tsmc_has_no_enterprise_value()
+    {
+        var reading = ValuationBridge.EnterpriseValue(Recorded("TSM"));
+
+        reading.Value.Should().BeNull();
+        reading.Reason.Should().Be(CompsReasons.FxUnknown);
+    }
+
+    [Fact]
+    public void The_snapshot_ev_to_ebitda_is_built_on_the_same_enterprise_value()
+    {
+        CurrencyConverter.UpdateRates(new Dictionary<string, decimal> { ["TWD"] = 1m / NewTaiwanDollarsPerDollar });
+
+        Recorded("TSM").EvToEbitda.Should().Be(
+            15.75m, "56,690,897,953,019.66 new Taiwan dollars over 3,600,238,510,080 EBITDA; Yahoo's own figure gives 3.21");
     }
 }

@@ -132,7 +132,9 @@ Two things already right and kept:
   or crypto row stores its USD value converted at sync time, so its status is re-derived from the rate table
   in force when it is read. The research valuation bridge (`get_dcf_valuation`, `get_comps_valuation`)
   reads the same status on both legs of its reporting-to-quote cross rate: `FX_SEED_RATE` when either is
-  `SEED_TABLE`, `FX_CONVERTED` only when both are live. Display wording is R7.
+  `SEED_TABLE`, `FX_CONVERTED` only when both are live. Every enterprise value they compare is built on that
+  rate too: market cap in the reporting currency plus debt less cash, never Yahoo's mixed-currency figure.
+  Display wording is R7.
 - **Dated display conversion of history (C4, done).** A non-USD base shows each net-worth history row at the
   rate published for *that row's date* (`GetPublishedSeriesAsync`: one cached lookup, one upstream request, for
   the whole window; `PublishedRateLookup.Resolve` per row), never at one rate for the whole series. A date the

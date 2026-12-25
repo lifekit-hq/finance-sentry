@@ -33,5 +33,9 @@ public static class CompsReasons
     public const string InsufficientPeers = "INSUFFICIENT_PEERS";
     public const string FinancialSector = "FINANCIAL_SECTOR";
     public const string DataUnavailable = "DATA_UNAVAILABLE";
+
+    /// <summary>No rate between the quote and reporting currencies, so the company has no enterprise value.</summary>
+    public const string FxUnknown = CompsFlags.FxUnknown;
+
     public const string TargetPrefix = "TARGET_";
 }
