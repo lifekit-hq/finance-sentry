@@ -199,7 +199,7 @@ public sealed class YahooValuationDataService(
                 ReadRaw(keyStats, "bookValue"),
                 ReadRaw(financialData, "totalDebt"),
                 ReadRaw(financialData, "totalCash"),
-                ReadRaw(keyStats, "sharesOutstanding"),
+                ReadRaw(keyStats, "impliedSharesOutstanding"),
                 ReadString(financialData, "financialCurrency")),
             Beta: ReadRaw(summaryDetail, "beta") ?? ReadRaw(keyStats, "beta"));
     }

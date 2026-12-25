@@ -131,15 +131,21 @@ public class GetDcfValuationQueryHandler(
             return NotEvaluable(failure?.Reason ?? DcfReasons.DataUnavailable, failure?.Detail, flags);
         }
 
-        var bridge = ValuationBridge.Resolve(current, flags);
+        if (history.Currency is not { } statementCurrency)
+        {
+            flags.Add(DcfFlags.FxUnknown);
+            return NotEvaluable(DcfReasons.EquityBridgeUnavailable, "the statements do not name one currency for every period", flags);
+        }
+
+        var bridge = ValuationBridge.Resolve(current, flags, statementCurrency);
         if (bridge.NetDebt is not { } netDebt || bridge.ToQuotedUnit is not { } toQuoted)
         {
-            return NotEvaluable(DcfReasons.EquityBridgeUnavailable, "net debt or the reporting-currency conversion is missing", flags);
+            return NotEvaluable(DcfReasons.EquityBridgeUnavailable, "net debt, or a currency conversion it needs, is missing", flags);
         }
 
         if (bridge.Shares is not { } shares)
         {
-            return NotEvaluable(DcfReasons.SharesUnavailable, "no share count", flags);
+            return NotEvaluable(DcfReasons.SharesUnavailable, "no market capitalisation to count every share class in units of the quoted listing", flags);
         }
 
         var price = current.Price.Value;
@@ -166,7 +172,7 @@ public class GetDcfValuationQueryHandler(
                     flags);
             }
 
-            wacc = BuildWacc(riskFree.Value, current.Beta.Value, derived.Drivers.TaxRate, netDebt, shares * price / toQuoted, history, current, flags);
+            wacc = BuildWacc(riskFree.Value, current.Beta.Value, derived.Drivers.TaxRate, netDebt, bridge.Debt, shares * price / toQuoted, history, flags);
             if (wacc < MinWaccOverride)
             {
                 wacc = MinWaccOverride;
@@ -420,9 +426,9 @@ public class GetDcfValuationQueryHandler(
         decimal beta,
         decimal taxRate,
         decimal netDebt,
+        decimal? debt,
         decimal equityValue,
         DcfInputs history,
-        ValuationCurrentMetrics current,
         List<string> flags)
     {
         var costOfEquity = DcfMath.CostOfEquity(riskFree, beta, settings.EquityRiskPremium);
@@ -432,7 +438,6 @@ public class GetDcfValuationQueryHandler(
         }
 
         var interest = history.Annual.Select(p => p.InterestExpense).FirstOrDefault(i => i is not null);
-        var debt = current.Comps?.TotalDebt;
         decimal preTaxCostOfDebt;
         if (interest is > 0m && debt is > 0m)
         {

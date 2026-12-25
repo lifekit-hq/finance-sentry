@@ -14,6 +14,8 @@ using Microsoft.Extensions.Logging;
 /// revenue is read only to build the trailing-twelve-month base year. A line Yahoo carries under more than one series
 /// name comes from one series for every period: the first of its ranked list with an annual point (revenue from
 /// <see cref="YahooRevenueSeries.Ranked"/>, for the quarters too; depreciation from <see cref="DepreciationSeries"/>).
+/// Every point names its currency, and the history's currency is the one they all name: a foreign filer's statements
+/// can be in another currency than the quoteSummary reporting currency the equity bridge reads its debt and cash in.
 /// Results (and "no data") are cached per ticker for 12 hours; a failure is not cached.
 /// </summary>
 public sealed class YahooDcfInputsSource(
@@ -103,6 +105,8 @@ public sealed class YahooDcfInputsSource(
 
         var annual = new Dictionary<DateOnly, Dictionary<string, decimal>>();
         var quarterlyRevenue = new Dictionary<string, Dictionary<DateOnly, decimal>>(StringComparer.Ordinal);
+        // An empty entry stands for a point that names no currency, so it makes the history's currency unknown.
+        var currencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var series in results.EnumerateArray())
         {
             var type = SeriesType(series);
@@ -114,8 +118,9 @@ public sealed class YahooDcfInputsSource(
             if (type.StartsWith(AnnualPrefix, StringComparison.Ordinal))
             {
                 var name = type[AnnualPrefix.Length..];
-                foreach (var (end, value) in ReadPoints(points, AnnualPeriodType))
+                foreach (var (end, value, currency) in ReadPoints(points, AnnualPeriodType))
                 {
+                    currencies.Add(currency);
                     if (!annual.TryGetValue(end, out var period))
                     {
                         annual[end] = period = new Dictionary<string, decimal>(StringComparer.Ordinal);
@@ -132,8 +137,9 @@ public sealed class YahooDcfInputsSource(
                     quarterlyRevenue[name] = quarters = new Dictionary<DateOnly, decimal>();
                 }
 
-                foreach (var (end, value) in ReadPoints(points, QuarterlyPeriodType))
+                foreach (var (end, value, currency) in ReadPoints(points, QuarterlyPeriodType))
                 {
+                    currencies.Add(currency);
                     quarters[end] = value;
                 }
             }
@@ -167,7 +173,8 @@ public sealed class YahooDcfInputsSource(
         var (ttm, latestQuarter) = revenue is not null && quarterlyRevenue.TryGetValue(revenue, out var revenueQuarters)
             ? TrailingTwelveMonths(revenueQuarters)
             : (null, null);
-        return new DcfInputs(periods, ttm, latestQuarter);
+        var statementCurrency = currencies.Count == 1 && currencies.Single() is { Length: > 0 } only ? only.ToUpperInvariant() : null;
+        return new DcfInputs(periods, ttm, latestQuarter, statementCurrency);
     }
 
     // The four newest quarters count only when they really are consecutive: the first and last end ~9 months apart.
@@ -205,7 +212,7 @@ public sealed class YahooDcfInputsSource(
             ? types[0].GetString()
             : null;
 
-    private static IEnumerable<(DateOnly End, decimal Value)> ReadPoints(JsonElement points, string expectedPeriodType)
+    private static IEnumerable<(DateOnly End, decimal Value, string Currency)> ReadPoints(JsonElement points, string expectedPeriodType)
     {
         foreach (var point in points.EnumerateArray())
         {
@@ -220,10 +227,15 @@ public sealed class YahooDcfInputsSource(
                 raw.TryGetDouble(out var value))
             {
                 // Yahoo writes large amounts in scientific notation (-6.45E8); a double holds them exactly.
-                yield return (end, (decimal)value);
+                yield return (end, (decimal)value, ReadCurrency(point));
             }
         }
     }
+
+    private static string ReadCurrency(JsonElement point)
+        => point.TryGetProperty("currencyCode", out var code) && code.ValueKind == JsonValueKind.String
+            ? code.GetString()!.Trim()
+            : string.Empty;
 
     public void Dispose() => cache.Dispose();
 }

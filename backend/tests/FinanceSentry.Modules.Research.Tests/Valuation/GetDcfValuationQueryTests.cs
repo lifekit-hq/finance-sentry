@@ -114,7 +114,7 @@ public sealed class GetDcfValuationQueryTests : IDisposable
             data.DefaultPeers.Add(peer.Ticker);
         }
 
-        var dcfInputs = noHistory ? null : inputs ?? new DcfInputs(history ?? History(), null, null);
+        var dcfInputs = noHistory ? null : inputs ?? new DcfInputs(history ?? History(), null, null, tgt.Comps?.FinancialCurrency);
         IQueryHandler<GetCompsValuationQuery, CompsValuationResult> comps = new GetCompsValuationQueryHandler(data);
         var handler = new GetDcfValuationQueryHandler(
             data,
@@ -391,6 +391,33 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         unknown.Flags.Should().Contain(DcfFlags.FxUnknown);
     }
 
+    // The defect: Petrobras states dollars in its statement history while quoteSummary gives its debt and cash in
+    // reais, and the DCF subtracted the reais from a dollar enterprise value as if they were dollars.
+    [Fact]
+    public async Task Dollar_statements_with_a_euro_balance_sheet_are_worth_the_same_balance_sheet_in_dollars()
+    {
+        var inDollars = await Run();
+
+        var r = await Run(
+            target: Metrics(debt: 400m / 1.08m, cash: 100m / 1.08m, financialCurrency: "EUR"),
+            inputs: new DcfInputs(History(), null, null, Currency: "USD"));
+
+        r.Flags.Should().Contain(DcfFlags.FxSeedRate, "the euros convert on the seed's 1.08 dollars a euro");
+        r.Assumptions!.Wacc.Should().Be(inDollars.Assumptions!.Wacc, "400 dollars of debt at 30 of interest either way");
+        r.Summary!.ValuePerShare.Should().BeApproximately(
+            inDollars.Summary!.ValuePerShare, 0.01m, "debt of 370.37 and cash of 92.59 euros are 400 and 100 dollars at 1.08");
+    }
+
+    [Fact]
+    public async Task Statements_that_do_not_name_one_currency_are_not_bridged()
+    {
+        var r = await Run(inputs: new DcfInputs(History(), null, null, Currency: null));
+
+        r.NotEvaluableReason.Should().Be(DcfReasons.EquityBridgeUnavailable);
+        r.Flags.Should().Contain(DcfFlags.FxUnknown);
+        NoNumbers(r);
+    }
+
     [Fact]
     public async Task A_euro_reporter_quoted_in_dollars_is_worth_the_euro_value_times_the_euro_dollar_rate()
     {
@@ -557,14 +584,14 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     [Fact]
     public async Task A_stale_annual_period_uses_trailing_twelve_month_revenue_as_the_base_year()
     {
-        var inputs = new DcfInputs(History(), TtmRevenue: 1300m, LatestQuarterEnd: new DateOnly(2026, 9, 30));
+        var inputs = new DcfInputs(History(), TtmRevenue: 1300m, LatestQuarterEnd: new DateOnly(2026, 9, 30), Currency: "USD");
 
         var r = await Run(inputs: inputs);
 
         r.Flags.Should().Contain(DcfFlags.BaseYearTtm);
         r.Assumptions!.BaseRevenue.Should().Be(1300m);
 
-        var fresh = await Run(inputs: new DcfInputs(History(), 1300m, new DateOnly(2026, 2, 28)));
+        var fresh = await Run(inputs: new DcfInputs(History(), 1300m, new DateOnly(2026, 2, 28), "USD"));
         fresh.Flags.Should().NotContain(DcfFlags.BaseYearTtm, "only 2 months past the annual period");
         fresh.Assumptions!.BaseRevenue.Should().Be(1200m);
     }

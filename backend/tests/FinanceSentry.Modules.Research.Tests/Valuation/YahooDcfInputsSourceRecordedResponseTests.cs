@@ -19,6 +19,7 @@ using Xunit;
 /// OperatingRevenue kept four years and five quarters, and every DCF answered INSUFFICIENT_HISTORY (JNJ).
 /// Filers that report depletion carried depreciation only in DepreciationAmortizationDepletion and answered
 /// CASH_FLOW_UNAVAILABLE (XOM), or had a DepreciationAndAmortization that left depletion out (WPM).
+/// PBR, recorded on 2026-12-25, states every point in dollars while its quoteSummary reports debt and cash in reais.
 /// </summary>
 public sealed class YahooDcfInputsSourceRecordedResponseTests
 {
@@ -60,10 +61,38 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
             "WPM's DepreciationAndAmortization is corporate depreciation alone (1.277 million in 2025) beside 303.9 million of depletion");
     }
 
-    private static async Task<DcfInputs?> ReadRecorded(string ticker)
+    [Fact]
+    public async Task The_history_is_in_the_currency_its_points_name()
+    {
+        var inputs = await ReadRecorded("PBR", "2026-12-25");
+
+        inputs!.Currency.Should().Be("USD", "Petrobras files its statements in dollars; quoteSummary's financialCurrency is BRL");
+    }
+
+    // The defect it guards: a filer that changed its reporting currency would be projected, and its growth measured,
+    // across two currencies as if they were one.
+    [Fact]
+    public async Task A_history_whose_points_name_two_currencies_has_no_currency()
+    {
+        var inputs = await ReadRecorded("PBR", "2026-12-25", recorded =>
+        {
+            var root = JsonNode.Parse(recorded)!;
+            var operatingIncome = root["timeseries"]!["result"]!.AsArray()
+                .Single(s => (string)s!["meta"]!["type"]![0]! == "annualOperatingIncome")!;
+            operatingIncome["annualOperatingIncome"]![0]!["currencyCode"] = "BRL";
+            return root.ToJsonString();
+        });
+
+        inputs!.Annual.Should().NotBeEmpty();
+        inputs.Currency.Should().BeNull();
+    }
+
+    private static async Task<DcfInputs?> ReadRecorded(
+        string ticker, string recordedOn = "2026-12-24", Func<string, string>? edit = null)
     {
         var recorded = await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", $"{ticker}-dcf-timeseries-2026-12-24.json"));
+            Path.Combine(AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", $"{ticker}-dcf-timeseries-{recordedOn}.json"));
+        recorded = edit?.Invoke(recorded) ?? recorded;
         using var sut = new YahooDcfInputsSource(
             YahooAnsweringOnlyTheSeriesAskedFor(recorded),
             new FakeTimeProvider(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero)),
