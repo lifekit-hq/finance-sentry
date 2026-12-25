@@ -32,6 +32,10 @@ public sealed record DcfInputs(
 /// <see cref="DepreciationAndAmortization"/> is the whole non-cash charge for long-lived assets, depletion included.
 /// <see cref="EquityInvestments"/> is the year-end book value of equity-accounted investments (joint ventures and
 /// associates), whose income sits below operating income.
+/// The acquisition lines tell whether the revenue growth was bought: <see cref="SharesOutstanding"/> is the year-end
+/// count of ordinary shares, <see cref="BusinessPurchases"/> the cash paid for businesses net of the cash they held
+/// (a cash-flow line, negative when paid), <see cref="Goodwill"/> and <see cref="TotalAssets"/> year-end balances, and
+/// <see cref="ShareIssuance"/> the cash raised by issuing shares (positive when raised).
 /// </summary>
 public sealed record DcfAnnualPeriod(
     DateOnly PeriodEnd,
@@ -44,4 +48,9 @@ public sealed record DcfAnnualPeriod(
     decimal? DepreciationAndAmortization,
     decimal? CapitalExpenditure,
     decimal? ChangeInWorkingCapital,
-    decimal? EquityInvestments = null);
+    decimal? EquityInvestments = null,
+    decimal? SharesOutstanding = null,
+    decimal? BusinessPurchases = null,
+    decimal? Goodwill = null,
+    decimal? TotalAssets = null,
+    decimal? ShareIssuance = null);

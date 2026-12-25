@@ -5,6 +5,7 @@ public static class DcfFlags
 {
     public const string TerminalHeavy = "TERMINAL_HEAVY";
     public const string GrowthCapped = "GROWTH_CAPPED";
+    public const string GrowthIncludesAcquisitions = "GROWTH_INCLUDES_ACQUISITIONS";
     public const string TaxRateDefaulted = "TAX_RATE_DEFAULTED";
     public const string TaxRateCapped = "TAX_RATE_CAPPED";
     public const string TaxRateBeforeUnusualItems = "TAX_RATE_BEFORE_UNUSUAL_ITEMS";

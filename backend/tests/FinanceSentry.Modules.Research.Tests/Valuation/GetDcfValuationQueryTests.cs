@@ -21,8 +21,8 @@ using Xunit;
 /// typed reason and no number, the equity bridge, the exit-multiple cross-check and the short-reply shape.
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
 /// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax rate,
-/// the base-year flag, the cost-of-debt ceiling, the debt tax shield, and the equity-investments and depreciation flags
-/// run on Yahoo readings of BP, Eni, Equinor, Harbour Energy and American Airlines instead.
+/// the base-year flag, the cost-of-debt ceiling, the debt tax shield, and the equity-investments, depreciation and
+/// acquired-growth flags run on Yahoo readings of BP, Eni, Equinor, Harbour Energy and American Airlines instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -52,7 +52,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
 
     // Yahoo fundamentals timeseries on Dec 25, 2026, in millions of the statements' currency (dollars, euros for Eni):
     // revenue, operating income, tax provision, pretax income, total unusual items, interest, D&A, capex, change in
-    // working capital and, for BP and Eni, equity-accounted investments. Each filer's quoteSummary the same day: price,
+    // working capital, for BP and Eni equity-accounted investments, and for Harbour Energy the share count, cash paid for
+    // businesses, goodwill, total assets and cash raised by issuing shares. Each filer's quoteSummary the same day: price,
     // beta, total debt and cash, the implied share count in units of the quoted listing and the market capitalisation.
     private static List<DcfAnnualPeriod> BpHistory() =>
     [
@@ -95,10 +96,10 @@ public sealed class GetDcfValuationQueryTests : IDisposable
 
     private static List<DcfAnnualPeriod> HarbourHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 10_091m, 4_133m, 2_983m, 2_801m, -309m, 537m, 2_959m, -1_912m, 55m),
-        new(new DateOnly(2024, 12, 31), 6_158m, 2_312m, 1_312m, 1_219m, -778m, 344m, 1_745m, -1_322m, -463m),
-        new(new DateOnly(2023, 12, 31), 3_715m, 1_223m, 571m, 616m, -189m, 259m, 1_449m, -799m, 412m),
-        new(new DateOnly(2022, 12, 31), 5_390m, 2_423m, 2_454m, 2_462m, 114m, 199m, 1_546m, -640m, 53m),
+        new(new DateOnly(2025, 12, 31), 10_091m, 4_133m, 2_983m, 2_801m, -309m, 537m, 2_959m, -1_912m, 55m, null, 1_399.080584m, null, 5_062m, 29_093m, -15m),
+        new(new DateOnly(2024, 12, 31), 6_158m, 2_312m, 1_312m, 1_219m, -778m, 344m, 1_745m, -1_322m, -463m, null, 1_430.88586m, -1_044m, 5_062m, 30_277m, -25m),
+        new(new DateOnly(2023, 12, 31), 3_715m, 1_223m, 571m, 616m, -189m, 259m, 1_449m, -799m, 412m, null, 764.291125m, 0m, 1_302m, 9_916m, -12m),
+        new(new DateOnly(2022, 12, 31), 5_390m, 2_423m, 2_454m, 2_462m, 114m, 199m, 1_546m, -640m, 53m, null, 842.681529m, -19m, 1_327m, 12_566m, -21m),
     ];
 
     // Quoted in pence on the London Stock Exchange; the market cap is in pounds.
@@ -838,6 +839,18 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         bp.Flags.Should().NotContain(
             DcfFlags.DepreciationAboveCapex,
             "the 1.3% excess is 17% of a free cash flow before working capital of 10.1% x (1 - 36.8%) + 1.3% of revenue");
+    }
+
+    // The defect behind Harbour Energy's DCF of December 2026: year-1 growth started at its 23.2% revenue CAGR from
+    // 2022 to 2025, which spans its 2024 purchase of Wintershall Dea's fields, and no flag named it.
+    [Fact]
+    public async Task A_revenue_cagr_that_spans_an_acquisition_is_named()
+    {
+        var harbour = await Run(target: HarbourMetrics(), history: HarbourHistory(), yield: 5.03m);
+
+        harbour.Flags.Should().Contain(
+            DcfFlags.GrowthIncludesAcquisitions,
+            "in 2024 its shares rose 87% and its total assets 205% with no cash raised, and it paid 1,044 for businesses, 28% of its 2023 revenue");
     }
 
     // --- overrides ---
