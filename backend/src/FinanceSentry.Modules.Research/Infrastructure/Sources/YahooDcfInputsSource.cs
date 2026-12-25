@@ -9,12 +9,12 @@ using Microsoft.Extensions.Logging;
 /// <summary>
 /// The DCF's statement history from Yahoo's fundamentals timeseries (#1269): the same key-less endpoint and HTTP
 /// client the fundamentals chain's Yahoo source reads, asked for the income-statement and cash-flow lines the chain
-/// does not carry (tax provision, pretax income, interest expense, depreciation, depletion and amortization, capital
-/// expenditure, change in working capital) and the balance sheet's equity-accounted investments. One provider and
-/// one annual basis, so no ratio mixes sources. Quarterly revenue is read only to build the trailing-twelve-month base
-/// year. A line Yahoo carries under more than one series name comes from one series for every period: the first of
-/// its ranked list with an annual point (revenue from <see cref="YahooRevenueSeries.Ranked"/>, for the quarters too;
-/// depreciation from <see cref="DepreciationSeries"/>).
+/// does not carry (tax provision, pretax income, total unusual items, interest expense, depreciation, depletion and
+/// amortization, capital expenditure, change in working capital) and the balance sheet's equity-accounted
+/// investments. One provider and one annual basis, so no ratio mixes sources. Quarterly revenue is read only to build
+/// the trailing-twelve-month base year. A line Yahoo carries under more than one series name comes from one series for
+/// every period: the first of its ranked list with an annual point (revenue from
+/// <see cref="YahooRevenueSeries.Ranked"/>, for the quarters too; depreciation from <see cref="DepreciationSeries"/>).
 /// Every point names its currency, and the history's currency is the one they all name: a foreign filer's statements
 /// can be in another currency than the quoteSummary reporting currency the equity bridge reads its debt and cash in.
 /// Results (and "no data") are cached per ticker for 12 hours; a failure is not cached.
@@ -47,8 +47,9 @@ public sealed class YahooDcfInputsSource(
 
     private static readonly string[] AnnualSeries =
     [
-        .. YahooRevenueSeries.Ranked, "OperatingIncome", "TaxProvision", "PretaxIncome", "InterestExpense",
-        .. DepreciationSeries, "CapitalExpenditure", "ChangeInWorkingCapital", "LongTermEquityInvestment",
+        .. YahooRevenueSeries.Ranked, "OperatingIncome", "TaxProvision", "PretaxIncome", "TotalUnusualItems",
+        "InterestExpense", .. DepreciationSeries, "CapitalExpenditure", "ChangeInWorkingCapital",
+        "LongTermEquityInvestment",
     ];
 
     private static readonly string TypeQuery = string.Join(
@@ -165,6 +166,7 @@ public sealed class YahooDcfInputsSource(
                 Line(p.Value, "OperatingIncome"),
                 Line(p.Value, "TaxProvision"),
                 Line(p.Value, "PretaxIncome"),
+                Line(p.Value, "TotalUnusualItems"),
                 Line(p.Value, "InterestExpense"),
                 Line(p.Value, depreciation),
                 Line(p.Value, "CapitalExpenditure"),

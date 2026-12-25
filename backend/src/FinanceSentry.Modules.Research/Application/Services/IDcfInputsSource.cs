@@ -27,6 +27,8 @@ public sealed record DcfInputs(
 
 /// <summary>
 /// One fiscal year's lines, in <see cref="DcfInputs.Currency"/>. Interest expense and tax provision are positive when paid.
+/// <see cref="UnusualItems"/> is the provider's total of the one-off items inside pretax income: write-offs,
+/// impairments and restructuring negative, one-off gains positive.
 /// <see cref="DepreciationAndAmortization"/> is the whole non-cash charge for long-lived assets, depletion included.
 /// <see cref="EquityInvestments"/> is the year-end book value of equity-accounted investments (joint ventures and
 /// associates), whose income sits below operating income.
@@ -37,6 +39,7 @@ public sealed record DcfAnnualPeriod(
     decimal? OperatingIncome,
     decimal? TaxProvision,
     decimal? PretaxIncome,
+    decimal? UnusualItems,
     decimal? InterestExpense,
     decimal? DepreciationAndAmortization,
     decimal? CapitalExpenditure,

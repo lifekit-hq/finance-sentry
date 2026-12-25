@@ -392,29 +392,45 @@ public class GetDcfValuationQueryHandler(
     }
 
     // Tax provision over pretax income, summed over the history: one loss-making year does not skew it. A rate above
-    // the maximum is cut to it (flag TAX_RATE_CAPPED): it shows a heavily taxed filer, which the lower default would
-    // tax below an ordinary one (December 2026: BP's and Equinor's 68% fell to 21%). Missing, or below 0, falls back
-    // to the default rate (flag TAX_RATE_DEFAULTED).
+    // the high-rate threshold is either a heavy tax regime or write-offs that cut pretax income but not the tax charge,
+    // so it is measured again on pretax income before unusual items (flag TAX_RATE_BEFORE_UNUSUAL_ITEMS). December
+    // 2026: BP's 68% falls to 37%, close to the 36% of operating income it pays in tax, while Equinor keeps 69% under
+    // Norway's 78% petroleum tax. Below the threshold the rate stays on pretax income as reported: most unusual
+    // charges there are deductible, so leaving them out would understate the rate (Gilead's 17% would read 10%). A
+    // year the provider names no unusual items for keeps its pretax income as reported. A rate still above the maximum
+    // is cut to it (flag TAX_RATE_CAPPED), never replaced by the lower default; missing, or below 0, falls back to the
+    // default rate (flag TAX_RATE_DEFAULTED).
     private decimal EffectiveTaxRate(IReadOnlyList<DcfAnnualPeriod> periods, List<string> flags)
     {
-        var profitable = periods.Where(p => p.TaxProvision is not null && p.PretaxIncome is > 0m).ToList();
-        if (profitable.Count > 0)
+        var rate = SummedTaxRate(periods, p => p.PretaxIncome);
+        if (rate > settings.HighTaxRate)
         {
-            var rate = profitable.Sum(p => p.TaxProvision!.Value) / profitable.Sum(p => p.PretaxIncome!.Value);
-            if (rate > settings.MaxTaxRate)
-            {
-                flags.Add(DcfFlags.TaxRateCapped);
-                return settings.MaxTaxRate;
-            }
+            flags.Add(DcfFlags.TaxRateBeforeUnusualItems);
+            rate = SummedTaxRate(periods, p => p.PretaxIncome - (p.UnusualItems ?? 0m));
+        }
 
-            if (rate >= 0m)
-            {
-                return rate;
-            }
+        if (rate > settings.MaxTaxRate)
+        {
+            flags.Add(DcfFlags.TaxRateCapped);
+            return settings.MaxTaxRate;
+        }
+
+        if (rate >= 0m)
+        {
+            return rate.Value;
         }
 
         flags.Add(DcfFlags.TaxRateDefaulted);
         return settings.DefaultTaxRate;
+    }
+
+    private static decimal? SummedTaxRate(IReadOnlyList<DcfAnnualPeriod> periods, Func<DcfAnnualPeriod, decimal?> income)
+    {
+        var profitable = periods
+            .Select(p => (Tax: p.TaxProvision, Income: income(p)))
+            .Where(y => y.Tax is not null && y.Income is > 0m)
+            .ToList();
+        return profitable.Count == 0 ? null : profitable.Sum(y => y.Tax!.Value) / profitable.Sum(y => y.Income!.Value);
     }
 
     // Cash tied up in working capital per unit of revenue growth, over the last three year-on-year steps. Yahoo's
