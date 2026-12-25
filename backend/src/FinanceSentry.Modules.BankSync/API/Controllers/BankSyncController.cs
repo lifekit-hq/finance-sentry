@@ -4,6 +4,7 @@ using FinanceSentry.Core.Api;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Exceptions;
 using FinanceSentry.Modules.BankSync.API.Extensions;
 using FinanceSentry.Modules.BankSync.API.Responses;
 using FinanceSentry.Modules.BankSync.API.Validation;
@@ -413,18 +414,9 @@ public class BankSyncController(
             return Redirect($"{frontendBase}/accounts/list?connectError=TRUELAYER_STATE_MISMATCH");
         }
 
-        try
-        {
-            await finalizeTrueLayerConnectHandler.Handle(
-                new FinalizeTrueLayerConnectCommand(state, code), ct);
-            return Redirect($"{frontendBase}/accounts/list?connected=truelayer");
-        }
-        catch (FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer.TrueLayerException ex)
-        {
-            logger.LogError(ex, "TrueLayer callback finalization failed: code={ErrorCode}, message={Message}",
-                ex.ErrorCode, ex.Message);
-            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(ex.ErrorCode)}");
-        }
+        return await FinishCallbackAsync(
+            frontendBase, "truelayer", TrueLayerConnectFailedCode,
+            () => finalizeTrueLayerConnectHandler.Handle(new FinalizeTrueLayerConnectCommand(state, code), ct), ct);
     }
 
     // ── POST /api/v1/accounts/enablebanking/connect ──────────────────────────
@@ -469,15 +461,33 @@ public class BankSyncController(
             return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_STATE_MISMATCH");
         }
 
+        return await FinishCallbackAsync(
+            frontendBase, "enablebanking", EnableBankingConnectFailedCode,
+            () => finalizeEnableBankingConnectHandler.Handle(new FinalizeEnableBankingConnectCommand(state, code), ct), ct);
+    }
+
+    private const string TrueLayerConnectFailedCode = "TRUELAYER_CONNECT_FAILED";
+    private const string EnableBankingConnectFailedCode = "ENABLEBANKING_CONNECT_FAILED";
+
+    /// <summary>
+    /// Runs a bank callback's finalize step. The bank sends the person's browser here, so a failure left to the API's
+    /// JSON error handler shows them raw JSON instead of the app. Every failure lands on Accounts with a code: an API
+    /// failure keeps its own (the provider's), anything else, such as a database write the store refused, gets
+    /// <paramref name="failedCode"/>. A request the browser abandoned stays with the pipeline: no one reads its redirect.
+    /// </summary>
+    private async Task<IActionResult> FinishCallbackAsync(
+        string frontendBase, string provider, string failedCode, Func<Task> finalize, CancellationToken ct)
+    {
         try
         {
-            await finalizeEnableBankingConnectHandler.Handle(new FinalizeEnableBankingConnectCommand(state, code), ct);
-            return Redirect($"{frontendBase}/accounts/list?connected=enablebanking");
+            await finalize();
+            return Redirect($"{frontendBase}/accounts/list?connected={provider}");
         }
-        catch (FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingException ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogError(ex, "Enable Banking callback finalization failed: code={ErrorCode}", ex.ErrorCode);
-            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(ex.ErrorCode)}");
+            var errorCode = ex is ApiException api ? api.ErrorCode : failedCode;
+            logger.LogError(ex, "Bank callback finalization failed: provider={Provider}, code={ErrorCode}", provider, errorCode);
+            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(errorCode)}");
         }
     }
 

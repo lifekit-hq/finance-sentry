@@ -40,8 +40,8 @@ Last verified: 2026-12-25 (§3 the MCP host refreshes its own rate table); 2026-
   interim-booked, then interim-available type. A `CARD` account reports what is owed as a negative amount, so it is
   stored negated (positive = owed) with type `credit` and `ProductType == "card"`; a current account stores the
   amount as-is. Revolut returns no `credit_limit` for the card, so `CreditLimit` stays null and no utilisation is
-  shown. An account is keyed by the bank's `identification_hash`, which survives a re-approval, while the
-  per-session `uid` does not.
+  shown. An account is keyed by the SHA-256 hex of the bank's `identification_hash` (64 characters; the hash itself
+  runs past the account id column), which survives a re-approval, while the per-session `uid` does not.
 - **TrueLayer accounts** (`TrueLayerHttpClient`, `/data/v1/accounts/{id}/balance`): store
   `current` as-is (own funds; can be negative for an overdraft). `available` is fetched but
   not persisted.

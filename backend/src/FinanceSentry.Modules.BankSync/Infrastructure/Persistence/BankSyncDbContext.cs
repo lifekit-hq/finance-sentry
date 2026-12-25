@@ -51,7 +51,7 @@ public class BankSyncDbContext(DbContextOptions<BankSyncDbContext> options, ICur
         bab.HasIndex(ba => ba.UserId).HasDatabaseName("idx_bank_account_user_id");
         bab.HasIndex(ba => ba.SyncStatus).HasDatabaseName("idx_bank_account_sync_status");
         bab.HasIndex(ba => ba.ExternalAccountId).IsUnique().HasDatabaseName("idx_bank_account_external_account_id_unique");
-        bab.Property(ba => ba.ExternalAccountId).IsRequired().HasMaxLength(64);
+        bab.Property(ba => ba.ExternalAccountId).IsRequired().HasMaxLength(BankAccount.ExternalAccountIdMaxLength);
         bab.Property(ba => ba.Provider).IsRequired().HasMaxLength(20);
         bab.Property(ba => ba.BankName).IsRequired().HasMaxLength(255);
         bab.Property(ba => ba.AccountType).IsRequired().HasMaxLength(50);

@@ -12,6 +12,13 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
     /// </summary>
     public const string SeededProvider = "seeded";
 
+    /// <summary>
+    /// The width of the <see cref="ExternalAccountId"/> column. A provider whose own id can run longer stores a
+    /// fixed-length digest of it (Enable Banking's identification hash), so the account is refused here when built
+    /// rather than by Postgres on insert.
+    /// </summary>
+    public const int ExternalAccountIdMaxLength = 64;
+
     public Guid UserId { get; set; }
 
     public string ExternalAccountId { get; set; } = string.Empty;
@@ -166,6 +173,7 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
             throw new ArgumentException("Provider cannot be empty.", nameof(provider));
         if (string.IsNullOrWhiteSpace(externalAccountId))
             throw new ArgumentException("ExternalAccountId cannot be empty.", nameof(externalAccountId));
+        RequireStorableExternalAccountId(externalAccountId);
         if (string.IsNullOrWhiteSpace(bankName))
             throw new ArgumentException("BankName cannot be empty.", nameof(bankName));
         if (string.IsNullOrWhiteSpace(accountType))
@@ -291,12 +299,22 @@ public class BankAccount : Entity, IHasUpdatedAt, IUserOwned
     {
         if (string.IsNullOrWhiteSpace(ExternalAccountId))
             throw new ArgumentException("ExternalAccountId cannot be empty");
+        RequireStorableExternalAccountId(ExternalAccountId);
         if (string.IsNullOrWhiteSpace(BankName))
             throw new ArgumentException("BankName cannot be empty");
         if (string.IsNullOrWhiteSpace(AccountType))
             throw new ArgumentException("AccountType cannot be empty");
         if (AccountNumberLast4.Length != 4)
             throw new ArgumentException("AccountNumberLast4 must be exactly 4 characters");
+    }
+
+    private static void RequireStorableExternalAccountId(string externalAccountId)
+    {
+        if (externalAccountId.Length > ExternalAccountIdMaxLength)
+            throw new ArgumentException(
+                $"ExternalAccountId is {externalAccountId.Length} characters; the column holds {ExternalAccountIdMaxLength}. " +
+                "Store a fixed-length digest of a longer provider id.",
+                nameof(externalAccountId));
     }
 
     /// <summary>
