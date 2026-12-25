@@ -226,21 +226,19 @@ public static class FundamentalMath
     public static decimal? SafeRatio(decimal numerator, decimal denominator)
         => denominator == 0 ? null : numerator / denominator;
 
-    /// <summary>Year-over-year change for a same-fiscal-period pair; null when the prior value is zero.</summary>
-    public static decimal? SafeYoy(decimal current, decimal prior)
-        => prior == 0 ? null : (current - prior) / prior;
-
     /// <summary>
     /// Year-over-year growth, or null when the prior-year value is zero or negative. Off a loss the rate flips sign:
     /// GRAB's annual diluted EPS going from -0.03 to 0.06 reads as -3, a 300 percent fall, and a deepening loss
-    /// reads as growth. The thesis monitor's growth triggers and the dossier's growth checks both use this rule.
+    /// reads as growth. The one growth rule: the thesis monitor's growth triggers, the dossier's growth checks and
+    /// <see cref="LatestYoy"/> (the candidate scorer and the fundamentals screen) all read it.
     /// </summary>
     public static decimal? PositiveBaseYoy(decimal current, decimal prior)
         => prior > 0m ? (current - prior) / prior : null;
 
     /// <summary>
     /// Latest year-over-year change of a raw concept at the given cadence (default quarterly; matches
-    /// the same fiscal period one year earlier), or null when not evaluable. Used by 019's fundamentals scorer.
+    /// the same fiscal period one year earlier), or null when not evaluable: no prior-year period, or a
+    /// prior-year value that is zero or negative (<see cref="PositiveBaseYoy"/>). Used by 019's fundamentals scorer.
     /// </summary>
     public static decimal? LatestYoy(
         IReadOnlyList<FundamentalFact> facts, string concept, ThesisPeriodType periodType = ThesisPeriodType.Quarter)
@@ -256,15 +254,7 @@ public static class FundamentalMath
 
         var latest = periods[0];
         var prior = PriorYearFact(latest, periods);
-        if (prior is null)
-        {
-            return null;
-        }
-
-        // Growth off a loss-making base is meaningless ((cur - prior) / prior flips sign: a loss-to-profit
-        // turnaround reads as a collapse). Annual basis treats it as not evaluable; the quarterly path
-        // keeps its historical behaviour so domestic filers score exactly as before.
-        return periodType == ThesisPeriodType.Annual && prior.Value < 0 ? null : SafeYoy(latest.Value, prior.Value);
+        return prior is null ? null : PositiveBaseYoy(latest.Value, prior.Value);
     }
 
     /// <summary>Latest margin (numerator/denominator) of the given cadence, or null when not evaluable.</summary>

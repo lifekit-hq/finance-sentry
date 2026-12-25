@@ -287,6 +287,34 @@ public sealed class FundamentalsScorerTests
         result.Score.Should().BeNull();
     }
 
+    // Quarterly growth off a loss quarter is not evaluable, as on the annual basis: dividing by a loss flips the
+    // rate's sign, so a loss-to-profit turn would score as a collapse and a deepening loss as growth. Diluted EPS
+    // from the filers' 10-Qs, read from SEC EDGAR on 2026-12-25: Snap's Q3 went from -0.06 to 0.03 (would read
+    // -150%, the EPS component clamped to 0); American Airlines' Q3 from -0.17 to -0.41 (+141%, clamped to 100).
+    [Theory]
+    [InlineData("SNAP", -0.06, 0.03)]
+    [InlineData("AAL", -0.17, -0.41)]
+    public void Evaluate_QuarterlyEpsOffALossQuarter_IsNotEvaluable(string ticker, decimal priorQ3, decimal latestQ3)
+    {
+        var facts = new List<FundamentalFact>
+        {
+            TenQEps(ticker, latestQ3, 2026),
+            TenQEps(ticker, priorQ3, 2025),
+        };
+
+        var result = FundamentalsScorer.Evaluate(facts);
+
+        result.Basis.Should().Be(FundamentalsScorer.QuarterlyBasis);
+        result.EpsYoy.Should().BeNull();
+        result.NotEvaluableReasons.Should().Contain("eps_yoy_not_evaluable");
+        result.Score.Should().BeNull();
+    }
+
+    private static FundamentalFact TenQEps(string ticker, decimal dilutedEps, int fiscalYear)
+        => new(
+            ticker, "DilutedEPS", "Earnings Per Share, Diluted", "USD/shares", dilutedEps,
+            new DateOnly(fiscalYear, 9, 30), "Q3", fiscalYear, "10-Q", PeriodStart: new DateOnly(fiscalYear, 7, 1));
+
     [Fact]
     public void Evaluate_SingleFiscalYear_IsNotEvaluableForYoyAndTrend()
     {
