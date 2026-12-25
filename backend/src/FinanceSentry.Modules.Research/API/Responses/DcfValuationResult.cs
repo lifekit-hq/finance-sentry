@@ -20,7 +20,8 @@ public record DcfSummary(
 /// <see cref="GrowthPath"/> is the revenue growth of each projected year; the depreciation, capex and working-capital
 /// ratios are held at their historical averages. <see cref="RiskFree"/> and <see cref="Beta"/> are null when a
 /// WACC override made them unnecessary and the source had none. <see cref="Beta"/> is Yahoo's reading even when it
-/// put the cost of equity under the floor (flag <c>COST_OF_EQUITY_FLOORED</c>).
+/// put the cost of equity under the floor (flag <c>COST_OF_EQUITY_FLOORED</c>). <see cref="TaxRate"/> taxes the cash
+/// flows; the cost of debt shields interest at no more than 40% (flag <c>DEBT_TAX_SHIELD_CAPPED</c>).
 /// </summary>
 public record DcfAssumptions(
     decimal Wacc,

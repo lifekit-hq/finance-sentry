@@ -28,8 +28,9 @@ public sealed class ValuationOptions
     public decimal DefaultTaxRate { get; set; } = 0.21m;
 
     /// <summary>
-    /// An effective rate above this, higher than ordinary corporate rates, is measured again on pretax income before
-    /// unusual items (flag <c>TAX_RATE_BEFORE_UNUSUAL_ITEMS</c>).
+    /// The highest ordinary corporate rate. An effective rate above this is measured again on pretax income before
+    /// unusual items (flag <c>TAX_RATE_BEFORE_UNUSUAL_ITEMS</c>), and the after-tax cost of debt shields interest at
+    /// no more than this rate (flag <c>DEBT_TAX_SHIELD_CAPPED</c>).
     /// </summary>
     public decimal HighTaxRate { get; set; } = 0.40m;
 
@@ -50,6 +51,12 @@ public sealed class ValuationOptions
     /// as a borrowing rate: the default cost of debt replaces it (flag <c>COST_OF_DEBT_DEFAULTED</c>).
     /// </summary>
     public decimal MaxDebtSpread { get; set; } = 0.10m;
+
+    /// <summary>
+    /// Depreciation above capital expenditure (3-year averages, shares of revenue) that makes up at least this share of
+    /// the free cash flow before working capital flags <c>DEPRECIATION_ABOVE_CAPEX</c>.
+    /// </summary>
+    public decimal DepreciationAboveCapexShare { get; set; } = 0.25m;
 
     /// <summary>Terminal value above this share of enterprise value flags <c>TERMINAL_HEAVY</c>.</summary>
     public decimal TerminalHeavyShare { get; set; } = 0.75m;

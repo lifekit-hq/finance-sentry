@@ -214,6 +214,11 @@ public class GetDcfValuationQueryHandler(
             flags.Add(DcfFlags.TerminalHeavy);
         }
 
+        if (DepreciationAboveCapex(drivers))
+        {
+            flags.Add(DcfFlags.DepreciationAboveCapex);
+        }
+
         // Free cash flow starts at operating income, which leaves out the income of joint ventures and associates, and
         // the bridge subtracts only net debt, so their value is in neither (December 2026: Eni held 13.2 billion euros
         // of them at book, a fifth of its market value).
@@ -504,7 +509,29 @@ public class GetDcfValuationQueryHandler(
             flags.Add(DcfFlags.CostOfDebtDefaulted);
         }
 
-        return DcfMath.Wacc(costOfEquity, preTaxCostOfDebt * (1m - taxRate), equityValue, netDebt);
+        // Interest is relieved at an ordinary corporate rate, not at a petroleum rate: the United Kingdom's supplementary
+        // charge and Energy Profits Levy leave financing costs out (HMRC Oil Taxation Manual OT21720), and Norway's
+        // special tax does not deduct them (norskpetroleum.no), so only the 30% ring-fence and the 22% corporate tax
+        // shield it. December 2026: Harbour Energy's 80% rate put its after-tax cost of debt at 1.4% and its WACC at 3.9%.
+        var shieldRate = taxRate;
+        if (shieldRate > settings.HighTaxRate)
+        {
+            shieldRate = settings.HighTaxRate;
+            flags.Add(DcfFlags.DebtTaxShieldCapped);
+        }
+
+        return DcfMath.Wacc(costOfEquity, preTaxCostOfDebt * (1m - shieldRate), equityValue, netDebt);
+    }
+
+    // Every projected year and the terminal value add back depreciation and subtract capex at their 3-year averages,
+    // so depreciation above capex is cash the value assumes forever, while revenue grows on an asset base that shrinks.
+    // December 2026: Harbour Energy's depreciation ran 32% of revenue against 21% for capex, an excess that made up 61%
+    // of its free cash flow before working capital.
+    private bool DepreciationAboveCapex(DcfMath.Drivers drivers)
+    {
+        var excess = drivers.DepreciationPct - drivers.CapexPct;
+        var cashMargin = drivers.OperatingMargin * (1m - drivers.TaxRate) + excess;
+        return excess > 0m && excess >= settings.DepreciationAboveCapexShare * cashMargin;
     }
 
     // Terminal growth never exceeds the risk-free rate or sits closer than the spread to WACC.
