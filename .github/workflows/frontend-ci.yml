@@ -84,9 +84,12 @@ jobs:
 
     # Source scan for what bypasses the @lifekit-hq/tokens contract (font, colour, text size, radius,
     # root font size, layout transitions); fails on any finding.
+    # The drift check reads the latest @lifekit-hq/tokens release from GitHub Packages, so it needs the same token as the install.
     - name: Design drift check
       run: npm run drift
       working-directory: frontend
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build application
       run: npm run build

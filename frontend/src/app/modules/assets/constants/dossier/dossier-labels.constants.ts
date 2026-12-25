@@ -4,7 +4,6 @@ export const COVERAGE_LABELS: Readonly<Record<string, string>> = {
   marketWide: 'Market-wide',
 };
 
-/* eslint-disable @typescript-eslint/naming-convention -- keys are the backend's raw signal-type codes */
 export const SIGNAL_TYPE_LABELS: Readonly<Record<string, string>> = {
   RSI_OVERSOLD: 'RSI oversold',
   RSI_OVERBOUGHT: 'RSI overbought',
@@ -14,9 +13,7 @@ export const SIGNAL_TYPE_LABELS: Readonly<Record<string, string>> = {
   promotion_risk_override: 'Promotion risk override',
   risk_override: 'Risk override',
 };
-/* eslint-enable @typescript-eslint/naming-convention */
 
-/* eslint-disable @typescript-eslint/naming-convention -- keys are the backend's raw analyst action codes */
 export const ANALYST_ACTION_LABELS: Readonly<Record<string, string>> = {
   Upgrade: 'Upgrade',
   Downgrade: 'Downgrade',
@@ -25,7 +22,6 @@ export const ANALYST_ACTION_LABELS: Readonly<Record<string, string>> = {
   Reiterate: 'Reiterated',
   TopIdea: 'Top idea',
 };
-/* eslint-enable @typescript-eslint/naming-convention */
 
 /** News `source` is a feed label, not a name: the Yahoo ticker feeds arrive as `yahoo:GRAB`. */
 export const NEWS_SOURCE_PREFIX_LABELS: Readonly<Record<string, string>> = {

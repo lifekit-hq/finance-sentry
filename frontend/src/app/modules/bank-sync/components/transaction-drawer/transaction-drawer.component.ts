@@ -88,7 +88,7 @@ import {TransactionAmountClassPipe} from '../../pipes/transaction-amount-class.p
           Notes
         </p>
         <div
-          class="min-h-[80px] rounded-cmn-md border border-border-default bg-surface-bg px-cmn-3 py-cmn-2 text-cmn-sm text-text-disabled"
+          class="min-h-[5rem] rounded-cmn-md border border-border-default bg-surface-bg px-cmn-3 py-cmn-2 text-cmn-sm text-text-disabled"
         >
           No notes added
         </div>

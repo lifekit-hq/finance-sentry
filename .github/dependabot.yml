@@ -1,12 +1,11 @@
-# Automated dependency updates (issue #510). Weekly, grouped minor+patch to keep
-# PR noise low; security updates open immediately regardless of schedule.
-# Families that must move together are grouped across all update types (majors
-# too), so a family bump is one PR and one deploy: the Angular npm family
-# (@angular/*, @angular-devkit/*, zone.js, across production and development;
-# split bumps fail peer resolution, #1198), npm devDependencies, and the
-# Serilog* NuGet family (sibling PRs #648-#650 conflicted). Dependabot applies the
-# first matching group, so the Angular family is listed first. NuGet labels every
-# package direct:production, so it has no dev/production split to group on.
+# Automated dependency updates (issue #510). Weekly; each ecosystem groups its
+# minor and patch updates into one pull request (REPO-STANDARD.md G4), and the
+# shared workflow auto-merges that pull request once green. A major stays its own
+# pull request. The Angular npm family (@angular/*, @angular-devkit/*, zone.js,
+# across production and development) is the one group that holds majors too:
+# split bumps fail peer resolution (#1198). Dependabot applies the first matching
+# group, so the Angular family is listed first. Security updates open immediately
+# regardless of schedule.
 version: 2
 registries:
   github-npm:
@@ -51,8 +50,11 @@ updates:
           - "@angular/*"
           - "@angular-devkit/*"
           - "zone.js"
-      npm-dev-dependencies:
+      npm-dev-minor-and-patch:
         dependency-type: "development"
+        update-types:
+          - minor
+          - patch
       npm-minor-and-patch:
         dependency-type: "production"
         update-types:
@@ -75,9 +77,6 @@ updates:
       - dependency-name: "FluentAssertions"
         versions: [">=8.0.0"]
     groups:
-      nuget-serilog-family:
-        patterns:
-          - "Serilog*"
       nuget-minor-and-patch:
         update-types:
           - minor
@@ -93,6 +92,11 @@ updates:
       interval: weekly
       day: monday
       time: "06:00"
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker
     directory: /docker
@@ -104,3 +108,12 @@ updates:
       interval: weekly
       day: monday
       time: "06:00"
+    ignore:
+      # Dependabot reads Docker Hub only; the .NET images live on mcr.microsoft.com (G4).
+      - dependency-name: "mcr.microsoft.com/dotnet/aspnet"
+      - dependency-name: "mcr.microsoft.com/dotnet/sdk"
+    groups:
+      docker-minor-and-patch:
+        update-types:
+          - minor
+          - patch

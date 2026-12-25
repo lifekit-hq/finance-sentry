@@ -21,7 +21,7 @@
       <!-- Shaped like the pending rows and the decided list -->
       <div skeleton class="space-y-cmn-6" data-testid="decisions-skeleton">
         <div class="flex flex-col gap-cmn-3">
-          <div class="flex items-center" style="height: 0.9375rem">
+          <div class="flex items-center h-[0.9375rem]">
             <cmn-skeleton class="w-full" width="6rem" height="0.75rem" />
           </div>
           <cmn-card padding="none" class="block">
@@ -29,7 +29,7 @@
           </cmn-card>
         </div>
         <div class="flex flex-col gap-cmn-3">
-          <div class="flex items-center" style="height: 0.9375rem">
+          <div class="flex items-center h-[0.9375rem]">
             <cmn-skeleton class="w-full" width="7rem" height="0.75rem" />
           </div>
           <div
@@ -37,12 +37,12 @@
           >
             @for (_ of skeletonDecidedRows; track $index) {
               <div class="flex flex-col gap-cmn-1 px-cmn-4 py-cmn-3">
-                <div class="flex items-center justify-between gap-cmn-2" style="height: 1.3125rem">
+                <div class="flex items-center justify-between gap-cmn-2 h-[1.3125rem]">
                   <cmn-skeleton class="flex-1" width="50%" height="0.875rem" />
                   <cmn-skeleton width="4.5rem" height="0.75rem" />
                 </div>
                 @for (width of skeletonOutcomeLines; track $index) {
-                  <div class="flex items-center" style="height: 1.3125rem">
+                  <div class="flex items-center h-[1.3125rem]">
                     <cmn-skeleton [width]="width" class="w-full" height="0.875rem" />
                   </div>
                 }

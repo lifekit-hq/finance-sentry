@@ -28,7 +28,7 @@ const STEP_FOR_PICKED_PROVIDER: Record<PickableProvider, ModalStep> = {
   enablebanking: 'enablebanking-form',
   binance: 'binance-form',
   // Provider slugs are the backend's snake_case wire values.
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   revolut_x: 'revolut-x-form',
   ibkr: 'ibkr-form',
   inzhur: 'inzhur-form',
@@ -39,7 +39,7 @@ const TYPE_FOR_PICKED_PROVIDER: Record<PickableProvider, InstitutionType> = {
   truelayer: 'bank',
   enablebanking: 'bank',
   binance: 'crypto',
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   revolut_x: 'crypto',
   ibkr: 'broker',
   inzhur: 'broker',

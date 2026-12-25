@@ -121,7 +121,7 @@
                     [ngTemplateOutletContext]="{$implicit: sub}"
                     avatar
                   />
-                  <div amount class="min-w-[72px] text-right">
+                  <div amount class="min-w-[4.5rem] text-right">
                     <!-- Render each row in its own currency (UAH/EUR/USD) — not the default $ -->
                     <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
                       {{ sub.monthlyEquivalent | money: sub.currency }}
@@ -199,7 +199,7 @@
                   [ngTemplateOutletContext]="{$implicit: item}"
                   avatar
                 />
-                <div amount class="min-w-[72px] text-right">
+                <div amount class="min-w-[4.5rem] text-right">
                   <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
                     {{ item.monthlyEquivalent | money: item.currency }}
                   </div>
@@ -235,10 +235,10 @@
                     [ngTemplateOutletContext]="{$implicit: item}"
                     avatar
                   />
-                  <div meta class="min-w-[110px] text-center text-cmn-xs text-text-disabled">
+                  <div meta class="min-w-[6.875rem] text-center text-cmn-xs text-text-disabled">
                     {{ item.occurrenceCount }} payments · done
                   </div>
-                  <div amount class="min-w-[72px] text-right">
+                  <div amount class="min-w-[4.5rem] text-right">
                     <div class="tabular-nums text-cmn-sm font-semibold text-text-secondary">
                       {{ item.monthlyEquivalent | money: item.currency }}
                     </div>
@@ -275,7 +275,7 @@
                   [ngTemplateOutletContext]="{$implicit: sub}"
                   avatar
                 />
-                <div amount class="min-w-[72px] text-right">
+                <div amount class="min-w-[4.5rem] text-right">
                   <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
                     {{ sub.monthlyEquivalent | money: sub.currency }}
                   </div>

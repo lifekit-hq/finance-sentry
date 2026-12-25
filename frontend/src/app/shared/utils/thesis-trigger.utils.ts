@@ -4,7 +4,6 @@ import {MoneyUtils} from './money.utils';
 const PERCENT_FACTOR = 100;
 const PERCENT_FRACTION_DIGITS = 1;
 
-/* eslint-disable @typescript-eslint/naming-convention -- keys are the backend's snake_case metric codes */
 const METRIC_LABELS: Readonly<Record<string, string>> = {
   gross_margin: 'Gross margin',
   operating_margin: 'Operating margin',
@@ -20,7 +19,6 @@ const METRIC_LABELS: Readonly<Record<string, string>> = {
   price_return: 'Price return',
   relative_return: 'Return vs benchmark',
 };
-/* eslint-enable @typescript-eslint/naming-convention */
 
 // Absolute amounts are dollars; every other metric is a fraction (0.35 = 35%).
 const MONEY_METRICS: ReadonlySet<string> = new Set(['revenue', 'net_income', 'diluted_eps']);
