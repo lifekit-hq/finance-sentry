@@ -13,8 +13,9 @@ using Xunit;
 /// REST contract for the bank-link finalize calls the app makes once a bank's callback hands it the code and state:
 ///   POST /api/v1/accounts/truelayer/finalize
 ///   POST /api/v1/accounts/enablebanking/finalize
-/// Body <c>{code, state}</c>; 200 <c>{accountsConnected}</c>; 401 signed out; 400 without a code or state; a refusal
-/// keeps the provider's status and error code. The command carries the person the access token names.
+/// Body <c>{code, state}</c>; 200 <c>{accountsConnected}</c>; 401 signed out; 400 when the body lacks a code or state (an
+/// empty one is refused by the command validators, which the mocked handlers here replace); a refusal keeps the
+/// provider's status and error code. The command carries the person the access token names.
 /// </summary>
 public class BankLinkFinalizeContractTests(BankSyncApiFactory factory) : IClassFixture<BankSyncApiFactory>
 {
@@ -36,7 +37,7 @@ public class BankLinkFinalizeContractTests(BankSyncApiFactory factory) : IClassF
 
     [Theory]
     [InlineData("truelayer", "{\"state\":\"s\"}")]
-    [InlineData("enablebanking", "{\"code\":\"c\",\"state\":\"\"}")]
+    [InlineData("enablebanking", "{\"code\":\"c\"}")]
     public async Task Finalize_WithoutCodeOrState_Returns400(string provider, string body)
     {
         var response = await _client.PostAsync(
@@ -52,12 +53,15 @@ public class BankLinkFinalizeContractTests(BankSyncApiFactory factory) : IClassF
             .Setup(h => h.Handle(It.IsAny<FinalizeEnableBankingConnectCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FinalizeEnableBankingConnectResult(_factory.TestUserId, 1, [Guid.NewGuid()]));
 
-        var response = await _client.PostAsJsonAsync("/api/v1/accounts/enablebanking/finalize", new { code = Code, state = State });
+        // The class shares one handler mock: a state of its own keeps another test's call out of this count.
+        var state = Guid.NewGuid().ToString("N");
+
+        var response = await _client.PostAsJsonAsync("/api/v1/accounts/enablebanking/finalize", new { code = Code, state });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<FinalizeShape>())!.AccountsConnected.Should().Be(1);
         _factory.FinalizeEnableBankingMock.Verify(h => h.Handle(
-            It.Is<FinalizeEnableBankingConnectCommand>(c => c.UserId == _factory.TestUserId && c.Reference == State && c.Code == Code),
+            It.Is<FinalizeEnableBankingConnectCommand>(c => c.UserId == _factory.TestUserId && c.Reference == state && c.Code == Code),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -68,12 +72,15 @@ public class BankLinkFinalizeContractTests(BankSyncApiFactory factory) : IClassF
             .Setup(h => h.Handle(It.IsAny<FinalizeTrueLayerConnectCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FinalizeTrueLayerConnectResult(_factory.TestUserId, 2, [Guid.NewGuid(), Guid.NewGuid()]));
 
-        var response = await _client.PostAsJsonAsync("/api/v1/accounts/truelayer/finalize", new { code = Code, state = State });
+        // The class shares one handler mock: a state of its own keeps another test's call out of this count.
+        var state = Guid.NewGuid().ToString("N");
+
+        var response = await _client.PostAsJsonAsync("/api/v1/accounts/truelayer/finalize", new { code = Code, state });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<FinalizeShape>())!.AccountsConnected.Should().Be(2);
         _factory.FinalizeTrueLayerMock.Verify(h => h.Handle(
-            It.Is<FinalizeTrueLayerConnectCommand>(c => c.UserId == _factory.TestUserId && c.Reference == State && c.Code == Code),
+            It.Is<FinalizeTrueLayerConnectCommand>(c => c.UserId == _factory.TestUserId && c.Reference == state && c.Code == Code),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
