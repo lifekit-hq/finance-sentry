@@ -6,12 +6,14 @@ public static class DcfFlags
     public const string TerminalHeavy = "TERMINAL_HEAVY";
     public const string GrowthCapped = "GROWTH_CAPPED";
     public const string TaxRateDefaulted = "TAX_RATE_DEFAULTED";
+    public const string TaxRateCapped = "TAX_RATE_CAPPED";
     public const string CostOfDebtDefaulted = "COST_OF_DEBT_DEFAULTED";
     public const string NwcAssumedZero = "NWC_ASSUMED_ZERO";
     public const string TerminalGrowthCapped = "TERMINAL_GROWTH_CAPPED";
     public const string WaccFloored = "WACC_FLOORED";
     public const string CostOfEquityFloored = "COST_OF_EQUITY_FLOORED";
     public const string BaseYearTtm = "BASE_YEAR_TTM";
+    public const string BaseYearFarFromAnnual = "BASE_YEAR_FAR_FROM_ANNUAL";
     public const string ImpliedGrowthOutOfRange = "IMPLIED_GROWTH_OUT_OF_RANGE";
     public const string ExitMultipleUnavailable = "EXIT_MULTIPLE_UNAVAILABLE";
     public const string OverridesApplied = "OVERRIDES_APPLIED";

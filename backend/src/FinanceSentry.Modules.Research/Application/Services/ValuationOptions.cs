@@ -24,9 +24,10 @@ public sealed class ValuationOptions
     /// <summary>A higher historical revenue CAGR is clamped to this for year 1 (flag <c>GROWTH_CAPPED</c>).</summary>
     public decimal Year1GrowthCap { get; set; } = 0.25m;
 
-    /// <summary>Tax rate when the effective rate is not derivable or outside 0 to <see cref="MaxTaxRate"/>.</summary>
+    /// <summary>Tax rate when the effective rate is not derivable or below 0 (flag <c>TAX_RATE_DEFAULTED</c>).</summary>
     public decimal DefaultTaxRate { get; set; } = 0.21m;
 
+    /// <summary>An effective rate above this is cut to it (flag <c>TAX_RATE_CAPPED</c>), never replaced by <see cref="DefaultTaxRate"/>.</summary>
     public decimal MaxTaxRate { get; set; } = 0.40m;
 
     /// <summary>
@@ -40,4 +41,10 @@ public sealed class ValuationOptions
 
     /// <summary>The base year is the trailing twelve months when the newest quarter ends this many days after the latest annual period.</summary>
     public int TtmMinGapDays { get; set; } = 120;
+
+    /// <summary>
+    /// A trailing-twelve-month base revenue further than this share above or below the latest annual revenue flags
+    /// <c>BASE_YEAR_FAR_FROM_ANNUAL</c>.
+    /// </summary>
+    public decimal BaseYearFarFromAnnualShare { get; set; } = 0.20m;
 }

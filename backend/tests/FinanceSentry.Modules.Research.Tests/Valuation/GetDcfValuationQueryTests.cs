@@ -20,7 +20,8 @@ using Xunit;
 /// DCF reproduces the price), every override, every fallback flag, every not-applicable / not-evaluable path with its
 /// typed reason and no number, the equity bridge, the exit-multiple cross-check and the short-reply shape.
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
-/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield.
+/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax cap
+/// and the base-year flag run on BP's Yahoo readings instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -47,6 +48,21 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         Year(2024, 1100m, tax: 40m, interest: 28m, workingCapital: -5m),
         Year(2023, 1000m, tax: 35m, interest: null, workingCapital: null),
     ];
+
+    // BP's Yahoo fundamentals timeseries on Dec 25, 2026, in millions of dollars: revenue, operating income, tax
+    // provision, pretax income, interest, D&A, capex and change in working capital.
+    private static List<DcfAnnualPeriod> BpHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, 5_128m, 17_822m, -13_221m, -4_820m),
+        new(new DateOnly(2024, 12, 31), 189_185m, 13_615m, 5_553m, 6_782m, 4_579m, 16_622m, -15_297m, 3_975m),
+        new(new DateOnly(2023, 12, 31), 210_130m, 31_049m, 7_869m, 23_749m, 3_826m, 15_928m, -14_285m, -3_338m),
+        new(new DateOnly(2022, 12, 31), 241_392m, 41_447m, 16_762m, 15_405m, 2_623m, 14_318m, -12_069m, -6_270m),
+    ];
+
+    // BP's quoteSummary the same day: price, beta, total debt and cash, and the implied share count in ADR units.
+    private static ValuationCurrentMetrics BpMetrics() => Metrics(
+        "BP", price: 43.45m, beta: -0.214m, debt: 69_616m, cash: 43_053m, shares: 2_575.7126m, marketCap: 111_914.7m,
+        industry: "Oil & Gas Integrated");
 
     private static ValuationCurrentMetrics Metrics(
         string ticker = "TGT",
@@ -467,6 +483,17 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         r.Assumptions.NwcPctOfRevenueChange.Should().Be(0m);
     }
 
+    // The owner's ruling of December 2026: a filer's own rate above the 40% cap shows heavy taxation, so the DCF cuts it
+    // to the cap instead of taxing the filer at the 21% default.
+    [Fact]
+    public async Task A_tax_rate_above_forty_percent_is_cut_to_forty_not_replaced_with_the_default()
+    {
+        var r = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
+
+        r.Assumptions!.TaxRate.Should().Be(0.40m, "36,635 of tax over 53,682 of pretax income is 68%, above the cap");
+        r.Flags.Should().Contain(DcfFlags.TaxRateCapped).And.NotContain(DcfFlags.TaxRateDefaulted);
+    }
+
     // The 10-year yield at the end of 2020, and debt that costs 30 of interest on 16,000: a balance sheet mostly of
     // near-free debt is the way a computed WACC still falls under 1% once equity is floored at the cost of debt.
     [Fact]
@@ -561,14 +588,15 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         }
     }
 
+    // The plan's rule (#1269): net tax credits over the profitable years are no rate to project, so the default is used.
     [Fact]
-    public async Task A_tax_rate_outside_zero_to_forty_percent_is_replaced_with_the_default()
+    public async Task A_negative_tax_rate_is_replaced_with_the_default()
     {
-        var odd = History().Select(p => p with { TaxProvision = p.PretaxIncome * 0.6m }).ToList();
+        var credits = History().Select(p => p with { TaxProvision = -p.PretaxIncome * 0.1m }).ToList();
 
-        var r = await Run(history: odd);
+        var r = await Run(history: credits);
 
-        r.Flags.Should().Contain(DcfFlags.TaxRateDefaulted);
+        r.Flags.Should().Contain(DcfFlags.TaxRateDefaulted).And.NotContain(DcfFlags.TaxRateCapped);
         r.Assumptions!.TaxRate.Should().Be(0.21m);
     }
 
@@ -624,6 +652,25 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var fresh = await Run(inputs: new DcfInputs(History(), 1300m, new DateOnly(2026, 2, 28), "USD"));
         fresh.Flags.Should().NotContain(DcfFlags.BaseYearTtm, "only 2 months past the annual period");
         fresh.Assumptions!.BaseRevenue.Should().Be(1200m);
+    }
+
+    // The response names the input behind a value far from the price (December 2026): BP's four quarters to September
+    // 2026 ran a quarter above its 2025 revenue after an oil price rise, and every projected year grows from them.
+    [Fact]
+    public async Task A_trailing_base_more_than_a_fifth_from_the_latest_annual_revenue_is_flagged()
+    {
+        var toSeptember = new DcfInputs(BpHistory(), TtmRevenue: 237_142m, LatestQuarterEnd: new DateOnly(2026, 9, 30), Currency: "USD");
+
+        var r = await Run(target: BpMetrics(), inputs: toSeptember, yield: 5.03m);
+
+        r.Assumptions!.BaseRevenue.Should().Be(237_142m);
+        r.Flags.Should().Contain([DcfFlags.BaseYearTtm, DcfFlags.BaseYearFarFromAnnual], "237,142 is 25% above 2025's 189,335");
+
+        var toJune = new DcfInputs(BpHistory(), TtmRevenue: 217_163m, LatestQuarterEnd: new DateOnly(2026, 6, 30), Currency: "USD");
+
+        var june = await Run(target: BpMetrics(), inputs: toJune, yield: 5.03m);
+
+        june.Flags.Should().Contain(DcfFlags.BaseYearTtm).And.NotContain(DcfFlags.BaseYearFarFromAnnual, "217,163 is 15% above 189,335");
     }
 
     // --- overrides ---
