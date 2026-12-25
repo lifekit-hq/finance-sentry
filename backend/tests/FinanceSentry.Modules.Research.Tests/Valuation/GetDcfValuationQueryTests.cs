@@ -20,8 +20,9 @@ using Xunit;
 /// DCF reproduces the price), every override, every fallback flag, every not-applicable / not-evaluable path with its
 /// typed reason and no number, the equity bridge, the exit-multiple cross-check and the short-reply shape.
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
-/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax cap
-/// and the base-year flag run on BP's Yahoo readings instead.
+/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax cap,
+/// the base-year flag, the cost-of-debt ceiling and the equity-investments flag run on BP's and Eni's Yahoo readings
+/// instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -50,19 +51,34 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     ];
 
     // BP's Yahoo fundamentals timeseries on Dec 25, 2026, in millions of dollars: revenue, operating income, tax
-    // provision, pretax income, interest, D&A, capex and change in working capital.
+    // provision, pretax income, interest, D&A, capex, change in working capital and equity-accounted investments.
     private static List<DcfAnnualPeriod> BpHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, 5_128m, 17_822m, -13_221m, -4_820m),
-        new(new DateOnly(2024, 12, 31), 189_185m, 13_615m, 5_553m, 6_782m, 4_579m, 16_622m, -15_297m, 3_975m),
-        new(new DateOnly(2023, 12, 31), 210_130m, 31_049m, 7_869m, 23_749m, 3_826m, 15_928m, -14_285m, -3_338m),
-        new(new DateOnly(2022, 12, 31), 241_392m, 41_447m, 16_762m, 15_405m, 2_623m, 14_318m, -12_069m, -6_270m),
+        new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, 5_128m, 17_822m, -13_221m, -4_820m, 20_725m),
+        new(new DateOnly(2024, 12, 31), 189_185m, 13_615m, 5_553m, 6_782m, 4_579m, 16_622m, -15_297m, 3_975m, 20_032m),
+        new(new DateOnly(2023, 12, 31), 210_130m, 31_049m, 7_869m, 23_749m, 3_826m, 15_928m, -14_285m, -3_338m, 20_249m),
+        new(new DateOnly(2022, 12, 31), 241_392m, 41_447m, 16_762m, 15_405m, 2_623m, 14_318m, -12_069m, -6_270m, 20_601m),
     ];
 
     // BP's quoteSummary the same day: price, beta, total debt and cash, and the implied share count in ADR units.
     private static ValuationCurrentMetrics BpMetrics() => Metrics(
         "BP", price: 43.45m, beta: -0.214m, debt: 69_616m, cash: 43_053m, shares: 2_575.7126m, marketCap: 111_914.7m,
         industry: "Oil & Gas Integrated");
+
+    // Eni's Yahoo fundamentals timeseries on Dec 25, 2026, in millions of euros, in BpHistory's order.
+    private static List<DcfAnnualPeriod> EniHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 82_151m, 4_506m, 3_020m, 5_778m, 8_170m, 7_349m, -9_229m, 2_735m, 13_155m),
+        new(new DateOnly(2024, 12, 31), 88_797m, 6_653m, 3_725m, 6_489m, 8_980m, 7_600m, -8_490m, 1_286m, 14_150m),
+        new(new DateOnly(2023, 12, 31), 93_717m, 9_017m, 5_368m, 10_228m, 8_113m, 7_479m, -9_215m, 1_811m, 12_630m),
+        new(new DateOnly(2022, 12, 31), 132_512m, 19_810m, 8_088m, 22_049m, 9_333m, 7_205m, -8_059m, -1_279m, 12_092m),
+    ];
+
+    // Eni's quoteSummary the same day: its ADR's dollar price, beta, debt and cash in euros, and the implied share
+    // count in ADR units.
+    private static ValuationCurrentMetrics EniMetrics() => Metrics(
+        "E", price: 52.33m, beta: 0.246m, debt: 39_898m, cash: 20_138m, shares: 1_420.000745m, marketCap: 74_308.64m,
+        industry: "Oil & Gas Integrated", financialCurrency: "EUR");
 
     private static ValuationCurrentMetrics Metrics(
         string ticker = "TGT",
@@ -494,6 +510,25 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         r.Flags.Should().Contain(DcfFlags.TaxRateCapped).And.NotContain(DcfFlags.TaxRateDefaulted);
     }
 
+    // The defect behind Eni's DCF of December 2026: its interest line held 8,170 million euros of finance charges
+    // beside 7,196 million of finance income, 20.5% of its debt, a rate no borrower pays. BP's 7.4% the same day is a
+    // borrowing rate and is kept.
+    [Fact]
+    public async Task An_interest_rate_more_than_ten_points_over_the_yield_is_replaced_with_the_default_cost_of_debt()
+    {
+        var eni = await Run(target: EniMetrics(), history: EniHistory(), yield: 5.03m);
+
+        eni.Assumptions!.Wacc.Should().Be(
+            0.0640m,
+            "7.03% on 68,806 of equity in euros and 7.03% x (1 - 40%) on 19,760 of net debt; 8,170 over 39,898 would give 8.20%");
+        eni.Flags.Should().Contain(DcfFlags.CostOfDebtDefaulted);
+
+        var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
+
+        bp.Assumptions!.Wacc.Should().Be(0.0653m, "5,128 over 69,616 of debt is 7.37%, under 5.03% + 10pt, after tax 4.42% on 26,563 of net debt");
+        bp.Flags.Should().NotContain(DcfFlags.CostOfDebtDefaulted);
+    }
+
     // The 10-year yield at the end of 2020, and debt that costs 30 of interest on 16,000: a balance sheet mostly of
     // near-free debt is the way a computed WACC still falls under 1% once equity is floored at the cost of debt.
     [Fact]
@@ -671,6 +706,21 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var june = await Run(target: BpMetrics(), inputs: toJune, yield: 5.03m);
 
         june.Flags.Should().Contain(DcfFlags.BaseYearTtm).And.NotContain(DcfFlags.BaseYearFarFromAnnual, "217,163 is 15% above 189,335");
+    }
+
+    // The response names the input behind a value far from the price (December 2026): the value leaves out Eni's
+    // joint ventures and associates, 13,155 million euros at book beside a DCF equity value of about 20,800 million.
+    // BP's 20,725 million stand beside about 258,600 million, under a tenth.
+    [Fact]
+    public async Task Equity_accounted_investments_of_a_tenth_of_the_equity_value_or_more_are_flagged()
+    {
+        var eni = await Run(target: EniMetrics(), history: EniHistory(), yield: 5.03m);
+
+        eni.Flags.Should().Contain(DcfFlags.EquityInvestmentsOmitted);
+
+        var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
+
+        bp.Flags.Should().NotContain(DcfFlags.EquityInvestmentsOmitted);
     }
 
     // --- overrides ---

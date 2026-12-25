@@ -67,8 +67,8 @@ public class GetDcfValuationQueryHandler(
 
     private readonly ValuationOptions settings = options.Value;
 
-    // What the history says: the operating drivers and the revenue CAGR.
-    private sealed record Derived(DcfMath.Drivers Drivers, decimal Cagr);
+    // What the history says: the operating drivers, the revenue CAGR and the latest period's equity-accounted investments.
+    private sealed record Derived(DcfMath.Drivers Drivers, decimal Cagr, decimal? EquityInvestments);
 
     private readonly record struct Failure(string Reason, string Detail);
 
@@ -212,6 +212,15 @@ public class GetDcfValuationQueryHandler(
         if (valuationResult.TerminalShare > settings.TerminalHeavyShare)
         {
             flags.Add(DcfFlags.TerminalHeavy);
+        }
+
+        // Free cash flow starts at operating income, which leaves out the income of joint ventures and associates, and
+        // the bridge subtracts only net debt, so their value is in neither (December 2026: Eni held 13.2 billion euros
+        // of them at book, a fifth of its market value).
+        if (derived.EquityInvestments is { } investments && investments > 0m
+            && investments >= settings.EquityInvestmentsMaterialShare * (valuationResult.EnterpriseValue - netDebt))
+        {
+            flags.Add(DcfFlags.EquityInvestmentsOmitted);
         }
 
         var waccByGrowth = BuildGrid(
@@ -370,7 +379,7 @@ public class GetDcfValuationQueryHandler(
         var oldest = periods[^1];
         var spanYears = (decimal)((latest.PeriodEnd.DayNumber - oldest.PeriodEnd.DayNumber) / DaysPerYear);
         var cagr = (decimal)(Math.Pow((double)(latest.Revenue.Value / oldest.Revenue!.Value), 1d / (double)spanYears) - 1d);
-        return (new Derived(drivers, cagr), null);
+        return (new Derived(drivers, cagr, latest.EquityInvestments), null);
     }
 
     private static decimal? Ratio(decimal? amount, decimal? revenue)
@@ -464,9 +473,12 @@ public class GetDcfValuationQueryHandler(
             return costOfEquity;
         }
 
+        // An interest line far above any rate a borrower pays is finance charges, not interest: some IFRS filers book
+        // currency and derivative losses in it (December 2026: Eni's 8.17 billion euros against 7.20 billion of finance
+        // income, 20.5% of its 39.9 billion of debt, where its cash interest paid was 3.2%).
         var interest = history.Annual.Select(p => p.InterestExpense).FirstOrDefault(i => i is not null);
         decimal preTaxCostOfDebt;
-        if (interest is > 0m && debt is > 0m)
+        if (interest is > 0m && debt is > 0m && interest.Value / debt.Value <= riskFree + settings.MaxDebtSpread)
         {
             preTaxCostOfDebt = interest.Value / debt.Value;
         }
