@@ -28,6 +28,8 @@ public sealed record DcfInputs(
 /// <summary>
 /// One fiscal year's lines, in <see cref="DcfInputs.Currency"/>. Interest expense and tax provision are positive when paid.
 /// <see cref="DepreciationAndAmortization"/> is the whole non-cash charge for long-lived assets, depletion included.
+/// <see cref="EquityInvestments"/> is the year-end book value of equity-accounted investments (joint ventures and
+/// associates), whose income sits below operating income.
 /// </summary>
 public sealed record DcfAnnualPeriod(
     DateOnly PeriodEnd,
@@ -38,4 +40,5 @@ public sealed record DcfAnnualPeriod(
     decimal? InterestExpense,
     decimal? DepreciationAndAmortization,
     decimal? CapitalExpenditure,
-    decimal? ChangeInWorkingCapital);
+    decimal? ChangeInWorkingCapital,
+    decimal? EquityInvestments = null);

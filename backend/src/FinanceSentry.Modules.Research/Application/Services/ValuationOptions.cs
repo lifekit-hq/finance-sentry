@@ -36,6 +36,12 @@ public sealed class ValuationOptions
     /// </summary>
     public decimal DefaultDebtSpread { get; set; } = 0.02m;
 
+    /// <summary>
+    /// A pre-tax cost of debt (interest expense over total debt) more than this above the risk-free rate is not taken
+    /// as a borrowing rate: the default cost of debt replaces it (flag <c>COST_OF_DEBT_DEFAULTED</c>).
+    /// </summary>
+    public decimal MaxDebtSpread { get; set; } = 0.10m;
+
     /// <summary>Terminal value above this share of enterprise value flags <c>TERMINAL_HEAVY</c>.</summary>
     public decimal TerminalHeavyShare { get; set; } = 0.75m;
 
@@ -47,4 +53,10 @@ public sealed class ValuationOptions
     /// <c>BASE_YEAR_FAR_FROM_ANNUAL</c>.
     /// </summary>
     public decimal BaseYearFarFromAnnualShare { get; set; } = 0.20m;
+
+    /// <summary>
+    /// Equity-accounted investments at book value of at least this share of the equity value the DCF computes flag
+    /// <c>EQUITY_INVESTMENTS_OMITTED</c>: the value leaves them and their income out.
+    /// </summary>
+    public decimal EquityInvestmentsMaterialShare { get; set; } = 0.10m;
 }

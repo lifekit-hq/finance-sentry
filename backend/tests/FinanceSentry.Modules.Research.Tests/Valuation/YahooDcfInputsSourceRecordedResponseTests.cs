@@ -20,6 +20,8 @@ using Xunit;
 /// Filers that report depletion carried depreciation only in DepreciationAmortizationDepletion and answered
 /// CASH_FLOW_UNAVAILABLE (XOM), or had a DepreciationAndAmortization that left depletion out (WPM).
 /// PBR, recorded on 2026-12-25, states every point in dollars while its quoteSummary reports debt and cash in reais.
+/// E (Eni), recorded on 2026-12-25 with LongTermEquityInvestment added to the list, holds a fifth of its market value
+/// in joint ventures and associates.
 /// </summary>
 public sealed class YahooDcfInputsSourceRecordedResponseTests
 {
@@ -67,6 +69,17 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
         var inputs = await ReadRecorded("PBR", "2026-12-25");
 
         inputs!.Currency.Should().Be("USD", "Petrobras files its statements in dollars; quoteSummary's financialCurrency is BRL");
+    }
+
+    [Fact]
+    public async Task Equity_accounted_investments_are_read_from_LongTermEquityInvestment()
+    {
+        var inputs = await ReadRecorded("E", "2026-12-25");
+
+        inputs!.Annual.Select(p => p.EquityInvestments).Should().Equal(
+            [13_155_000_000m, 14_150_000_000m, 12_630_000_000m, 12_092_000_000m],
+            "Eni's annual LongTermEquityInvestment points, 2025 back to 2022, in euros");
+        inputs.Currency.Should().Be("EUR");
     }
 
     // The defect it guards: a filer that changed its reporting currency would be projected, and its growth measured,

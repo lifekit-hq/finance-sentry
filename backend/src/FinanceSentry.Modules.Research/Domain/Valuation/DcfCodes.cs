@@ -14,6 +14,7 @@ public static class DcfFlags
     public const string CostOfEquityFloored = "COST_OF_EQUITY_FLOORED";
     public const string BaseYearTtm = "BASE_YEAR_TTM";
     public const string BaseYearFarFromAnnual = "BASE_YEAR_FAR_FROM_ANNUAL";
+    public const string EquityInvestmentsOmitted = "EQUITY_INVESTMENTS_OMITTED";
     public const string ImpliedGrowthOutOfRange = "IMPLIED_GROWTH_OUT_OF_RANGE";
     public const string ExitMultipleUnavailable = "EXIT_MULTIPLE_UNAVAILABLE";
     public const string OverridesApplied = "OVERRIDES_APPLIED";
