@@ -38,4 +38,6 @@ export interface ThesisDto {
   /** Who made the last write: the owner's session or Ledger's service token. */
   origin?: 'User' | 'Ledger';
   narrativeFalsifiers?: Nullable<string[]>;
+  /** The owner's record that the ticker names a coin, so its price reads under the coin's dollar pair. */
+  subjectIsCoin?: boolean;
 }

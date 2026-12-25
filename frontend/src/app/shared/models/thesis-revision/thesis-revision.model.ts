@@ -24,6 +24,8 @@ export interface ThesisRevisionContent {
   entryPrice: Nullable<number>;
   /** DismissBreak only: the break (trigger and evidence) being ruled invalid. */
   dismissedBreak: Nullable<string>;
+  /** Promote and NarrativeUpdate: whether the ticker names a coin, priced under its dollar pair. */
+  subjectIsCoin?: Nullable<boolean>;
 }
 
 /** References into the stored research the proposal rests on. */
@@ -110,7 +112,7 @@ export interface ThesisRevisionSheetData {
 
 /** How a card field changes; lists carry what is added, removed and kept, text the two versions side by side. */
 export type ThesisRevisionChangeField =
-  'text' | 'triggers' | 'dataPoints' | 'catalysts' | 'falsifiers' | 'entryPrice' | 'break';
+  'text' | 'triggers' | 'dataPoints' | 'catalysts' | 'falsifiers' | 'entryPrice' | 'coin' | 'break';
 
 export interface ThesisRevisionChange {
   field: ThesisRevisionChangeField;
