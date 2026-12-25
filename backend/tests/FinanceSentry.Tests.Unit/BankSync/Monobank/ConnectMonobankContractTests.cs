@@ -17,7 +17,6 @@ using FluentAssertions;
 using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -195,7 +194,6 @@ public class ConnectMonobankContractTests
             new Mock<ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult>>().Object,
             new Mock<ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>>().Object,
             Options.Create(new FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingOptions()),
-            NullLogger<BankSyncController>.Instance,
             _accounts.Object,
             new Mock<ITransactionRepository>().Object,
             _backgroundJobs.Object,
@@ -203,8 +201,7 @@ public class ConnectMonobankContractTests
             new Mock<ISyncJobRepository>().Object,
             new Mock<ITransactionSyncCoordinator>().Object,
             new Mock<IAlertGeneratorService>().Object,
-            new Mock<IAccountLifecycle>().Object,
-            new Mock<IHostEnvironment>().Object);
+            new Mock<IAccountLifecycle>().Object);
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, UserId.ToString())], "test");

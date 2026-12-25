@@ -25,7 +25,8 @@ Only the latest release on `main` is supported.
 - **Tenant isolation**: per-user DbContexts carry an owner query filter, each with a two-user isolation test.
 - **Hardening**: per-client rate limits (anonymous and authenticated policies), forwarded headers trusted only from
   configured proxies, a CSP and security headers on the frontend proxy and the gateway, a single-origin CORS policy,
-  a state cookie that binds the TrueLayer callback to the initiating browser, and constant-time webhook HMAC checks.
+  bank links (TrueLayer, Enable Banking) that finish only through a signed-in call by the person who started them, and
+  constant-time webhook HMAC checks.
 - **Data at rest**: provider credentials (API keys, tokens) are encrypted in the application with AES-256-GCM and
   versioned keys. Transactions, balances and holdings are ordinary PostgreSQL columns: they rely on database access
   control and on disk encryption of the host, which the deployer provides.

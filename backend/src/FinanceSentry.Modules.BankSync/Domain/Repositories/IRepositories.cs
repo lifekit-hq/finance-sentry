@@ -25,8 +25,8 @@ public interface IBankAccountRepository
     Task<BankAccount?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Get bank account by its provider-side external account ID. For the anonymous provider callback;
-    /// opts out of the Owner query filter.
+    /// Get bank account by its provider-side external account ID, of any person: the bank-link finalize must see
+    /// a row another person holds for the same provider account. Opts out of the Owner query filter.
     /// </summary>
     Task<BankAccount?> GetByExternalAccountIdUnscopedAsync(string externalAccountId, CancellationToken cancellationToken = default);
 
@@ -385,11 +385,8 @@ public interface ITrueLayerConnectionRepository : IConnectionHealthStore
     /// </summary>
     Task<TrueLayerConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Connection by its connect-flow reference, for the anonymous provider callback. Opts out of the
-    /// Owner query filter.
-    /// </summary>
-    Task<TrueLayerConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default);
+    /// <summary>The person's own connection by its connect-flow reference, for the signed-in finalize call.</summary>
+    Task<TrueLayerConnection?> GetByUserAndReferenceAsync(Guid userId, string reference, CancellationToken cancellationToken = default);
     Task<TrueLayerConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TrueLayerConnection>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
@@ -409,13 +406,14 @@ public interface ITrueLayerConnectionRepository : IConnectionHealthStore
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Enable Banking consents. The methods named Unscoped opt out of the Owner query filter: the callback and the sync have no person in scope.</summary>
+/// <summary>Enable Banking consents. The methods named Unscoped opt out of the Owner query filter: the sync has no person in scope.</summary>
 public interface IEnableBankingConnectionRepository : IConnectionHealthStore
 {
     Task<EnableBankingConnection> AddAsync(EnableBankingConnection connection, CancellationToken cancellationToken = default);
     Task<EnableBankingConnection?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<EnableBankingConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<EnableBankingConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default);
+    /// <summary>The person's own consent by its connect-flow reference, for the signed-in finalize call.</summary>
+    Task<EnableBankingConnection?> GetByUserAndReferenceAsync(Guid userId, string reference, CancellationToken cancellationToken = default);
     Task<EnableBankingConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EnableBankingConnection>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EnableBankingConnection>> GetAllLinkedUnscopedAsync(CancellationToken cancellationToken = default);

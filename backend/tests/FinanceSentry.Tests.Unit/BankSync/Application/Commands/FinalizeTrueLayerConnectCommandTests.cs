@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 /// <summary>
 /// Regression coverage for issue #473: a provider account reference ending in an alphanumeric
 /// block (e.g. Revolut's "GB29REVO...AB12") must not crash finalize and strand the connection
-/// LINKED with zero accounts.
+/// LINKED with zero accounts. Also: only the person who started the connect flow finishes it.
 /// </summary>
 public class FinalizeTrueLayerConnectCommandTests
 {
@@ -42,7 +42,7 @@ public class FinalizeTrueLayerConnectCommandTests
 
         var connection = new TrueLayerConnection(UserId, "ob-revolut", "Revolut", "ref-473");
 
-        connections.Setup(c => c.GetByReferenceUnscopedAsync("ref-473", It.IsAny<CancellationToken>()))
+        connections.Setup(c => c.GetByUserAndReferenceAsync(UserId, "ref-473", It.IsAny<CancellationToken>()))
                    .ReturnsAsync(connection);
         connections.Setup(c => c.UpdateAsync(It.IsAny<TrueLayerConnection>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync((TrueLayerConnection c, CancellationToken _) => c);
@@ -101,7 +101,7 @@ public class FinalizeTrueLayerConnectCommandTests
             .ReturnsAsync(new TrueLayerAccountBalance(1000m, 1000m, "EUR"));
 
         var result = await h.Sut.Handle(
-            new FinalizeTrueLayerConnectCommand("ref-473", "auth-code"), CancellationToken.None);
+            new FinalizeTrueLayerConnectCommand(UserId, "ref-473", "auth-code"), CancellationToken.None);
 
         result.AccountsConnected.Should().Be(1);
         result.CreatedAccountIds.Should().HaveCount(1);
@@ -117,5 +117,22 @@ public class FinalizeTrueLayerConnectCommandTests
         h.Connections.Verify(c => c.UpdateAsync(
             It.Is<TrueLayerConnection>(conn => conn.Status == "LINKED"),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Intent (FIS-68): the finalize call carries the signed-in person, and only a flow that person started finishes;
+    // another person's approval is refused before its code is exchanged, so nothing is read or stored.
+    [Fact]
+    public async Task Handle_AFlowAnotherPersonStarted_IsRefusedWithoutExchangingItsCode()
+    {
+        var h = BuildSut();
+
+        var act = () => h.Sut.Handle(
+            new FinalizeTrueLayerConnectCommand(Guid.NewGuid(), "ref-473", "auth-code"), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<TrueLayerException>())
+            .Which.Should().Match<TrueLayerException>(e => e.ErrorCode == "TRUELAYER_CONNECTION_NOT_FOUND" && e.StatusCode == 404);
+        h.Client.Verify(c => c.ExchangeCodeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Accounts.Verify(a => a.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Connection.Status.Should().Be("CREATED");
     }
 }

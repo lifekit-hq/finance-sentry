@@ -18,7 +18,7 @@ export class EnableBankingConnectStrategy implements ConnectStrategy {
   public submit(): Observable<ConnectOutcome> {
     return this.bankSync.beginEnableBankingConnect().pipe(
       map(response => {
-        // The backend callback bounces the browser back to /accounts/list once the consent is approved.
+        // The callback sends the person to /accounts/list, where the signed-in app finishes the link.
         this.document.location.assign(response.link);
         return {
           successCode: 'POLLING' as const,

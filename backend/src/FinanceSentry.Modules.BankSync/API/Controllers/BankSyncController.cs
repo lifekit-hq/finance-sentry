@@ -4,7 +4,6 @@ using FinanceSentry.Core.Api;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
-using FinanceSentry.Core.Exceptions;
 using FinanceSentry.Modules.BankSync.API.Extensions;
 using FinanceSentry.Modules.BankSync.API.Responses;
 using FinanceSentry.Modules.BankSync.API.Validation;
@@ -17,11 +16,8 @@ using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 [ApiController]
@@ -39,7 +35,6 @@ public class BankSyncController(
     ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult> beginEnableBankingConnectHandler,
     ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult> finalizeEnableBankingConnectHandler,
     IOptions<FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingOptions> enableBankingOptions,
-    ILogger<BankSyncController> logger,
     IBankAccountRepository accounts,
     ITransactionRepository transactions,
     IBackgroundJobClient backgroundJobs,
@@ -48,7 +43,6 @@ public class BankSyncController(
     ITransactionSyncCoordinator coordinator,
     FinanceSentry.Core.Interfaces.IAlertGeneratorService alerts,
     IAccountLifecycle lifecycle,
-    IHostEnvironment environment,
     IEnumerable<ISyncDayRecorder>? syncDays = null,
     TimeProvider? time = null) : ControllerBase
 {
@@ -371,132 +365,96 @@ public class BankSyncController(
         var result = await beginTrueLayerConnectHandler.Handle(
             new BeginTrueLayerConnectCommand(
                 User.RequireUserId(), request.ProviderId, request.ProviderName), ct);
-        Response.Cookies.Append(TrueLayerStateCookie, result.Reference, TrueLayerStateCookieOptions(
-            DateTimeOffset.UtcNow.Add(TrueLayerStateCookieLifetime)));
         return Ok(result);
     }
 
     // ── GET /api/v1/accounts/truelayer/callback?code=&state=&error= ──────────
-    //
-    // Public endpoint hit by TrueLayer after the user consents at their bank.
-    // Allows anonymous access; identifies the connection by the 'state' parameter and
-    // finalizes only when the browser presents the state cookie set when that same
-    // user started the flow (the correlation-cookie pattern of ASP.NET Core's OAuth
-    // handlers). The auth cookies are SameSite=Strict and never ride the bank's
-    // cross-site redirect, so the state cookie is SameSite=Lax.
-
-    private const string TrueLayerStateCookie = "fs_truelayer_state";
-    private static readonly TimeSpan TrueLayerStateCookieLifetime = TimeSpan.FromMinutes(15);
+    // Public endpoint hit by TrueLayer after the person consents at their bank; it finalizes nothing itself.
 
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitingPolicies.Anonymous)]
     [HttpGet("truelayer/callback")]
-    public async Task<IActionResult> TrueLayerCallback(
+    public IActionResult TrueLayerCallback(
         [FromQuery] string? code,
         [FromQuery] string? state,
-        [FromQuery] string? error,
-        CancellationToken ct = default)
+        [FromQuery] string? error)
     {
         var frontendBase = trueLayerOptions.Value.FrontendRedirectBase.TrimEnd('/');
-
-        var boundState = Request.Cookies[TrueLayerStateCookie];
-        Response.Cookies.Delete(TrueLayerStateCookie, TrueLayerStateCookieOptions(expires: null));
-
         if (!string.IsNullOrEmpty(error))
             return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(error)}");
+        return HandBackToApp(frontendBase, "truelayer", code, state);
+    }
 
-        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
-            return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
+    // ── POST /api/v1/accounts/truelayer/finalize ─────────────────────────────
 
-        if (!string.Equals(boundState, state, StringComparison.Ordinal))
-        {
-            logger.LogWarning("TrueLayer callback state does not match the connect flow started in this browser.");
-            return Redirect($"{frontendBase}/accounts/list?connectError=TRUELAYER_STATE_MISMATCH");
-        }
-
-        return await FinishCallbackAsync(
-            frontendBase, "truelayer", TrueLayerConnectFailedCode,
-            () => finalizeTrueLayerConnectHandler.Handle(new FinalizeTrueLayerConnectCommand(state, code), ct), ct);
+    [Authorize(Policy = AuthPolicies.RequireConnectionsManage)]
+    [HttpPost("truelayer/finalize")]
+    public async Task<IActionResult> FinalizeTrueLayerConnect([FromBody] FinalizeBankConnectRequest request)
+    {
+        var result = await finalizeTrueLayerConnectHandler.Handle(
+            new FinalizeTrueLayerConnectCommand(User.RequireUserId(), request.State, request.Code), UnabandonedLink);
+        return Ok(new FinalizeBankConnectResponse(result.AccountsConnected));
     }
 
     // ── POST /api/v1/accounts/enablebanking/connect ──────────────────────────
     // Starts a consent at the configured bank (Revolut) and returns the address the person opens, on their phone for
     // the card: Revolut offers a credit card only when the approval runs in its mobile app.
 
-    private const string EnableBankingStateCookie = "fs_enablebanking_state";
-
     [Authorize(Policy = AuthPolicies.RequireConnectionsManage)]
     [HttpPost("enablebanking/connect")]
     public async Task<IActionResult> BeginEnableBankingConnect(CancellationToken ct)
     {
         var result = await beginEnableBankingConnectHandler.Handle(new BeginEnableBankingConnectCommand(User.RequireUserId()), ct);
-        Response.Cookies.Append(EnableBankingStateCookie, result.Reference, TrueLayerStateCookieOptions(
-            DateTimeOffset.UtcNow.Add(TrueLayerStateCookieLifetime)));
         return Ok(result);
     }
 
     // ── GET /api/v1/accounts/enablebanking/callback?code=&state=&error= ─────
-    // Same correlation-cookie pattern as the TrueLayer callback: finalizes only for the browser that started the flow.
+    // Public endpoint hit by Enable Banking after the approval; like the TrueLayer callback it finalizes nothing itself.
 
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitingPolicies.Anonymous)]
     [HttpGet("enablebanking/callback")]
-    public async Task<IActionResult> EnableBankingCallback(
+    public IActionResult EnableBankingCallback(
         [FromQuery] string? code,
         [FromQuery] string? state,
-        [FromQuery] string? error,
-        CancellationToken ct = default)
+        [FromQuery] string? error)
     {
         var frontendBase = enableBankingOptions.Value.FrontendRedirectBase.TrimEnd('/');
-        var boundState = Request.Cookies[EnableBankingStateCookie];
-        Response.Cookies.Delete(EnableBankingStateCookie, TrueLayerStateCookieOptions(expires: null));
-
         if (!string.IsNullOrEmpty(error))
             return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_CONSENT_REFUSED");
-        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
-            return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
-        if (!string.Equals(boundState, state, StringComparison.Ordinal))
-        {
-            logger.LogWarning("Enable Banking callback state does not match the connect flow started in this browser.");
-            return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_STATE_MISMATCH");
-        }
-
-        return await FinishCallbackAsync(
-            frontendBase, "enablebanking", EnableBankingConnectFailedCode,
-            () => finalizeEnableBankingConnectHandler.Handle(new FinalizeEnableBankingConnectCommand(state, code), ct), ct);
+        return HandBackToApp(frontendBase, "enablebanking", code, state);
     }
 
-    private const string TrueLayerConnectFailedCode = "TRUELAYER_CONNECT_FAILED";
-    private const string EnableBankingConnectFailedCode = "ENABLEBANKING_CONNECT_FAILED";
+    // ── POST /api/v1/accounts/enablebanking/finalize ─────────────────────────
+
+    [Authorize(Policy = AuthPolicies.RequireConnectionsManage)]
+    [HttpPost("enablebanking/finalize")]
+    public async Task<IActionResult> FinalizeEnableBankingConnect([FromBody] FinalizeBankConnectRequest request)
+    {
+        var result = await finalizeEnableBankingConnectHandler.Handle(
+            new FinalizeEnableBankingConnectCommand(User.RequireUserId(), request.State, request.Code), UnabandonedLink);
+        return Ok(new FinalizeBankConnectResponse(result.AccountsConnected));
+    }
 
     /// <summary>
-    /// Runs a bank callback's finalize step. The bank sends the person's browser here, so a failure left to the API's
-    /// JSON error handler shows them raw JSON instead of the app. Every failure lands on Accounts with a code: an API
-    /// failure keeps its own (the provider's), anything else, such as a database write the store refused, gets
-    /// <paramref name="failedCode"/>. A request the browser abandoned stays with the pipeline: no one reads its redirect.
+    /// The bank's code works once, and finalizing spends it before anything is stored. A person who leaves Accounts
+    /// while the link finishes aborts the request, so the request's abort must not stop the link halfway.
     /// </summary>
-    private async Task<IActionResult> FinishCallbackAsync(
-        string frontendBase, string provider, string failedCode, Func<Task> finalize, CancellationToken ct)
-    {
-        try
-        {
-            await finalize();
-            return Redirect($"{frontendBase}/accounts/list?connected={provider}");
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            var errorCode = ex is ApiException api ? api.ErrorCode : failedCode;
-            logger.LogError(ex, "Bank callback finalization failed: provider={Provider}, code={ErrorCode}", provider, errorCode);
-            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(errorCode)}");
-        }
-    }
+    private static CancellationToken UnabandonedLink => CancellationToken.None;
 
-    private CookieOptions TrueLayerStateCookieOptions(DateTimeOffset? expires) => new()
+    /// <summary>
+    /// Sends the bank's answer on to Accounts, where the signed-in app finalizes the link through the authenticated
+    /// finalize call, which finds only a pending connection of the person signed in. This request cannot tell who
+    /// it is for: the auth cookies are SameSite=Strict and never ride the bank's cross-site redirect, and the bank may
+    /// return to another browser than the one that pressed Connect (on an iPhone the bank's app opens Safari, while a
+    /// home-screen app keeps cookies of its own), so a cookie set at Connect is no proof either.
+    /// </summary>
+    private RedirectResult HandBackToApp(string frontendBase, string provider, string? code, string? state)
     {
-        HttpOnly = true,
-        Secure = environment.IsProduction(),
-        SameSite = SameSiteMode.Lax,
-        Expires = expires,
-        Path = "/"
-    };
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
+            return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
+        return Redirect(
+            $"{frontendBase}/accounts/list?finishConnect={provider}" +
+            $"&code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}");
+    }
 }

@@ -3,6 +3,8 @@ namespace FinanceSentry.Tests.Integration.BankSync;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Modules.BankSync.Application.Commands;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Persistence;
@@ -362,6 +364,8 @@ public class BankSyncApiFactory : WebApplicationFactory<Program>
 {
     public Mock<IBankAccountRepository> BankAccountRepoMock { get; } = new(MockBehavior.Loose);
     public Mock<ITransactionRepository> TransactionRepoMock { get; } = new(MockBehavior.Loose);
+    public Mock<ICommandHandler<FinalizeTrueLayerConnectCommand, FinalizeTrueLayerConnectResult>> FinalizeTrueLayerMock { get; } = new();
+    public Mock<ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>> FinalizeEnableBankingMock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -370,6 +374,8 @@ public class BankSyncApiFactory : WebApplicationFactory<Program>
             // Override real infrastructure with mocks
             ReplaceService(services, BankAccountRepoMock.Object);
             ReplaceService(services, TransactionRepoMock.Object);
+            ReplaceService(services, FinalizeTrueLayerMock.Object);
+            ReplaceService(services, FinalizeEnableBankingMock.Object);
 
             // Replace both Npgsql DbContexts with in-memory equivalents to avoid
             // real Postgres connections and the EF9 multiple-provider conflict.

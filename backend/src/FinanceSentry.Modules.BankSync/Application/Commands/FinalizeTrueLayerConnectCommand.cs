@@ -10,7 +10,8 @@ using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-public record FinalizeTrueLayerConnectCommand(string Reference, string Code) : ICommand<FinalizeTrueLayerConnectResult>;
+/// <summary>Finishes the connect flow <paramref name="UserId"/> started; the state it was started under is <paramref name="Reference"/>.</summary>
+public record FinalizeTrueLayerConnectCommand(Guid UserId, string Reference, string Code) : ICommand<FinalizeTrueLayerConnectResult>;
 
 public record FinalizeTrueLayerConnectResult(
     Guid UserId,
@@ -33,10 +34,11 @@ public class FinalizeTrueLayerConnectCommandHandler(
     public async Task<FinalizeTrueLayerConnectResult> Handle(
         FinalizeTrueLayerConnectCommand request, CancellationToken cancellationToken)
     {
-        var connection = await connections.GetByReferenceUnscopedAsync(request.Reference, cancellationToken)
+        // Only a flow this person started: a consent another person began never finishes here, and its code stays unspent.
+        var connection = await connections.GetByUserAndReferenceAsync(request.UserId, request.Reference, cancellationToken)
             ?? throw new TrueLayerException(
                 "TRUELAYER_CONNECTION_NOT_FOUND",
-                $"No TrueLayer connection found for state '{request.Reference}'.",
+                "No TrueLayer connect flow you started matches this approval.",
                 404);
 
         if (connection.Status == "LINKED")

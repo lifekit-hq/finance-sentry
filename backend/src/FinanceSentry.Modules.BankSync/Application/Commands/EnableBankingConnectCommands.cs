@@ -54,7 +54,8 @@ public class BeginEnableBankingConnectCommandHandler(
     public static string ProviderIdOf(EnableBankingOptions o) => $"{o.AspspName}-{o.AspspCountry}".ToLowerInvariant();
 }
 
-public record FinalizeEnableBankingConnectCommand(string Reference, string Code)
+/// <summary>Finishes the consent <paramref name="UserId"/> started; the state it was started under is <paramref name="Reference"/>.</summary>
+public record FinalizeEnableBankingConnectCommand(Guid UserId, string Reference, string Code)
     : ICommand<FinalizeEnableBankingConnectResult>;
 
 public record FinalizeEnableBankingConnectResult(Guid UserId, int AccountsConnected, IReadOnlyList<Guid> CreatedAccountIds);
@@ -75,9 +76,10 @@ public class FinalizeEnableBankingConnectCommandHandler(
     public async Task<FinalizeEnableBankingConnectResult> Handle(
         FinalizeEnableBankingConnectCommand request, CancellationToken cancellationToken)
     {
-        var connection = await connections.GetByReferenceUnscopedAsync(request.Reference, cancellationToken)
+        // Only a consent this person started: one another person began never finishes here, and its code stays unspent.
+        var connection = await connections.GetByUserAndReferenceAsync(request.UserId, request.Reference, cancellationToken)
             ?? throw new EnableBankingException(
-                "ENABLEBANKING_CONNECTION_NOT_FOUND", $"No Enable Banking connection found for state '{request.Reference}'.", 404);
+                "ENABLEBANKING_CONNECTION_NOT_FOUND", "No Enable Banking consent you started matches this approval.", 404);
 
         if (connection.Status == "LINKED")
             return new FinalizeEnableBankingConnectResult(connection.UserId, connection.BankAccounts.Count, []);

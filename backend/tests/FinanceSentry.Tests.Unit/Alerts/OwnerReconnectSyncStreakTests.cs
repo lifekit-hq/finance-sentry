@@ -72,7 +72,7 @@ public class OwnerReconnectSyncStreakTests
     {
         var (finalize, account, _) = await TrueLayerReconnectAsync();
 
-        await finalize.Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await finalize.Handle(new FinalizeTrueLayerConnectCommand(_user, "ref-new", "auth-code"), CancellationToken.None);
 
         (await StreakAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id))
             .Should().Be(EndedByTheReconnect);
@@ -84,7 +84,7 @@ public class OwnerReconnectSyncStreakTests
         var (finalize, account, oldConnection) = await TrueLayerReconnectAsync();
         await WarnedOnTheThirdAsync(oldConnection.Id);
 
-        await finalize.Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await finalize.Handle(new FinalizeTrueLayerConnectCommand(_user, "ref-new", "auth-code"), CancellationToken.None);
 
         // 1..5 December counted; the 6th has no sync yet and is still open.
         (await StreakAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id))
@@ -114,7 +114,7 @@ public class OwnerReconnectSyncStreakTests
 
         // The owner renews the consent 16 days after it lapsed, past the warning window.
         _time.SetUtcNow(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
-        await finalize.Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await finalize.Handle(new FinalizeTrueLayerConnectCommand(_user, "ref-new", "auth-code"), CancellationToken.None);
 
         // 1..3 December counted; held since the lapse, with no sync yet on the new consent.
         (await StreakAsync(TrueLayerFailureClassifier.ProviderName, nameof(BankAccount), account.Id))
@@ -225,7 +225,7 @@ public class OwnerReconnectSyncStreakTests
         client.Setup(c => c.ListCardsAsync("access-token", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<TrueLayerAccountInfo>());
         var connections = new Mock<ITrueLayerConnectionRepository>();
-        connections.Setup(c => c.GetByReferenceUnscopedAsync("ref-new", It.IsAny<CancellationToken>())).ReturnsAsync(newConnection);
+        connections.Setup(c => c.GetByUserAndReferenceAsync(_user, "ref-new", It.IsAny<CancellationToken>())).ReturnsAsync(newConnection);
         connections.Setup(c => c.UpdateAsync(It.IsAny<TrueLayerConnection>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TrueLayerConnection c, CancellationToken _) => c);
         var accounts = new Mock<IBankAccountRepository>();
