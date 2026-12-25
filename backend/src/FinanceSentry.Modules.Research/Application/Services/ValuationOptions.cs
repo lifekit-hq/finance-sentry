@@ -29,7 +29,10 @@ public sealed class ValuationOptions
 
     public decimal MaxTaxRate { get; set; } = 0.40m;
 
-    /// <summary>Spread over the risk-free rate used as the cost of debt when interest expense is missing.</summary>
+    /// <summary>
+    /// Spread over the risk-free rate used as the cost of debt when interest expense is missing. The risk-free rate
+    /// plus this spread is also the lowest cost of equity the DCF uses (flag <c>COST_OF_EQUITY_FLOORED</c>).
+    /// </summary>
     public decimal DefaultDebtSpread { get; set; } = 0.02m;
 
     /// <summary>Terminal value above this share of enterprise value flags <c>TERMINAL_HEAVY</c>.</summary>

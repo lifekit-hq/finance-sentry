@@ -431,7 +431,17 @@ public class GetDcfValuationQueryHandler(
         DcfInputs history,
         List<string> flags)
     {
+        // Shareholders are paid after lenders, so equity never costs less than the default cost of debt. A five-year
+        // Yahoo beta near zero or below it (December 2026: -0.209 for one oil major against a 5.03% yield) would
+        // otherwise put CAPM at or under the risk-free rate and the Gordon terminal value at many times the price.
         var costOfEquity = DcfMath.CostOfEquity(riskFree, beta, settings.EquityRiskPremium);
+        var costOfEquityFloor = riskFree + settings.DefaultDebtSpread;
+        if (costOfEquity < costOfEquityFloor)
+        {
+            costOfEquity = costOfEquityFloor;
+            flags.Add(DcfFlags.CostOfEquityFloored);
+        }
+
         if (netDebt <= 0m)
         {
             return costOfEquity;
