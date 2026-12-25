@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Etf;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using Microsoft.Extensions.Logging;
@@ -116,7 +117,7 @@ public sealed class EtfLookThroughReader(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Look-through holding {Holding} of {Fund} could not be scored", holding.Symbol, fund);
+            logger.LogWarning(ex, "Look-through holding {Holding} of {Fund} could not be scored", holding.Symbol, LogValue.Escape(fund));
             return (null, null);
         }
     }

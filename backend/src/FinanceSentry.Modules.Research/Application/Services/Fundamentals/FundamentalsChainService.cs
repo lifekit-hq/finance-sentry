@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.Scoring;
@@ -106,7 +107,7 @@ public sealed class FundamentalsChainService(
 
         logger.LogDebug(
             "Fundamentals for {Ticker}: {Status}; {Bases}",
-            upper,
+            LogValue.Escape(upper),
             coverage.Status,
             string.Join(", ", coverage.Bases.Select(b => $"{b.Basis}={b.Provider}{(b.Stale ? " (stale)" : string.Empty)}")));
 
@@ -176,7 +177,7 @@ public sealed class FundamentalsChainService(
         // An HttpClient timeout is a TaskCanceledException too: only the caller's own cancellation propagates.
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Fundamentals source {Source} threw for {Ticker}", source.Name, ticker);
+            logger.LogWarning(ex, "Fundamentals source {Source} threw for {Ticker}", source.Name, LogValue.Escape(ticker));
             return FundamentalsSourceResult.Failed(ex.Message);
         }
     }

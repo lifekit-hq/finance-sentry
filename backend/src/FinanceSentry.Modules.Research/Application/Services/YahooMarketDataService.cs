@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using Microsoft.Extensions.Logging;
@@ -207,7 +208,7 @@ public class YahooMarketDataService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Yahoo Finance daily close fetch failed for {Ticker}", normalized);
+            logger.LogWarning(ex, "Yahoo Finance daily close fetch failed for {Ticker}", LogValue.Escape(normalized));
             return [];
         }
     }

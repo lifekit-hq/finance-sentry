@@ -12,7 +12,8 @@ using Serilog.Formatting.Compact;
 /// span ids Serilog 4 captures from <see cref="System.Diagnostics.Activity.Current"/> (<c>@tr</c>/<c>@sp</c>)
 /// is what every downstream reader sees. The api writes no log sink of its own (no Loki, no file).
 /// Suppresses the EF Core <c>Database.Command</c> SQL flood that made grep-based triage slow (FR-011,
-/// override-able via config) and enriches every event with a bounded <c>module</c> + <c>app</c>.
+/// override-able via config), enriches every event with a bounded <c>module</c> + <c>app</c>, and escapes
+/// line breaks and other control characters in every property value (<see cref="LogValueEnricher"/>).
 /// </summary>
 public static class SerilogConfiguration
 {
@@ -45,6 +46,9 @@ public static class SerilogConfiguration
             .Enrich.FromLogContext()
             .Enrich.With<ModuleEnricher>()
             .Enrich.WithProperty("app", appName)
+            // Last: root enrichers run after the request scope's and a contextual logger's properties
+            // are attached, so this one sees every property the line will render.
+            .Enrich.With<LogValueEnricher>()
             .WriteTo.Console(new RenderedCompactJsonFormatter());
     }
 }
