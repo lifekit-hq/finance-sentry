@@ -21,7 +21,10 @@ public sealed record DcfInputs(
     decimal? TtmRevenue,
     DateOnly? LatestQuarterEnd);
 
-/// <summary>One fiscal year's lines, in the reporting currency. Interest expense and tax provision are positive when paid.</summary>
+/// <summary>
+/// One fiscal year's lines, in the reporting currency. Interest expense and tax provision are positive when paid.
+/// <see cref="DepreciationAndAmortization"/> is the whole non-cash charge for long-lived assets, depletion included.
+/// </summary>
 public sealed record DcfAnnualPeriod(
     DateOnly PeriodEnd,
     decimal? Revenue,

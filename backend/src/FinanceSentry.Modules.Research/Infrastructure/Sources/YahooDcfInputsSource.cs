@@ -9,11 +9,12 @@ using Microsoft.Extensions.Logging;
 /// <summary>
 /// The DCF's statement history from Yahoo's fundamentals timeseries (#1269): the same key-less endpoint and HTTP
 /// client the fundamentals chain's Yahoo source reads, asked for the income-statement and cash-flow lines the chain
-/// does not carry (tax provision, pretax income, interest expense, depreciation and amortization, capital
+/// does not carry (tax provision, pretax income, interest expense, depreciation, depletion and amortization, capital
 /// expenditure, change in working capital). One provider and one annual basis, so no ratio mixes sources. Quarterly
-/// revenue is read only to build the trailing-twelve-month base year. Revenue comes from one series for every period
-/// and for the quarters: the first of <see cref="YahooRevenueSeries.Ranked"/> with an annual point. Results (and
-/// "no data") are cached per ticker for 12 hours; a failure is not cached.
+/// revenue is read only to build the trailing-twelve-month base year. A line Yahoo carries under more than one series
+/// name comes from one series for every period: the first of its ranked list with an annual point (revenue from
+/// <see cref="YahooRevenueSeries.Ranked"/>, for the quarters too; depreciation from <see cref="DepreciationSeries"/>).
+/// Results (and "no data") are cached per ticker for 12 hours; a failure is not cached.
 /// </summary>
 public sealed class YahooDcfInputsSource(
     IHttpClientFactory httpFactory,
@@ -33,10 +34,18 @@ public sealed class YahooDcfInputsSource(
 
     private static readonly TimeSpan ResultTtl = TimeSpan.FromHours(12);
 
+    // The series carrying depreciation, most preferred first. DepreciationAmortizationDepletion is the whole non-cash
+    // charge for long-lived assets. In December 2026 DepreciationAndAmortization had no points for some filers that
+    // report depletion (XOM, EOG, FCX) and left it out for others (WPM, VMC, CNQ). Depletion is deducted in operating
+    // income like depreciation, and the capital expenditure line pays for the reserves it uses up, so it counts fully
+    // in the add-back.
+    private static readonly IReadOnlyList<string> DepreciationSeries =
+        ["DepreciationAmortizationDepletion", "DepreciationAndAmortization"];
+
     private static readonly string[] AnnualSeries =
     [
         .. YahooRevenueSeries.Ranked, "OperatingIncome", "TaxProvision", "PretaxIncome", "InterestExpense",
-        "DepreciationAndAmortization", "CapitalExpenditure", "ChangeInWorkingCapital",
+        .. DepreciationSeries, "CapitalExpenditure", "ChangeInWorkingCapital",
     ];
 
     private static readonly string TypeQuery = string.Join(
@@ -136,19 +145,21 @@ public sealed class YahooDcfInputsSource(
         }
 
         // One series for every period and for the TTM: margins, capex and working capital are ratios to this
-        // revenue, so a base year or a growth rate read from the other series would sit on a different basis.
-        var revenue = YahooRevenueSeries.Ranked.FirstOrDefault(s => annual.Values.Any(p => p.ContainsKey(s)));
+        // revenue, so a base year or a growth rate read from the other series would sit on a different basis. The
+        // depreciation ratio is averaged over the years the same way, so one year without depletion would pull it down.
+        var revenue = FirstServed(YahooRevenueSeries.Ranked, annual);
+        var depreciation = FirstServed(DepreciationSeries, annual);
         var periods = annual
             .OrderByDescending(p => p.Key)
             .Take(MaxAnnualPeriods)
             .Select(p => new DcfAnnualPeriod(
                 p.Key,
-                revenue is null ? null : Line(p.Value, revenue),
+                Line(p.Value, revenue),
                 Line(p.Value, "OperatingIncome"),
                 Line(p.Value, "TaxProvision"),
                 Line(p.Value, "PretaxIncome"),
                 Line(p.Value, "InterestExpense"),
-                Line(p.Value, "DepreciationAndAmortization"),
+                Line(p.Value, depreciation),
                 Line(p.Value, "CapitalExpenditure"),
                 Line(p.Value, "ChangeInWorkingCapital")))
             .ToList();
@@ -180,8 +191,11 @@ public sealed class YahooDcfInputsSource(
             : (null, latest);
     }
 
-    private static decimal? Line(Dictionary<string, decimal> period, string name)
-        => period.TryGetValue(name, out var value) ? value : null;
+    private static string? FirstServed(IReadOnlyList<string> ranked, Dictionary<DateOnly, Dictionary<string, decimal>> annual)
+        => ranked.FirstOrDefault(s => annual.Values.Any(p => p.ContainsKey(s)));
+
+    private static decimal? Line(Dictionary<string, decimal> period, string? name)
+        => name is not null && period.TryGetValue(name, out var value) ? value : null;
 
     private static string? SeriesType(JsonElement series)
         => series.TryGetProperty("meta", out var meta) &&
