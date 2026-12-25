@@ -24,6 +24,8 @@ using Xunit;
 /// in joint ventures and associates.
 /// BP, recorded on 2026-12-25 with TotalUnusualItems but not LongTermEquityInvestment in the list, carries the
 /// write-offs that cut its pretax income.
+/// HBR.L (Harbour Energy), recorded on 2026-12-25 with the acquisition lines added to the list, paid for Wintershall
+/// Dea's fields in 2024 with cash and new shares.
 /// </summary>
 public sealed class YahooDcfInputsSourceRecordedResponseTests
 {
@@ -94,6 +96,25 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
         inputs!.Annual.Select(p => p.UnusualItems).Should().Equal(
             [-5_393_000_000m, -7_084_000_000m, -6_283_000_000m, -27_078_000_000m],
             "BP's total unusual items, 2025 back to 2022");
+    }
+
+    // The lines that tell revenue a filer bought from revenue it grew (flag GROWTH_INCLUDES_ACQUISITIONS). The 2021
+    // period carries only the cash paid for businesses, so the DCF's window, which needs revenue, leaves it out.
+    [Fact]
+    public async Task Acquisition_lines_are_read_from_the_share_count_business_purchase_goodwill_asset_and_share_issue_series()
+    {
+        var inputs = await ReadRecorded("HBR.L", "2026-12-25");
+
+        inputs!.Annual.Select(p => p.PeriodEnd.Year).Should().Equal(2025, 2024, 2023, 2022, 2021);
+        inputs.Annual.Select(p => p.SharesOutstanding).Should().Equal(
+            [1_399_080_584m, 1_430_885_860m, 764_291_125m, 842_681_529m, null], "OrdinarySharesNumber, 2025 back to 2022");
+        inputs.Annual.Select(p => p.BusinessPurchases).Should().Equal(
+            [null, -1_044_000_000m, 0m, -19_000_000m, -46_000_000m], "PurchaseOfBusiness, which has no 2025 point");
+        inputs.Annual.Select(p => p.Goodwill).Should().Equal(5_062_000_000m, 5_062_000_000m, 1_302_000_000m, 1_327_000_000m, null);
+        inputs.Annual.Select(p => p.TotalAssets).Should().Equal(29_093_000_000m, 30_277_000_000m, 9_916_000_000m, 12_566_000_000m, null);
+        inputs.Annual.Select(p => p.ShareIssuance).Should().Equal(
+            [-15_000_000m, -25_000_000m, -12_000_000m, -21_000_000m, null], "IssuanceOfCapitalStock as Yahoo serves it, negative every year");
+        inputs.Currency.Should().Be("USD", "every acquisition line names the statements' currency too");
     }
 
     // The defect it guards: a filer that changed its reporting currency would be projected, and its growth measured,

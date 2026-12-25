@@ -24,6 +24,20 @@ public sealed class ValuationOptions
     /// <summary>A higher historical revenue CAGR is clamped to this for year 1 (flag <c>GROWTH_CAPPED</c>).</summary>
     public decimal Year1GrowthCap { get; set; } = 0.25m;
 
+    /// <summary>
+    /// Cash paid for businesses in one year of at least this share of the year before's revenue, with goodwill rising
+    /// by at least a tenth of that cash, marks the revenue CAGR as including bought revenue (flag
+    /// <c>GROWTH_INCLUDES_ACQUISITIONS</c>).
+    /// </summary>
+    public decimal AcquisitionCashShare { get; set; } = 0.15m;
+
+    /// <summary>
+    /// A share count and total assets that both rose by at least this share in one year, with cash raised from share
+    /// issues under a tenth of the rise in assets, mark the revenue CAGR as including bought revenue: the new shares
+    /// paid for a business (flag <c>GROWTH_INCLUDES_ACQUISITIONS</c>).
+    /// </summary>
+    public decimal AcquisitionShareRise { get; set; } = 0.20m;
+
     /// <summary>Tax rate when the effective rate is not derivable or below 0 (flag <c>TAX_RATE_DEFAULTED</c>).</summary>
     public decimal DefaultTaxRate { get; set; } = 0.21m;
 

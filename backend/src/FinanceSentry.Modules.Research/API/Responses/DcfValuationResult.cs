@@ -3,7 +3,9 @@ namespace FinanceSentry.Modules.Research.API.Responses;
 /// <summary>
 /// The short reply of a DCF: value against price, the range of the WACC x terminal-growth grid, what growth the
 /// price implies against what the company delivered, and how much of the value is terminal. Amounts are in the
-/// quote currency; the <c>…Pct</c> fields are percentages (5.0 = 5%).
+/// quote currency; the <c>…Pct</c> fields are percentages (5.0 = 5%). <see cref="HistoricalCagrPct"/> counts revenue
+/// the company bought as well as revenue it grew (flag <c>GROWTH_INCLUDES_ACQUISITIONS</c> when it spans an
+/// acquisition).
 /// </summary>
 public record DcfSummary(
     decimal ValuePerShare,

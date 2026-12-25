@@ -384,6 +384,15 @@ public class GetDcfValuationQueryHandler(
         var oldest = periods[^1];
         var spanYears = (decimal)((latest.PeriodEnd.DayNumber - oldest.PeriodEnd.DayNumber) / DaysPerYear);
         var cagr = (decimal)(Math.Pow((double)(latest.Revenue.Value / oldest.Revenue!.Value), 1d / (double)spanYears) - 1d);
+
+        // Year-1 growth starts at this CAGR while the free cash flow pays for no acquisition, so revenue a filer bought
+        // is projected as growth that comes free (December 2026: Harbour Energy's 23.2% from 2022 to 2025 spans its
+        // 2024 purchase of Wintershall Dea's fields, paid in cash and new shares; its revenue per share grew about 4% a year).
+        if (AcquiredGrowth.InWindow(periods, settings))
+        {
+            flags.Add(DcfFlags.GrowthIncludesAcquisitions);
+        }
+
         return (new Derived(drivers, cagr, latest.EquityInvestments), null);
     }
 
