@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Queries;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -11,12 +12,14 @@ public record GetThesisPerformanceQuery(Guid UserId, Guid? Id, string? Ticker) :
 /// <summary>
 /// Resolves a thesis by id or ticker, then computes create→latest performance (US2). v0 sources
 /// the "latest" price live from <see cref="IMarketDataService"/> (018 persisted daily bars don't
-/// exist yet — R2).
+/// exist yet — R2), under the symbol <see cref="SubjectQuoteSymbols"/> gives the subject, which is the one its
+/// events were stamped under.
 /// </summary>
 public class GetThesisPerformanceQueryHandler(
     IThesisRepository thesisRepo,
     IThesisEventRepository eventRepo,
     IMarketDataService marketData,
+    ICoinSymbolReader coinSymbols,
     IThesisPerformanceCalculator calculator,
     IOptions<FrictionConfig> frictionOptions)
     : IQueryHandler<GetThesisPerformanceQuery, ThesisPerformanceResult?>
@@ -35,10 +38,10 @@ public class GetThesisPerformanceQueryHandler(
             return null;
         }
 
-        var quotes = await marketData.GetQuotesAsync(
-            [thesis.Ticker, ThesisEventRecorder.DefaultBenchmarkTicker], ct);
+        var symbol = (await SubjectQuoteSymbols.ReadAsync(coinSymbols, thesis.UserId, ct)).For(thesis.Ticker);
+        var quotes = await marketData.GetQuotesAsync([symbol, ThesisEventRecorder.DefaultBenchmarkTicker], ct);
 
-        var hasSubject = quotes.TryGetValue(thesis.Ticker, out var subjectQuote);
+        var hasSubject = quotes.TryGetValue(symbol, out var subjectQuote);
         var hasBenchmark = quotes.TryGetValue(ThesisEventRecorder.DefaultBenchmarkTicker, out var benchmarkQuote);
 
         var input = new ThesisPerformanceInput(

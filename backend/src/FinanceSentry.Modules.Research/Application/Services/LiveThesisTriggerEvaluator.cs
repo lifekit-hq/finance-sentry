@@ -1,6 +1,5 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
-using FinanceSentry.Core.Domain;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
@@ -15,14 +14,13 @@ using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
 /// Created per unit of work: the monitor run (<c>RunThesisMonitorCommandHandler</c>) makes one for the run;
 /// the save-time breach guard (#1571) takes the scoped one, which lives for the request.
 /// </summary>
-/// <param name="coinSymbols">
-/// The coins the owner holds on a crypto venue (SOL, ETH). Their closes are read under the coin's dollar pair
-/// (<c>SOL-USD</c>): the price source quotes the bare symbol as an unrelated listed security (SOL a delisted
-/// stock, ETH and XRP exchange-traded funds). The monitor passes them; the save-time guard checks no price
-/// trigger, so it needs none.
+/// <param name="quoteSymbols">
+/// Where each subject's closes are read: a coin under its dollar pair (<c>SOL-USD</c>), since the price source quotes
+/// the bare symbol as an unrelated listed security. The monitor passes the owner's; the save-time guard checks no
+/// price trigger, so it needs none.
 /// </param>
 public sealed class LiveThesisTriggerEvaluator(
-    IFundamentalsService fundamentals, IMarketDataService marketData, IReadOnlySet<string>? coinSymbols = null)
+    IFundamentalsService fundamentals, IMarketDataService marketData, SubjectQuoteSymbols? quoteSymbols = null)
 {
     /// <summary>
     /// Newest datapoints per concept to read. Two fiscal years of quarters plus the two 10-Ks that close them
@@ -121,9 +119,7 @@ public sealed class LiveThesisTriggerEvaluator(
             return cached;
         }
 
-        var symbol = coinSymbols?.Contains(ticker) == true
-            ? DossierTickers.ToChartTicker(ticker, AssetClassNormalizer.Crypto)
-            : ticker;
+        var symbol = (quoteSymbols ?? SubjectQuoteSymbols.None).For(ticker);
         var closes = await marketData.GetDailyClosesAsync(symbol, DateOnly.FromDateTime(since.UtcDateTime), ct);
         closesByKey[key] = closes;
         return closes;

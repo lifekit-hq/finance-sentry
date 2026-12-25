@@ -74,7 +74,7 @@ public sealed class RecordThesisReviewTests
                         Price = 600m,
                     },
                 });
-            return new ThesisEventRecorder(Journal, quotes.Object, NullLogger<ThesisEventRecorder>.Instance);
+            return new ThesisEventRecorder(Journal, quotes.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance);
         }
     }
 

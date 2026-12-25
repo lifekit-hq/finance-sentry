@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Queries;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
@@ -20,6 +21,7 @@ public class GetTrackRecordQueryHandler(
     IThesisRepository thesisRepo,
     IThesisEventRepository eventRepo,
     IMarketDataService marketData,
+    ICoinSymbolReader coinSymbols,
     IThesisPerformanceCalculator calculator,
     IOptions<FrictionConfig> frictionOptions)
     : IQueryHandler<GetTrackRecordQuery, TrackRecordSummaryDto>
@@ -43,8 +45,9 @@ public class GetTrackRecordQueryHandler(
 
         var records = new List<SubjectRecord>();
 
+        var symbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, query.UserId, ct);
         var tickers = theses
-            .Select(t => t.Ticker)
+            .Select(t => symbols.For(t.Ticker))
             .Append(ThesisEventRecorder.DefaultBenchmarkTicker)
             .Distinct()
             .ToArray();
@@ -80,7 +83,7 @@ public class GetTrackRecordQueryHandler(
                 ? BuildInput(thesis, created, ThesisEventType.Closed, closed.Timestamp, closed.SubjectPrice, closed.BenchmarkPrice)
                 : broken is not null
                     ? BuildInput(thesis, created, ThesisEventType.Broken, broken.Timestamp, broken.SubjectPrice, broken.BenchmarkPrice)
-                    : BuildLiveInput(thesis, created, liveQuotes);
+                    : BuildLiveInput(thesis, symbols.For(thesis.Ticker), created, liveQuotes);
 
             var result = calculator.Calculate(input);
 
@@ -118,10 +121,11 @@ public class GetTrackRecordQueryHandler(
 
     private ThesisPerformanceInput BuildLiveInput(
         InvestmentThesis thesis,
+        string symbol,
         ThesisEvent created,
         IReadOnlyDictionary<string, QuoteCacheEntry> liveQuotes)
     {
-        var hasSubject = liveQuotes.TryGetValue(thesis.Ticker, out var subjectQuote);
+        var hasSubject = liveQuotes.TryGetValue(symbol, out var subjectQuote);
         var hasBenchmark = liveQuotes.TryGetValue(ThesisEventRecorder.DefaultBenchmarkTicker, out var benchmarkQuote);
 
         return BuildInput(

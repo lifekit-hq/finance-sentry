@@ -48,7 +48,7 @@ public sealed class LedgerWatchlistAuditTests
         var quotes = new Mock<IMarketDataService>();
         quotes.Setup(q => q.GetQuotesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, QuoteCacheEntry>());
-        return (new ListWatchlistRepository(), journal, new ThesisEventRecorder(journal, quotes.Object, NullLogger<ThesisEventRecorder>.Instance));
+        return (new ListWatchlistRepository(), journal, new ThesisEventRecorder(journal, quotes.Object, FixedCoinSymbolReader.None, NullLogger<ThesisEventRecorder>.Instance));
     }
 
     [Fact]
