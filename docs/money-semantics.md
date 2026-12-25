@@ -1506,13 +1506,14 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   every reader of a subject's price (the event stamp, the weekly snapshot and backfill,
   `get_thesis_performance`, the track record's live leg, the monitor's closes, recommendation
   scoring and sizing, and the asset dossier with its chart and price bars) reads a coin under
-  `SYM-USD` (`SubjectQuoteSymbols`, the only mapping to the pair). A subject is a coin when the
+  `SYM-USD` (`SubjectQuoteSymbols`, the only test of a coin and mapping to the pair). A subject is a coin when the
   owner's crypto venues recorded it as a non-fiat asset: held now, held once (the closed row stays
   until the venue is disconnected), traded, or moved in or out (`ICoinSymbolReader`). A reader that
   has the book also counts a position held under the crypto asset class, such as a broker's coin.
   The event keeps the thesis ticker; only the quote symbol changes. A coin no venue ever recorded
   still reads the bare symbol. The dossier of a coin, held or sold, reads no valuation and carries
-  the not-applicable marker the page draws its crypto layout from.
+  the not-applicable marker the page draws its crypto layout from; the verdict coverage audit reads
+  a sold coin's row as crypto too.
 - **Backfill at the event's day.** An event recorded `PricesPending` is priced by the weekly job
   at the first daily close on or after its UTC day, subject and SPY alike (`EventDayPricer`), the
   rule the monitor anchors a drawdown to. It stays pending while either has no close yet. Before

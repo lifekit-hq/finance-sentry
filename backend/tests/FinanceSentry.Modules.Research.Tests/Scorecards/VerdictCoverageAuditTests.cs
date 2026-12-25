@@ -227,6 +227,27 @@ public sealed class VerdictCoverageAuditTests
         harness.FundHoldingsAsked.Should().BeEmpty();
     }
 
+    // Bug (FIS-47): the audit judged a symbol a coin only from a position held now, so a coin the owner sold and keeps a
+    // thesis on was audited as the listed security sharing its symbol: the bare XRP is the Bitwise XRP ETF (quoteSummary,
+    // 2026-12-25), so its row read the fund's valuation and holdings.
+    [Fact]
+    public async Task NotApplicable_ACoinTheOwnerSold_ReadsAsCryptoNotTheFundSharingItsSymbol()
+    {
+        var harness = new Harness();
+        harness.Coins.Add("XRP");
+        harness.Thesis.Add("XRP");
+        harness.Fund("XRP");
+
+        var row = (await harness.AuditAsync()).Rows.Single();
+
+        var crypto = new CoverageSection(VerdictCoverageGap.NotApplicable, "crypto");
+        row.Fundamentals.Should().Be(crypto);
+        row.Valuation.Should().Be(crypto);
+        row.Peers.Should().Be(crypto);
+        row.LookThrough.Should().Be(crypto);
+        harness.FundHoldingsAsked.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task NotApplicable_AnIssuerThatFilesNoCompanyFundamentals()
     {
@@ -489,6 +510,9 @@ public sealed class VerdictCoverageAuditTests
 
         public List<string> Coverage { get; } = [];
 
+        /// <summary>The symbols the owner's crypto venues recorded, held now or sold.</summary>
+        public List<string> Coins { get; } = [];
+
         public Dictionary<string, MarketStructureSnapshot?> Structures { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<string, FundamentalsResult> Fundamentals { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -618,7 +642,7 @@ public sealed class VerdictCoverageAuditTests
                 new EtfLookThroughReader(source.Object, valuationReader, NullLogger<EtfLookThroughReader>.Instance));
 
             var handler = new GetVerdictCoverageAuditQueryHandler(
-                book.Object, holdings.Object, watch.Object, thesis.Object, coverage.Object, structure, fundamentals,
+                book.Object, new FixedCoinSymbolReader([.. Coins]), holdings.Object, watch.Object, thesis.Object, coverage.Object, structure, fundamentals,
                 valuationReader, scorecards, source.Object, dossier.Object, verdictOptions, Clock,
                 NullLogger<GetVerdictCoverageAuditQueryHandler>.Instance);
             return handler.Handle(new GetVerdictCoverageAuditQuery(User, includeDossier, offset), ct);

@@ -1,9 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
-using FinanceSentry.Core.Domain;
-
 /// <summary>
-/// The dossier's benchmark and the crypto asset class test. The symbol a subject is quoted under is
+/// The dossier's benchmark. Whether a subject is a coin, and the symbol it is quoted under, is
 /// <see cref="SubjectQuoteSymbols"/>'s.
 /// </summary>
 public static class DossierTickers
@@ -12,7 +10,4 @@ public static class DossierTickers
     public const string Benchmark = "SPY";
 
     public const string BenchmarkLabel = "S&P 500 (SPY)";
-
-    public static bool IsCrypto(string? assetClass)
-        => string.Equals(assetClass, AssetClassNormalizer.Crypto, StringComparison.OrdinalIgnoreCase);
 }
