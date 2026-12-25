@@ -217,7 +217,8 @@ queue and the dossier card, #1069). A proposal is sized against the same canonic
 USD value (summed across venues) over `TotalValueUsd`, cash included, so "12.2% to 9.5% of book" uses the
 same denominator as the share of book above. The unit price is the live quote in the listing's major
 currency (minor units such as GBp are normalized), converted with `CurrencyConverter.ToUsd`; without a
-quote it falls back to the holding's own USD value per unit. Exit sells the whole position; Trim sells
+quote it falls back to the holding's own USD value per unit. A coin (§10) held now sizes at that value per unit; one
+the owner sold sizes at its dollar pair's quote, never the fund sharing its symbol. Exit sells the whole position; Trim sells
 the requested USD or, without one, the excess over the single-position cap, rounded **up** to whole
 shares so the trim reaches the cap; Add buys the requested USD after the risk gate (clamped to its
 `MaxCompliantSizeUsd`), rounded **down** so it never exceeds the request; crypto sizes to six decimals.
@@ -253,7 +254,7 @@ crypto fills are not ingested):
   otherwise no line.
 
 **Asset chart and performance strip** (`GET /research/assets/{symbol}/chart`, `AssetDossierResult.Performance`).
-Closes are the Yahoo chart series in the asset's own quote currency (crypto as `{SYM}-USD`), never converted
+Closes are the Yahoo chart series in the asset's own quote currency (a coin as `{SYM}-USD`, held or sold, §10), never converted
 across currencies; a minor-unit quote (`GBp`/`GBX`, `ZAc`, `ILA`) is divided by 100 and labelled `GBP`/`ZAR`/`ILS`
 (`MinorUnitCurrency`), as are the valuation price and analyst targets, so price, band and the user's target
 share one unit.
@@ -1502,13 +1503,17 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   `PricesPending`, missing a price, or paired with a benchmark other than SPY are skipped.
 - **A coin is quoted under its dollar pair.** The price source quotes a bare coin symbol as an
   unrelated listed security (`ETH` and `XRP` are funds, `SOL` an equity with no price), so
-  every reader of a thesis subject's price (the event stamp, the weekly snapshot and backfill,
-  `get_thesis_performance`, the track record's live leg, the monitor's closes and recommendation
-  scoring) reads a coin under `SYM-USD` (`SubjectQuoteSymbols`). A subject is a coin when the
+  every reader of a subject's price (the event stamp, the weekly snapshot and backfill,
+  `get_thesis_performance`, the track record's live leg, the monitor's closes, recommendation
+  scoring and sizing, and the asset dossier with its chart and price bars) reads a coin under
+  `SYM-USD` (`SubjectQuoteSymbols`, the only test of a coin and mapping to the pair). A subject is a coin when the
   owner's crypto venues recorded it as a non-fiat asset: held now, held once (the closed row stays
-  until the venue is disconnected), traded, or moved in or out (`ICoinSymbolReader`). The event
-  keeps the thesis ticker; only the quote symbol changes. A coin no venue ever recorded still
-  reads the bare symbol.
+  until the venue is disconnected), traded, or moved in or out (`ICoinSymbolReader`). A reader that
+  has the book also counts a position held under the crypto asset class, such as a broker's coin.
+  The event keeps the thesis ticker; only the quote symbol changes. A coin no venue ever recorded
+  still reads the bare symbol. The dossier of a coin, held or sold, reads no valuation and carries
+  the not-applicable marker the page draws its crypto layout from; the verdict coverage audit reads
+  a sold coin's row as crypto too.
 - **Backfill at the event's day.** An event recorded `PricesPending` is priced by the weekly job
   at the first daily close on or after its UTC day, subject and SPY alike (`EventDayPricer`), the
   rule the monitor anchors a drawdown to. It stays pending while either has no close yet. Before

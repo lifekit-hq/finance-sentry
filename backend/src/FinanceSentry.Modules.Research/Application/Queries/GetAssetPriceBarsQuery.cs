@@ -16,6 +16,7 @@ public sealed record GetAssetPriceBarsQuery(Guid UserId, string Symbol, string? 
 
 public sealed class GetAssetPriceBarsQueryHandler(
     IBookFiguresService bookFigures,
+    ICoinSymbolReader coinSymbols,
     IPriceBarService priceBars)
     : IQueryHandler<GetAssetPriceBarsQuery, AssetPriceBarsResult>
 {
@@ -37,8 +38,7 @@ public sealed class GetAssetPriceBarsQueryHandler(
 
         var symbol = request.Symbol.Trim().ToUpperInvariant();
         var book = await bookFigures.ReadAsync(request.UserId, ct);
-        var position = book.Positions.FirstOrDefault(p => p.Symbol.Equals(symbol, StringComparison.OrdinalIgnoreCase));
-        var ticker = DossierTickers.ToChartTicker(symbol, position?.AssetClass);
+        var ticker = (await SubjectQuoteSymbols.ReadAsync(coinSymbols, request.UserId, book, ct)).For(symbol);
 
         var series = await priceBars.GetAsync(ticker, interval, PriceBarPlan.SourceRange(period, interval), ct);
         var daily = await priceBars.GetAsync(ticker, PriceInterval.OneDay, PriceBarPlan.WeekRangeSourceRange, ct);

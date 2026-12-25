@@ -35,7 +35,8 @@ public class GetAssetDossierValuationTests
         var dossier = await HandleAsync(
             Held(AssetClassNormalizer.Crypto), Valuation(notApplicable: false), analystHandler);
 
-        dossier.Valuation.Should().BeNull();
+        dossier.Valuation!.NotApplicable.Should().BeTrue();
+        dossier.Valuation.Price.Should().BeNull();
         dossier.Analysts.Should().BeNull();
         dossier.Scorecard!.Verdict.Word.Should().Be(nameof(VerdictWord.NotScored));
         dossier.Scorecard.Verdict.FiredRuleId.Should().Be(VerdictRules.OutsideUniverse);
@@ -70,6 +71,49 @@ public class GetAssetDossierValuationTests
         dossier.Valuation!.NotApplicable.Should().BeTrue();
         dossier.Analysts.Should().BeNull();
         dossier.Scorecard!.Verdict.FiredRuleId.Should().Be(VerdictRules.OutsideUniverse);
+    }
+
+    // Goal (FIS-47): the dossier treats a coin the owner's crypto venues recorded as a coin once it is sold. The price
+    // source reads the bare SOL as an equity with no name and no price (quoteSummary, 2026-12-25), so a sold SOL drew the
+    // company layout and read analysts for a security that is not the coin.
+    [Fact]
+    public async Task SoldCoin_GetsTheCryptoLayout_NotTheListedSecuritySharingItsSymbol()
+    {
+        var analystHandler = new Mock<IQueryHandler<GetAnalystActionsQuery, AnalystActionsResult>>();
+        analystHandler
+            .Setup(h => h.Handle(It.IsAny<GetAnalystActionsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Analysts);
+        var bareSol = new ValuationSnapshotResult(
+            "SOL",
+            NotApplicable: false,
+            Price: null,
+            IsStale: false,
+            new ValuationMetricsDto(new MetricValue(null), new MetricValue(null), new MetricValue(null), new MetricValue(null)),
+            ConsensusTarget: null,
+            ImpliedUpsidePct: null,
+            PeerSet: null,
+            Sources: ["yahoo:quoteSummary"],
+            RetrievedAt: DateTimeOffset.UtcNow);
+
+        var dossier = await HandleAsync(null, bareSol, analystHandler, "SOL", new FixedCoinSymbolReader("SOL"));
+
+        dossier.Valuation!.NotApplicable.Should().BeTrue();
+        dossier.Analysts.Should().BeNull();
+        analystHandler.Verify(
+            h => h.Handle(It.IsAny<GetAnalystActionsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Goal (FIS-47): a sold coin's dossier quotes the coin under its dollar pair. The bare ETH is the Grayscale Ethereum
+    // Mini Trust ETF, so its year read 13.66 to 15.02 instead of the coin's 1383.4368 to 1569.3199 (CoinPairReadings).
+    [Fact]
+    public async Task SoldCoin_ReadsItsYearOfClosesUnderItsDollarPair()
+    {
+        var dossier = await HandleAsync(
+            null, ValuationSnapshotResult.ForNonEquity("ETH"), new Mock<IQueryHandler<GetAnalystActionsQuery, AnalystActionsResult>>(),
+            "ETH", new FixedCoinSymbolReader("ETH"), CoinPairReadings.PriceHistorySource());
+
+        dossier.Performance!.LastClose.Should().Be(1569.3199m);
+        dossier.Performance.YearChangePct.Should().Be(13.4m);
     }
 
     [Fact]
@@ -170,7 +214,10 @@ public class GetAssetDossierValuationTests
     private static Task<AssetDossierResult> HandleAsync(
         BookFigurePosition? position,
         ValuationSnapshotResult valuation,
-        Mock<IQueryHandler<GetAnalystActionsQuery, AnalystActionsResult>> analystHandler)
+        Mock<IQueryHandler<GetAnalystActionsQuery, AnalystActionsResult>> analystHandler,
+        string symbol = Symbol,
+        ICoinSymbolReader? coins = null,
+        IPriceHistoryService? priceHistory = null)
     {
         var book = new Mock<IBookFiguresService>();
         book.Setup(b => b.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -195,7 +242,7 @@ public class GetAssetDossierValuationTests
             Mock.Of<IQueryHandler<GetNewsForTickerQuery, IReadOnlyList<NewsArticleDto>>>(),
             Mock.Of<IQueryHandler<GetEarningsCalendarQuery, IReadOnlyList<EarningsEventDto>>>(),
             Mock.Of<IPositionCapSource>(),
-            Mock.Of<IPriceHistoryService>(),
+            priceHistory ?? Mock.Of<IPriceHistoryService>(),
             noFacts.Object,
             Mock.Of<IAssetPriceTargetRepository>(),
             Mock.Of<IRecommendationRepository>(),
@@ -207,9 +254,10 @@ public class GetAssetDossierValuationTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            coins ?? FixedCoinSymbolReader.None,
             TimeProvider.System,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
-        return handler.Handle(new GetAssetDossierQuery(Guid.NewGuid(), Symbol), CancellationToken.None);
+        return handler.Handle(new GetAssetDossierQuery(Guid.NewGuid(), symbol), CancellationToken.None);
     }
 }

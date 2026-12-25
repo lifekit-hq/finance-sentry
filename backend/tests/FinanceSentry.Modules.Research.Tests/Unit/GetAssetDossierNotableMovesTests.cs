@@ -233,6 +233,7 @@ public class GetAssetDossierNotableMovesTests
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            FixedCoinSymbolReader.None,
             Clock,
             NullLogger<GetAssetDossierQueryHandler>.Instance,
             Options.Create(options ?? new NotableMoveOptions()));

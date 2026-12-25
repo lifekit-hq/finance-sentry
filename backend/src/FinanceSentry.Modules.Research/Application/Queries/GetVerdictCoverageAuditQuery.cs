@@ -42,6 +42,7 @@ public sealed record GetVerdictCoverageAuditQuery(Guid UserId, bool IncludeDossi
 
 public sealed class GetVerdictCoverageAuditQueryHandler(
     IBookFiguresService bookFigures,
+    ICoinSymbolReader coinSymbols,
     IBrokerageHoldingsReader brokerageHoldings,
     IWatchlistReader watchlist,
     IThesisTickerReader thesisTickers,
@@ -65,6 +66,7 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
 
         // The universe reads are not wrapped: a failure there must fail the audit, not silently drop symbols from it.
         var book = await bookFigures.ReadAsync(userId, ct);
+        var quoteSymbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, userId, book, ct);
         var brokerageRows = await brokerageHoldings.GetHoldingsAsync(userId, ct);
         var candidates = new Candidates();
         candidates.Add(book.Positions.Select(p => p.Symbol), VerdictCoverageOrigins.Held);
@@ -93,7 +95,7 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
 
             var position = book.Positions.FirstOrDefault(p => p.Symbol.Equals(candidate.Symbol, StringComparison.OrdinalIgnoreCase));
             var brokerageRow = brokerageRows.FirstOrDefault(h => h.Symbol.Equals(candidate.Symbol, StringComparison.OrdinalIgnoreCase));
-            rows.Add(await AuditAsync(userId, candidate, position, brokerageRow, readDossier, ct));
+            rows.Add(await AuditAsync(userId, candidate, quoteSymbols.IsCoin(candidate.Symbol), position, brokerageRow, readDossier, ct));
         }
 
         var next = offset + rows.Count;
@@ -104,13 +106,13 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
 
     private async Task<VerdictCoverageRow> AuditAsync(
         Guid userId, Candidate candidate,
+        bool isCrypto,
         BookFigurePosition? position,
         BrokerageHoldingSummary? brokerageRow,
         bool readDossier,
         CancellationToken ct)
     {
         var symbol = candidate.Symbol;
-        var isCrypto = DossierTickers.IsCrypto(position?.AssetClass);
         var instrumentType = brokerageRow?.InstrumentType;
 
         var bookFacts = new CoverageBookFacts(

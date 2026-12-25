@@ -44,10 +44,49 @@ internal static class CoinPairReadings
                 (21, 731.48m), (22, 728.70m), (23, 734.44m), (24, 740.21m)),
         };
 
+    /// <summary>
+    /// Daily bars from the same endpoint, read on 2026-12-25: the last three complete sessions of XRP under its pair
+    /// (a UTC day each) and of the Bitwise XRP ETF (New York, opening 09:30) that answers to the bare XRP, rounded to
+    /// four places. Each time is the bar's start in epoch seconds beside its exchange's offset.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, PriceBarSeries> DailyBars = new Dictionary<string, PriceBarSeries>
+    {
+        ["XRP-USD"] = new("USD", "UTC",
+        [
+            new(1797897600, 0, 0.7538m, 0.7964m, 0.7352m, 0.7794m, 1634357214),
+            new(1797984000, 0, 0.7794m, 0.7794m, 0.7547m, 0.7746m, 1334761382),
+            new(1798070400, 0, 0.7746m, 0.8228m, 0.7716m, 0.8122m, 2713675798),
+        ]),
+        ["XRP"] = new("USD", "America/New_York",
+        [
+            new(1797949800, -18000, 8.27m, 8.58m, 8.195m, 8.58m, 1077800),
+            new(1798036200, -18000, 8.47m, 8.645m, 8.39m, 8.61m, 869500),
+            new(1798122600, -18000, 8.86m, 9.20m, 8.83m, 9.14m, 1626600),
+        ]),
+    };
+
     public static IMarketDataService MarketData() => new ReadingsMarketData();
+
+    /// <summary>The closes above as the chart source's series, whatever the range asked for.</summary>
+    public static IPriceHistoryService PriceHistorySource() => new ReadingsPriceHistory();
+
+    /// <summary>The daily bars above, whatever the interval and range asked for.</summary>
+    public static IPriceBarService PriceBarSource() => new ReadingsPriceBars();
 
     private static IReadOnlyList<DailyClose> Daily(params (int Day, decimal Close)[] closes)
         => closes.Select(c => new DailyClose(new DateOnly(2026, 12, c.Day), c.Close)).ToList();
+
+    private sealed class ReadingsPriceHistory : IPriceHistoryService
+    {
+        public Task<PriceHistory> GetAsync(string yahooTicker, string range, CancellationToken ct = default)
+            => Task.FromResult(Closes.TryGetValue(yahooTicker, out var closes) ? new PriceHistory("USD", closes) : PriceHistory.Empty);
+    }
+
+    private sealed class ReadingsPriceBars : IPriceBarService
+    {
+        public Task<PriceBarSeries> GetAsync(string yahooTicker, string interval, string sourceRange, CancellationToken ct = default)
+            => Task.FromResult(DailyBars.TryGetValue(yahooTicker, out var bars) ? bars : PriceBarSeries.Empty);
+    }
 
     private sealed class ReadingsMarketData : IMarketDataService
     {

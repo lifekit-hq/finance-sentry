@@ -103,6 +103,8 @@ public sealed class AssetDossierSharedContextTests : IAsyncLifetime
                 Mock.Of<IMarketRegimeSource>(),
                 Options.Create(new OpportunityOptions()),
                 Options.Create(new VerdictOptions())),
+            Mock.Of<ICoinSymbolReader>(r => r.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())
+                == Task.FromResult<IReadOnlySet<string>>(new HashSet<string>())),
             TimeProvider.System,
             NullLogger<GetAssetDossierQueryHandler>.Instance);
 
