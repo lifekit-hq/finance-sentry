@@ -22,7 +22,8 @@ using Xunit;
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
 /// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax rate,
 /// the base-year flag, the cost-of-debt ceiling, the debt tax shield, and the equity-investments, depreciation and
-/// acquired-growth flags run on Yahoo readings of BP, Eni, Equinor, Harbour Energy and American Airlines instead.
+/// acquired-growth flags run on Yahoo readings of BP, Eni, Equinor, Harbour Energy, Tullow Oil and American Airlines
+/// instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -52,9 +53,10 @@ public sealed class GetDcfValuationQueryTests : IDisposable
 
     // Yahoo fundamentals timeseries on Dec 25, 2026, in millions of the statements' currency (dollars, euros for Eni):
     // revenue, operating income, tax provision, pretax income, total unusual items, interest, D&A, capex, change in
-    // working capital, for BP and Eni equity-accounted investments, and for Harbour Energy the share count, cash paid for
-    // businesses, goodwill, total assets and cash raised by issuing shares. Each filer's quoteSummary the same day: price,
-    // beta, total debt and cash, the implied share count in units of the quoted listing and the market capitalisation.
+    // working capital, for BP and Eni equity-accounted investments, for Harbour Energy the share count, cash paid for
+    // businesses, goodwill, total assets and cash raised by issuing shares, and for Eni and Tullow Oil interest paid in
+    // cash. Each filer's quoteSummary the same day: price, beta, total debt and cash, the implied share count in units
+    // of the quoted listing and the market capitalisation.
     private static List<DcfAnnualPeriod> BpHistory() =>
     [
         new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, -5_393m, 5_128m, 17_822m, -13_221m, -4_820m, 20_725m),
@@ -70,10 +72,10 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     // In millions of euros.
     private static List<DcfAnnualPeriod> EniHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 82_151m, 4_506m, 3_020m, 5_778m, -368m, 8_170m, 7_349m, -9_229m, 2_735m, 13_155m),
-        new(new DateOnly(2024, 12, 31), 88_797m, 6_653m, 3_725m, 6_489m, -2_134m, 8_980m, 7_600m, -8_490m, 1_286m, 14_150m),
-        new(new DateOnly(2023, 12, 31), 93_717m, 9_017m, 5_368m, 10_228m, -501m, 8_113m, 7_479m, -9_215m, 1_811m, 12_630m),
-        new(new DateOnly(2022, 12, 31), 132_512m, 19_810m, 8_088m, 22_049m, 154m, 9_333m, 7_205m, -8_059m, -1_279m, 12_092m),
+        new(new DateOnly(2025, 12, 31), 82_151m, 4_506m, 3_020m, 5_778m, -368m, 8_170m, 7_349m, -9_229m, 2_735m, 13_155m, InterestPaid: 1_269m),
+        new(new DateOnly(2024, 12, 31), 88_797m, 6_653m, 3_725m, 6_489m, -2_134m, 8_980m, 7_600m, -8_490m, 1_286m, 14_150m, InterestPaid: 1_130m),
+        new(new DateOnly(2023, 12, 31), 93_717m, 9_017m, 5_368m, 10_228m, -501m, 8_113m, 7_479m, -9_215m, 1_811m, 12_630m, InterestPaid: 919m),
+        new(new DateOnly(2022, 12, 31), 132_512m, 19_810m, 8_088m, 22_049m, 154m, 9_333m, 7_205m, -8_059m, -1_279m, 12_092m, InterestPaid: 851m),
     ];
 
     // Eni's quoteSummary the same day: its ADR's dollar price, beta, debt and cash in euros, and the implied share
@@ -105,6 +107,19 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     // Quoted in pence on the London Stock Exchange; the market cap is in pounds.
     private static ValuationCurrentMetrics HarbourMetrics() => Metrics(
         "HBR.L", price: 258.4m, beta: -0.215m, debt: 7_675m, cash: 1_670m, shares: 1_469.6687m, marketCap: 3_797.6m,
+        industry: "Oil & Gas E&P", currency: "GBp", financialCurrency: "USD");
+
+    private static List<DcfAnnualPeriod> TullowHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 851.2m, 208.9m, 66.5m, -62.7m, -9.0m, 315.3m, 376.0m, -195.6m, -133.8m, InterestPaid: 216.2m),
+        new(new DateOnly(2024, 12, 31), 1_287.2m, 646.3m, 228.7m, 173.7m, -197.6m, 341.2m, 444.2m, -224.5m, 25.5m, InterestPaid: 223.2m),
+        new(new DateOnly(2023, 12, 31), 1_634.1m, 731.0m, 205.5m, 95.9m, -349.5m, 327.7m, 436.6m, -292.5m, 89.0m, InterestPaid: 240.0m),
+        new(new DateOnly(2022, 12, 31), 1_783.1m, 1_033.6m, 393.0m, 442.1m, -298.9m, 335.2m, 425.8m, -306.4m, 47.3m, InterestPaid: 249.0m),
+    ];
+
+    // Quoted in pence on the London Stock Exchange; the market cap is in pounds.
+    private static ValuationCurrentMetrics TullowMetrics() => Metrics(
+        "TLW.L", price: 10.1m, beta: 0.771m, debt: 1_947.4m, cash: 187.5m, shares: 1_515.023041m, marketCap: 153.017344m,
         industry: "Oil & Gas E&P", currency: "GBp", financialCurrency: "USD");
 
     private static List<DcfAnnualPeriod> AmericanAirlinesHistory() =>
@@ -588,8 +603,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     }
 
     // The defect behind Eni's DCF of December 2026: its interest line held 8,170 million euros of finance charges
-    // beside 7,196 million of finance income, 20.5% of its debt, a rate no borrower pays. BP's 7.4% the same day is a
-    // borrowing rate and is kept.
+    // beside 7,196 million of finance income, 20.5% of its debt, a rate no borrower pays; it paid 1,269 million of
+    // interest that year. BP's 7.4% the same day is a borrowing rate and is kept.
     [Fact]
     public async Task An_interest_rate_more_than_ten_points_over_the_yield_is_replaced_with_the_default_cost_of_debt()
     {
@@ -597,13 +612,29 @@ public sealed class GetDcfValuationQueryTests : IDisposable
 
         eni.Assumptions!.Wacc.Should().Be(
             0.0640m,
-            "7.03% on 68,804 of equity in euros and 7.03% x (1 - 40%) on 19,760 of net debt; 8,170 over 39,898 would give 8.08%");
-        eni.Flags.Should().Contain(DcfFlags.CostOfDebtDefaulted);
+            "7.03% on 68,804 of equity in euros and 7.03% x (1 - 40%) on 19,760 of net debt; 8,170 over 39,898 would give 8.20%, "
+            + "and the 15.03% ceiling 7.47%");
+        eni.Flags.Should().Contain(DcfFlags.CostOfDebtDefaulted).And.NotContain(DcfFlags.CostOfDebtCapped);
 
         var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
 
         bp.Assumptions!.Wacc.Should().Be(0.0657m, "5,128 over 69,616 of debt is 7.37%, under 5.03% + 10pt, after tax 4.65% on 26,563 of net debt");
         bp.Flags.Should().NotContain(DcfFlags.CostOfDebtDefaulted);
+    }
+
+    // The defect behind Tullow Oil's DCF of December 2026, 29 times its price: its 315 million dollars of interest was
+    // 16.2% of its debt, over the ceiling, so the 7.03% default replaced the rate of a borrower whose notes pay a 10.25%
+    // cash coupon. It paid 216 million of that interest in cash, more than half, where Eni paid 16% of its line.
+    [Fact]
+    public async Task An_interest_rate_over_the_ceiling_that_was_mostly_paid_in_cash_is_cut_to_the_ceiling_not_defaulted()
+    {
+        var tullow = await Run(target: TullowMetrics(), history: TullowHistory(), yield: 5.03m);
+
+        tullow.Assumptions!.Wacc.Should().Be(
+            0.0900m,
+            "8.89% on 194.3 of equity in dollars and the 15.03% ceiling x (1 - 40%) on 1,759.9 of net debt; the 7.03% default "
+            + "gives 4.68% and the 16.19% line 9.63%");
+        tullow.Flags.Should().Contain(DcfFlags.CostOfDebtCapped).And.NotContain(DcfFlags.CostOfDebtDefaulted);
     }
 
     // The defect behind Harbour Energy's DCF of December 2026, 45 times its price: the after-tax cost of debt shielded
