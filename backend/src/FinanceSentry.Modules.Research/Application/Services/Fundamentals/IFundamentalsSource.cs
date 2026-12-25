@@ -14,6 +14,14 @@ public interface IFundamentalsSource
     string Name { get; }
 
     /// <summary>
+    /// True for a provider that serves only its newest few periods and drops the oldest as new ones arrive (Yahoo:
+    /// about five quarters and four fiscal years). The chain keeps every fact such a source answers and reads the kept
+    /// periods back beside the live ones, so the provider's series grows past its window. A provider that serves its
+    /// whole history (EDGAR) leaves it false and is never stored.
+    /// </summary>
+    bool ServesRollingWindow => false;
+
+    /// <summary>
     /// Every fact the provider has for the ticker, all periods of both bases. A provider error is
     /// reported as <see cref="FundamentalsSourceOutcome.Failed"/>, never as an empty answer, so the
     /// chain can tell "this provider has nothing" from "this provider is down".

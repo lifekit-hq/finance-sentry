@@ -14,7 +14,9 @@ using Microsoft.Extensions.Logging;
 /// just the last ~5 quarters and ~4 fiscal years, and its line items are Yahoo's own normalization
 /// (its operating income can differ from the filed IFRS figure). Hence last in the default order:
 /// the chain only reaches it for a period basis no EDGAR taxonomy supplies fresh. Results (and
-/// "no data") are cached per ticker for 12 hours; a failure is not cached.
+/// "no data") are cached per ticker for 12 hours; a failure is not cached. Its window is rolling, so
+/// the chain keeps every fact it serves and reads the dropped periods back from that store: a
+/// two-quarter year-over-year reading needs six quarters, one more than Yahoo serves at once.
 /// </summary>
 public sealed class YahooFundamentalsSource(
     IHttpClientFactory httpFactory,
@@ -61,6 +63,8 @@ public sealed class YahooFundamentalsSource(
     private readonly TtlCache<FundamentalsSourceResult> cache = new(clock, ResultTtl, MaxCachedTickers);
 
     public string Name => FundamentalsSourceNames.YahooFinance;
+
+    public bool ServesRollingWindow => true;
 
     public Task<FundamentalsSourceResult> FetchAsync(string ticker, CancellationToken ct)
     {

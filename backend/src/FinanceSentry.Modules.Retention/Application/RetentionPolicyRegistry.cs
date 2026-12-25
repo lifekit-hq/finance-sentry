@@ -104,6 +104,7 @@ public static class RetentionPolicyRegistry
         Keep(Research, "news_articles", "Feeds RAG corpus; growing — revisit once provenance is decoupled."),
         Keep(Research, "news_sources", "Source config."),
         Keep(Research, "quote_cache", "Quote cache; growing — revisit window later."),
+        Keep(Research, "fundamental_facts", "Periods a rolling-window fundamentals source (Yahoo) served and has since dropped; purging them blinds the triggers that need a longer series. About 50 rows per ticker, plus one period's facts per report."),
         Keep(Research, "research_documents", "RAG corpus."),
 
         Keep(Risk, "risk_rule_sets", "User risk rules."),
