@@ -467,15 +467,45 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         r.Assumptions.NwcPctOfRevenueChange.Should().Be(0m);
     }
 
+    // The 10-year yield at the end of 2020, and debt that costs 30 of interest on 16,000: a balance sheet mostly of
+    // near-free debt is the way a computed WACC still falls under 1% once equity is floored at the cost of debt.
     [Fact]
     public async Task A_computed_wacc_below_one_percent_is_raised_to_the_floor_with_the_flag()
     {
-        var netCash = Metrics(beta: -0.7m, debt: 100m, cash: 300m);
+        var cheapDebt = Metrics(debt: 16_000m, cash: 1_000m);
 
-        var r = await Run(target: netCash, yield: 4.3m);
+        var r = await Run(target: cheapDebt, yield: 0.91m);
 
-        r.Assumptions!.Wacc.Should().Be(0.01m, "4.3% + -0.7 x 5% is a 0.8% cost of equity, below the 1% floor");
-        r.Flags.Should().Contain(DcfFlags.WaccFloored);
+        r.Assumptions!.Wacc.Should().Be(
+            0.01m,
+            "a 5.91% cost of equity on 2,000 of equity and 0.15% after-tax debt on 15,000 of net debt weigh to 0.83%");
+        r.Flags.Should().Contain(DcfFlags.WaccFloored).And.NotContain(DcfFlags.CostOfEquityFloored);
+    }
+
+    // The owner's ruling of December 2026: shareholders are paid after lenders, so the cost of equity never sits under
+    // the default cost of debt (risk-free + 2pt). The beta is one oil major's Yahoo reading on a day the yield was 5.03%.
+    [Fact]
+    public async Task A_beta_that_puts_equity_under_the_default_cost_of_debt_is_raised_to_it_with_the_flag()
+    {
+        var netCash = Metrics(beta: -0.209m, debt: 100m, cash: 400m);
+
+        var r = await Run(target: netCash, yield: 5.03m);
+
+        r.Assumptions!.Wacc.Should().Be(0.0703m, "5.03% + -0.209 x 5% is 3.99%, under 5.03% + 2pt; with net cash WACC is the cost of equity");
+        r.Assumptions.Beta.Should().Be(-0.209m, "the result shows Yahoo's beta, not one backed out of the floor");
+        r.Flags.Should().Contain(DcfFlags.CostOfEquityFloored).And.NotContain(DcfFlags.WaccFloored);
+    }
+
+    // A consumer-goods maker's Yahoo beta the same day: low, but it keeps equity above the cost of debt.
+    [Fact]
+    public async Task A_beta_that_keeps_equity_above_the_default_cost_of_debt_is_used_as_it_is()
+    {
+        var netCash = Metrics(beta: 0.45m, debt: 100m, cash: 400m);
+
+        var r = await Run(target: netCash, yield: 5.03m);
+
+        r.Assumptions!.Wacc.Should().Be(0.0728m, "5.03% + 0.45 x 5% is 7.28%, above 5.03% + 2pt");
+        r.Flags.Should().NotContain(DcfFlags.CostOfEquityFloored);
     }
 
     [Fact]

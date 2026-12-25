@@ -19,7 +19,8 @@ public record DcfSummary(
 /// The assumptions the number actually used (a client's overrides included). Rates are fractions (0.09 = 9%).
 /// <see cref="GrowthPath"/> is the revenue growth of each projected year; the depreciation, capex and working-capital
 /// ratios are held at their historical averages. <see cref="RiskFree"/> and <see cref="Beta"/> are null when a
-/// WACC override made them unnecessary and the source had none.
+/// WACC override made them unnecessary and the source had none. <see cref="Beta"/> is Yahoo's reading even when it
+/// put the cost of equity under the floor (flag <c>COST_OF_EQUITY_FLOORED</c>).
 /// </summary>
 public record DcfAssumptions(
     decimal Wacc,
