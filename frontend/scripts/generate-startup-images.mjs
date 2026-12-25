@@ -13,7 +13,7 @@ const ICON = new URL(
 const OUT = new URL('../public/startup/', import.meta.url);
 const ICON_CSS_PX = 128;
 
-const SCHEMES = {light: '#f3f5f6', dark: '#0c1113'};
+const SCHEMES = {light: '#faf9f5', dark: '#262624'};
 // CSS device width x height and pixel ratio of each iPhone portrait launch screen.
 const DEVICES = [
   {width: 440, height: 956, ratio: 3},

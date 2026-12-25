@@ -229,7 +229,7 @@ export class PriceChartCanvasComponent {
     if (!chart) {
       return;
     }
-    const text = this.token('--color-text-secondary', '#46565e');
+    const text = this.token('--color-text-secondary', 'gray');
     chart.applyOptions({
       layout: {
         background: {type: lib.ColorType.Solid, color: 'transparent'},
@@ -246,11 +246,11 @@ export class PriceChartCanvasComponent {
       crosshair: {
         vertLine: {
           color: text,
-          labelBackgroundColor: this.token('--color-surface-raised', '#e8edef'),
+          labelBackgroundColor: this.token('--color-surface-raised', 'lightgray'),
         },
         horzLine: {
           color: text,
-          labelBackgroundColor: this.token('--color-surface-raised', '#e8edef'),
+          labelBackgroundColor: this.token('--color-surface-raised', 'lightgray'),
         },
       },
     });

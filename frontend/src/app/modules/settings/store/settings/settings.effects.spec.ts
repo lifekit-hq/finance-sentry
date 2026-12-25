@@ -9,7 +9,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {DownloadUtils} from '../../../../shared/utils/download.utils';
 import {AuthStore} from '../../../auth/store/auth.store';
 import {type AccountClosureOptions} from '../../models/account-closure/account-closure.model';
-import {AccountService} from '../../services/account.service';
+import {AccountDataService} from '../../services/account-data.service';
 import {SettingsService} from '../../services/settings.service';
 import {settingsEffects, settingsHooks} from './settings.effects';
 
@@ -77,7 +77,7 @@ describe('settingsEffects', () => {
     TestBed.configureTestingModule({
       providers: [
         {provide: SettingsService, useValue: service},
-        {provide: AccountService, useValue: account},
+        {provide: AccountDataService, useValue: account},
         {provide: AuthStore, useValue: auth},
         {provide: ToastService, useValue: toast},
       ],

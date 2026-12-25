@@ -1,7 +1,7 @@
 import {TestBed} from '@angular/core/testing';
 import {Router} from '@angular/router';
 import {ERROR_MESSAGES} from '@lifekit-hq/core';
-import {ThemeService} from '@lifekit-hq/ui';
+import {AppearanceService} from '@lifekit-hq/ui';
 import {of, Subject, throwError} from 'rxjs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -38,7 +38,7 @@ function boot(getMe: unknown) {
           routerState: {root: {snapshot: {queryParamMap: {get: () => null}}}},
         },
       },
-      {provide: ThemeService, useValue: {}},
+      {provide: AppearanceService, useValue: {}},
       {provide: ERROR_MESSAGES, useValue: ERROR_MESSAGES_REGISTRY},
       provideAppInit(),
     ],
