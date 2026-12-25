@@ -26,7 +26,9 @@ public sealed record RecommendationPosition(
 /// comes back, gives the limit price in the listing's major currency and the USD unit price through
 /// <see cref="CurrencyConverter"/>. Without a quote the unit price falls back to the holding's own USD value per unit.
 /// A coin (<see cref="SubjectQuoteSymbols"/>) sizes to fractional units; held, it sizes at the venue's own value per
-/// unit, and once sold at its dollar pair's quote, never the listed security sharing its symbol. Returns null when
+/// unit, and once sold at its dollar pair's quote, never the listed security sharing its symbol. The order goes to the
+/// largest holding's venue; a sold coin goes back to the crypto venue that recorded it last
+/// (<see cref="ICoinSymbolReader.ReadVenuesAsync"/>), and any other name not held to the broker. Returns null when
 /// there is no price to size from. Job-safe: the book, coin and quote reads carry no person.
 /// </summary>
 public sealed class RecommendationPositionReader(
@@ -54,7 +56,8 @@ public sealed class RecommendationPositionReader(
         var quantity = matches.Sum(p => p.Quantity);
         var positionUsd = matches.Sum(p => p.UsdValue);
         var held = quantity > 0m;
-        var quoteSymbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, userId, book, ct);
+        var coinVenues = await coinSymbols.ReadVenuesAsync(userId, ct);
+        var quoteSymbols = SubjectQuoteSymbols.WithHeldCoins(coinVenues.Keys, book);
         var fractional = quoteSymbols.IsCoin(ticker);
 
         var (limitPrice, currency) = fractional && held ? (null, null) : await TryQuoteAsync(quoteSymbols.For(ticker), ct);
@@ -81,10 +84,23 @@ public sealed class RecommendationPositionReader(
             unitUsd,
             limitPrice,
             currency,
-            position is null ? DefaultVenue : RecommendationOrderText.VenueLabel(position.Provider),
+            VenueOf(position, coinVenues, ticker),
             fractional,
             held,
             position is null ? null : AssetClassNormalizer.Normalize(position.AssetClass));
+    }
+
+    private static string VenueOf(
+        BookFigurePosition? position, IReadOnlyDictionary<string, string> coinVenues, string ticker)
+    {
+        if (position is not null)
+        {
+            return RecommendationOrderText.VenueLabel(position.Provider);
+        }
+
+        return coinVenues.TryGetValue(ticker.Trim(), out var provider)
+            ? RecommendationOrderText.VenueLabel(provider)
+            : DefaultVenue;
     }
 
     private async Task<(decimal? Price, string? Currency)> TryQuoteAsync(string quoteSymbol, CancellationToken ct)

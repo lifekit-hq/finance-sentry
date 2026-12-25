@@ -12,4 +12,12 @@ public interface ICoinSymbolReader
 {
     /// <summary>Upper-case symbols, matched ignoring case.</summary>
     Task<IReadOnlySet<string>> ReadAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The same coins as <see cref="ReadAsync"/>, upper-case and matched ignoring case, each with the provider slug
+    /// (<c>binance</c>, <c>revolut_x</c>) of the venue that recorded it last: where a buy-back of a sold coin goes. An
+    /// open holding counts as recorded at its last sync, a closed one when it closed, a fill or a movement at its own
+    /// time.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ReadVenuesAsync(Guid userId, CancellationToken ct = default);
 }

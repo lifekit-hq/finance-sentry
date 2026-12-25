@@ -224,8 +224,10 @@ shares so the trim reaches the cap; Add buys the requested USD after the risk ga
 `MaxCompliantSizeUsd`), rounded **down** so it never exceeds the request; crypto sizes to six decimals.
 `sizeUsd` is the position's USD value for an Exit and shares x the USD unit price (2 dp) otherwise;
 before/after shares of book are rounded to two decimals. The order text's limit is the quote in its own
-currency. These are proposals: Finance Sentry never places the order, and the book only moves when the
-owner's own fill is ingested.
+currency. Its venue is the largest holding's; for a name not held, a coin goes back to the crypto venue
+whose record of it is latest (`ICoinSymbolReader.ReadVenuesAsync`) and anything else to IBKR. These are
+proposals: Finance Sentry never places the order, and the book only moves when the owner's own fill is
+ingested.
 
 **Return decomposition** (`DossierPositionSection.Returns`, `PositionReturnCalculator`, asset dossier
 hero). Where a holding's return came from, in USD, read from the fills and dividend rows ingested for
