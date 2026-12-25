@@ -37,13 +37,15 @@ public sealed record ReturnOnEquityPeriod(
 /// <summary>
 /// One fiscal year's return on invested capital (#1376): NOPAT / year-end invested capital, where
 /// NOPAT = operating income x (1 - effective tax rate), the rate being income tax / pre-tax income (bounded to
-/// 0-100%), and invested capital = debt + parent stockholders' equity - cash and cash equivalents (marketable
-/// securities are not netted, operating leases are not added). Every input is shown so the figure can be
-/// checked; the whole row is null with <see cref="Reason"/> (naming what is missing or why it cannot be formed)
-/// rather than filled with zeros. <see cref="Debt"/> is borrowings as the filer tags them: the total when it
-/// reports one, otherwise the long-term line plus its current borrowings (the current-debt total, else the current
-/// portion of long-term debt plus short-term borrowings). When no current borrowings are reported the figure is
-/// still computed from the long-term line alone and <see cref="Reason"/> carries that as a caveat beside the value.
+/// 0-100%) or, when that is above 40% and pre-tax income is below operating income, income tax / operating income
+/// with <see cref="Reason"/> saying so beside the value, and invested capital = debt + parent stockholders' equity -
+/// cash and cash equivalents (marketable securities are not netted, operating leases are not added). Every input is
+/// shown so the figure can be checked; the whole row is null with <see cref="Reason"/> (naming what is missing or why
+/// it cannot be formed) rather than filled with zeros. <see cref="Debt"/> is borrowings as the filer tags them: the
+/// total when it reports one, otherwise the long-term line plus its current borrowings (the current-debt total, else
+/// the current portion of long-term debt plus short-term borrowings). When no current borrowings are reported the
+/// figure is still computed from the long-term line alone and <see cref="Reason"/> carries that as a caveat beside
+/// the value; two caveats are joined by "; ".
 /// </summary>
 public sealed record ReturnOnInvestedCapitalPeriod(
     DateOnly PeriodEnd,

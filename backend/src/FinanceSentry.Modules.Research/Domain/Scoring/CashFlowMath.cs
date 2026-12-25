@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Domain.Scoring;
 
+using System.Globalization;
 using FinanceSentry.Modules.Research.Domain.Fundamentals;
 
 /// <summary>
@@ -134,6 +135,13 @@ public static class DerivedFundamentalsMath
     public const string NotesPayableCurrentConcept = "NotesPayableCurrent";
     public const string TotalDebtConcept = "TotalDebt";
     public const string CashConcept = "CashAndEquivalents";
+
+    /// <summary>
+    /// An effective rate above this, higher than ordinary corporate rates, is measured on operating income when pre-tax
+    /// income is lower. It matches <c>ValuationOptions.HighTaxRate</c>, the DCF's own threshold, so the two tools agree
+    /// on which rates are high.
+    /// </summary>
+    public const decimal HighTaxRate = 0.40m;
 
     private const int YearEarlierToleranceDays = 45;
     private const string LongTermOnlyCaveat = "short-term debt not reported; debt is the long-term line only";
@@ -270,12 +278,36 @@ public static class DerivedFundamentalsMath
             return Row("pre-tax income is not positive, so the year has no meaningful tax rate");
         }
 
-        var rate = Math.Clamp(tax!.Value / pretax.Value, 0m, 1m);
-        var nopat = operatingIncome!.Value * (1 - rate);
+        var (rate, rateCaveat) = TaxRate(tax!.Value, pretax.Value, operatingIncome!.Value);
+        var nopat = operatingIncome.Value * (1 - rate);
         var capital = debt!.Value + equity!.Value - cash!.Value;
+        var caveat = string.Join("; ", new[] { longTermOnly ? LongTermOnlyCaveat : null, rateCaveat }.OfType<string>());
         return capital <= 0
             ? Row("invested capital (debt + equity - cash) is not positive", rate, nopat, capital)
-            : Row(longTermOnly ? LongTermOnlyCaveat : null, rate, nopat, capital, nopat / capital);
+            : Row(caveat.Length > 0 ? caveat : null, rate, nopat, capital, nopat / capital);
+    }
+
+    // Income tax over pre-tax income, bounded to 0-100%. A charge the tax does not deduct, such as an investment written
+    // off, cuts pre-tax income but not the tax, so the rate rises; applied to an operating income above pre-tax income,
+    // it then takes more tax than the year's whole charge. So a rate above HighTaxRate on a pre-tax income below
+    // operating income is measured on operating income, which takes exactly the year's tax. December 2026: BP's 2022
+    // tax of 16,762 million over 15,405 million of pre-tax income read 109%, bounded to 100%, so 18,039 million of
+    // operating income left no NOPAT; over operating income it reads 93%. At or below the threshold the rate stays on
+    // pre-tax income, which keeps the tax saved on interest out of NOPAT. A high rate on a pre-tax income at or above
+    // operating income is a heavy tax regime, kept as reported (Equinor's 63-80%).
+    private static (decimal Rate, string? Caveat) TaxRate(decimal tax, decimal pretax, decimal operatingIncome)
+    {
+        var rate = tax / pretax;
+        if (rate <= HighTaxRate || operatingIncome <= pretax)
+        {
+            return (Math.Clamp(rate, 0m, 1m), null);
+        }
+
+        return (
+            Math.Clamp(tax / operatingIncome, 0m, 1m),
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"tax rate measured on operating income: income tax is {rate * 100m:0.0}% of the lower pre-tax income, above {HighTaxRate * 100m:0}%"));
     }
 
     private static Dictionary<DateOnly, FundamentalFact> Annual(IReadOnlyList<FundamentalFact> facts, string concept)
