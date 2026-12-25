@@ -11,6 +11,7 @@ const BASE = {
   origin: 'Ledger',
   limitCurrency: 'USD',
   venue: 'IBKR',
+  isCoin: false,
   decidedAt: null,
   decisionNote: null,
   execution: 'Pending',

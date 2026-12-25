@@ -19,6 +19,7 @@ function mkRecommendation(overrides: Partial<RecommendationDto> = {}): Recommend
     evidence: [],
     sizeUsd: 2080,
     sizeShares: 660,
+    isCoin: false,
     shareOfBookBeforePct: 12.2,
     shareOfBookAfterPct: 9.5,
     limitPrice: 3.13,
@@ -75,6 +76,39 @@ describe('RecommendationUtils.sizeLine', () => {
     expect(
       RecommendationUtils.sizeLine(mkRecommendation({action: 'Exit', shareOfBookAfterPct: 0}))
     ).toBe('Sell all 660 shares (about $2,080), taking it from 12.2% to 0.0% of book');
+  });
+
+  // Goal: a proposal on a coin reads its size in the coin's units, never shares, on the decision card and sheet.
+  it('reads a coin in its own units', () => {
+    expect(
+      RecommendationUtils.sizeLine(
+        mkRecommendation({
+          ticker: 'XRP',
+          action: 'Add',
+          isCoin: true,
+          sizeShares: 615.763546,
+          sizeUsd: 500,
+          shareOfBookBeforePct: 0,
+          shareOfBookAfterPct: 1,
+        })
+      )
+    ).toBe('Buy 615.7635 XRP (about $500), taking it from 0.0% to 1.0% of book');
+  });
+
+  it('reads a coin exit as selling all of its units', () => {
+    expect(
+      RecommendationUtils.sizeLine(
+        mkRecommendation({
+          ticker: 'ETH',
+          action: 'Exit',
+          isCoin: true,
+          sizeShares: 2.5,
+          sizeUsd: 3923.3,
+          shareOfBookBeforePct: 5.2,
+          shareOfBookAfterPct: 0,
+        })
+      )
+    ).toBe('Sell all 2.5 ETH (about $3,923), taking it from 5.2% to 0.0% of book');
   });
 
   it('keeps fractional shares', () => {

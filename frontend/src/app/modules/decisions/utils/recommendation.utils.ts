@@ -4,7 +4,8 @@ import {type RecommendationDto} from '../../../shared/models/recommendation/reco
 import {MoneyUtils} from '../../../shared/utils/money.utils';
 
 const EN_US = 'en-US';
-const SHARE_FRACTION_DIGITS = 4;
+const QUANTITY_FRACTION_DIGITS = 4;
+const SHARES = 'shares';
 const PCT_FRACTION_DIGITS = 1;
 const WHOLE_DOLLARS = 0;
 const ORDER_SEPARATOR = ' / ';
@@ -14,8 +15,9 @@ export type OutcomeTone = 'gain' | 'loss';
 
 export class RecommendationUtils {
   /**
-   * The size line under the headline: "Sell 348 shares (about $2,080), taking it from 23.0% to 15.0% of book".
-   * Hold carries no size; it reads as the position kept at its current share.
+   * The size line under the headline: "Sell 348 shares (about $2,080), taking it from 23.0% to 15.0% of book", and a
+   * coin in its own units: "Buy 615.7635 XRP (about $500)". Hold carries no size; it reads as the position kept at its
+   * current share.
    */
   public static sizeLine(rec: RecommendationDto): string {
     const share = RecommendationUtils.shareClause(rec);
@@ -25,14 +27,15 @@ export class RecommendationUtils {
     }
 
     const verb = rec.action === 'Add' ? 'Buy' : 'Sell';
-    const shares = RecommendationUtils.shares(rec.sizeShares);
+    const quantity = RecommendationUtils.quantity(rec.sizeShares);
+    const unit = rec.isCoin ? rec.ticker : SHARES;
     const usd = rec.sizeUsd === null ? null : RecommendationUtils.aboutUsd(rec.sizeUsd);
     const all = rec.action === 'Exit' ? 'all ' : '';
     let line: string;
-    if (shares && usd) {
-      line = `${verb} ${all}${shares} shares (about ${usd})`;
-    } else if (shares) {
-      line = `${verb} ${all}${shares} shares`;
+    if (quantity && usd) {
+      line = `${verb} ${all}${quantity} ${unit} (about ${usd})`;
+    } else if (quantity) {
+      line = `${verb} ${all}${quantity} ${unit}`;
     } else if (usd) {
       line = `${verb} about ${usd}`;
     } else {
@@ -144,10 +147,12 @@ export class RecommendationUtils {
     return value === null ? '' : `${RecommendationUtils.number(value, PCT_FRACTION_DIGITS)}%`;
   }
 
-  private static shares(value: Nullable<number>): string {
+  private static quantity(value: Nullable<number>): string {
     return value === null || value <= 0
       ? ''
-      : new Intl.NumberFormat(EN_US, {maximumFractionDigits: SHARE_FRACTION_DIGITS}).format(value);
+      : new Intl.NumberFormat(EN_US, {maximumFractionDigits: QUANTITY_FRACTION_DIGITS}).format(
+          value
+        );
   }
 
   private static aboutUsd(value: number): string {
