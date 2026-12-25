@@ -25,4 +25,20 @@ public sealed class SoldCoinSizingTests
         position.LimitCurrency.Should().Be("USD");
         position.Fractional.Should().BeTrue();
     }
+
+    /// <summary>
+    /// Goal: a buy-back of a sold coin names the crypto venue that recorded it in its order line. With no holding left
+    /// to name a venue, every name not held went to IBKR, where the coin never traded. <c>revolut_x</c> is the provider
+    /// slug that venue's records carry.
+    /// </summary>
+    [Fact]
+    public async Task ABuyBackOfASoldCoin_GoesToTheCryptoVenueThatRecordedIt()
+    {
+        var reader = RecommendationTestBook.Reader(
+            RecommendationTestBook.With(50_000m), CoinPairReadings.MarketData(), FixedCoinSymbolReader.On("revolut_x", "XRP"));
+
+        var position = await reader.ReadAsync(Guid.NewGuid(), "XRP", CancellationToken.None);
+
+        position!.Venue.Should().Be("Revolut X");
+    }
 }

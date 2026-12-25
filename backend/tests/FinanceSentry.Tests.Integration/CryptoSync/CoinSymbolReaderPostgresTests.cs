@@ -64,6 +64,36 @@ public sealed class CoinSymbolReaderPostgresTests : IAsyncLifetime
         coins.Contains("eth").Should().BeTrue("the readers look a thesis ticker up ignoring case");
     }
 
+    /// <summary>
+    /// Goal: a buy-back of a sold coin names the crypto venue that recorded it. A coin can pass through two venues, so
+    /// the one whose record is latest names it: ADA received on Revolut X and later sold on Binance goes back to
+    /// Binance; DOT sold on Binance and later received on Revolut X goes to Revolut X. Prices are Yahoo's daily closes
+    /// for each pair on the record's day.
+    /// </summary>
+    [DockerRequiredFact]
+    public async Task Names_each_coin_by_the_venue_that_recorded_it_last()
+    {
+        var october = new DateTime(2026, 10, 24, 7, 30, 0, DateTimeKind.Utc);
+        await SeedAsync(
+            CryptoFlowEvent.Create(_owner, CryptoExchangeProvider.RevolutX,
+                new CryptoFlow("f-ada", CryptoFlowTypes.Receive, october, 1_000m, "ADA", false, 0.2079m, null, null, "wallet", "completed"), october),
+            CryptoTradeRecord.Create(_owner, CryptoExchangeProvider.Binance,
+                new CryptoTrade("t-ada", "ADA", "USDT", 1_000m, 0.1196m, 119.60m, false, At)),
+            CryptoTradeRecord.Create(_owner, CryptoExchangeProvider.Binance,
+                new CryptoTrade("t-dot", "DOT", "USDT", 40m, 1.049m, 41.96m, false, october)),
+            CryptoFlowEvent.Create(_owner, CryptoExchangeProvider.RevolutX,
+                new CryptoFlow("f-dot", CryptoFlowTypes.Receive, At, 40m, "DOT", false, 0.5334m, null, null, "wallet", "completed"), At));
+
+        await using var db = CreateContext();
+        var venues = await new CoinSymbolReader(db).ReadVenuesAsync(_owner);
+
+        venues.Should().BeEquivalentTo(new Dictionary<string, string>
+        {
+            ["ADA"] = CryptoExchangeProvider.Binance,
+            ["DOT"] = CryptoExchangeProvider.RevolutX,
+        });
+    }
+
     private async Task SeedAsync(params object[] entities)
     {
         await using var seed = CreateContext();

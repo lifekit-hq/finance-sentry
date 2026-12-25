@@ -16,13 +16,17 @@ import {
   DECISION_NOTE_MAX_LENGTH,
   DECISION_TEXT_ROWS,
   HOLD_NO_ORDER_TEXT,
-  NO_TRADE_WALL_TEXT,
   NO_TRADE_WALL_TITLE,
   RECOMMENDATION_ACTION_LABEL,
   RECOMMENDATION_ACTION_VARIANT,
 } from '../../constants/recommendation/recommendation.constants';
-import {OrderLinesPipe, RecommendationSizePipe} from '../../pipes/recommendation.pipe';
+import {
+  OrderLinesPipe,
+  RecommendationSizePipe,
+  RecommendationVenuePipe,
+} from '../../pipes/recommendation.pipe';
 import {DecisionSheetStore} from '../../store/decision-sheet/decision-sheet.store';
+import {RecommendationUtils} from '../../utils/recommendation.utils';
 
 /**
  * The Confirm or Reject sheet for one proposal. Confirm shows the exact order and the no-trade wall:
@@ -37,6 +41,7 @@ import {DecisionSheetStore} from '../../store/decision-sheet/decision-sheet.stor
     OrderLinesPipe,
     ReactiveFormsModule,
     RecommendationSizePipe,
+    RecommendationVenuePipe,
     TagComponent,
     TextareaComponent,
   ],
@@ -53,7 +58,7 @@ export class DecisionSheetComponent {
   public readonly actionLabel = RECOMMENDATION_ACTION_LABEL;
   public readonly actionVariant = RECOMMENDATION_ACTION_VARIANT;
   public readonly wallTitle = NO_TRADE_WALL_TITLE;
-  public readonly wallText = NO_TRADE_WALL_TEXT;
+  public readonly wallText = RecommendationUtils.noTradeWall(this.recommendation);
   public readonly holdNoOrder = HOLD_NO_ORDER_TEXT;
   public readonly maxLength = DECISION_NOTE_MAX_LENGTH;
   public readonly rows = DECISION_TEXT_ROWS;

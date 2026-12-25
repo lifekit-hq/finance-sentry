@@ -8,6 +8,7 @@ const SHARE_FRACTION_DIGITS = 4;
 const PCT_FRACTION_DIGITS = 1;
 const WHOLE_DOLLARS = 0;
 const ORDER_SEPARATOR = ' / ';
+const FALLBACK_VENUE = 'your broker';
 
 export type OutcomeTone = 'gain' | 'loss';
 
@@ -110,6 +111,16 @@ export class RecommendationUtils {
 
   private static signed(value: number): string {
     return `${value > 0 ? '+' : ''}${RecommendationUtils.number(value, PCT_FRACTION_DIGITS)}`;
+  }
+
+  /** Where the owner places the order: the proposal's venue ("Revolut X"), or "your broker" when it names none. */
+  public static venue(rec: RecommendationDto): string {
+    return rec.venue ?? FALLBACK_VENUE;
+  }
+
+  /** The no-trade wall's line, naming the venue the owner opens to place the order. */
+  public static noTradeWall(rec: RecommendationDto): string {
+    return `Open ${RecommendationUtils.venue(rec)} and place it yourself. Confirming only records your decision.`;
   }
 
   /** "SELL 348 GRAB / LIMIT 3.13 USD DAY / IBKR" as its three lines: the order, the price terms, the venue. */

@@ -45,3 +45,10 @@ export class OrderLinesPipe implements PipeTransform {
     return RecommendationUtils.orderLines(orderText);
   }
 }
+
+@Pipe({name: 'recommendationVenue'})
+export class RecommendationVenuePipe implements PipeTransform {
+  public transform(rec: RecommendationDto): string {
+    return RecommendationUtils.venue(rec);
+  }
+}

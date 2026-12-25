@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/models/recommendation/recommendation.model';
 import {ORDER_COPIED_MESSAGE} from '../../constants/recommendation/recommendation.constants';
 import {RecommendationService} from '../../services/recommendation.service';
+import {RecommendationUtils} from '../../utils/recommendation.utils';
 
 interface EffectsStore {
   setLoading(): void;
@@ -20,7 +21,7 @@ interface EffectsStore {
 
 /**
  * Records the owner's verdict and closes the sheet with the decided proposal. Confirm only records it:
- * nothing here reaches a broker, the owner places any order at IBKR from the copied text.
+ * nothing here reaches a broker, the owner places any order at its venue from the copied text.
  */
 export function decisionSheetEffects(store: EffectsStore) {
   const service = inject(RecommendationService);
@@ -43,7 +44,7 @@ export function decisionSheetEffects(store: EffectsStore) {
             store.setSuccess();
             toast.success(
               data.verdict === 'confirm'
-                ? `Decision recorded. Place the ${decided.ticker} order at IBKR yourself.`
+                ? `Decision recorded. Place the ${decided.ticker} order at ${RecommendationUtils.venue(decided)} yourself.`
                 : `Rejection recorded for ${decided.ticker}.`
             );
             drawerRef.close(decided);
