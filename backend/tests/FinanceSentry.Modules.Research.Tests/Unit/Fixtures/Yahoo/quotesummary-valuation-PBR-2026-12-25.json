@@ -1,0 +1,137 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "quoteType": "EQUITY",
+          "regularMarketPrice": {
+            "raw": 16.38,
+            "fmt": "16.38"
+          },
+          "regularMarketTime": 1798135202,
+          "longName": "Petr\u00f3leo Brasileiro S.A. - Petrobras",
+          "shortName": "Petroleo Brasileiro S.A. Petrob",
+          "currency": "USD",
+          "marketCap": {
+            "raw": 105558712320,
+            "fmt": "105.56B",
+            "longFmt": "105,558,712,320.00"
+          }
+        },
+        "summaryDetail": {
+          "trailingPE": {
+            "raw": 3.9186602,
+            "fmt": "3.92"
+          },
+          "forwardPE": {
+            "raw": 3.9629064,
+            "fmt": "3.96"
+          },
+          "dividendYield": {
+            "raw": 0.134,
+            "fmt": "13.40%"
+          },
+          "marketCap": {
+            "raw": 105558712320,
+            "fmt": "105.56B",
+            "longFmt": "105,558,712,320"
+          },
+          "beta": {
+            "raw": -0.188,
+            "fmt": "-0.19"
+          }
+        },
+        "defaultKeyStatistics": {
+          "forwardPE": {
+            "raw": 3.8241274,
+            "fmt": "3.82"
+          },
+          "enterpriseValue": {
+            "raw": 406360719360,
+            "fmt": "406.36B",
+            "longFmt": "406,360,719,360"
+          },
+          "priceToBook": {
+            "raw": 1.0513036,
+            "fmt": "1.05"
+          },
+          "trailingEps": {
+            "raw": 4.18,
+            "fmt": "4.18"
+          },
+          "bookValue": {
+            "raw": 15.580655,
+            "fmt": "15.58"
+          },
+          "sharesOutstanding": {
+            "raw": 3721115691,
+            "fmt": "3.72B",
+            "longFmt": "3,721,115,691"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 6444366381,
+            "fmt": "6.44B",
+            "longFmt": "6,444,366,381"
+          },
+          "beta": {
+            "raw": -0.188,
+            "fmt": "-0.19"
+          }
+        },
+        "financialData": {
+          "ebitda": {
+            "raw": 269578993664,
+            "fmt": "269.58B",
+            "longFmt": "269,578,993,664"
+          },
+          "targetMeanPrice": {
+            "raw": 21.01923,
+            "fmt": "21.02"
+          },
+          "targetLowPrice": {
+            "raw": 16.5,
+            "fmt": "16.50"
+          },
+          "targetHighPrice": {
+            "raw": 27.0,
+            "fmt": "27.00"
+          },
+          "numberOfAnalystOpinions": {
+            "raw": 13,
+            "fmt": "13",
+            "longFmt": "13"
+          },
+          "totalRevenue": {
+            "raw": 589939998720,
+            "fmt": "589.94B",
+            "longFmt": "589,939,998,720"
+          },
+          "revenueGrowth": {
+            "raw": 0.324,
+            "fmt": "32.40%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.45696,
+            "fmt": "45.70%"
+          },
+          "totalDebt": {
+            "raw": 362505011200,
+            "fmt": "362.51B",
+            "longFmt": "362,505,011,200"
+          },
+          "totalCash": {
+            "raw": 62635999232,
+            "fmt": "62.64B",
+            "longFmt": "62,635,999,232"
+          },
+          "financialCurrency": "BRL"
+        },
+        "assetProfile": {
+          "sector": "Energy",
+          "industry": "Oil & Gas Integrated"
+        }
+      }
+    ],
+    "error": null
+  }
+}

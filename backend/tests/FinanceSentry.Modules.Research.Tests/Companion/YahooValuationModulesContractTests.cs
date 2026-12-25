@@ -279,7 +279,6 @@ public sealed class YahooValuationModulesContractTests
         comps.BookValuePerShare.Should().Be(-0.486m);
         comps.TotalDebt.Should().Be(54542999552m);
         comps.TotalCash.Should().Be(1192999936m);
-        comps.SharesOutstanding.Should().Be(705784744m);
         comps.FinancialCurrency.Should().Be("USD");
         comps.PriceToBook.Should().BeNull("Yahoo returns an empty object for a negative book value, never a zero");
     }
@@ -311,7 +310,23 @@ public sealed class YahooValuationModulesContractTests
         comps.EbitdaMargin.Should().BeNull();
         comps.TotalDebt.Should().BeNull("a missing debt figure is unknown, not zero");
         comps.TotalCash.Should().BeNull();
-        comps.SharesOutstanding.Should().BeNull();
+        comps.ImpliedSharesOutstanding.Should().BeNull();
         comps.FinancialCurrency.Should().BeNull();
+    }
+
+    // The defect: the DCF and comps divided Petrobras's whole equity by its common ADRs alone, so PBR's value per
+    // share read 1.73 times too high before any other input counted.
+    [Fact]
+    public void Parse_counts_every_share_class_in_units_of_the_quoted_listing()
+    {
+        var json = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo", "quotesummary-valuation-PBR-2026-12-25.json"));
+
+        var comps = YahooValuationDataService.Parse(json, "PBR")!.Comps!;
+
+        comps.ImpliedSharesOutstanding.Should().Be(
+            6_444_366_381m,
+            "the 105,558,712,320 dollar market cap over the 16.38 price counts both share classes in ADRs; "
+            + "Yahoo's sharesOutstanding of 3,721,115,691 counts the common ADRs alone");
     }
 }

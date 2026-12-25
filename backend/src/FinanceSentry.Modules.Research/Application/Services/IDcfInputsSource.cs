@@ -14,15 +14,19 @@ public interface IDcfInputsSource
 /// <summary>
 /// <see cref="Annual"/> is newest first. <see cref="TtmRevenue"/> is the sum of the four newest consecutive
 /// quarters (null unless all four are present) and <see cref="LatestQuarterEnd"/> the end of the newest one: the
-/// base year when the latest annual period is stale. Every figure is nullable: a missing line is null, never zero.
+/// base year when the latest annual period is stale. <see cref="Currency"/> is the one currency every figure is
+/// stated in, which need not be the reporting currency of the quote's debt and cash (PBR's statements are in
+/// dollars, its quoteSummary debt and cash in reais); null when a figure names none or two figures name different
+/// ones. Every figure is nullable: a missing line is null, never zero.
 /// </summary>
 public sealed record DcfInputs(
     IReadOnlyList<DcfAnnualPeriod> Annual,
     decimal? TtmRevenue,
-    DateOnly? LatestQuarterEnd);
+    DateOnly? LatestQuarterEnd,
+    string? Currency);
 
 /// <summary>
-/// One fiscal year's lines, in the reporting currency. Interest expense and tax provision are positive when paid.
+/// One fiscal year's lines, in <see cref="DcfInputs.Currency"/>. Interest expense and tax provision are positive when paid.
 /// <see cref="DepreciationAndAmortization"/> is the whole non-cash charge for long-lived assets, depletion included.
 /// </summary>
 public sealed record DcfAnnualPeriod(

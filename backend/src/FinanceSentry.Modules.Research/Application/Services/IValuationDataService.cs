@@ -52,8 +52,12 @@ public sealed record ValuationCurrentMetrics(
 /// tool compares across a peer set. Amounts (<see cref="EnterpriseValue"/>, <see cref="Ebitda"/>,
 /// <see cref="TotalRevenue"/>, <see cref="TotalDebt"/>, <see cref="TotalCash"/>) are in
 /// <see cref="FinancialCurrency"/> (the reporting currency); <see cref="TrailingEps"/> and
-/// <see cref="BookValuePerShare"/> are per share. Every field is nullable: a missing field is
-/// <c>null</c>, never zero.
+/// <see cref="BookValuePerShare"/> are per share. <see cref="ImpliedSharesOutstanding"/> is Yahoo's market
+/// capitalisation over the quoted price: every share class, counted in units of the quoted listing (an ADR
+/// counts ADR equivalents), the count a per-share value must be divided by to sit beside that price. Yahoo's
+/// <c>sharesOutstanding</c> is not read: it counts only the quoted class (December 2026: 3.72bn for PBR's
+/// common ADRs against 6.44bn over both classes). Every field is nullable: a missing field is <c>null</c>, never
+/// zero.
 /// </summary>
 public sealed record ValuationCompsInputs(
     decimal? EnterpriseValue,
@@ -66,5 +70,5 @@ public sealed record ValuationCompsInputs(
     decimal? BookValuePerShare,
     decimal? TotalDebt,
     decimal? TotalCash,
-    decimal? SharesOutstanding,
+    decimal? ImpliedSharesOutstanding,
     string? FinancialCurrency);
