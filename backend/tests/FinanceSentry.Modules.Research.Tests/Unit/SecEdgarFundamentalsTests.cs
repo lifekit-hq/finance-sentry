@@ -28,6 +28,10 @@ using Xunit;
 /// 2026-08-31, what EDGAR served before its second-quarter 10-Q. Each is a fiscal calendar the monitor
 /// misread: MU (52/53-week year) reports its fourth quarter only inside the 10-K's year, ACN's 10-K lists
 /// every quarter under fp FY beside the year, and KR's first quarter runs 16 weeks.
+/// DCI and SAM were captured 2026-12-25 for revenue tagged RevenueFromContractWithCustomerIncludingAssessedTax.
+/// DCI moved its revenue from Revenues to that tag after fiscal 2019: Revenues is whole, the including tag and
+/// GrossProfit keep the facts whose period ends on or after 2023-06-01. SAM reports net revenue under Revenues and
+/// revenue gross of excise taxes under the including tag; both are whole.
 /// </summary>
 public sealed class SecEdgarFundamentalsTests
 {
@@ -218,6 +222,42 @@ public sealed class SecEdgarFundamentalsTests
         await chain.GetFundamentalsAsync("DUOL", MaxPerConcept);
 
         requestedPaths.Should().NotContain(p => p.Contains("/ifrs-full/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task FilerThatMovedItsRevenueToTheIncludingAssessedTaxTag_ScoresRevenueGrowthAndGrossMarginOnIt()
+    {
+        // Source: revenue a filer tags only as RevenueFromContractWithCustomerIncludingAssessedTax was not read, so
+        // Donaldson's revenue growth was its fiscal 2019 figure and its gross margin not evaluable.
+        // Q1 FY2027 (to 2026-10-31) on Q1 FY2026: 1,028.7 / 935.4 million; gross profit 372.4 of 1,028.7 million.
+        var chain = CreateEdgarChain(CreateFixtureSut());
+
+        var facts = (await chain.GetFundamentalsAsync("DCI", FundamentalsScorer.FactsPerConcept)).Facts;
+        var result = FundamentalsScorer.Evaluate(facts);
+
+        result.RevenueYoy.Should().BeApproximately((1_028.7m / 935.4m) - 1m, 0.000001m);
+        result.GrossMarginLatest.Should().BeApproximately(372.4m / 1_028.7m, 0.000001m);
+        result.NotEvaluableReasons.Should().NotContain("revenue_yoy_not_evaluable")
+            .And.NotContain("gross_margin_not_evaluable")
+            .And.NotContain("gross_margin_trend_not_evaluable");
+    }
+
+    [Fact]
+    public async Task FilerReportingNetRevenuesAndRevenueIncludingExciseTax_KeepsNetRevenueOnEveryPeriod()
+    {
+        // Source: a filer reporting both keeps its net revenue; the including tag never outranks it. Boston Beer's
+        // Q3 2026 is 520,101 thousand net under Revenues and 555,458 thousand under the including tag, FY2025
+        // 1,964,994 and 2,087,251. The including tag also lists a fourth quarter of 2017 that Revenues never tags;
+        // a per-period merge would stitch it into the net series.
+        var sut = CreateFixtureSut();
+
+        var revenue = (await sut.GetTaxonomyFundamentalsAsync("SAM", FundamentalFact.UsGaapTaxonomy)).Facts
+            .Where(f => f.Concept == "Revenue").ToList();
+
+        revenue.Single(f => f.PeriodEnd == new DateOnly(2026, 9, 26)).Value.Should().Be(520_101_000m);
+        revenue.Single(f => f.PeriodEnd == new DateOnly(2025, 12, 27) && f.FiscalPeriod == "FY")
+            .Value.Should().Be(1_964_994_000m);
+        revenue.Should().NotContain(f => f.PeriodEnd == new DateOnly(2017, 12, 30) && f.FiscalPeriod == "Q4");
     }
 
     [Fact]
