@@ -64,6 +64,37 @@ public sealed class LedgerResearchWriteToolsTests
         captured.Evidence.Should().Be(evidence);
     }
 
+    // Goal: a thesis on a coin no crypto venue recorded reads its dollar pair once the owner records it as a coin.
+    [Fact]
+    public async Task TheCoinRecord_ReachesTheCommand_FromSaveProposeAndPromote()
+    {
+        var save = new Mock<ICommandHandler<SaveThesisCommand, ThesisDto>>();
+        SaveThesisCommand? saved = null;
+        save.Setup(h => h.Handle(It.IsAny<SaveThesisCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<SaveThesisCommand, CancellationToken>((c, _) => saved = c)
+            .ReturnsAsync((ThesisDto)null!);
+        var propose = new Mock<ICommandHandler<ProposeThesisRevisionCommand, ThesisRevisionDto>>();
+        ProposeThesisRevisionCommand? proposed = null;
+        propose.Setup(h => h.Handle(It.IsAny<ProposeThesisRevisionCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<ProposeThesisRevisionCommand, CancellationToken>((c, _) => proposed = c)
+            .ReturnsAsync((ThesisRevisionDto)null!);
+        var promote = new Mock<ICommandHandler<PromoteCandidateCommand, PromoteCandidateResult>>();
+        PromoteCandidateCommand? promoted = null;
+        promote.Setup(h => h.Handle(It.IsAny<PromoteCandidateCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<PromoteCandidateCommand, CancellationToken>((c, _) => promoted = c)
+            .ReturnsAsync((PromoteCandidateResult)null!);
+
+        await new SaveThesisTool(save.Object, Identity, Caller(false))
+            .ExecuteAsync("LINK", "Case.", [], [], [], subjectIsCoin: true);
+        await new ProposeThesisRevisionTool(propose.Object, Identity, Caller(true))
+            .ExecuteAsync("NarrativeUpdate", Guid.NewGuid(), "It is the Chainlink token.", subjectIsCoin: true);
+        await new PromoteCandidateTool(promote.Object, Identity, Caller(false)).ExecuteAsync(Guid.NewGuid(), subjectIsCoin: true);
+
+        saved!.SubjectIsCoin.Should().BeTrue();
+        proposed!.Content.SubjectIsCoin.Should().BeTrue();
+        promoted!.Content!.SubjectIsCoin.Should().BeTrue();
+    }
+
     [Fact]
     public async Task PromoteAndReject_StampTheServiceTokenAsLedger()
     {

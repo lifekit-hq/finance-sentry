@@ -202,6 +202,27 @@ public sealed class DecideThesisRevisionCommandTests
         revision.ResultThesisId.Should().Be(thesis.Id);
     }
 
+    // Goal: a thesis on a coin no crypto venue recorded reads its dollar pair once the owner confirms recording it.
+    [Fact]
+    public async Task ConfirmNarrativeUpdate_SavesTheCoinRecordItProposes_AndKeepsTheOneItLeavesOut()
+    {
+        var listed = Thesis(Guid.NewGuid());
+        var coin = Thesis(Guid.NewGuid());
+        coin.SubjectIsCoin = true;
+        var recordsCoin = Pending(ThesisRevisionKind.NarrativeUpdate, listed.Id, new ThesisRevisionContent(SubjectIsCoin: true));
+        var leavesItOut = Pending(ThesisRevisionKind.NarrativeUpdate, coin.Id, new ThesisRevisionContent(ThesisText: "Narrowed case."));
+        var sent = new List<SaveThesisCommand>();
+        _save.Setup(h => h.Handle(It.IsAny<SaveThesisCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<SaveThesisCommand, CancellationToken>((c, _) => sent.Add(c))
+            .ReturnsAsync((SaveThesisCommand c, CancellationToken _) => new ThesisDto(
+                c.Id!.Value, "CBRS", c.ThesisText, [], [], [Drawdown], DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null));
+
+        await Handler().Handle(Confirm(recordsCoin), CancellationToken.None);
+        await Handler().Handle(Confirm(leavesItOut), CancellationToken.None);
+
+        sent.Select(c => (c.Id, c.SubjectIsCoin)).Should().Equal((listed.Id, true), (coin.Id, true));
+    }
+
     [Fact]
     public async Task ConfirmTriggerChange_ReplacesOnlyTheTriggers()
     {

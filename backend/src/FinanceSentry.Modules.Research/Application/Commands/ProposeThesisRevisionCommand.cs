@@ -166,7 +166,8 @@ public sealed class ProposeThesisRevisionCommandHandler(
                 }
 
                 if (content.ThesisText is not null || content.KeyDataPoints is not null || content.Catalysts is not null
-                    || content.NarrativeFalsifiers is not null || content.EntryPrice is not null)
+                    || content.NarrativeFalsifiers is not null || content.EntryPrice is not null
+                    || content.SubjectIsCoin is not null)
                 {
                     throw new InvalidThesisRevisionException("a TriggerChange changes triggers only; propose a NarrativeUpdate for the rest.");
                 }

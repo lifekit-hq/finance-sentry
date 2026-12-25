@@ -41,4 +41,21 @@ public sealed class SoldCoinSizingTests
 
         position!.Venue.Should().Be("Revolut X");
     }
+
+    /// <summary>
+    /// Goal (FIS-48): a coin no crypto venue of the owner ever recorded, recorded as a coin on a thesis, reads its price
+    /// under its dollar pair. With no venue record the coin has no venue to name, and its sizing must still read the
+    /// pair, never the Bitwise XRP ETF that answers to the bare symbol.
+    /// </summary>
+    [Fact]
+    public async Task AProposalOnACoinOnlyAThesisRecords_IsPricedAtItsDollarPair_InFractionalUnits()
+    {
+        var reader = RecommendationTestBook.Reader(
+            RecommendationTestBook.With(50_000m), CoinPairReadings.MarketData(), FixedCoinSymbolReader.OnThesis("XRP"));
+
+        var position = await reader.ReadAsync(Guid.NewGuid(), "XRP", CancellationToken.None);
+
+        position!.UnitPriceUsd.Should().Be(0.8117m);
+        position.Fractional.Should().BeTrue();
+    }
 }

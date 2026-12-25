@@ -42,11 +42,14 @@ public sealed record ThesisRevisionContent(
     IReadOnlyList<string>? NarrativeFalsifiers = null,
     decimal? EntryPrice = null,
     // DismissBreak only, filled by the server from the thesis: the break text (trigger and evidence) the owner rules on.
-    string? DismissedBreak = null)
+    string? DismissedBreak = null,
+    // Promote and NarrativeUpdate: whether the ticker names a coin (InvestmentThesis.SubjectIsCoin); a promotion
+    // left null records a listed security.
+    bool? SubjectIsCoin = null)
 {
     public bool IsEmpty =>
         ThesisText is null && KeyDataPoints is null && Catalysts is null && InvalidationTriggers is null
-        && NarrativeFalsifiers is null && EntryPrice is null && DismissedBreak is null;
+        && NarrativeFalsifiers is null && EntryPrice is null && DismissedBreak is null && SubjectIsCoin is null;
 }
 
 /// <summary>

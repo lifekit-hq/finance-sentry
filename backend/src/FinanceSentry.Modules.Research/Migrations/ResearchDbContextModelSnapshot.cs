@@ -928,6 +928,9 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .HasColumnType("jsonb")
                         .HasDefaultValueSql("'[]'::jsonb");
 
+                    b.Property<bool>("SubjectIsCoin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ThesisText")
                         .IsRequired()
                         .HasMaxLength(4000)

@@ -119,7 +119,8 @@ public sealed class PromoteCandidateCommandHandler(
                     Origin: command.Origin,
                     Rationale: command.DecisionNote,
                     Evidence: command.Evidence,
-                    NarrativeFalsifiers: command.Content?.NarrativeFalsifiers),
+                    NarrativeFalsifiers: command.Content?.NarrativeFalsifiers,
+                    SubjectIsCoin: command.Content?.SubjectIsCoin),
                 ct);
 
             candidate.PromotedThesisId = saved.Id;

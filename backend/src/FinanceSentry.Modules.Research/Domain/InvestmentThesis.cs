@@ -18,6 +18,10 @@ public class InvestmentThesis : IHasUpdatedAt, IUserOwned
     // Kill-switches no metric can express (a customer loss, a regulatory ruling). Free text, outside the closed
     // trigger vocabulary: the monitor never evaluates them, Ledger checks them against the news on each review.
     public List<string> NarrativeFalsifiers { get; set; } = [];
+    // The owner's record that the ticker names a coin, so its price reads under the dollar pair (SOL-USD) even when
+    // no crypto venue of theirs ever recorded it: the bare symbol can be an unrelated listed security (LINK is an
+    // equity). False for a listed security, and for a coin a venue already recorded, which reads as one regardless.
+    public bool SubjectIsCoin { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? BrokenAt { get; set; }

@@ -218,14 +218,15 @@ USD value (summed across venues) over `TotalValueUsd`, cash included, so "12.2% 
 same denominator as the share of book above. The unit price is the live quote in the listing's major
 currency (minor units such as GBp are normalized), converted with `CurrencyConverter.ToUsd`; without a
 quote it falls back to the holding's own USD value per unit. A coin (§10) held now sizes at that value per unit; one
-the owner sold sizes at its dollar pair's quote, never the fund sharing its symbol. Exit sells the whole position; Trim sells
+the owner sold, or recorded as a coin on a thesis, sizes at its dollar pair's quote, never the fund sharing its symbol. Exit sells the whole position; Trim sells
 the requested USD or, without one, the excess over the single-position cap, rounded **up** to whole
 shares so the trim reaches the cap; Add buys the requested USD after the risk gate (clamped to its
 `MaxCompliantSizeUsd`), rounded **down** so it never exceeds the request; crypto sizes to six decimals.
 `sizeUsd` is the position's USD value for an Exit and shares x the USD unit price (2 dp) otherwise;
 before/after shares of book are rounded to two decimals. The order text's limit is the quote in its own
 currency. Its venue is the largest holding's; for a name not held, a coin goes back to the crypto venue
-whose record of it is latest (`ICoinSymbolReader.ReadVenuesAsync`) and anything else to IBKR. These are
+whose record of it is latest (`ICoinSymbolReader.ReadVenuesAsync`) and anything else, a coin only a thesis records
+included, to IBKR. These are
 proposals: Finance Sentry never places the order, and the book only moves when the owner's own fill is
 ingested.
 
@@ -1510,10 +1511,15 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   scoring and sizing, and the asset dossier with its chart and price bars) reads a coin under
   `SYM-USD` (`SubjectQuoteSymbols`, the only test of a coin and mapping to the pair). A subject is a coin when the
   owner's crypto venues recorded it as a non-fiat asset: held now, held once (the closed row stays
-  until the venue is disconnected), traded, or moved in or out (`ICoinSymbolReader`). A reader that
+  until the venue is disconnected), traded, or moved in or out; or when the owner recorded it as a
+  coin on a thesis (`subjectIsCoin`), for a coin no venue of theirs ever recorded. `ICoinSymbolReader`
+  is the union of those records. A live thesis speaks for its ticker; a closed one keeps speaking
+  through the last version its journal carries, so its `Closed` event, stamped after the thesis is
+  deleted, and a pending event backfilled later read the pair too. A reader that
   has the book also counts a position held under the crypto asset class, such as a broker's coin.
-  The event keeps the thesis ticker; only the quote symbol changes. A coin no venue ever recorded
-  still reads the bare symbol. The dossier of a coin, held or sold, reads no valuation and carries
+  The event keeps the thesis ticker; only the quote symbol changes. A coin neither a venue nor a
+  thesis recorded still reads the bare symbol. Recording a coin later changes no stamp already
+  written: `reprice-coin-events` reprices those. The dossier of a coin, held or sold, reads no valuation and carries
   the not-applicable marker the page draws its crypto layout from; the verdict coverage audit reads
   a sold coin's row as crypto too.
 - **Backfill at the event's day.** An event recorded `PricesPending` is priced by the weekly job

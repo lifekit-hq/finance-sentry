@@ -15,7 +15,7 @@ using Xunit;
 /// read with no person in scope (the weekly job and the monitor run as no one), and never another person's.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class CoinSymbolReaderPostgresTests : IAsyncLifetime
+public sealed class VenueCoinSymbolSourcePostgresTests : IAsyncLifetime
 {
     private static readonly DateTime At = new(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc);
 
@@ -58,7 +58,7 @@ public sealed class CoinSymbolReaderPostgresTests : IAsyncLifetime
             CryptoHolding.Create(_someoneElse, CryptoExchangeProvider.Binance, "DOGE", 100m, 0m, 13m));
 
         await using var db = CreateContext();
-        var coins = await new CoinSymbolReader(db).ReadAsync(_owner);
+        var coins = await new VenueCoinSymbolSource(db).ReadAsync(_owner);
 
         coins.Should().BeEquivalentTo(new[] { "SOL", "XRP", "ETH", "TON" });
         coins.Contains("eth").Should().BeTrue("the readers look a thesis ticker up ignoring case");
@@ -85,7 +85,7 @@ public sealed class CoinSymbolReaderPostgresTests : IAsyncLifetime
                 new CryptoFlow("f-dot", CryptoFlowTypes.Receive, At, 40m, "DOT", false, 0.5334m, null, null, "wallet", "completed"), At));
 
         await using var db = CreateContext();
-        var venues = await new CoinSymbolReader(db).ReadVenuesAsync(_owner);
+        var venues = await new VenueCoinSymbolSource(db).ReadVenuesAsync(_owner);
 
         venues.Should().BeEquivalentTo(new Dictionary<string, string>
         {
