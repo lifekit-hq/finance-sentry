@@ -267,7 +267,7 @@ jobs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: '22.x'
-    - uses: lifekit-hq/lifekit-common/.github/actions/baseline-report@c555e5412a19215afb546a17563c2d6ca245ebbc # v4.8.0
+    - uses: lifekit-hq/lifekit-common/.github/actions/baseline-report@c5ddf22f9cdd5b2cfb06986d4667eee28b176ff1 # v6.0.1
       with:
         token: ${{ github.token }}
         repo: ${{ github.repository }}
