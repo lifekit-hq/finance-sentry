@@ -287,7 +287,9 @@ describe('AssetDossierComponent', () => {
     );
     expect(verdict?.querySelector('[data-testid="verdict-for-new-money"]')).not.toBeNull();
     expect(verdict?.querySelectorAll('[data-testid="verdict-reason"]').length).toBe(3);
-    expect(verdict?.querySelectorAll('[data-testid^="verdict-reading-"]').length).toBeGreaterThan(0);
+    expect(verdict?.querySelectorAll('[data-testid^="verdict-reading-"]').length).toBeGreaterThan(
+      0
+    );
     expect(verdict?.querySelector('[data-testid="verdict-axis-PriceTag"]')).not.toBeNull();
     expect(verdict?.querySelector('[data-testid="verdict-rule-rich"]')).not.toBeNull();
     expect(verdict?.textContent).toContain('It places no trade.');

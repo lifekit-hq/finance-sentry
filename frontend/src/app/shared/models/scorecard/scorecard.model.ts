@@ -11,11 +11,7 @@ export type VerdictAxis = 'Business' | 'PriceTag' | 'Timing' | 'Universe' | 'Loo
 
 /** A part of the drill-down: the three readings, then the facts behind the timing note and the price. */
 export type ScorecardAxisName =
-  | VerdictAxis
-  | 'Structure'
-  | 'Fundamentals'
-  | 'Crowding'
-  | 'Valuation';
+  VerdictAxis | 'Structure' | 'Fundamentals' | 'Crowding' | 'Valuation';
 
 /** What the price tag rests on: both fair-value models, one of them, or the own-history P/E premium as the fallback. */
 export type VerdictPriceLens = 'dcf_and_peers' | 'dcf_only' | 'peers_only' | 'own_history';
