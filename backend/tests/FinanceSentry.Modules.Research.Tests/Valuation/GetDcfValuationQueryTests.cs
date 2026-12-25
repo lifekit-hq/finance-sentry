@@ -807,7 +807,7 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     }
 
     // The response names the input behind a value far from the price (December 2026): the value leaves out Eni's
-    // joint ventures and associates, 13,155 million euros at book beside a DCF equity value of about 18,300 million.
+    // joint ventures and associates, 13,155 million euros at book beside a DCF equity value of about 17,900 million.
     // BP's 20,725 million stand beside about 267,800 million, under a tenth.
     [Fact]
     public async Task Equity_accounted_investments_of_a_tenth_of_the_equity_value_or_more_are_flagged()
