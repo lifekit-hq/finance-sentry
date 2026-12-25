@@ -2,7 +2,12 @@ import {type TagVariant} from '@lifekit-hq/ui';
 
 import {
   type LookThroughSource,
+  type ScorecardAxisName,
+  type ScorecardBusinessAxis,
   type ScorecardGapReason,
+  type ScorecardPriceTagAxis,
+  type ScorecardReadingView,
+  type ScorecardTimingAxis,
   type VerdictAxis,
   type VerdictOperator,
   type VerdictStructureBasis,
@@ -52,35 +57,33 @@ export const SCORECARD_GAP_COPY: Readonly<
 /** The chip's stand-in where there is no word to show. */
 export const SCORECARD_GAP_DASH = '—';
 
-export const VERDICT_AXIS_LABEL: Readonly<Record<VerdictAxis, string>> = {
+export const VERDICT_AXIS_LABEL: Readonly<Record<ScorecardAxisName, string>> = {
+  Business: 'Business',
+  PriceTag: 'Price tag',
+  Timing: 'Timing',
+  Universe: 'Universe',
+  LookThrough: 'Look-through',
   Structure: 'Structure',
   Fundamentals: 'Fundamentals',
   Crowding: 'Crowding',
   Valuation: 'Valuation',
-  Growth: 'Growth',
-  LookThrough: 'Look-through',
 };
 
-/** What a condition on each axis reads, as the rule table names it. */
+/** What a condition on each reading tests, as the rule table names it. */
 export const VERDICT_CONDITION_SUBJECT: Readonly<Record<VerdictAxis, string>> = {
-  Structure: 'Adjusted structure',
-  Fundamentals: 'Fundamentals',
-  Crowding: 'Crowding',
-  Valuation: 'P/E premium to its 5-year average',
-  Growth: 'Revenue growth year over year',
+  Business: 'Business',
+  PriceTag: 'Price tag',
+  Timing: 'Timing note',
+  Universe: 'Universe',
   LookThrough: 'Top-10 weight reading BUY or better',
 };
 
-/** The valuation condition's subject when the verdict read the peer lens instead of the own history. */
-export const VERDICT_PEER_LENS_SUBJECT = 'Forward P/E premium to the peer median';
-
-/** Unit appended to a condition's threshold and value, per axis. */
+/** Unit appended to a condition's threshold and value, per reading. */
 export const VERDICT_CONDITION_UNIT: Readonly<Record<VerdictAxis, string>> = {
-  Structure: '',
-  Fundamentals: '',
-  Crowding: '',
-  Valuation: '%',
-  Growth: '%',
+  Business: '',
+  PriceTag: '',
+  Timing: '',
+  Universe: '',
   LookThrough: '%',
 };
 
@@ -91,12 +94,13 @@ export const VERDICT_OPERATOR_LABEL: Readonly<Record<VerdictOperator, string>> =
   AtMost: '≤',
   Is: 'is',
   IsNot: 'is not',
+  IsOneOf: 'is',
   IsMissing: 'is missing',
 };
 
 export const VERDICT_STRUCTURE_BASIS_NOTE: Readonly<Record<VerdictStructureBasis, string>> = {
-  adjusted: 'Structure thresholds read the regime-adjusted score.',
-  raw: 'No market regime reading, so structure thresholds read the raw score.',
+  adjusted: 'The timing note reads the regime-adjusted trend score.',
+  raw: 'No market regime reading, so the timing note reads the raw trend score.',
 };
 
 /** Shown where an axis or a value has nothing to read. */
@@ -129,3 +133,32 @@ export const LOOK_THROUGH_SOURCE_LABEL: Readonly<Record<LookThroughSource, strin
 export const LOOK_THROUGH_UNSCORED = 'Not scored';
 export const LOOK_THROUGH_UNLISTED = 'Unlisted line';
 export const LOOK_THROUGH_UNAVAILABLE = 'No holdings found: the look-through was not applied.';
+
+/** The three readings the word comes from, labelled as the verdict block shows them side by side. */
+export const READING_LABEL: Readonly<Record<ScorecardReadingView['key'], string>> = {
+  business: 'Business',
+  priceTag: 'Price tag',
+  timing: 'Timing',
+};
+export const READING_NOT_READ = 'Not read';
+export const READING_BUSINESS_SUFFIX = ' / 100';
+export const READING_TIMING_DECIDES_NOTHING = 'A timing note decides no word.';
+export const READING_BUSINESS_CAP_NOTE: Readonly<
+  Record<NonNullable<ScorecardBusinessAxis['capReason']>, string>
+> = {
+  strength_failed: 'Held below 50: the Strength check failed.',
+  cash_burn_no_profit: 'Held below 50: it burns cash with no profit.',
+};
+export const READING_PRICE_TAG_BASIS: Readonly<Record<ScorecardPriceTagAxis['basis'], string>> = {
+  dcf_and_peers: 'DCF and peer comparison',
+  dcf_only: 'DCF only',
+  peers_only: 'Peer comparison only',
+  own_history: 'Own P/E history',
+  none: 'Nothing read',
+};
+export const READING_TIMING_LABEL: Readonly<Record<ScorecardTimingAxis['note'], string>> = {
+  falling: 'Falling',
+  stretched: 'Stretched',
+  steady: 'Steady',
+  unread: 'Not read',
+};

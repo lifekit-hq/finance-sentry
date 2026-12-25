@@ -44,6 +44,8 @@ public sealed class VerdictCoverageAuditTests
         row.Verdict.Gap.Should().BeNull();
         row.Verdict.Word.Should().NotBeNullOrEmpty();
         row.Verdict.FiredRuleId.Should().NotBeNullOrEmpty();
+        row.Verdict.PriceTag.Should().BeOneOf(["Cheap", "Fair", "Rich", "Unread"], "the price tag reading is published beside the word");
+        row.Verdict.Timing.Should().BeOneOf(["falling", "stretched", "steady", "unread"], "the timing note is published beside the word");
         row.LookThrough.Should().Be(new CoverageSection(VerdictCoverageGap.NotApplicable, "single name"));
     }
 

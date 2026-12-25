@@ -22,12 +22,30 @@ public sealed class ScorecardReaderTests
     private static readonly ScorecardValuationAxis FairValuation =
         ScorecardValuationAxis.From(26m, 24m, 5, 22m, 100m, 120m, "USD", false);
 
+    // A steadily compounding company: 15% revenue growth, strong margins, high return on capital, net cash, a flat share count.
+    private static readonly BusinessInputs SoundBusiness = new(
+        [
+            new BusinessYear(new DateOnly(2025, 12, 31), 1000m, 350m, 380m, 80m, 0.30m, 0.30m, -200m, 400m, 10m, 100m),
+            new BusinessYear(new DateOnly(2024, 12, 31), 870m, 300m, 330m, 70m, 0.28m, 0.28m, -150m, 340m, 10m, 100m),
+            new BusinessYear(new DateOnly(2023, 12, 31), 760m, 260m, 290m, 60m, 0.27m, 0.27m, -100m, 300m, 10m, 100m),
+        ],
+        false, 0.15m, 0.15m, 0.60m, 0.01m);
+
+    // Price 100 against a DCF range of 140 to 170 and a peer value of 150: below 0.8 times the low end of 140.
+    private static readonly FairValueRead CheapFairValue = new(140m, 170m, "USD", 150m, "USD");
+
+    // Price 100 against a DCF range of 90 to 120: inside it.
+    private static readonly FairValueRead FairFairValue = new(90m, 120m, "USD", 100m, "USD");
+
+    // Price 100 against a DCF range of 60 to 70 and a peer value of 65: above 1.2 times the high end of 70.
+    private static readonly FairValueRead RichFairValue = new(60m, 70m, "USD", 65m, "USD");
+
     [Fact]
     public void Build_LeavesCrowdingUnknown_WhenThereIsNoExtension()
     {
         var composed = Composed(raw: 80, adjusted: 80, fundamentals: 75, extension: null);
 
-        var result = ScorecardReader.Build("MSFT", composed, FairValuation, Opportunity, VerdictTable, Now);
+        var result = ScorecardReader.Build("MSFT", composed, FairValuation, Opportunity, VerdictTable, Now, business: SoundBusiness, fairValue: FairFairValue);
 
         // The classifier says Normal for a missing extension; the scorecard must not (FR-008).
         composed.Crowding.Should().Be(CrowdingClass.Normal);
@@ -55,7 +73,8 @@ public sealed class ScorecardReaderTests
     public void Build_PublishesCrowdingAndThresholds_WhenExtensionIsKnown()
     {
         var result = ScorecardReader.Build(
-            "MSFT", Composed(80, 80, 75, extension: 0.10m), FairValuation, Opportunity, VerdictTable, Now);
+            "MSFT", Composed(80, 80, 75, extension: 0.10m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
 
         result.Crowding.Class.Should().Be(nameof(CrowdingClass.Normal));
         result.Crowding.NotEvaluableReason.Should().BeNull();
@@ -65,18 +84,48 @@ public sealed class ScorecardReaderTests
     }
 
     [Fact]
-    public void Build_VerdictReadsTheAdjustedStructureScore()
+    public void Build_TimingReadsTheAdjustedStructureScore_AndNeverDecidesTheWord()
     {
-        // Raw 75 would be a STRONG BUY; the regime haircut to 65 makes it a BUY (OQ-8).
-        var composed = Composed(raw: 75, adjusted: 65, fundamentals: 80, extension: 0.03m, rationale: ["risk_off_haircut"]);
+        // Raw 75 cut to 20 by the regime haircut reads as a falling trend, and a sound, cheap business is still a STRONG BUY.
+        var composed = Composed(raw: 75, adjusted: 20, fundamentals: 80, extension: 0.03m, rationale: ["risk_off_haircut"]);
 
-        var result = ScorecardReader.Build("NVDA", composed, FairValuation, Opportunity, VerdictTable, Now);
+        var result = ScorecardReader.Build(
+            "NVDA", composed, FairValuation, Opportunity, VerdictTable, Now, business: SoundBusiness, fairValue: CheapFairValue);
 
         result.Structure.RawScore.Should().Be(75);
-        result.Structure.AdjustedScore.Should().Be(65);
+        result.Structure.AdjustedScore.Should().Be(20);
+        result.Timing!.Score.Should().Be(20);
+        result.Timing.Note.Should().Be(TimingNotes.Falling);
         result.Verdict.StructureBasis.Should().Be(VerdictDto.AdjustedBasis);
-        result.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
-        result.Verdict.Rules.Single(r => r.Id == VerdictRules.StrongBuy).Conditions[0].Actual.Should().Be("65");
+        result.Verdict.Word.Should().Be(nameof(VerdictWord.StrongBuy));
+        result.Verdict.FiredRuleId.Should().Be(VerdictRules.StrongBuy);
+    }
+
+    [Fact]
+    public void Build_AShareThatFellByHalf_IsNotAvoidedOnThePriceDropAlone()
+    {
+        // The ask behind rules v3: a sound business that fell hard reads on its business and its price tag, not its chart.
+        var broken = Composed(raw: 12, adjusted: 12, fundamentals: 80, extension: -0.30m);
+
+        var result = ScorecardReader.Build(
+            "FELL", broken, FairValuation, Opportunity, VerdictTable, Now, business: SoundBusiness, fairValue: CheapFairValue);
+
+        result.Verdict.Word.Should().Be(nameof(VerdictWord.StrongBuy));
+        result.Timing!.Note.Should().Be(TimingNotes.Falling);
+    }
+
+    [Fact]
+    public void Build_AShareThatRoseTwofold_IsNotAStrongBuyOnThePriceRiseAlone()
+    {
+        var risen = Composed(raw: 95, adjusted: 95, fundamentals: 80, extension: 0.08m);
+
+        var result = ScorecardReader.Build(
+            "ROSE", risen, FairValuation, Opportunity, VerdictTable, Now, business: SoundBusiness, fairValue: RichFairValue);
+
+        result.Verdict.Word.Should().Be(nameof(VerdictWord.Wait));
+        result.Verdict.WaitReason.Should().Be(WaitReasons.Rich);
+        result.PriceTag!.Class.Should().Be(nameof(PriceTagClass.Rich));
+        result.PriceTag.TurnsBuyBelow.Should().Be(84m);
     }
 
     [Fact]
@@ -93,7 +142,8 @@ public sealed class ScorecardReaderTests
     public void Build_MarksOnlyTheFirstMatchedRuleAsFired()
     {
         var result = ScorecardReader.Build(
-            "MSFT", Composed(80, 75, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now);
+            "MSFT", Composed(80, 75, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
 
         result.Verdict.Rules.Should().ContainSingle(r => r.Fired)
             .Which.Id.Should().Be(result.Verdict.FiredRuleId);
@@ -114,7 +164,8 @@ public sealed class ScorecardReaderTests
     public void Scorecard_CarriesNoCompositeNumber()
     {
         var result = ScorecardReader.Build(
-            "MSFT", Composed(80, 75, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now);
+            "MSFT", Composed(80, 75, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
 
         // SC-003 / 019 FR-007: four axes and a word, never a combined score.
         var json = JsonSerializer.Serialize(result).ToLowerInvariant();
@@ -282,41 +333,79 @@ public sealed class ScorecardReaderTests
     }
 
     [Fact]
-    public void Build_ReadsTheRevenueGrowthGate_AndThePeerLens()
+    public void Build_ShowsBusinessPriceTagAndTimingSideBySide_AndNoCombinedScore()
     {
-        var composed = Composed(80, 80, 75, extension: 0.03m) with
-        {
-            Evidence = Composed(80, 80, 75, extension: 0.03m).Evidence with { RevenueYoy = 0.096m },
-        };
-        var peerLens = ScorecardValuationAxis.From(26m, null, null, 22m, 100m, 120m, "USD", false)
-            .WithPeerLens([30m, 32m, 34m], 3);
+        var result = ScorecardReader.Build(
+            "MSFT", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
 
-        var slow = ScorecardReader.Build("MSFT", composed, peerLens, Opportunity, VerdictTable, Now);
-        var fast = ScorecardReader.Build(
-            "MSFT",
-            composed with { Evidence = composed.Evidence with { RevenueYoy = 0.12m } },
-            peerLens, Opportunity, VerdictTable, Now);
+        result.Business!.Score.Should().BeGreaterThanOrEqualTo(70);
+        result.Business.Checks.Select(c => c.Id).Should().Equal("profit", "return", "growth", "strength", "dilution");
+        result.PriceTag!.Class.Should().Be(nameof(PriceTagClass.Cheap));
+        result.PriceTag.Basis.Should().Be(PriceTagBases.DcfAndPeers);
+        result.PriceTag.FairLow.Should().Be(140m);
+        result.PriceTag.FairHigh.Should().Be(170m);
+        result.Timing!.Note.Should().Be(TimingNotes.Steady);
+        result.Verdict.PriceLens.Should().Be(PriceTagBases.DcfAndPeers);
+    }
 
-        slow.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
-        fast.Verdict.Word.Should().Be(nameof(VerdictWord.StrongBuy));
-        fast.Verdict.PriceLens.Should().Be(PriceLenses.Peers);
-        fast.Verdict.RulesVersion.Should().Be(2);
-        fast.Verdict.Rules.Single(r => r.Id == VerdictRules.StrongBuy).Conditions
-            .Single(c => c.Axis == nameof(VerdictAxis.Valuation)).Actual.Should().Be("-31.2");
-        fast.Verdict.Rules.Single(r => r.Id == VerdictRules.StrongBuy).Conditions
-            .Single(c => c.Axis == nameof(VerdictAxis.Growth)).Actual.Should().Be("12.0");
+    [Fact]
+    public void Build_WithoutFilingsOrFairValue_ReadsWaitNamingWhatIsUnread()
+    {
+        var noBusiness = ScorecardReader.Build(
+            "NEW", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now, fairValue: CheapFairValue);
+        var noPriceTag = ScorecardReader.Build(
+            "NEW", Composed(80, 80, 75, extension: 0.03m), ScorecardValuationAxis.Unavailable, Opportunity, VerdictTable, Now,
+            business: SoundBusiness);
+
+        noBusiness.Verdict.FiredRuleId.Should().Be(VerdictRules.BusinessUnread);
+        noBusiness.Verdict.WaitReason.Should().Be(WaitReasons.BusinessUnread);
+        noPriceTag.Verdict.FiredRuleId.Should().Be(VerdictRules.PriceUnread);
+        noPriceTag.Verdict.WaitReasonLabel.Should().Be("Price tag not read");
+    }
+
+    [Fact]
+    public void Build_AStalePrice_DecidesNothing_SoTheWordCannotRiseAboveWait()
+    {
+        var stale = ScorecardValuationAxis.From(26m, 24m, 5, 22m, 100m, 120m, "USD", true);
+
+        var result = ScorecardReader.Build(
+            "OLD", Composed(80, 80, 75, extension: 0.03m), stale, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
+
+        result.PriceTag!.Class.Should().Be(nameof(PriceTagClass.Unread));
+        result.Verdict.Word.Should().Be(nameof(VerdictWord.Wait));
+        result.Verdict.FiredRuleId.Should().Be(VerdictRules.PriceUnread);
+    }
+
+    [Fact]
+    public void Build_StaleBars_MakeTheTimingNoteUnread_ButChangeNoWord()
+    {
+        var fresh = ScorecardReader.Build(
+            "MSFT", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue);
+        var stale = ScorecardReader.Build(
+            "MSFT", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: CheapFairValue, structureStale: true);
+
+        stale.Timing!.Note.Should().Be(TimingNotes.Unread);
+        stale.Verdict.Word.Should().Be(fresh.Verdict.Word);
     }
 
     [Fact]
     public void Build_NamesTheReasonOfAWait_OnTheVerdict()
     {
-        var result = ScorecardReader.Build("MSFT", Composed(45, 45, 85, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now);
+        var result = ScorecardReader.Build(
+            "MSFT", Composed(45, 45, 85, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+            business: SoundBusiness, fairValue: RichFairValue);
 
         result.Verdict.Word.Should().Be(nameof(VerdictWord.Wait));
-        result.Verdict.FiredRuleId.Should().Be(VerdictRules.StrongBusinessWeakTrend);
-        result.Verdict.WaitReason.Should().Be(WaitReasons.StrongBusinessWeakTrend);
-        result.Verdict.WaitReasonLabel.Should().Be("Strong business, weak trend");
-        ScorecardReader.Build("MSFT", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now)
+        result.Verdict.FiredRuleId.Should().Be(VerdictRules.Rich);
+        result.Verdict.WaitReason.Should().Be(WaitReasons.Rich);
+        result.Verdict.WaitReasonLabel.Should().Be("Price is rich");
+        ScorecardReader.Build(
+                "MSFT", Composed(80, 80, 75, extension: 0.03m), FairValuation, Opportunity, VerdictTable, Now,
+                business: SoundBusiness, fairValue: CheapFairValue)
             .Verdict.WaitReasonLabel.Should().BeNull();
     }
 
@@ -346,7 +435,7 @@ public sealed class ScorecardReaderTests
         result.Valuation.PeerPremiumPct.Should().Be(-20.0m);
         result.Valuation.PeerCount.Should().Be(3);
         result.Valuation.PriceLens.Should().Be(PriceLenses.Peers);
-        result.Verdict.PriceLens.Should().Be(PriceLenses.Peers);
+        result.Verdict.PriceLens.Should().BeNull("the peer forward P/E is shown beside the verdict but no rule reads it");
         valuation.Verify(v => v.GetCurrentMetricsAsync("NEW", It.IsAny<CancellationToken>()), Times.Once);
 
         // With a five-year history the peers are never asked for.

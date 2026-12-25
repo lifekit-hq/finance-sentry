@@ -46,9 +46,9 @@ public sealed class EtfLookThroughTests
         basis.BuyWeightSharePct.Should().Be(60m);
         basis.BuyWeightSharePctRequired.Should().Be(50m);
         basis.Holdings.Should().HaveCount(10);
-        basis.Holdings.Take(6).Should().OnlyContain(h => h.Word == nameof(VerdictWord.Buy));
+        basis.Holdings.Take(6).Should().OnlyContain(h => h.Word == nameof(VerdictWord.StrongBuy));
         basis.Holdings.Skip(6).Should().OnlyContain(h => h.Word == nameof(VerdictWord.Avoid));
-        card.Verdict.Reasons.Select(r => r.Axis).Should().Equal("Structure", "Crowding", "LookThrough");
+        card.Verdict.Reasons.Select(r => r.Axis).Should().Equal("LookThrough", "Timing");
     }
 
     [Fact]
@@ -66,15 +66,29 @@ public sealed class EtfLookThroughTests
     }
 
     [Fact]
-    public async Task AFundWithABrokenChart_ReadsAvoid_EvenWhenItsHoldingsReadBuy()
+    public async Task AFundWithABrokenChart_StillReadsBuy_WhenItsHoldingsReadBuy_AndSaysTheChartIsFalling()
     {
         var harness = new Harness(Weak(Fund));
         harness.Holdings(Fund, Ten(strong: 10));
 
         var card = await harness.ReadAsync(Fund);
 
+        card.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
+        card.Verdict.FiredRuleId.Should().Be(EtfVerdictRules.Buy);
+        card.Timing!.Note.Should().Be(TimingNotes.Falling);
+    }
+
+    [Fact]
+    public async Task AFundWhoseTopWeightMostlyReadsAvoid_ReadsAvoid()
+    {
+        var harness = new Harness(Strong(Fund));
+        harness.Holdings(Fund, Ten(strong: 3));
+
+        var card = await harness.ReadAsync(Fund);
+
         card.Verdict.Word.Should().Be(nameof(VerdictWord.Avoid));
-        card.Verdict.FiredRuleId.Should().Be(EtfVerdictRules.WeakStructure);
+        card.Verdict.FiredRuleId.Should().Be(EtfVerdictRules.Avoid);
+        card.LookThrough!.AvoidWeightSharePct.Should().Be(70m);
     }
 
     [Fact]
@@ -98,14 +112,14 @@ public sealed class EtfLookThroughTests
     }
 
     [Fact]
-    public async Task WithoutHoldings_AWeakFundIsStillAvoid()
+    public async Task WithoutHoldings_AFundWithABrokenChart_ReadsWait_NotAvoid()
     {
         var harness = new Harness(Weak(Fund));
         harness.Holdings(Fund);
 
         var card = await harness.ReadAsync(Fund);
 
-        card.Verdict.Word.Should().Be(nameof(VerdictWord.Avoid));
+        card.Verdict.Word.Should().Be(nameof(VerdictWord.Wait));
         card.LookThrough!.Status.Should().Be(ScorecardLookThrough.Unavailable);
     }
 
@@ -115,15 +129,14 @@ public sealed class EtfLookThroughTests
         var harness = new Harness(Strong(Fund));
         harness.Holdings(Fund, Ten(strong: 10));
         harness.Throws("S4");
-        harness.NoStructure("S5");
+        harness.NoBusiness("S5");
 
         var card = await harness.ReadAsync(Fund);
 
         var basis = card.LookThrough!;
         basis.Status.Should().Be(ScorecardLookThrough.Partial);
-        basis.Note.Should().Be("2 of 10 listed holdings could not be scored and count against the fund.");
         basis.Holdings.Single(h => h.Symbol == "S4").Word.Should().BeNull();
-        basis.Holdings.Single(h => h.Symbol == "S5").Word.Should().Be(nameof(VerdictWord.NotScored));
+        basis.Holdings.Single(h => h.Symbol == "S5").Word.Should().Be(nameof(VerdictWord.Wait));
         basis.BuyWeightSharePct.Should().Be(80m);
         card.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
     }
@@ -216,6 +229,7 @@ public sealed class EtfLookThroughTests
 
         card.LookThrough.Should().BeNull();
         card.Verdict.FiredRuleId.Should().NotStartWith("etf_");
+        card.Business!.Score.Should().BeGreaterThanOrEqualTo(70);
         harness.HoldingsAsked.Should().BeEmpty();
     }
 
@@ -253,6 +267,7 @@ public sealed class EtfLookThroughTests
         private readonly Dictionary<string, FundHoldingsLookup> funds = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> notApplicable = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> throwing = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> unreadBusiness = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> asked = [];
         private readonly string fundSymbol;
 
@@ -297,7 +312,9 @@ public sealed class EtfLookThroughTests
                 new EtfLookThroughReader(
                     source.Object,
                     new ScorecardValuationReader(Valuation.Object, History.Object, new PeerForwardPeReader(Valuation.Object)),
-                    NullLogger<EtfLookThroughReader>.Instance));
+                    NullLogger<EtfLookThroughReader>.Instance),
+                new FixedBusinessReader(symbol => unreadBusiness.Contains(symbol) ? [] : symbol.StartsWith('W') ? WeakYears : SoundYears),
+                new FixedFairValueReader());
         }
 
         public Mock<IValuationDataService> Valuation { get; }
@@ -330,7 +347,7 @@ public sealed class EtfLookThroughTests
 
         public void Throws(string symbol) => throwing.Add(symbol);
 
-        public void NoStructure(string symbol) => structures[symbol] = null;
+        public void NoBusiness(string symbol) => unreadBusiness.Add(symbol);
 
         public async Task<ScorecardResult> ReadAsync(string symbol, bool lookThrough = true)
         {
@@ -340,6 +357,34 @@ public sealed class EtfLookThroughTests
             return await Reader.ReadAsync(
                 symbol, axis, null, CancellationToken.None, sector, industry, peerForwardPes, lookThrough);
         }
+    }
+
+    // A steadily compounding company: sound margins, high return on capital, net cash, a flat share count.
+    private static readonly IReadOnlyList<BusinessYear> SoundYears =
+    [
+        new(new DateOnly(2025, 12, 31), 1000m, 350m, 380m, 80m, 0.30m, 0.30m, -200m, 400m, 10m, 100m),
+        new(new DateOnly(2024, 12, 31), 870m, 300m, 330m, 70m, 0.28m, 0.28m, -150m, 340m, 10m, 100m),
+        new(new DateOnly(2023, 12, 31), 760m, 260m, 290m, 60m, 0.27m, 0.27m, -100m, 300m, 10m, 100m),
+    ];
+
+    // A shrinking company that burns cash, carries debt it cannot service and issues shares to stay afloat.
+    private static readonly IReadOnlyList<BusinessYear> WeakYears =
+    [
+        new(new DateOnly(2025, 12, 31), 800m, -100m, -50m, 50m, -0.10m, -0.20m, 900m, 20m, 60m, 130m),
+        new(new DateOnly(2024, 12, 31), 900m, -60m, -20m, 50m, -0.05m, -0.10m, 800m, 40m, 55m, 115m),
+        new(new DateOnly(2023, 12, 31), 1000m, -10m, 20m, 50m, 0.00m, 0.00m, 700m, 80m, 50m, 100m),
+    ];
+
+    private sealed class FixedBusinessReader(Func<string, IReadOnlyList<BusinessYear>> years) : IBusinessInputsReader
+    {
+        public Task<IReadOnlyList<BusinessYear>> ReadAsync(string symbol, CancellationToken ct) => Task.FromResult(years(symbol));
+    }
+
+    // Price 100 against a DCF range of 140 to 170 and a peer value of 150: Cheap.
+    private sealed class FixedFairValueReader : IFairValueReader
+    {
+        public Task<FairValueRead> ReadAsync(string symbol, CancellationToken ct) =>
+            Task.FromResult(new FairValueRead(140m, 170m, "USD", 150m, "USD"));
     }
 
     private sealed class PerTickerStructureReader(IReadOnlyDictionary<string, MarketStructureSnapshot?> structures)

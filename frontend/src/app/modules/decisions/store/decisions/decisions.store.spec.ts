@@ -108,7 +108,7 @@ describe('DecisionsStore', () => {
 
     expect(scorecards.read.mock.calls.map(([symbol]) => symbol)).toEqual(['DRAM']);
     expect(Object.keys(store.scorecards())).toEqual(['DRAM']);
-    expect(store.scorecards()['DRAM'].verdict.word).toBe('Avoid');
+    expect(store.scorecards()['DRAM'].verdict.word).toBe('Wait');
     expect(store.selected()?.ticker).toBe('DRAM');
   });
 

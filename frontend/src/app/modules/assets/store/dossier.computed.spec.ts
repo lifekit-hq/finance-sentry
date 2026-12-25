@@ -483,7 +483,7 @@ describe('dossierComputed', () => {
       const scorecard = ScorecardFixtures.scorecard({symbol: 'ZZZZ'});
       TestBed.runInInjectionContext(() => {
         const notHeld = dossierComputed(buildSignals({dossier: emptyDossier({scorecard})}));
-        expect(notHeld.verdictHeader()?.status.label).toBe('Avoid');
+        expect(notHeld.verdictHeader()?.status.label).toBe('Wait');
         expect(notHeld.verdictHeader()?.caveat).toContain('Turns BUY when');
 
         const held = dossierComputed(

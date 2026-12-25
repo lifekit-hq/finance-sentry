@@ -27,34 +27,46 @@ describe('VerdictTrailComponent', () => {
       'verdict-trail-step-1',
       'verdict-trail-step-2',
       'verdict-trail-step-3',
+      'verdict-trail-step-4',
+      'verdict-trail-step-5',
+      'verdict-trail-step-6',
+      'verdict-trail-step-7',
     ]);
-    expect(steps.map(s => s.getAttribute('data-fired'))).toEqual(['false', 'false', 'true']);
+    expect(steps.map(s => s.getAttribute('data-fired'))).toEqual([
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+      'true',
+    ]);
   });
 
   it('says of each step whether it matched, and which one decides the word', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    expect(text(host, 'verdict-trail-step-2')).toContain('Does not match');
-    expect(text(host, 'verdict-trail-step-3')).toContain('Matches: this decides the word');
+    expect(text(host, 'verdict-trail-step-3')).toContain('Does not match');
+    expect(text(host, 'verdict-trail-step-7')).toContain('Matches: this decides the word');
   });
 
   it('shows each condition with the value it read and whether it was met', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    const step = text(host, 'verdict-trail-step-2');
-    expect(step).toContain('Adjusted structure < 30');
-    expect(step).toContain('read 88');
+    const step = text(host, 'verdict-trail-step-3');
+    expect(step).toContain('Business < 30');
+    expect(step).toContain('read 85');
     expect(step).toContain('not met');
-    expect(text(host, 'verdict-trail-step-3')).toContain('Crowding is Extended');
+    expect(text(host, 'verdict-trail-step-7')).toContain('Price tag is Rich');
   });
 
   it('never lists a rule after the one that fired', () => {
     const host = render(ScorecardFixtures.scorecard());
 
-    expect(host.textContent).not.toContain('Adjusted structure ≥ 50');
+    expect(host.textContent).not.toContain('Price tag is Cheap or Fair');
   });
 
-  it('names the structure basis the thresholds read, beside the order of the rules', () => {
+  it('names the trend score the timing note reads, beside the order of the rules', () => {
     const host = render(ScorecardFixtures.scorecard());
 
     expect(text(host, 'verdict-trail-intro')).toContain('first one that matches decides');

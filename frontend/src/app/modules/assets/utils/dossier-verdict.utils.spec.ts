@@ -84,8 +84,8 @@ describe('DossierVerdictUtils.header', () => {
 
   it('words the verdict in sentence case and tints it by the verdict block tones', () => {
     expect(DossierVerdictUtils.header(scorecard, false, null)?.status).toEqual({
-      tone: 'error',
-      label: 'Avoid',
+      tone: 'neutral',
+      label: 'Wait',
     });
   });
 
@@ -122,13 +122,13 @@ describe('DossierVerdictUtils.header', () => {
       verdict: {
         ...scorecard.verdict,
         word: 'Wait',
-        waitReason: 'trend_without_business',
-        waitReasonLabel: 'Trend without the business',
+        waitReason: 'rich',
+        waitReasonLabel: 'Price is rich',
       },
     });
 
     expect(DossierVerdictUtils.header(waiting, false, null)?.pills[0]).toEqual({
-      label: 'Trend without the business',
+      label: 'Price is rich',
       tone: 'neutral',
     });
   });
@@ -141,7 +141,7 @@ describe('DossierVerdictUtils.header', () => {
 
   it('carries what turns the word BUY on a name that is not held', () => {
     expect(DossierVerdictUtils.header(scorecard, false, null)?.caveat).toBe(
-      'Turns BUY when crowding is no longer Extended or the P/E premium falls to 0% or below (reads +29.2%).'
+      'Turns BUY when the price falls below 204 (reads 260).'
     );
   });
 

@@ -36,9 +36,9 @@ const THESIS: ThesisDto = {
 };
 
 const REASON: VerdictReasonDto = {
-  axis: 'Structure',
+  axis: 'Business',
   status: 'Pass',
-  text: 'Structure 78 clears the BUY bar of 50.',
+  text: 'Business 78 clears the BUY bar of 50.',
   decisive: false,
 };
 
@@ -52,9 +52,8 @@ function card(word: VerdictWord, turnsBuyWhen: string | null = null): ScorecardD
       word,
       reasons: [
         REASON,
-        {...REASON, axis: 'Fundamentals', text: 'Fundamentals 72 clear the BUY bar of 50.'},
-        {...REASON, axis: 'Crowding', status: 'Fail', text: 'Crowding is Extended.'},
-        {...REASON, axis: 'Valuation', status: 'Missing', text: 'Valuation: nothing to read.'},
+        {...REASON, axis: 'PriceTag', status: 'Fail', text: 'Price tag Rich: price 260 against fair value 140 to 170.'},
+        {...REASON, axis: 'Timing', status: 'NotApplicable', text: 'Timing: the price is stretched.'},
       ],
       turnsBuyWhen,
     },
@@ -108,20 +107,19 @@ describe('VerdictBlockComponent', () => {
     const reasons = [...host.querySelectorAll('[data-testid="verdict-reason"]')];
     expect(reasons.map(r => r.getAttribute('data-status'))).toEqual([
       'Pass',
-      'Pass',
       'Fail',
-      'Missing',
+      'NotApplicable',
     ]);
-    expect(reasons[0].textContent).toContain('Structure 78 clears the BUY bar of 50.');
-    expect(reasons[2].textContent).toContain('Falls short');
+    expect(reasons[0].textContent).toContain('Business 78 clears the BUY bar of 50.');
+    expect(reasons[1].textContent).toContain('Falls short');
   });
 
   it('names why a WAIT waits beside the word, and nothing for other words', () => {
     const waiting = card('Wait');
-    waiting.verdict.waitReason = 'strong_business_weak_trend';
-    waiting.verdict.waitReasonLabel = 'Strong business, weak trend';
+    waiting.verdict.waitReason = 'rich';
+    waiting.verdict.waitReasonLabel = 'Price is rich';
 
-    expect(text(render(waiting), 'verdict-wait-reason')).toBe('Strong business, weak trend');
+    expect(text(render(waiting), 'verdict-wait-reason')).toBe('Price is rich');
     expect(has(render(card('Buy')), 'verdict-wait-reason')).toBe(false);
   });
 
@@ -171,8 +169,8 @@ describe('VerdictBlockComponent', () => {
       expect(text(host, 'verdict-word')).toBe('WAIT');
       expect(text(host, 'verdict-turns-buy')).toContain('structure reaches 50');
       expect(has(host, 'verdict-thesis-state')).toBe(true);
-      expect(has(host, 'verdict-rule-weak_structure')).toBe(false);
-      expect(has(host, 'verdict-axis-Valuation')).toBe(true);
+      expect(has(host, 'verdict-rule-weak_business')).toBe(false);
+      expect(has(host, 'verdict-axis-PriceTag')).toBe(true);
     });
 
     it('is not the default: the simple display keeps the reasons and the rule table', () => {
@@ -180,7 +178,7 @@ describe('VerdictBlockComponent', () => {
 
       expect(has(host, 'verdict-reasons')).toBe(true);
       expect(has(host, 'verdict-trail')).toBe(false);
-      expect(has(host, 'verdict-rule-weak_structure')).toBe(true);
+      expect(has(host, 'verdict-rule-weak_business')).toBe(true);
     });
   });
 
@@ -235,7 +233,7 @@ describe('VerdictBlockComponent', () => {
 
     expect(why?.open).toBe(false);
     expect(host.querySelectorAll('[data-testid="verdict-word"]').length).toBe(1);
-    expect(has(host, 'verdict-axis-Valuation')).toBe(true);
+    expect(has(host, 'verdict-axis-PriceTag')).toBe(true);
     expect(has(host, 'verdict-fired-rule')).toBe(false);
   });
 });

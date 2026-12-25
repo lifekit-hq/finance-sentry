@@ -1886,6 +1886,70 @@ namespace FinanceSentry.Modules.Research.Migrations
                     b.ToTable("thesis_revisions", "research");
                 });
 
+            modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.Scoring.VerdictDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateOnly>("AsOf")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("BusinessScore")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("PriceTag")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Readings")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("RuleId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("RulesVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Ticker")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AsOf")
+                        .HasDatabaseName("idx_verdict_days_day");
+
+                    b.HasIndex("UserId", "Ticker", "AsOf")
+                        .IsUnique()
+                        .HasDatabaseName("ux_verdict_days_user_ticker_day");
+
+                    b.ToTable("verdict_days", "research");
+                });
+
             modelBuilder.Entity("FinanceSentry.Modules.Research.Domain.ThesisEvent", b =>
                 {
                     b.Property<Guid>("Id")

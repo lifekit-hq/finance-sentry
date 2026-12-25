@@ -1,163 +1,151 @@
 namespace FinanceSentry.Modules.Research.Tests.Scorecards;
 
 using FinanceSentry.Modules.Research.Application.Services;
-using FinanceSentry.Modules.Research.Domain.Opportunity;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using FluentAssertions;
 using Xunit;
 
 /// <summary>
-/// The verdict block's reasons and its "turns BUY when" line are derived from the rule table the evaluator
-/// returned: one reason per axis with the value against the bar, nothing model-written, and no rule or
-/// threshold of their own.
+/// The verdict block's reasons and its "turns BUY when" line are derived from the rule table the evaluator returned:
+/// one reason per reading (Business, price tag, timing) with the value against the bar, nothing model-written, and no rule
+/// or threshold of their own.
 /// </summary>
 public sealed class VerdictReasonsTests
 {
     private static readonly VerdictOptions Options = new();
 
     [Fact]
-    public void Explain_ScoredName_GivesOneReasonPerAxisInFixedOrder()
+    public void Explain_ScoredName_GivesBusinessPriceTagAndTimingInFixedOrder()
     {
-        var explanation = Explain(78, 72, CrowdingClass.Normal, 8.5);
+        var explanation = Explain(Reading(78), Tag(PriceTagClass.Cheap), Timing(60));
 
-        explanation.Reasons.Select(r => r.Axis).Should().Equal("Structure", "Fundamentals", "Crowding", "Valuation", "Growth");
-        explanation.Reasons.Count.Should().BeInRange(3, 5);
+        explanation.Reasons.Select(r => r.Axis).Should().Equal("Business", "PriceTag", "Timing");
     }
 
     [Fact]
-    public void Explain_StrongBuy_AllPass_AndHasNoTurnsBuyLine()
+    public void Explain_StrongBuy_BothReadingsPass_AndHasNoTurnsBuyLine()
     {
-        var explanation = Explain(78, 72, CrowdingClass.Normal, 8.5);
+        var explanation = Explain(Reading(78), Tag(PriceTagClass.Cheap), Timing(60));
 
-        explanation.Reasons.Should().OnlyContain(r => r.Status == VerdictReasonStatus.Pass);
-        explanation.Reasons[0].Text.Should().Be("Structure 78 clears the BUY bar of 50 and the STRONG BUY bar of 70.");
-        explanation.Reasons[1].Text.Should().Be("Fundamentals 72 clear the BUY bar of 50 and the STRONG BUY bar of 70.");
-        explanation.Reasons[2].Text.Should().Be("Crowding is Normal, not Extended.");
-        explanation.Reasons[3].Text.Should().Be("P/E premium to its 5-year average is +8.5%, within the STRONG BUY limit of 10%.");
+        explanation.Reasons[0].Status.Should().Be(VerdictReasonStatus.Pass);
+        explanation.Reasons[0].Text.Should().Be("Business 78 clears the BUY bar of 50 and the STRONG BUY bar of 70.");
+        explanation.Reasons[0].Decisive.Should().BeTrue();
+        explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Pass);
+        explanation.Reasons[1].Text.Should().Be("Price tag Cheap: price 100 is below 0.8 times the low end 150.");
         explanation.TurnsBuyWhen.Should().BeNull("a name that is already BUY or better has nothing to turn");
     }
 
     [Fact]
-    public void Explain_Buy_HasNoTurnsBuyLine_AndShowsWhatKeepsItFromStrongBuy()
+    public void Explain_Timing_IsANoteThatDecidesNothing_WhateverItReads()
     {
-        var explanation = Explain(78, 72, CrowdingClass.Normal, 10.1);
+        foreach (var timing in new[] { Timing(5), Timing(null), Timing(90) })
+        {
+            var reason = Explain(Reading(78), Tag(PriceTagClass.Cheap), timing).Reasons[2];
 
-        explanation.Reasons[3].Status.Should().Be(VerdictReasonStatus.Fail);
-        explanation.Reasons[3].Text.Should().Contain("+10.1%").And.Contain("at most 10%");
+            reason.Status.Should().Be(VerdictReasonStatus.NotApplicable);
+            reason.Decisive.Should().BeFalse();
+            reason.Text.Should().StartWith("Timing:").And.EndWith("A timing note decides no word.");
+        }
+    }
+
+    [Fact]
+    public void Explain_Buy_ShowsTheStrongBuyBarItMissed()
+    {
+        var explanation = Explain(Reading(60), Tag(PriceTagClass.Cheap), Timing(60));
+
+        explanation.Reasons[0].Text.Should().Be("Business 60 clears the BUY bar of 50.");
         explanation.TurnsBuyWhen.Should().BeNull();
     }
 
     [Fact]
-    public void Explain_WaitBelowTheBuyBar_NamesTheBarAndWhatItWouldTake()
+    public void Explain_RichWait_NamesThePriceAtWhichItTurnsBuy()
     {
-        var explanation = Explain(39, 78, CrowdingClass.Early, null);
+        var explanation = Explain(Reading(80), Tag(PriceTagClass.Rich, turnsBuyBelow: 180m, price: 260m), Timing(60));
+
+        explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Fail);
+        explanation.Reasons[1].Decisive.Should().BeTrue("the Rich price is what names this WAIT");
+        explanation.Reasons[1].Text.Should().Contain("It turns BUY below 180.");
+        explanation.TurnsBuyWhen.Should().Be("the price falls below 180 (reads 260)");
+    }
+
+    [Fact]
+    public void Explain_MiddlingBusiness_NamesTheBarAndWhatItWouldTake()
+    {
+        var explanation = Explain(Reading(39), Tag(PriceTagClass.Cheap), Timing(60));
 
         explanation.Reasons[0].Status.Should().Be(VerdictReasonStatus.Fail);
-        explanation.Reasons[0].Text.Should().Be("Structure 39 is below the BUY bar of 50.");
-        explanation.Reasons[0].Decisive.Should().BeTrue("the WAIT is decided by the BUY bar the name missed");
-        explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Pass);
-        explanation.Reasons[1].Decisive.Should().BeTrue("a strong business is what names the WAIT");
-        explanation.Reasons[2].Decisive.Should().BeFalse();
-        explanation.Reasons[3].Status.Should().Be(VerdictReasonStatus.Missing);
-        explanation.TurnsBuyWhen.Should().Be("structure reaches 50 (reads 39)");
+        explanation.Reasons[0].Text.Should().Be("Business 39 is below the BUY bar of 50.");
+        explanation.Reasons[0].Decisive.Should().BeTrue();
+        explanation.TurnsBuyWhen.Should().Be("Business reaches 50 (reads 39)");
     }
 
     [Fact]
-    public void Explain_WaitOnBothBars_ListsBothInTheTurnsBuyLine()
+    public void Explain_WeakBusinessAndRichPrice_ListsBothInTheTurnsBuyLine()
     {
-        var explanation = Explain(45, 35, CrowdingClass.Normal, 0.0);
+        var explanation = Explain(Reading(45), Tag(PriceTagClass.Rich, turnsBuyBelow: 90m, price: 130m), Timing(60));
 
-        explanation.TurnsBuyWhen.Should().Be("structure reaches 50 (reads 45) and fundamentals reach 50 (reads 35)");
+        explanation.TurnsBuyWhen.Should().Be("Business reaches 50 (reads 45) and the price falls below 90 (reads 130)");
     }
 
     [Fact]
-    public void Explain_Avoid_OnWeakStructure_FlagsTheAvoidLine_AndStillShowsTheOtherAxes()
+    public void Explain_Avoid_FlagsTheAvoidLine_AndStillShowsThePriceTag()
     {
-        var explanation = Explain(9, 75, CrowdingClass.Early, null);
+        var explanation = Explain(Reading(9), Tag(PriceTagClass.Cheap), Timing(80));
 
-        explanation.Reasons[0].Text.Should().Be("Structure 9 is below the AVOID line of 30.");
+        explanation.Reasons[0].Text.Should().Be("Business 9 is below the AVOID line of 30.");
         explanation.Reasons[0].Decisive.Should().BeTrue();
         explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Pass);
-        explanation.TurnsBuyWhen.Should().Be("structure reaches 50 (reads 9)");
+        explanation.TurnsBuyWhen.Should().Be("Business reaches 50 (reads 9)");
     }
 
     [Fact]
-    public void Explain_Avoid_OnWeakStructureAlone_CarriesTheTrendOnlyNote()
+    public void Explain_CappedBusiness_SaysWhyItWasHeldBelowFifty()
     {
-        var explanation = Explain(9, 75, CrowdingClass.Early, null);
+        var capped = new BusinessReading(40, [], 3, BusinessScorer.StrengthFailedCap, null);
 
-        explanation.Note.Should().Be(VerdictReasons.TrendOnlyNote);
-        explanation.Note.Should().Contain("price structure alone").And.Contain("Fundamentals and valuation did not enter it");
+        var explanation = Explain(capped, Tag(PriceTagClass.Cheap), Timing(60));
+
+        explanation.Reasons[0].Text.Should().Be(
+            "Business 40 is below the BUY bar of 50. It was held below 50 because the Strength check failed.");
     }
 
     [Fact]
-    public void Explain_Avoid_OnExtendedAndRich_HasNoTrendOnlyNote()
+    public void Explain_UnreadBusiness_IsMissingNotFailing()
     {
-        Explain(88, 80, CrowdingClass.Extended, 29.2).Note.Should().BeNull();
-    }
-
-    [Fact]
-    public void Explain_Avoid_WhenWeakStructureAndExtendedAndRichBothMatch_HasNoTrendOnlyNote()
-    {
-        Explain(9, 75, CrowdingClass.Extended, 29.2).Note.Should().BeNull("another AVOID rule also had a say");
-    }
-
-    [Theory]
-    [InlineData(78, 72)]
-    [InlineData(39, 78)]
-    [InlineData(45, null)]
-    public void Explain_NonAvoid_HasNoTrendOnlyNote(int structure, int? fundamentals)
-    {
-        Explain(structure, fundamentals, CrowdingClass.Normal, 5.0).Note.Should().BeNull();
-    }
-
-    [Fact]
-    public void Explain_Avoid_OnExtendedAndRich_NamesTheGuardInTheTurnsBuyLine()
-    {
-        var explanation = Explain(88, 80, CrowdingClass.Extended, 29.2);
-
-        explanation.Reasons[2].Status.Should().Be(VerdictReasonStatus.Fail);
-        explanation.Reasons[2].Decisive.Should().BeTrue();
-        explanation.Reasons[3].Decisive.Should().BeTrue();
-        explanation.TurnsBuyWhen.Should().Be(
-            "crowding is no longer Extended or the P/E premium falls to 0% or below (reads +29.2%)");
-    }
-
-    [Fact]
-    public void Explain_MissingStructure_SaysSoAndAsksForAReadableScore()
-    {
-        var explanation = Explain(null, 75, null, null);
+        var explanation = Explain(BusinessReading.Unread("only two checks could be read"), Tag(PriceTagClass.Cheap), Timing(60));
 
         explanation.Reasons[0].Status.Should().Be(VerdictReasonStatus.Missing);
-        explanation.TurnsBuyWhen.Should().Be("a structure score can be read and reaches 50");
+        explanation.Reasons[0].Text.Should().Contain("only two checks could be read");
+        explanation.TurnsBuyWhen.Should().Be("Business can be read");
     }
 
     [Fact]
-    public void Explain_MissingFundamentals_IsNotARequirementForBuy()
+    public void Explain_UnreadPriceTag_IsMissingAndAsksForAReadablePrice()
     {
-        var explanation = Explain(45, null, CrowdingClass.Normal, null);
+        var explanation = Explain(Reading(80), Tag(PriceTagClass.Unread), Timing(60));
 
         explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Missing);
-        explanation.Reasons[1].Text.Should().Contain("capped at BUY");
-        explanation.TurnsBuyWhen.Should().Be("structure reaches 50 (reads 45)");
+        explanation.TurnsBuyWhen.Should().Be("the price tag can be read");
     }
 
     [Fact]
-    public void Explain_NothingRead_MarksEveryAxisMissing()
+    public void Explain_NothingRead_MarksBusinessAndPriceTagMissing()
     {
-        var verdict = VerdictRules.Evaluate(new VerdictInputs(null, null, null, false, null), Options);
+        var verdict = VerdictRules.Evaluate(
+            new VerdictInputs(false, BusinessReading.Unread("no filings"), Tag(PriceTagClass.Unread), Timing(null)), Options);
 
         var explanation = VerdictReasons.Explain(verdict);
 
         verdict.FiredRuleId.Should().Be(VerdictRules.NoAxisData);
-        explanation.Reasons.Should().HaveCount(5).And.OnlyContain(r => r.Status == VerdictReasonStatus.Missing);
+        explanation.Reasons.Where(r => r.Axis != "Timing").Should().OnlyContain(r => r.Status == VerdictReasonStatus.Missing);
         explanation.TurnsBuyWhen.Should().BeNull("a name that is not scored has no BUY to turn into");
     }
 
     [Fact]
     public void Explain_OutsideTheUniverse_GivesTheOneReason_AndNoTurnsBuyLine()
     {
-        var verdict = VerdictRules.Evaluate(new VerdictInputs(85, null, CrowdingClass.Normal, true, null), Options);
+        var verdict = VerdictRules.Evaluate(
+            new VerdictInputs(true, Reading(85), Tag(PriceTagClass.Cheap), Timing(60)), Options);
 
         var explanation = VerdictReasons.Explain(verdict);
 
@@ -171,68 +159,46 @@ public sealed class VerdictReasonsTests
     [Fact]
     public void Explain_ReadsTheBarsFromOptions_NotFromConstants()
     {
-        var strict = new VerdictOptions { RulesVersion = 2, BuyStructureAtLeast = 80, BuyFundamentalsAtLeast = 80 };
-        var verdict = VerdictRules.Evaluate(new VerdictInputs(60, 60, CrowdingClass.Normal, false, null), strict);
+        var strict = new VerdictOptions { RulesVersion = 4, BuyBusinessAtLeast = 80 };
+        var verdict = VerdictRules.Evaluate(
+            new VerdictInputs(false, Reading(60), Tag(PriceTagClass.Cheap), Timing(60)), strict);
 
         var explanation = VerdictReasons.Explain(verdict);
 
-        explanation.Reasons[0].Text.Should().Be("Structure 60 is below the BUY bar of 80.");
-        explanation.TurnsBuyWhen.Should().Be("structure reaches 80 (reads 60) and fundamentals reach 80 (reads 60)");
+        explanation.Reasons[0].Text.Should().Be("Business 60 is below the BUY bar of 80.");
+        explanation.TurnsBuyWhen.Should().Be("Business reaches 80 (reads 60)");
+    }
+
+    [Fact]
+    public void Explain_HasNoNote_ForAnyWord()
+    {
+        Explain(Reading(9), Tag(PriceTagClass.Cheap), Timing(80)).Note.Should().BeNull();
+        Explain(Reading(78), Tag(PriceTagClass.Cheap), Timing(5)).Note.Should().BeNull();
     }
 
     [Fact]
     public void Explain_IsDeterministic()
     {
-        var verdict = VerdictRules.Evaluate(new VerdictInputs(39, 78, CrowdingClass.Early, false, null), Options);
+        var verdict = VerdictRules.Evaluate(
+            new VerdictInputs(false, Reading(39), Tag(PriceTagClass.Cheap), Timing(60)), Options);
 
         VerdictReasons.Explain(verdict).Should().BeEquivalentTo(VerdictReasons.Explain(verdict));
     }
 
-    [Theory]
-    [InlineData(null, null, null, null)]
-    [InlineData(0, 0, CrowdingClass.Extended, 50.0)]
-    [InlineData(100, 100, CrowdingClass.Early, -80.0)]
-    [InlineData(49, 49, CrowdingClass.Normal, 0.0)]
-    [InlineData(50, 50, CrowdingClass.Normal, 10.0)]
-    public void Explain_NeverThrows_AndKeepsWithinThreeToFiveReasonsForAScoredName(
-        int? structure, int? fundamentals, CrowdingClass? crowding, double? premium)
-    {
-        var verdict = VerdictRules.Evaluate(
-            new VerdictInputs(structure, fundamentals, crowding, false, premium is null ? null : (decimal)premium.Value), Options);
+    private static VerdictExplanation Explain(BusinessReading business, PriceTagReading tag, TimingReading timing) =>
+        VerdictReasons.Explain(VerdictRules.Evaluate(new VerdictInputs(false, business, tag, timing), Options));
 
-        var explanation = VerdictReasons.Explain(verdict);
+    private static BusinessReading Reading(int score) => new(score, [], 3, null, null);
 
-        explanation.Reasons.Count.Should().BeInRange(3, 5);
-        explanation.Reasons.Should().OnlyContain(r => r.Text.Length > 0);
-    }
+    private static PriceTagReading Tag(PriceTagClass cls, decimal? turnsBuyBelow = null, decimal price = 100m) =>
+        cls == PriceTagClass.Unread
+            ? new PriceTagReading(cls, PriceTagBases.None, null, null, null, null, null, null, null, null, null, "no fair value could be read")
+            : new PriceTagReading(
+                cls, PriceTagBases.DcfAndPeers, price, 150m, 200m, 150m, 200m, 170m, null, turnsBuyBelow, "USD",
+                cls == PriceTagClass.Cheap ? "price 100 is below 0.8 times the low end 150" : "price is far above the range");
 
-    [Fact]
-    public void Explain_PeerLens_NamesTheForwardPeAgainstPeersAsTheValuationRead()
-    {
-        var verdict = VerdictRules.Evaluate(
-            new VerdictInputs(78, 72, CrowdingClass.Normal, false, 6m, 15m, PriceLenses.Peers), Options);
-
-        var valuation = VerdictReasons.Explain(verdict).Reasons.Single(r => r.Axis == "Valuation");
-
-        valuation.Status.Should().Be(VerdictReasonStatus.Pass);
-        valuation.Text.Should().Be("Forward P/E premium to the peer median is +6%, within the STRONG BUY limit of 10%.");
-    }
-
-    [Fact]
-    public void Explain_Growth_ReadsPassFailAndMissingAgainstTheGate()
-    {
-        Reason(15m).Should().Match<VerdictReason>(r => r.Status == VerdictReasonStatus.Pass && r.Text.Contains("+15%") && r.Text.Contains("gate of 10%"));
-        Reason(4m).Should().Match<VerdictReason>(r => r.Status == VerdictReasonStatus.Fail && r.Text.Contains("at least 10%"));
-        Reason(null).Should().Match<VerdictReason>(r => r.Status == VerdictReasonStatus.Missing);
-
-        static VerdictReason Reason(decimal? growth) => VerdictReasons.Explain(VerdictRules.Evaluate(
-                new VerdictInputs(78, 72, CrowdingClass.Normal, false, 4m, growth, PriceLenses.OwnHistory), Options))
-            .Reasons.Single(r => r.Axis == "Growth");
-    }
-
-    private static VerdictExplanation Explain(int? structure, int? fundamentals, CrowdingClass? crowding, double? premium) =>
-        VerdictReasons.Explain(VerdictRules.Evaluate(
-            new VerdictInputs(
-                structure, fundamentals, crowding, false, premium is null ? null : (decimal)premium.Value, 15m,
-                premium is null ? null : PriceLenses.OwnHistory), Options));
+    private static TimingReading Timing(int? score) =>
+        score is null
+            ? new TimingReading(null, null, TimingNotes.Unread, "no structure score.")
+            : new TimingReading(score, "Normal", score < 30 ? TimingNotes.Falling : TimingNotes.Steady, "adjusted structure read.");
 }

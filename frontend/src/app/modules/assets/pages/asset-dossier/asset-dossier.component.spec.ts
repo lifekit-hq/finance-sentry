@@ -145,7 +145,7 @@ describe('AssetDossierComponent', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
-      expect(header()?.textContent).toContain('Avoid');
+      expect(header()?.textContent).toContain('Wait');
       expect(header()?.nextElementSibling).toBe(byTestId('dossier-hero'));
     });
 
@@ -190,7 +190,7 @@ describe('AssetDossierComponent', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
-      expect(header()?.textContent).toContain('Avoid');
+      expect(header()?.textContent).toContain('Wait');
       expect(header()?.textContent).not.toContain('$');
     });
   });
@@ -283,12 +283,13 @@ describe('AssetDossierComponent', () => {
     expect(byTestId('dossier-hero')?.nextElementSibling).toBe(verdict);
     expect(verdict?.nextElementSibling?.tagName.toLowerCase()).toBe('fns-recommendation-card');
     expect(verdict?.querySelector('[data-testid="verdict-word"]')?.textContent?.trim()).toBe(
-      'AVOID'
+      'WAIT'
     );
     expect(verdict?.querySelector('[data-testid="verdict-for-new-money"]')).not.toBeNull();
-    expect(verdict?.querySelectorAll('[data-testid="verdict-reason"]').length).toBe(4);
-    expect(verdict?.querySelector('[data-testid="verdict-axis-Valuation"]')).not.toBeNull();
-    expect(verdict?.querySelector('[data-testid="verdict-rule-extended_and_rich"]')).not.toBeNull();
+    expect(verdict?.querySelectorAll('[data-testid="verdict-reason"]').length).toBe(3);
+    expect(verdict?.querySelectorAll('[data-testid^="verdict-reading-"]').length).toBeGreaterThan(0);
+    expect(verdict?.querySelector('[data-testid="verdict-axis-PriceTag"]')).not.toBeNull();
+    expect(verdict?.querySelector('[data-testid="verdict-rule-rich"]')).not.toBeNull();
     expect(verdict?.textContent).toContain('It places no trade.');
   });
 

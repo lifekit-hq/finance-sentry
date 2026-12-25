@@ -4,7 +4,6 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
-using FinanceSentry.Modules.Research.Domain.Opportunity;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,7 +22,7 @@ public sealed class GetScorecardVerdictsQueryTests
             new GetScorecardVerdictsQuery([" aaa ", "BBB", "AAA", ""]), CancellationToken.None);
 
         result.Select(r => (r.Symbol, r.Word)).Should().Equal(("AAA", "Buy"), ("BBB", "Avoid"));
-        result[1].FiredRuleId.Should().Be(VerdictRules.WeakStructure);
+        result[1].FiredRuleId.Should().Be(VerdictRules.WeakBusiness);
         single.Verify(h => h.Handle(It.IsAny<GetScorecardQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
@@ -96,7 +95,12 @@ public sealed class GetScorecardVerdictsQueryTests
     private static ScorecardResult Card(string symbol, int structure)
     {
         var verdict = VerdictRules.Evaluate(
-            new VerdictInputs(structure, 72, CrowdingClass.Normal, false, 15m), new VerdictOptions());
+            new VerdictInputs(
+                false,
+                new BusinessReading(structure, [], 3, null, null),
+                new PriceTagReading(PriceTagClass.Fair, PriceTagBases.DcfAndPeers, 100m, 90m, 120m, 90m, 120m, 100m, null, null, "USD", "price 100 sits inside the range 90 to 120"),
+                new TimingReading(structure, "Normal", TimingNotes.Steady, "steady")),
+            new VerdictOptions());
         return new ScorecardResult(
             symbol,
             DateTimeOffset.UtcNow,
