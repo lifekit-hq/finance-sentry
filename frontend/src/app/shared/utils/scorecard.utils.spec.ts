@@ -392,9 +392,12 @@ describe('ScorecardUtils.readings', () => {
   });
 
   it('names the cap that held Business below the BUY bar', () => {
+    if (!card.business) {
+      throw new Error('the fixture reads Business');
+    }
     const [business] = ScorecardUtils.readings(
       ScorecardFixtures.scorecard({
-        business: {...card.business!, score: 45, capReason: 'strength_failed'},
+        business: {...card.business, score: 45, capReason: 'strength_failed'},
       })
     );
 
