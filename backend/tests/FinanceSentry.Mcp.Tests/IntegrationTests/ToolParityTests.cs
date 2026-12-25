@@ -188,8 +188,7 @@ public sealed class ToolParityTests
         services.AddScoped<IBankingAccountsReader, BankingAccountsReader>();
         services.AddScoped<IBankingTotalsReader, BankingTotalsReader>();
         services.AddScoped<ICryptoHoldingsReader, CryptoHoldingsReader>();
-        services.AddScoped<ICoinSymbolSource, VenueCoinSymbolSource>();
-        services.AddScoped<ICoinSymbolSource, ThesisCoinSymbolSource>();
+        services.AddScoped<ICoinSymbolSource, VenueCoinSymbolSource>().AddScoped<ICoinSymbolSource, ThesisCoinSymbolSource>();
         services.AddScoped<IBrokerageHoldingsReader, BrokerageHoldingsReader>();
 
         // Canonical book-figures service — single source for cash/invested/total across all surfaces.
