@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention -- map keys are the API's PascalCase enum values */
 import {type TagVariant} from '@lifekit-hq/ui';
 
 import {

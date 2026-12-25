@@ -210,7 +210,7 @@
                           i.category | merchantCategory
                         }}</cmn-tag>
                       }
-                      <div amount class="min-w-[72px] text-right">
+                      <div amount class="min-w-[4.5rem] text-right">
                         <div
                           [class]="i.direction === 'in' ? 'text-flow-in' : 'text-text-primary'"
                           class="text-cmn-sm font-semibold tabular-nums"
@@ -237,7 +237,7 @@
                         <td class="whitespace-nowrap px-cmn-4 py-cmn-3 text-text-secondary">
                           {{ i.date | date: 'MMM d' }}
                         </td>
-                        <td class="max-w-[320px] truncate px-cmn-4 py-cmn-3 text-text-primary">
+                        <td class="max-w-[20rem] truncate px-cmn-4 py-cmn-3 text-text-primary">
                           <!-- eslint-disable-next-line lifekit/no-raw-controls -- the row title stretched over the table row as its hit area, not an action button -->
                           <button
                             (click)="openTransaction(i)"

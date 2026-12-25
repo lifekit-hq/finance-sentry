@@ -8,10 +8,10 @@ const LABEL_MAP: Record<SyncStatus, string> = {
   syncing: 'Syncing',
   stale: 'Stale',
   failed: 'Failed',
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   reauth_required: 'Reauth',
   retrying: 'Retrying',
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   reconnect_needed: 'Reconnect needed',
   dormant: 'Dormant',
 };

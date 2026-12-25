@@ -10,10 +10,10 @@ const VARIANT_MAP: Record<SyncStatus, TagVariant> = {
   syncing: 'warning',
   stale: 'warning',
   failed: 'error',
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   reauth_required: 'error',
   retrying: 'warning',
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   reconnect_needed: 'error',
   dormant: 'neutral',
 };

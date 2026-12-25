@@ -33,7 +33,7 @@ function buildBankSync() {
 const ACTIVE_RESPONSE: AccountsResponse = {
   accounts: [{accountId: 'a1', syncStatus: 'active'} as unknown as BankAccount],
   totalCount: 1,
-  // eslint-disable-next-line @typescript-eslint/naming-convention
+
   currency_totals: {},
 };
 
@@ -77,7 +77,7 @@ describe('connectEffects.connect', () => {
     expect(store.selectProvider).toHaveBeenCalledWith('monobank');
     expect(store.setInstitutionType).toHaveBeenCalledWith('bank');
     expect(store.setSyncing).toHaveBeenCalled();
-    // eslint-disable-next-line @typescript-eslint/unbound-method
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the assertion reads the spy, it does not call the method unbound
     expect(strategy.submit).toHaveBeenCalledWith(undefined);
     expect(store.setPolling).toHaveBeenCalled();
   });

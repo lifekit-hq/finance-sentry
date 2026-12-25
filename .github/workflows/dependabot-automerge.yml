@@ -1,35 +1,16 @@
 name: Dependabot auto-merge
 
-# Patch + minor dependency updates merge themselves once every required check
-# is green (the CI gates are the safety net); majors and red PRs stay open for
-# a human/agent decision. No AI involved — deterministic metadata check only.
+# REPO-STANDARD.md G4: the shared reusable workflow labels a major and enables native auto-merge
+# on a patch or minor Dependabot pull request, signing in as the release bot app so the merge
+# fires push workflows. Required checks on main hold back a red pull request.
 on: pull_request
 
-# One run per pull request: a newer push supersedes the older automerge decision.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   automerge:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    if: github.actor == 'dependabot[bot]'
-    steps:
-      - name: Fetch update metadata
-        id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Enable auto-merge for patch/minor updates
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: lifekit-hq/.github/.github/workflows/dependabot-auto-merge.yml@v9.0.0
+    with:
+      app-id: ${{ vars.RELEASE_APP_ID }}
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

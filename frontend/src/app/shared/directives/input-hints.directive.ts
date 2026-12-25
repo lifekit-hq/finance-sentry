@@ -16,7 +16,7 @@ const HINT_ATTRIBUTES = [
 // Attaches by element + attribute so templates need no extra opt-in; the prefix rule targets attribute-only selectors.
 @Directive({
   selector:
-    // eslint-disable-next-line @angular-eslint/directive-selector
+    // eslint-disable-next-line @angular-eslint/directive-selector -- the selector lists native input attributes, so it matches no element name
     'cmn-input[inputmode], cmn-input[enterkeyhint], cmn-input[autocapitalize], cmn-input[autocorrect], cmn-input[spellcheck]',
 })
 export class InputHintsDirective implements AfterViewInit {

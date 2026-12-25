@@ -265,7 +265,7 @@ const HISTORY_RANGES: ChipRowOption[] = [
                 >
               } @else if (!store.chartExpanded()) {
                 <!-- The sparkline answers "which way": the same totals the full chart draws, a tap from it. -->
-                <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the sparkline is a tap target; the header chart button is the keyboard path to the same toggle -->
                 <div (click)="store.toggleChart()" class="h-14" data-testid="net-worth-sparkline">
                   <cmn-line-chart
                     [data]="store.netWorthTrendPoints()"

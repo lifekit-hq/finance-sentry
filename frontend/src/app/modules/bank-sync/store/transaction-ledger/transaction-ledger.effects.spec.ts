@@ -67,7 +67,7 @@ const ACCOUNTS: AccountsResponse = {
     },
   ],
   totalCount: 1,
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the API payload
+
   currency_totals: {USD: 10},
 };
 
