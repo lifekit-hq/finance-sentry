@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
 using Microsoft.Extensions.Logging;
@@ -81,7 +82,7 @@ public sealed class ValuationHistoryService(
         var windowYears = Math.Max(1, (int)Math.Round((double)spanDays / DaysPerYear, MidpointRounding.AwayFromZero));
 
         logger.LogDebug("Trailing-P/E history for {Ticker}: {Samples} points over {Years}y avg {Avg}",
-            upper, samples.Count, windowYears, avg);
+            LogValue.Escape(upper), samples.Count, windowYears, avg);
 
         return new TrailingPeHistory(decimal.Round(avg, 2), windowYears);
     }

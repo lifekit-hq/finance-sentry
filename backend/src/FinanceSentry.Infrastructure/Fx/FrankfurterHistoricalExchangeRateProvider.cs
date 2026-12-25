@@ -3,6 +3,7 @@ namespace FinanceSentry.Infrastructure.Fx;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
@@ -56,7 +57,8 @@ public sealed class FrankfurterHistoricalExchangeRateProvider : IHistoricalExcha
             if (response?.Rates is null || response.Rates.Count == 0)
             {
                 _logger.LogWarning(
-                    "Frankfurter returned no {Currency} rates for {From}..{To}.", currency, from, to);
+                    "Frankfurter returned no {Currency} rates for {From}..{To}.",
+                    LogValue.Escape(currency), LogValue.Escape(from), LogValue.Escape(to));
                 return new Dictionary<DateOnly, decimal>();
             }
 
@@ -80,7 +82,7 @@ public sealed class FrankfurterHistoricalExchangeRateProvider : IHistoricalExcha
         {
             _logger.LogWarning(
                 ex, "Frankfurter historical rate fetch failed for {Currency} {From}..{To}.",
-                currency, from, to);
+                LogValue.Escape(currency), LogValue.Escape(from), LogValue.Escape(to));
             return new Dictionary<DateOnly, decimal>();
         }
     }

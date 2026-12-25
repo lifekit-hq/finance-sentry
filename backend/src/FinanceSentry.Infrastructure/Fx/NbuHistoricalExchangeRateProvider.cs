@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FinanceSentry.Core.Utils;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
@@ -50,7 +51,8 @@ public sealed class NbuHistoricalExchangeRateProvider : IHistoricalExchangeRateP
             var rows = await _http.GetFromJsonAsync<List<NbuRateRow>>(path, ct);
             if (rows is null || rows.Count == 0)
             {
-                _logger.LogWarning("NBU returned no rates for {From}..{To}.", from, to);
+                _logger.LogWarning(
+                    "NBU returned no rates for {From}..{To}.", LogValue.Escape(from), LogValue.Escape(to));
                 return new Dictionary<DateOnly, decimal>();
             }
 
@@ -75,7 +77,8 @@ public sealed class NbuHistoricalExchangeRateProvider : IHistoricalExchangeRateP
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _logger.LogWarning(ex, "NBU historical rate fetch failed for {From}..{To}.", from, to);
+            _logger.LogWarning(
+                ex, "NBU historical rate fetch failed for {From}..{To}.", LogValue.Escape(from), LogValue.Escape(to));
             return new Dictionary<DateOnly, decimal>();
         }
     }

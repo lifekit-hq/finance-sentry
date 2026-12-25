@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Application.Services;
@@ -128,7 +129,7 @@ public class SaveThesisCommandHandler(
         {
             logger.LogError(
                 ex, "{EventType}-event recording failed for thesis {ThesisId} ({Ticker}) — thesis saved without it",
-                eventType, thesis.Id, thesis.Ticker);
+                eventType, thesis.Id, LogValue.Escape(thesis.Ticker));
         }
     }
 }

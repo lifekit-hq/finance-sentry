@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
@@ -81,7 +82,7 @@ internal static class WatchlistJournal
         catch (Exception ex) when (origin == ThesisEventOrigin.User)
         {
             logger.LogError(
-                ex, "{EventType} event recording failed for watchlist entry {ItemId} ({Ticker})", eventType, itemId, ticker);
+                ex, "{EventType} event recording failed for watchlist entry {ItemId} ({Ticker})", eventType, itemId, LogValue.Escape(ticker));
         }
     }
 }

@@ -183,7 +183,7 @@ public sealed class CachingHistoricalExchangeRateService : IHistoricalExchangeRa
 
         _logger.LogInformation(
             "No historical feed produced {Currency} rates for {From}..{To}; using the live rate for the whole window.",
-            currency, from, to);
+            LogValue.Escape(currency), LogValue.Escape(from), LogValue.Escape(to));
         return new Dictionary<DateOnly, decimal>();
     }
 

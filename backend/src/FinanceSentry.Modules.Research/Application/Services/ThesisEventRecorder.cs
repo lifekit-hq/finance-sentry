@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using Microsoft.Extensions.Logging;
@@ -90,13 +91,13 @@ public class ThesisEventRecorder(
 
             logger.LogWarning(
                 "ThesisEventRecorder: quote missing for {Ticker} or {Benchmark} — recording pending",
-                ticker, DefaultBenchmarkTicker);
+                LogValue.Escape(ticker), DefaultBenchmarkTicker);
             return (null, null, true);
         }
         catch (Exception ex)
         {
             logger.LogWarning(
-                ex, "ThesisEventRecorder: quote lookup failed for {Ticker} — recording pending", ticker);
+                ex, "ThesisEventRecorder: quote lookup failed for {Ticker} — recording pending", LogValue.Escape(ticker));
             return (null, null, true);
         }
     }

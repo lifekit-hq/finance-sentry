@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using Microsoft.Extensions.Logging;
 
@@ -46,7 +47,7 @@ public sealed class YahooValuationDataService(
         var crumbValue = await GetCrumbAsync(client, forceRefresh: false, ct);
         if (crumbValue is null)
         {
-            logger.LogWarning("Yahoo crumb acquisition failed — cannot fetch valuation for {Ticker}", upper);
+            logger.LogWarning("Yahoo crumb acquisition failed — cannot fetch valuation for {Ticker}", LogValue.Escape(upper));
             return null;
         }
 
@@ -92,7 +93,7 @@ public sealed class YahooValuationDataService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Yahoo valuation fetch failed for {Ticker}", upper);
+            logger.LogWarning(ex, "Yahoo valuation fetch failed for {Ticker}", LogValue.Escape(upper));
             return null;
         }
     }
@@ -117,7 +118,7 @@ public sealed class YahooValuationDataService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogDebug(ex, "Yahoo peer lookup failed for {Ticker}", upper);
+            logger.LogDebug(ex, "Yahoo peer lookup failed for {Ticker}", LogValue.Escape(upper));
             return [];
         }
     }

@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Validation;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.ThesisMonitor;
@@ -62,7 +63,7 @@ public static class ThesisTriggerBreachCheck
             {
                 logger.LogWarning(
                     ex, "Save-time breach check skipped for {Metric} on {Ticker} — the data could not be read",
-                    trigger.Metric, ticker);
+                    trigger.Metric, LogValue.Escape(ticker));
             }
         }
 
