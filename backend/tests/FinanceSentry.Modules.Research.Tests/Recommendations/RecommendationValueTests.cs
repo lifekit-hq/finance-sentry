@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Tests.Recommendations;
 
 using FinanceSentry.Modules.Research.API.Responses;
+using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain.Recommendations;
 using FluentAssertions;
 using Xunit;
@@ -86,7 +87,7 @@ public sealed class RecommendationValueTests
     {
         var r = Scored(RecommendationAction.Exit, RecommendationStatus.Confirmed, RecommendationExecution.Executed, -4.1m, 1.2m);
 
-        var dto = RecommendationDto.From(r);
+        var dto = RecommendationDto.From(r, SubjectQuoteSymbols.None);
 
         dto.ExcessReturnPct.Should().Be(-5.3m);
         dto.DecisionValuePct.Should().Be(5.3m);

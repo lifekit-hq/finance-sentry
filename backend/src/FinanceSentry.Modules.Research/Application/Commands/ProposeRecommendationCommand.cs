@@ -39,7 +39,9 @@ public sealed class ProposeRecommendationCommandHandler(
     IFiredEventSource firedEvents,
     IRiskPolicyGate riskGate,
     RecommendationPositionReader positions,
-    RecommendationWriter writer)
+    RecommendationWriter writer,
+    ICoinSymbolReader coinSymbols,
+    IBookFiguresService bookFigures)
     : ICommandHandler<ProposeRecommendationCommand, RecommendationDto>
 {
     public const int DefaultExpiryDays = 14;
@@ -105,8 +107,11 @@ public sealed class ProposeRecommendationCommandHandler(
         }
 
         recommendation.Evidence = evidence.Take(RecommendationEvidence.MaxCount).ToList();
+
+        // Read before the write: a read failing after it would answer an error for a proposal already queued.
+        var symbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, bookFigures, command.UserId, ct);
         await writer.WriteAsync(recommendation, ct);
-        return RecommendationDto.From(recommendation);
+        return RecommendationDto.From(recommendation, symbols);
     }
 
     private static void Validate(ProposeRecommendationCommand c, string ticker)

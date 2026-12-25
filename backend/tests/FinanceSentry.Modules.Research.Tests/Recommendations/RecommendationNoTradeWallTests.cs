@@ -56,7 +56,8 @@ public sealed class RecommendationNoTradeWallTests
             User, ThesisSubjectType.Recommendation, pending.Id, "GRAB", ThesisEventType.Confirmed, "placed", It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        var dto = await new DecideRecommendationCommandHandler(store.Object, journal.Object).Handle(
+        var dto = await new DecideRecommendationCommandHandler(
+                store.Object, journal.Object, FixedCoinSymbolReader.None, RecommendationTestBook.NoHoldings).Handle(
             new DecideRecommendationCommand(User, pending.Id, RecommendationVerdict.Confirm, "placed"), CancellationToken.None);
 
         dto.Status.Should().Be("Confirmed");
@@ -76,7 +77,8 @@ public sealed class RecommendationNoTradeWallTests
         repo.Rows.Add(pending);
         var journal = new JournalRecorder();
         var controller = new RecommendationsController(
-            new GetRecommendationsQueryHandler(repo), new DecideRecommendationCommandHandler(repo, journal))
+            new GetRecommendationsQueryHandler(repo, FixedCoinSymbolReader.None, RecommendationTestBook.NoHoldings),
+            new DecideRecommendationCommandHandler(repo, journal, FixedCoinSymbolReader.None, RecommendationTestBook.NoHoldings))
         {
             ControllerContext = new ControllerContext
             {
@@ -109,14 +111,17 @@ public sealed class RecommendationNoTradeWallTests
             new Mock<IFiredEventSource>(MockBehavior.Strict).Object,
             new FakeRiskPolicyGate(new RiskGateVerdict(RiskGateDecision.Allowed, null, null, null, null)),
             RecommendationTestBook.Reader(book, new Dictionary<string, decimal> { ["GRAB"] = 3.13m }),
-            new RecommendationWriter(repo, journal));
+            new RecommendationWriter(repo, journal),
+            FixedCoinSymbolReader.None,
+            new FixedBookFigures(book));
         var queued = await propose.Handle(
             new ProposeRecommendationCommand(
                 User, "GRAB", RecommendationAction.Trim, RecommendationTriggerKind.RiskRule, string.Empty,
                 "GRAB is 12.2% of book against a 9.5% cap.", RecommendationConfidence.High, "Back under the cap.", []),
             CancellationToken.None);
 
-        var decided = await new DecideRecommendationCommandHandler(repo, journal).Handle(
+        var decided = await new DecideRecommendationCommandHandler(
+                repo, journal, FixedCoinSymbolReader.None, new FixedBookFigures(book)).Handle(
             new DecideRecommendationCommand(User, queued.Id, RecommendationVerdict.Confirm, null), CancellationToken.None);
 
         decided.OrderText.Should().Be(GrabOrder).And.Be(queued.OrderText);
