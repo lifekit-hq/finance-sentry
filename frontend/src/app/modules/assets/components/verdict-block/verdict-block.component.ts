@@ -32,7 +32,12 @@ import {VerdictTrailComponent} from '../verdict-trail/verdict-trail.component';
  */
 @Component({
   selector: 'fns-verdict-block',
-  imports: [ScorecardVerdictComponent, TagComponent, VerdictReadingsComponent, VerdictTrailComponent],
+  imports: [
+    ScorecardVerdictComponent,
+    TagComponent,
+    VerdictReadingsComponent,
+    VerdictTrailComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {class: 'block'},
   templateUrl: './verdict-block.component.html',

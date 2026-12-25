@@ -238,13 +238,19 @@ export class ScorecardUtils {
       key: 'business',
       label: READING_LABEL.business,
       value: `${axis.score}${READING_BUSINESS_SUFFIX}`,
-      detail: capNote ?? `${scored} of ${axis.checks.length} checks scored over ${axis.yearsRead} years.`,
+      detail:
+        capNote ?? `${scored} of ${axis.checks.length} checks scored over ${axis.yearsRead} years.`,
       tone: axis.score >= BUSINESS_BUY_BAR ? 'positive' : 'negative',
     };
   }
 
   private static priceTagReading(axis: ScorecardPriceTagAxis): ScorecardReadingView {
-    const tones = {Cheap: 'positive', Fair: 'positive', Rich: 'negative', Unread: 'unread'} as const;
+    const tones = {
+      Cheap: 'positive',
+      Fair: 'positive',
+      Rich: 'negative',
+      Unread: 'unread',
+    } as const;
     return {
       key: 'priceTag',
       label: READING_LABEL.priceTag,
