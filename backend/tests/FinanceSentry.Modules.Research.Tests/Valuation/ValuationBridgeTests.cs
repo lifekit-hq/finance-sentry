@@ -13,8 +13,8 @@ using Xunit;
 /// still flagged <c>FX_CONVERTED</c>, the flag a live rate gets; and on Petrobras as Yahoo served it on 2026-12-25
 /// (dollar statements in the fundamentals timeseries, debt and cash in reais in quoteSummary) the DCF subtracted
 /// the reais from a dollar enterprise value. Live rates are open.er-api.com's USD table published 2026-12-25
-/// 00:02 UTC (units per USD: EUR 0.934272, GBP 0.782334, CAD 1.434995, BRL 5.648479, TWD 33.032038), installed as the
-/// refresh job installs them, as USD per unit. The enterprise value every valuation figure compares is built the same
+/// 00:02 UTC (units per USD: EUR 0.934272, GBP 0.782334, CAD 1.434995, BRL 5.648479, TWD 33.032038, ZAR 17.73559),
+/// installed as the refresh job installs them, as USD per unit. The enterprise value every valuation figure compares is built the same
 /// way: a third bug read Yahoo's own, which for TSM on the same day added a dollar market cap to new Taiwan dollar
 /// debt and cash, or worse.
 /// </summary>
@@ -26,6 +26,7 @@ public sealed class ValuationBridgeTests : IDisposable
     private const decimal CadPerUsd = 1.434995m;
     private const decimal ReaisPerDollar = 5.648479m;
     private const decimal NewTaiwanDollarsPerDollar = 33.032038m;
+    private const decimal RandPerDollar = 17.73559m;
 
     private const decimal TotalDebtReais = 362_505_011_200m;
     private const decimal TotalCashReais = 62_635_999_232m;
@@ -129,6 +130,21 @@ public sealed class ValuationBridgeTests : IDisposable
 
         reading.Value.Should().BeNull();
         reading.Reason.Should().Be(CompsReasons.FxUnknown);
+    }
+
+    [Fact]
+    public void A_market_cap_beside_a_price_in_rand_cents_is_read_in_rand()
+    {
+        CurrencyConverter.UpdateRates(new Dictionary<string, decimal> { ["ZAR"] = 1m / RandPerDollar });
+
+        var reading = ValuationBridge.EnterpriseValue(Recorded("NPN.JO"));
+
+        reading.Value.Should().BeApproximately(
+            31_851_085_481.54m,
+            1m,
+            "Naspers quotes 73,551 cents and states 535,474,470,912 of market cap in rand (about 735.51 x 728,031,482 shares): "
+            + "/ 17.73559 + 18,589,999,104 debt - 16,931,000,320 cash, in dollars");
+        reading.FxFlag.Should().Be(CompsFlags.FxConverted);
     }
 
     [Fact]
