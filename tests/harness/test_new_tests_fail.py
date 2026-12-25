@@ -39,6 +39,67 @@ diff --git a/backend/src/Calc/Calc.cs b/backend/src/Calc/Calc.cs
 +    public void NotATest()
 """
 
+# Layouts from the backend suite. Found while writing a new test in PR #1719: a comment line between a test attribute
+# and its method hid the test from the check, and words in parentheses inside such a comment were taken as the
+# method's name ("purges", "wordings").
+COMMENT_BEFORE_ROWS = """    [Theory]
+    // comment
+    [InlineData(1)]
+    public void Row_Is_Read(int n)
+    {
+    }
+"""
+COMMENT_WITH_PARENTHESES = """    [Theory]
+    // The governed growing tables the generic engine actively purges (research D9).
+    [InlineData("bank_sync", "SyncJobs", "CreatedAt")]
+    [InlineData("auth", "audit_events", "OccurredAt")]
+    public void Governed_growing_tables_are_generic_purge(string schema, string table, string tsColumn)
+    {
+        var policy = Policies.Single(p => p.Schema == schema && p.Table == table);
+        policy.IsGenericPurge.Should().BeTrue();
+    }
+"""
+COMMENTS_BETWEEN_ROWS = """    [Theory]
+    [InlineData("Klarna*mstore.ie", CategoryKeys.GeneralMerchandise)]
+    // Monobank installment / fee wordings (#581) — real spending behind the wire MCC 4829
+    [InlineData("Повне погашення Pandora", CategoryKeys.LoanPayments)]
+    // TrueLayer no-MCC merchants (observed uncategorized in prod)
+    [InlineData("Popeyes", CategoryKeys.FoodAndDrink)]
+    public void Resolve_KnownMerchantDescriptions_MapToExpectedCategory(string description, string expectedKey)
+    {
+        MerchantKeywordMatcher.Match(description, Prepared).Should().Be(expectedKey);
+    }
+"""
+# Container-backed integration tests carry this subclass of FactAttribute, which a match on the exact names missed.
+DOCKER_REQUIRED_FACT = """    [DockerRequiredFact]
+    public async Task The_decisions_queue_shows_each_person_only_their_own_proposals()
+    {
+        var a = NewRecommendation(_userA);
+    }
+"""
+# Raw and regular strings holding brackets, braces, quotes and slashes; read as code, they would end or open an
+# attribute section or a comment.
+STRING_ROWS = '''    [Theory]
+    [InlineData("""{"quoteSummary":{"result":null,"error":{"code":"Not Found"}}}""")]
+    [InlineData("""{"quoteSummary":{"result":[]}}""")]
+    public void Yahoo_AnAbsentResult_IsUnknown(string json)
+    {
+        YahooFundHoldingsProvider.Parse(json, Start).Kind.Should().Be(FundKind.Unknown);
+    }
+
+    [Theory]
+    [InlineData("//evil.test")]
+    [InlineData("/\\\\evil.test")]
+    public async Task Callback_NonLocalReturnUrl_FallsBackToTheAppRoot(string returnUrl)
+    {
+        await factory.CreatePendingInviteAsync("oidc-redirect@test.com");
+    }
+'''
+TESTS_COMMENTED = (
+    "using Xunit;\nnamespace Tests;\npublic class CalcTests\n{\n"
+    "    [Fact]\n    // Zero is its own sum, so this passes with or without the change.\n"
+    "    public void ZeroPlusZero() => Assert.Equal(0, Calc.Add(0, 0));\n}\n"
+)
 TRX_HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<TestRun xmlns="%s"><Results>%s</Results></TestRun>'
 TRX_NS = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
 CALC_BASE = "namespace Calc;\npublic static class Calc\n{\n    public static int Add(int a, int b) => a - b;\n}\n"
@@ -112,6 +173,13 @@ def write_trx(results_dir, name, rows):
     write(results_dir, name, TRX_HEAD % (TRX_NS, "".join(rows)))
 
 
+def adds(path, text):
+    """A unified diff, as `git diff --unified=0` writes it, that adds text to the existing file at path."""
+    lines = text.splitlines()
+    return ("diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -20,0 +21,%d @@\n" % (path, path, path, path, len(lines))
+            + "".join("+" + line + "\n" for line in lines))
+
+
 class ParseAddedTests(unittest.TestCase):
     def test_new_test_attributes_under_tests_are_found(self):
         self.assertEqual(
@@ -123,6 +191,25 @@ class ParseAddedTests(unittest.TestCase):
     def test_production_file_attributes_are_not_tests(self):
         diff = "+++ b/backend/src/Calc/Calc.cs\n@@ -1 +1 @@\n+    [Fact]\n+    public void NotATest()\n"
         self.assertEqual(check.parse_added_tests(diff), [])
+
+    def test_comment_lines_between_a_test_attribute_and_its_method_neither_hide_nor_rename_the_test(self):
+        for text, method in [(COMMENT_BEFORE_ROWS, "Row_Is_Read"),
+                             (COMMENT_WITH_PARENTHESES, "Governed_growing_tables_are_generic_purge"),
+                             (COMMENTS_BETWEEN_ROWS, "Resolve_KnownMerchantDescriptions_MapToExpectedCategory")]:
+            with self.subTest(method=method):
+                path = "backend/tests/Calc/CalcTests.cs"
+                self.assertEqual(check.parse_added_tests(adds(path, text)), [(path, method)])
+
+    def test_an_attribute_whose_name_ends_in_fact_marks_a_test(self):
+        path = "backend/tests/FinanceSentry.Tests.Integration/Research/RecommendationOwnerQueryFilterTests.cs"
+        self.assertEqual(check.parse_added_tests(adds(path, DOCKER_REQUIRED_FACT)),
+                         [(path, "The_decisions_queue_shows_each_person_only_their_own_proposals")])
+
+    def test_brackets_and_slashes_inside_attribute_strings_do_not_end_the_attribute(self):
+        path = "backend/tests/Calc/CalcTests.cs"
+        self.assertEqual(check.parse_added_tests(adds(path, STRING_ROWS)),
+                         [(path, "Yahoo_AnAbsentResult_IsUnknown"),
+                          (path, "Callback_NonLocalReturnUrl_FallsBackToTheAppRoot")])
 
 
 class ReadOutcomes(unittest.TestCase):
@@ -150,6 +237,16 @@ class Check(unittest.TestCase):
             code, verdicts, lines = check.check(root, base, head, "backend/FinanceSentry.sln", fake_runner)
         self.assertEqual(code, 1)
         self.assertEqual(verdicts, {"ZeroPlusZero": "passes", "AddsTwoPlusThree": "fails"})
+        self.assertIn("passes without its change: ZeroPlusZero (backend/tests/Calc/CalcTests.cs)", lines)
+
+    def test_test_with_a_comment_before_its_method_is_run_against_base(self):
+        with tempfile.TemporaryDirectory() as root:
+            base, head = make_repo(root, {
+                "backend/src/Calc/Calc.cs": CALC_HEAD,
+                "backend/tests/Calc/CalcTests.cs": TESTS_COMMENTED,
+            })
+            code, verdicts, lines = check.check(root, base, head, "backend/FinanceSentry.sln", fake_runner)
+        self.assertEqual((code, verdicts), (1, {"ZeroPlusZero": "passes"}))
         self.assertIn("passes without its change: ZeroPlusZero (backend/tests/Calc/CalcTests.cs)", lines)
 
     def test_allowed_case_test_failing_without_its_change_passes_the_check(self):
