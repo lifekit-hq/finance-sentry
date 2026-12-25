@@ -342,12 +342,21 @@ public class GetDcfValuationQueryHandler(
             return (null, new Failure(DcfReasons.CashFlowUnavailable, "depreciation and amortization or capital expenditure is missing"));
         }
 
-        var baseRevenue = latest.Revenue!.Value;
+        var annualRevenue = latest.Revenue!.Value;
+        var baseRevenue = annualRevenue;
         if (inputs.TtmRevenue is { } ttm && inputs.LatestQuarterEnd is { } quarterEnd
             && quarterEnd.DayNumber - latest.PeriodEnd.DayNumber >= settings.TtmMinGapDays)
         {
             baseRevenue = ttm;
             flags.Add(DcfFlags.BaseYearTtm);
+
+            // Every projected year and the terminal value grow from this base, while the margin and the ratios are
+            // annual averages, so a base far from the latest full year carries that jump into the value (December
+            // 2026: BP's last four quarters ran 25% above its 2025 revenue after an oil price rise).
+            if (Math.Abs(ttm / annualRevenue - 1m) > settings.BaseYearFarFromAnnualShare)
+            {
+                flags.Add(DcfFlags.BaseYearFarFromAnnual);
+            }
         }
 
         var drivers = new DcfMath.Drivers(
@@ -373,15 +382,23 @@ public class GetDcfValuationQueryHandler(
         return values.Count == 0 ? null : values.Average();
     }
 
-    // Tax provision over pretax income, summed over the history: one loss-making year does not skew it. Missing, or
-    // outside 0 to the maximum, falls back to the default rate (flag TAX_RATE_DEFAULTED).
+    // Tax provision over pretax income, summed over the history: one loss-making year does not skew it. A rate above
+    // the maximum is cut to it (flag TAX_RATE_CAPPED): it shows a heavily taxed filer, which the lower default would
+    // tax below an ordinary one (December 2026: BP's and Equinor's 68% fell to 21%). Missing, or below 0, falls back
+    // to the default rate (flag TAX_RATE_DEFAULTED).
     private decimal EffectiveTaxRate(IReadOnlyList<DcfAnnualPeriod> periods, List<string> flags)
     {
         var profitable = periods.Where(p => p.TaxProvision is not null && p.PretaxIncome is > 0m).ToList();
         if (profitable.Count > 0)
         {
             var rate = profitable.Sum(p => p.TaxProvision!.Value) / profitable.Sum(p => p.PretaxIncome!.Value);
-            if (rate >= 0m && rate <= settings.MaxTaxRate)
+            if (rate > settings.MaxTaxRate)
+            {
+                flags.Add(DcfFlags.TaxRateCapped);
+                return settings.MaxTaxRate;
+            }
+
+            if (rate >= 0m)
             {
                 return rate;
             }
