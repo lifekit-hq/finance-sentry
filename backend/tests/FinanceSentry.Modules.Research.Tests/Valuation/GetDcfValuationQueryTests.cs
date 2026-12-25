@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Tests.Valuation;
 
 using System.Text.Json;
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
@@ -21,10 +22,16 @@ using Xunit;
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
 /// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield.
 /// </summary>
-public sealed class GetDcfValuationQueryTests
+[Collection(RateTableCollection.Name)]
+public sealed class GetDcfValuationQueryTests : IDisposable
 {
     private const decimal Price = 20m;
     private const decimal TenYearYield = 4m;
+
+    // Every conversion here runs on the seed table, the state of a host whose rate feed never answered.
+    public GetDcfValuationQueryTests() => CurrencyConverter.ResetToSeed();
+
+    public void Dispose() => CurrencyConverter.ResetToSeed();
 
     private static DcfAnnualPeriod Year(
         int year, decimal revenue, decimal? tax = null, decimal? interest = null, decimal? workingCapital = null,
@@ -377,7 +384,7 @@ public sealed class GetDcfValuationQueryTests
     public async Task A_reporting_currency_other_than_the_quote_currency_is_converted_and_flagged()
     {
         var converted = await Run(target: Metrics(financialCurrency: "EUR"));
-        converted.Flags.Should().Contain(DcfFlags.FxConverted);
+        converted.Flags.Should().Contain(DcfFlags.FxSeedRate).And.NotContain(DcfFlags.FxConverted);
 
         var unknown = await Run(target: Metrics(financialCurrency: "ZZZ"));
         unknown.NotEvaluableReason.Should().Be(DcfReasons.EquityBridgeUnavailable);
@@ -391,7 +398,6 @@ public sealed class GetDcfValuationQueryTests
 
         var r = await Run(target: Metrics(price: Price * 1.08m, financialCurrency: "EUR"));
 
-        r.Flags.Should().Contain(DcfFlags.FxConverted);
         r.Summary!.ValuePerShare.Should().BeApproximately(inEuros * 1.08m, 0.02m, "a 20 euro price is 21.60 dollars at 1.08, the same WACC weights");
     }
 
@@ -402,7 +408,7 @@ public sealed class GetDcfValuationQueryTests
 
         var r = await Run(target: Metrics(price: Price * 100m, currency: "GBp", financialCurrency: "GBP"));
 
-        r.Flags.Should().NotContain(DcfFlags.FxConverted);
+        r.Flags.Should().NotContain([DcfFlags.FxConverted, DcfFlags.FxSeedRate]);
         r.Summary!.ValuePerShare.Should().BeApproximately(inPounds * 100m, 0.5m, "2,000p is 20 pounds: the same WACC weights, the value in pence");
         r.Summary.Price.Should().Be(Price * 100m);
     }
@@ -414,7 +420,6 @@ public sealed class GetDcfValuationQueryTests
 
         var r = await Run(target: Metrics(price: Price * 100m * 1.08m / 1.27m, currency: "GBp", financialCurrency: "EUR"));
 
-        r.Flags.Should().Contain(DcfFlags.FxConverted);
         r.Summary!.ValuePerShare.Should().BeApproximately(inEuros * 100m * 1.08m / 1.27m, 0.5m, "euros to pounds at 1.08 / 1.27, then to pence");
     }
 

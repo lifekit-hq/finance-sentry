@@ -428,6 +428,10 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   history's `sources`; the row-level `FxReasons` still reads `fx_status`. A
   brokerage or crypto row's USD value is converted at sync time, so its status is re-derived from the
   rate table in force at read. `CurrencyConverter.IsKnown` remains for callers outside these paths.
+  The research valuation bridge (`ValuationBridge`, behind `get_dcf_valuation` and `get_comps_valuation`)
+  converts the reporting currency to the quote currency through two `Convert` legs and flags the worse
+  status: `FX_CONVERTED` when both are `EXACT`, `FX_SEED_RATE` when either is `SEED_TABLE` (the value is
+  still computed, on the seed), `FX_UNKNOWN` when either is `UNKNOWN_1TO1` (no value, never 1:1).
 - **Net-worth history in a non-USD base converts each row at its own date's rate (C4).** One batched,
   cached lookup of the base currency's published rates covers the window
   (`IHistoricalExchangeRateService.GetPublishedSeriesAsync`; the stored USD rows are not rewritten). A row

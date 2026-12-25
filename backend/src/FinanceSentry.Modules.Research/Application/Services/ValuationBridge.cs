@@ -16,8 +16,10 @@ public sealed record ValuationBridge(decimal? NetDebt, decimal? Shares, decimal?
 
     /// <summary>
     /// Net debt = debt less cash; shares = the reported count, else market cap / price (flag
-    /// <c>SHARES_FROM_MARKET_CAP</c>); reporting -> quote currency through <see cref="CurrencyConverter"/>
-    /// (<c>FX_CONVERTED</c>, or <c>FX_UNKNOWN</c> when a currency is not in its table).
+    /// <c>SHARES_FROM_MARKET_CAP</c>); reporting -> quote currency through <see cref="CurrencyConverter"/>:
+    /// <c>FX_CONVERTED</c> when both legs are live rates, <c>FX_SEED_RATE</c> when either leg is still the
+    /// hardcoded seed (the cross rate is only as good as its worse leg), <c>FX_UNKNOWN</c> when a currency is
+    /// not in its table.
     /// </summary>
     public static ValuationBridge Resolve(ValuationCurrentMetrics target, List<string> flags)
     {
@@ -42,15 +44,22 @@ public sealed record ValuationBridge(decimal? NetDebt, decimal? Shares, decimal?
         if (!string.IsNullOrEmpty(reporting) && !string.IsNullOrEmpty(quoteCurrency)
             && !string.Equals(reporting, quoteCurrency, StringComparison.OrdinalIgnoreCase))
         {
-            if (CurrencyConverter.IsKnown(reporting) && CurrencyConverter.IsKnown(quoteCurrency))
+            var from = CurrencyConverter.Convert(1m, reporting);
+            var to = CurrencyConverter.Convert(1m, quoteCurrency);
+            switch (from.Status.Worst(to.Status))
             {
-                fx = CurrencyConverter.ToUsd(1m, reporting) / CurrencyConverter.ToUsd(1m, quoteCurrency);
-                flags.Add(CompsFlags.FxConverted);
-            }
-            else
-            {
-                fx = null;
-                flags.Add(CompsFlags.FxUnknown);
+                case FxStatus.Unknown1To1:
+                    fx = null;
+                    flags.Add(CompsFlags.FxUnknown);
+                    break;
+                case FxStatus.SeedTable:
+                    fx = from.Amount / to.Amount;
+                    flags.Add(CompsFlags.FxSeedRate);
+                    break;
+                default:
+                    fx = from.Amount / to.Amount;
+                    flags.Add(CompsFlags.FxConverted);
+                    break;
             }
         }
 

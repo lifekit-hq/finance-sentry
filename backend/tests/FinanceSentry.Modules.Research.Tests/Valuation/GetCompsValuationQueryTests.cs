@@ -16,9 +16,15 @@ using Xunit;
 /// and the short-reply shape. Worked example: the target has EV 1,200, EBITDA 100 (12x), debt 300, cash 100
 /// and 10 shares, so a peer multiple m implies (100m - 200) / 10 per share.
 /// </summary>
-public sealed class GetCompsValuationQueryTests
+[Collection(RateTableCollection.Name)]
+public sealed class GetCompsValuationQueryTests : IDisposable
 {
     private const decimal TargetPrice = 100m;
+
+    // Every conversion here runs on the seed table, the state of a host whose rate feed never answered.
+    public GetCompsValuationQueryTests() => CurrencyConverter.ResetToSeed();
+
+    public void Dispose() => CurrencyConverter.ResetToSeed();
 
     private static ValuationCurrentMetrics Company(
         string ticker,
@@ -330,9 +336,9 @@ public sealed class GetCompsValuationQueryTests
 
         var result = await Run(data);
 
-        var expected = Math.Round(100m * CurrencyConverter.ToUsd(1m, "EUR") / CurrencyConverter.ToUsd(1m, "USD"), 2);
-        result.Multiples!.EvToEbitda.ImpliedPerShare!.Median.Should().Be(expected);
-        result.Flags.Should().Contain(CompsFlags.FxConverted);
+        result.Multiples!.EvToEbitda.ImpliedPerShare!.Median.Should().Be(
+            100m * CurrencyConverter.FallbackRates["EUR"], "100 euros a share at the seed's 1.08 dollars a euro");
+        result.Flags.Should().Contain(CompsFlags.FxSeedRate).And.NotContain(CompsFlags.FxConverted);
     }
 
     [Fact]
@@ -358,7 +364,7 @@ public sealed class GetCompsValuationQueryTests
         var result = await Run(data);
 
         result.Multiples!.EvToEbitda.ImpliedPerShare!.Median.Should().Be(10000m, "100 GBP a share is 10,000 GBp");
-        result.Flags.Should().NotContain(CompsFlags.FxConverted);
+        result.Flags.Should().NotContain([CompsFlags.FxConverted, CompsFlags.FxSeedRate]);
     }
 
     [Fact]

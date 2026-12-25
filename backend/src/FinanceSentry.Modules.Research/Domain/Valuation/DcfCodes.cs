@@ -17,6 +17,7 @@ public static class DcfFlags
 
     // The equity bridge is the comps tool's, so its caveats carry the same codes.
     public const string FxConverted = CompsFlags.FxConverted;
+    public const string FxSeedRate = CompsFlags.FxSeedRate;
     public const string FxUnknown = CompsFlags.FxUnknown;
     public const string SharesFromMarketCap = CompsFlags.SharesFromMarketCap;
 }
