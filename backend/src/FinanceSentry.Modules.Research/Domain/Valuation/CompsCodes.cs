@@ -13,6 +13,10 @@ public static class CompsFlags
     public const string NetDebtUnavailable = "NET_DEBT_UNAVAILABLE";
     public const string SharesFromMarketCap = "SHARES_FROM_MARKET_CAP";
     public const string FxConverted = "FX_CONVERTED";
+
+    /// <summary>Converted on <c>CurrencyConverter</c>'s hardcoded seed rate: the process has no live rate for a leg.</summary>
+    public const string FxSeedRate = "FX_SEED_RATE";
+
     public const string FxUnknown = "FX_UNKNOWN";
 }
 
