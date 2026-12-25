@@ -12,6 +12,10 @@ import {
 const HOLDING_COUNT = 10;
 const HOLDING_WEIGHT_PCT = 10;
 const BUY_HOLDING_COUNT = 6;
+const FULL_CHECK_SCORE = 100;
+const PROFIT_CHECK_SCORE = 92;
+const GROWTH_CHECK_SCORE = 90;
+const DILUTION_CHECK_SCORE = 60;
 
 /** Spec fixtures for the scorecard drill-down (spec 726 US2); never imported by app code. */
 export class ScorecardFixtures {
@@ -77,17 +81,25 @@ export class ScorecardFixtures {
         capReason: null,
         unreadReason: null,
         checks: [
-          ScorecardFixtures.check('profit', 92, 'operating margin 41% over 3 year(s)'),
+          ScorecardFixtures.check(
+            'profit',
+            PROFIT_CHECK_SCORE,
+            'operating margin 41% over 3 year(s)'
+          ),
           ScorecardFixtures.check(
             'return',
-            100,
+            FULL_CHECK_SCORE,
             'return on invested capital 33% averaged over 3 year(s)'
           ),
-          ScorecardFixtures.check('growth', 90, 'revenue growth 38% a year over 2 years'),
-          ScorecardFixtures.check('strength', 100, 'net cash'),
+          ScorecardFixtures.check(
+            'growth',
+            GROWTH_CHECK_SCORE,
+            'revenue growth 38% a year over 2 years'
+          ),
+          ScorecardFixtures.check('strength', FULL_CHECK_SCORE, 'net cash'),
           ScorecardFixtures.check(
             'dilution',
-            60,
+            DILUTION_CHECK_SCORE,
             'diluted share count changed 1% a year over 2 years'
           ),
         ],
