@@ -103,6 +103,14 @@ describe('DecisionsComponent', () => {
     expect(host.textContent).toContain('Finance Sentry never trades');
   });
 
+  it("sends the owner to the venue each order names, since a coin's order goes to its crypto venue, not IBKR", () => {
+    const {host} = render({pending: [], decided: []});
+    const intro = host.querySelector('cmn-prose')?.textContent ?? '';
+
+    expect(intro).toContain('place yourself at the venue it names');
+    expect(intro).not.toContain('IBKR');
+  });
+
   it('holds the place of the pending rows and the decided list while the queue loads', () => {
     vi.useFakeTimers();
     onTestFinished(() => {
