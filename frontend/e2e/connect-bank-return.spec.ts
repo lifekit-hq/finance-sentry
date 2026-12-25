@@ -52,14 +52,17 @@ test.describe('Bank link return', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('a TrueLayer link finishes through its own call', async ({page}) => {
+  test('a TrueLayer link finishes through its own call, its values read back as the server escaped them', async ({
+    page,
+  }) => {
     await mockAccountsPage(page);
     const calls = await mockFinalize(page, 'truelayer');
 
-    await page.goto('/accounts/list?finishConnect=truelayer&code=tl-code&state=tl-ref');
+    // The callback escapes with WebUtility.UrlEncode: a '+' in the value becomes %2B and a space becomes '+'.
+    await page.goto('/accounts/list?finishConnect=truelayer&code=tl%2Bcode%2F1&state=tl+ref');
 
     await expect(page.getByText('Bank connected. Syncing your accounts now.')).toBeVisible();
-    expect(calls.map(call => call.postDataJSON())).toEqual([{code: 'tl-code', state: 'tl-ref'}]);
+    expect(calls.map(call => call.postDataJSON())).toEqual([{code: 'tl+code/1', state: 'tl ref'}]);
   });
 
   test('a link someone else started is refused and says so', async ({page}) => {

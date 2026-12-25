@@ -79,7 +79,7 @@ public class BankCallbackHandBackTests
         var result = CreateController().EnableBankingCallback("a&b=c", "s t", error: null);
 
         result.Should().BeOfType<RedirectResult>().Which.Url.Should()
-            .Be($"{Accounts}?finishConnect=enablebanking&code=a%26b%3Dc&state=s%20t");
+            .Be($"{Accounts}?finishConnect=enablebanking&code=a%26b%3Dc&state=s+t");
     }
 
     [Theory]

@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.BankSync.API.Controllers;
 
+using System.Net;
 using FinanceSentry.Core.Api;
 using FinanceSentry.Core.Auth;
 using FinanceSentry.Core.Connections;
@@ -381,7 +382,7 @@ public class BankSyncController(
     {
         var frontendBase = trueLayerOptions.Value.FrontendRedirectBase.TrimEnd('/');
         if (!string.IsNullOrEmpty(error))
-            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(error)}");
+            return Redirect($"{frontendBase}/accounts/list?connectError={WebUtility.UrlEncode(error)}");
         return HandBackToApp(frontendBase, "truelayer", code, state);
     }
 
@@ -453,9 +454,9 @@ public class BankSyncController(
     {
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
             return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
-        // One interpolated string with the '?' in its text: CodeQL's open-redirect check reads that shape as a fixed
-        // destination with only query values from the bank, and loses it when the URL is split across a '+'.
+        // WebUtility.UrlEncode, here and for the TrueLayer error, not Uri.EscapeDataString: CodeQL's open-redirect check
+        // counts only the former as escaping, and the '+' it writes for a space reads back as a space in Angular's query.
         return Redirect(
-            $"{frontendBase}/accounts/list?finishConnect={provider}&code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}");
+            $"{frontendBase}/accounts/list?finishConnect={provider}&code={WebUtility.UrlEncode(code)}&state={WebUtility.UrlEncode(state)}");
     }
 }
