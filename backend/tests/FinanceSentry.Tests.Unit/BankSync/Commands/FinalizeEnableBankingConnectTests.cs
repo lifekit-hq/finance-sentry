@@ -38,7 +38,8 @@ public class FinalizeEnableBankingConnectTests
         FinalizeEnableBankingConnectCommandHandler Sut,
         Mock<IBankAccountRepository> Accounts,
         EnableBankingConnection Connection,
-        Mock<ISyncDayRecorder> Recorder);
+        Mock<ISyncDayRecorder> Recorder,
+        Mock<IEnableBankingClient> Client);
 
     private static Harness Build(EnableBankingSession session, BankAccount? existingCard = null)
     {
@@ -50,7 +51,7 @@ public class FinalizeEnableBankingConnectTests
         var adapter = new EnableBankingAdapter(client.Object, Mock.Of<ITransactionCategorizer>(), Mock.Of<IActiveSubscriptionsReader>());
 
         var connections = new Mock<IEnableBankingConnectionRepository>();
-        connections.Setup(r => r.GetByReferenceUnscopedAsync("ref-1", It.IsAny<CancellationToken>())).ReturnsAsync(connection);
+        connections.Setup(r => r.GetByUserAndReferenceAsync(Owner, "ref-1", It.IsAny<CancellationToken>())).ReturnsAsync(connection);
         var encryption = new Mock<ICredentialEncryptionService>();
         encryption.Setup(e => e.Encrypt(It.IsAny<string>())).Returns(new EncryptionResult([1], [2], [3], 1));
         var accounts = new Mock<IBankAccountRepository>();
@@ -66,7 +67,7 @@ public class FinalizeEnableBankingConnectTests
             client.Object, adapter, connections.Object, encryption.Object, accounts.Object, sync.Object,
             Mock.Of<IBankConnectionHealth>(), TimeProvider.System, NullLogger<FinalizeEnableBankingConnectCommandHandler>.Instance,
             [recorder.Object]);
-        return new Harness(sut, accounts, connection, recorder);
+        return new Harness(sut, accounts, connection, recorder, client);
     }
 
     private static BankAccount CardOf(Guid userId) => new(
@@ -77,7 +78,7 @@ public class FinalizeEnableBankingConnectTests
     {
         var h = Build(Session);
 
-        var result = await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+        var result = await h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None);
 
         Assert.Equal(1, result.AccountsConnected);
         h.Accounts.Verify(r => r.AddAsync(
@@ -86,13 +87,30 @@ public class FinalizeEnableBankingConnectTests
         h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // Intent (FIS-68): the finalize call carries the signed-in person, and only a consent that person started finishes;
+    // another person's approval is refused before its code is spent, so nothing is read or stored.
+    [Fact]
+    public async Task Finalize_RefusesAConsentAnotherPersonStartedWithoutSpendingItsCode()
+    {
+        var h = Build(Session);
+
+        var ex = await Assert.ThrowsAsync<EnableBankingException>(
+            () => h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Guid.NewGuid(), "ref-1", "code"), CancellationToken.None));
+
+        Assert.Equal("ENABLEBANKING_CONNECTION_NOT_FOUND", ex.ErrorCode);
+        Assert.Equal(404, ex.StatusCode);
+        h.Client.Verify(c => c.CreateSessionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal("CREATED", h.Connection.Status);
+    }
+
     [Fact]
     public async Task Finalize_RefusesAnApprovalThatHoldsNoCard()
     {
         var h = Build(Session with { Accounts = [Session.Accounts[0]] });
 
         var ex = await Assert.ThrowsAsync<EnableBankingException>(
-            () => h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None));
+            () => h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None));
 
         Assert.Equal("ENABLEBANKING_NO_CARD", ex.ErrorCode);
         h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -104,7 +122,7 @@ public class FinalizeEnableBankingConnectTests
         var h = Build(Session, CardOf(Guid.NewGuid()));
 
         var ex = await Assert.ThrowsAsync<EnableBankingException>(
-            () => h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None));
+            () => h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None));
 
         Assert.Equal("ENABLEBANKING_ACCOUNT_LINKED_ELSEWHERE", ex.ErrorCode);
         h.Accounts.Verify(r => r.UpdateAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -116,7 +134,7 @@ public class FinalizeEnableBankingConnectTests
         var existing = CardOf(Owner);
         var h = Build(Session, existing);
 
-        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None);
 
         Assert.Equal(h.Connection.Id, existing.EnableBankingConnectionId);
         h.Accounts.Verify(r => r.AddAsync(It.IsAny<BankAccount>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -133,7 +151,7 @@ public class FinalizeEnableBankingConnectTests
         existing.MarkReconnectedEnableBanking(previous, 0m);
         var h = Build(Session, existing);
 
-        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None);
 
         h.Recorder.Verify(r => r.RecordReconnectAsync(
             Owner, existing.Id, previous, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -144,7 +162,7 @@ public class FinalizeEnableBankingConnectTests
     {
         var h = Build(Session);
 
-        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand("ref-1", "code"), CancellationToken.None);
+        await h.Sut.Handle(new FinalizeEnableBankingConnectCommand(Owner, "ref-1", "code"), CancellationToken.None);
 
         h.Recorder.Verify(r => r.RecordReconnectAsync(
             It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);

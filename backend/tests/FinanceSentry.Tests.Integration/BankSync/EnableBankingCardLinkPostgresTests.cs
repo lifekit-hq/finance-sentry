@@ -21,8 +21,8 @@ using Xunit;
 /// <summary>
 /// Intent (the owner's Revolut card link from Safari): Postgres refused the card's insert, because Enable Banking's
 /// identification hash is longer than the 64-character account id column. With a hash of the documented length, the
-/// link stores the card and a re-approval finds the same row. Each step runs on its own DbContext, as each request
-/// does: the connect calls as the signed-in person, the bank's callbacks with no one signed in. Real Postgres.
+/// link stores the card and a re-approval finds the same row. Each step runs on its own DbContext as the signed-in
+/// person, as each request does: the connect call and the app's finalize call after the bank's callback. Real Postgres.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class EnableBankingCardLinkPostgresTests : IAsyncLifetime
@@ -73,9 +73,9 @@ public sealed class EnableBankingCardLinkPostgresTests : IAsyncLifetime
         return (await handler.Handle(new BeginEnableBankingConnectCommand(_userId), CancellationToken.None)).Reference;
     }
 
-    private async Task<FinalizeEnableBankingConnectResult> CallbackAsync(string reference, string code)
+    private async Task<FinalizeEnableBankingConnectResult> FinalizeAsync(string reference, string code)
     {
-        await using var context = CreateContext(signedIn: null);
+        await using var context = CreateContext(_userId);
         var encryption = new Mock<ICredentialEncryptionService>();
         encryption.Setup(e => e.Encrypt(It.IsAny<string>())).Returns(new EncryptionResult([1], [2], [3], 1));
         var sync = new Mock<IScheduledSyncService>();
@@ -86,14 +86,14 @@ public sealed class EnableBankingCardLinkPostgresTests : IAsyncLifetime
             new EnableBankingAdapter(_client.Object, Mock.Of<ITransactionCategorizer>(), Mock.Of<IActiveSubscriptionsReader>()),
             new EnableBankingConnectionRepository(context), encryption.Object, new BankAccountRepository(context), sync.Object,
             Mock.Of<IBankConnectionHealth>(), TimeProvider.System, NullLogger<FinalizeEnableBankingConnectCommandHandler>.Instance);
-        return await handler.Handle(new FinalizeEnableBankingConnectCommand(reference, code), CancellationToken.None);
+        return await handler.Handle(new FinalizeEnableBankingConnectCommand(_userId, reference, code), CancellationToken.None);
     }
 
     [DockerRequiredFact]
     public async Task A_card_with_a_documented_length_hash_is_stored_and_a_reapproval_finds_the_same_row()
     {
-        var linked = await CallbackAsync(await BeginAsync(), "code-1");
-        var renewed = await CallbackAsync(await BeginAsync(), "code-2");
+        var linked = await FinalizeAsync(await BeginAsync(), "code-1");
+        var renewed = await FinalizeAsync(await BeginAsync(), "code-2");
 
         await using var read = CreateContext(signedIn: null);
         var cards = await read.BankAccounts.IgnoreQueryFilters([OwnerQueryFilter.Name])

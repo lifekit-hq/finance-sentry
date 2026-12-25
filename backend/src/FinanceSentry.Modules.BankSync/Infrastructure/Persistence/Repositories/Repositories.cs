@@ -11,9 +11,10 @@ using FinanceSentry.Modules.BankSync.Domain.Repositories;
 
 /// <summary>
 /// Entity Framework Core implementation of IBankAccountRepository. Reads run under the context's Owner
-/// query filter. The scheduled sync, the stale-sync reaper, the credential backup, the provider callback
-/// and the cross-module readers run with no person in scope, so they call the <c>…Unscoped…</c> methods,
-/// which opt out through <see cref="AllUsers"/>; their own predicates keep them scoped.
+/// query filter. The scheduled sync, the stale-sync reaper, the credential backup and the cross-module readers
+/// run with no person in scope, and the bank-link finalize must see another person's row for the same provider
+/// account, so they call the <c>…Unscoped…</c> methods, which opt out through <see cref="AllUsers"/>; their own
+/// predicates keep them scoped.
 /// </summary>
 public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepository
 {
@@ -700,9 +701,9 @@ public class MonobankCredentialRepository(BankSyncDbContext context) : IMonobank
 }
 
 /// <summary>
-/// Reads run under the context's Owner query filter. The sync run, token refresh, the provider callback and
-/// the consent-expiry reminder have no person in scope, so they call the <c>…Unscoped…</c> methods, which
-/// opt out through <see cref="AllUsers"/>; the connect and disconnect flows' lookups stay filtered.
+/// Reads run under the context's Owner query filter. The sync run, token refresh and the consent-expiry reminder
+/// have no person in scope, so they call the <c>…Unscoped…</c> methods, which opt out through
+/// <see cref="AllUsers"/>; the connect, finalize and disconnect flows' lookups stay filtered.
 /// </summary>
 public class TrueLayerConnectionRepository(BankSyncDbContext context) : ITrueLayerConnectionRepository
 {
@@ -723,8 +724,9 @@ public class TrueLayerConnectionRepository(BankSyncDbContext context) : ITrueLay
     public async Task<TrueLayerConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default)
         => await AllUsers.FirstOrDefaultAsync(tc => tc.Id == id, cancellationToken);
 
-    public async Task<TrueLayerConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default)
-        => await AllUsers.FirstOrDefaultAsync(tc => tc.Reference == reference, cancellationToken);
+    public async Task<TrueLayerConnection?> GetByUserAndReferenceAsync(Guid userId, string reference, CancellationToken cancellationToken = default)
+        => await _context.TrueLayerConnections.FirstOrDefaultAsync(
+            tc => tc.UserId == userId && tc.Reference == reference, cancellationToken);
 
     public async Task<TrueLayerConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default)
         => await _context.TrueLayerConnections.FirstOrDefaultAsync(
@@ -821,8 +823,9 @@ public class EnableBankingConnectionRepository(BankSyncDbContext context) : IEna
     public async Task<EnableBankingConnection?> GetByIdUnscopedAsync(Guid id, CancellationToken cancellationToken = default)
         => await AllUsers.FirstOrDefaultAsync(tc => tc.Id == id, cancellationToken);
 
-    public async Task<EnableBankingConnection?> GetByReferenceUnscopedAsync(string reference, CancellationToken cancellationToken = default)
-        => await AllUsers.FirstOrDefaultAsync(tc => tc.Reference == reference, cancellationToken);
+    public async Task<EnableBankingConnection?> GetByUserAndReferenceAsync(Guid userId, string reference, CancellationToken cancellationToken = default)
+        => await _context.EnableBankingConnections.FirstOrDefaultAsync(
+            tc => tc.UserId == userId && tc.Reference == reference, cancellationToken);
 
     public async Task<EnableBankingConnection?> GetByUserAndProviderAsync(Guid userId, string providerId, CancellationToken cancellationToken = default)
         => await _context.EnableBankingConnections.FirstOrDefaultAsync(

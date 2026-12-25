@@ -1,17 +1,19 @@
 import {inject} from '@angular/core';
 import {extractErrorCode} from '@lifekit-hq/core';
-import {type Nullable} from '@lifekit-hq/ui';
+import {type Nullable, ToastService} from '@lifekit-hq/ui';
 import {rxMethod} from '@ngrx/signals/rxjs-interop';
-import {catchError, EMPTY, forkJoin, of, pipe, switchMap, tap} from 'rxjs';
+import {catchError, EMPTY, exhaustMap, forkJoin, of, pipe, switchMap, tap} from 'rxjs';
 
 import {type WealthSummaryResponse} from '../../../../shared/models/wealth/wealth.model';
 import {type BankAccount} from '../../models/bank-account/bank-account.model';
+import {type BankLinkReturn} from '../../models/bank-link/bank-link.model';
 import {BankSyncService} from '../../services/bank-sync.service';
 import {BinanceService} from '../../services/binance.service';
 import {IBKRService} from '../../services/ibkr.service';
 import {InzhurService} from '../../services/inzhur.service';
 import {RevolutXService} from '../../services/revolut-x.service';
 import {WealthService} from '../../services/wealth.service';
+import {BankLinkReturnUtils} from '../../utils/bank-link-return.utils';
 
 interface EffectsStore {
   setLoading: () => void;
@@ -29,6 +31,7 @@ export function accountsEffects(store: EffectsStore) {
   const inzhurService = inject(InzhurService);
   const binanceService = inject(BinanceService);
   const revolutXService = inject(RevolutXService);
+  const toast = inject(ToastService);
 
   const load = rxMethod<void>(
     pipe(
@@ -52,6 +55,27 @@ export function accountsEffects(store: EffectsStore) {
           })
         )
       )
+    )
+  );
+
+  // The bank's code works once, so a call already out is never cancelled or repeated for a second return.
+  const finishBankLink = rxMethod<BankLinkReturn>(
+    pipe(
+      exhaustMap(({provider, code, state}) => {
+        toast.show('Finishing the bank link.', 'info');
+        return bankSyncService.finalizeBankLink(provider, {code, state}).pipe(
+          tap(() => {
+            toast.show('Bank connected. Syncing your accounts now.', 'success');
+            load();
+          }),
+          catchError((err: unknown) => {
+            const errorCode =
+              extractErrorCode(err) ?? BankLinkReturnUtils.fallbackErrorCode(provider);
+            toast.show(`Connection failed: ${errorCode}`, 'error');
+            return EMPTY;
+          })
+        );
+      })
     )
   );
 
@@ -191,6 +215,7 @@ export function accountsEffects(store: EffectsStore) {
 
   return {
     load,
+    finishBankLink,
     reopenAccount,
     disconnectMonobank,
     disconnectAccount,

@@ -17,8 +17,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
@@ -49,7 +47,6 @@ public class DeleteAccountControllerTests
             new Mock<ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult>>().Object,
             new Mock<ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>>().Object,
             Options.Create(new FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingOptions()),
-            NullLogger<BankSyncController>.Instance,
             _accounts.Object,
             new Mock<ITransactionRepository>().Object,
             _jobs.Object,
@@ -58,7 +55,6 @@ public class DeleteAccountControllerTests
             new Mock<ITransactionSyncCoordinator>().Object,
             new Mock<IAlertGeneratorService>().Object,
             _lifecycle.Object,
-            new Mock<IHostEnvironment>().Object,
             syncDays is null ? null : [syncDays],
             time);
 

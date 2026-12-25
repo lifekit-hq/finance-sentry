@@ -19,8 +19,6 @@ using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 using Microsoft.Extensions.Options;
@@ -93,7 +91,6 @@ public sealed class TransactionDateRangeEndpointTests : IAsyncLifetime
             new Mock<ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult>>().Object,
             new Mock<ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>>().Object,
             Options.Create(new FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingOptions()),
-            NullLogger<BankSyncController>.Instance,
             new BankAccountRepository(context),
             transactions,
             new Mock<IBackgroundJobClient>().Object,
@@ -101,8 +98,7 @@ public sealed class TransactionDateRangeEndpointTests : IAsyncLifetime
             new Mock<ISyncJobRepository>().Object,
             new Mock<ITransactionSyncCoordinator>().Object,
             new Mock<IAlertGeneratorService>().Object,
-            new Mock<IAccountLifecycle>().Object,
-            new Mock<IHostEnvironment>().Object);
+            new Mock<IAccountLifecycle>().Object);
 
         controller.ControllerContext = new ControllerContext
         {

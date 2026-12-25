@@ -61,7 +61,7 @@ public class FinalizeTrueLayerReconnectAlertTests
             .ReturnsAsync(new UserAlertPreferences(false, 0m, true));
 
         ConnectionHealthStores.Back(Mock.Get(_connections.Object), _old.Id, () => _oldHealth, h => _oldHealth = h);
-        _connections.Setup(c => c.GetByReferenceUnscopedAsync("ref-new", It.IsAny<CancellationToken>())).ReturnsAsync(_new);
+        _connections.Setup(c => c.GetByUserAndReferenceAsync(_userId, "ref-new", It.IsAny<CancellationToken>())).ReturnsAsync(_new);
         _connections.Setup(c => c.UpdateAsync(It.IsAny<TrueLayerConnection>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TrueLayerConnection c, CancellationToken _) => c);
         _accounts.Setup(a => a.GetByExternalAccountIdUnscopedAsync(ExternalAccountId, It.IsAny<CancellationToken>()))
@@ -110,7 +110,7 @@ public class FinalizeTrueLayerReconnectAlertTests
         await RaiseCredentialLossOnOldConnectionAsync(health);
         _openAlerts.Should().BeEquivalentTo([_old.Id], because: "the confirmed credential loss told the user to reconnect");
 
-        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand(_userId, "ref-new", "auth-code"), CancellationToken.None);
 
         _account.TrueLayerConnectionId.Should().Be(_new.Id);
         _openAlerts.Should().BeEmpty();
@@ -125,7 +125,7 @@ public class FinalizeTrueLayerReconnectAlertTests
         var health = Health();
         await RaiseCredentialLossOnOldConnectionAsync(health);
 
-        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand(_userId, "ref-new", "auth-code"), CancellationToken.None);
 
         _account.TrueLayerConnectionId.Should().Be(_new.Id);
         _alerts.Verify(a => a.ResolveSyncFailureAlertAsync(
@@ -139,7 +139,7 @@ public class FinalizeTrueLayerReconnectAlertTests
         _account.TrueLayerConnectionId = _new.Id;
         var health = Health("truelayer");
 
-        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand("ref-new", "auth-code"), CancellationToken.None);
+        await Finalizer(health).Handle(new FinalizeTrueLayerConnectCommand(_userId, "ref-new", "auth-code"), CancellationToken.None);
 
         _alerts.Verify(a => a.ResolveSyncFailureAlertAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);

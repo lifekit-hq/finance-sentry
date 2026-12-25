@@ -67,6 +67,7 @@ import {
   CLOSED_ACCOUNTS_KEY,
   GROWTH_KEY_PREFIX,
 } from '../../constants/accounts-disclosure/accounts-disclosure.constants';
+import {BANK_LINK_RETURN_KEYS} from '../../constants/bank-link/bank-link.constants';
 import {type ClosedAccountRow} from '../../models/account-lifecycle/account-lifecycle.model';
 import {type BankAccount} from '../../models/bank-account/bank-account.model';
 import {type ConnectionDetailsDialogData} from '../../models/connection-details/connection-details.model';
@@ -76,6 +77,7 @@ import {PositionValuePipe} from '../../pipes/position-value.pipe';
 import {AccountsStore} from '../../store/accounts/accounts.store';
 import {ConnectStore} from '../../store/connect/connect.store';
 import {AccountsDisclosureUtils} from '../../utils/accounts-disclosure.utils';
+import {BankLinkReturnUtils} from '../../utils/bank-link-return.utils';
 import {ConnectionDetailsUtils} from '../../utils/connection-details.utils';
 import {InstitutionNavUtils} from '../../utils/institution-nav.utils';
 import {
@@ -198,7 +200,7 @@ export class AccountsListComponent implements OnInit {
 
   public ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
-    const connected = params.get('connected');
+    const bankLink = BankLinkReturnUtils.fromQuery(params);
     const connectError = params.get('connectError');
     const reconnect = params.get('reconnect');
 
@@ -213,10 +215,11 @@ export class AccountsListComponent implements OnInit {
       )
     );
 
-    if (connected === 'truelayer' || connected === 'enablebanking') {
-      this.toast.show('Bank connected. Syncing your accounts now.', 'success');
+    if (bankLink) {
+      // The bank sent the person back here, maybe in another browser than the one that pressed Connect:
+      // this signed-in session finishes the link, and the API checks that this person started it.
       this.clearConnectQueryParams();
-      this.store.load();
+      this.store.finishBankLink(bankLink);
     } else if (connectError) {
       this.toast.show(`Connection failed: ${connectError}`, 'error');
       this.clearConnectQueryParams();
@@ -271,7 +274,11 @@ export class AccountsListComponent implements OnInit {
   private clearConnectQueryParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: {connected: null, connectError: null, reconnect: null},
+      queryParams: {
+        ...Object.fromEntries(BANK_LINK_RETURN_KEYS.map(key => [key, null])),
+        connectError: null,
+        reconnect: null,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

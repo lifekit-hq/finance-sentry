@@ -8,6 +8,11 @@ import {environment} from '../../../../environments/environment';
 import {type DateRange, DateRangeUtils} from '../../../shared/utils/date-range.utils';
 import {AccountsResponse, ConnectMonobankResponse} from '../models/bank-account/bank-account.model';
 import {
+  type BankLinkProvider,
+  type FinalizeBankLinkRequest,
+  type FinalizeBankLinkResponse,
+} from '../models/bank-link/bank-link.model';
+import {
   DashboardData,
   type HistoryRange,
   type NetWorthHistoryResponse,
@@ -65,6 +70,14 @@ export class BankSyncService extends ApiService {
     request: BeginTrueLayerConnectRequest
   ): Observable<BeginTrueLayerConnectResponse> {
     return this.post<BeginTrueLayerConnectResponse>('truelayer/connect', request);
+  }
+
+  /** Finishes a bank link the signed-in person started; the API refuses one someone else started. */
+  public finalizeBankLink(
+    provider: BankLinkProvider,
+    request: FinalizeBankLinkRequest
+  ): Observable<FinalizeBankLinkResponse> {
+    return this.post<FinalizeBankLinkResponse>(`${provider}/finalize`, request);
   }
 
   public getAccounts(status?: string, currency?: string): Observable<AccountsResponse> {

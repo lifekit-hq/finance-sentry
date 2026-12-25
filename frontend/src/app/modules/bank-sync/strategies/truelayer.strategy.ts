@@ -27,8 +27,7 @@ export class TrueLayerConnectStrategy implements ConnectStrategy {
       })
       .pipe(
         map(response => {
-          // Redirect to TrueLayer consent flow; the backend callback bounces the
-          // user back to /accounts/list once authorization is complete.
+          // TrueLayer's callback sends the person to /accounts/list, where the signed-in app finishes the link.
           window.location.assign(response.link);
           return {
             successCode: 'POLLING' as const,
