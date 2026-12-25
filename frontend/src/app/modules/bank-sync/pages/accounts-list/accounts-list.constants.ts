@@ -24,6 +24,7 @@ const DISCONNECT_ITEM: MenuItem = {
  */
 export const RECONNECT_TARGET: Readonly<Record<string, {slug: PickableProvider; title: string}>> = {
   truelayer: {slug: 'truelayer', title: 'Reconnect bank'},
+  enablebanking: {slug: 'enablebanking', title: 'Reconnect Revolut card'},
   inzhur: {slug: 'inzhur', title: 'Reconnect Inzhur'},
 };
 

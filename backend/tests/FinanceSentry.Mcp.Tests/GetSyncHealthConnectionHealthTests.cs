@@ -47,6 +47,7 @@ public sealed class GetSyncHealthConnectionHealthTests
 
         services.AddScoped<IMonobankCredentialRepository, MonobankCredentialRepository>();
         services.AddScoped<ITrueLayerConnectionRepository, TrueLayerConnectionRepository>();
+        services.AddScoped<IEnableBankingConnectionRepository, EnableBankingConnectionRepository>();
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
         services.AddScoped<IIBKRCredentialRepository, IBKRCredentialRepository>();
         services.AddScoped<IIBKRFlexCredentialRepository, IBKRFlexCredentialRepository>();

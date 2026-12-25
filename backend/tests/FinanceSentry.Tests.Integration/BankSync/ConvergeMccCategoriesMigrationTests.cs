@@ -43,13 +43,7 @@ public sealed class ConvergeMccCategoriesMigrationTests : IAsyncLifetime
         // schema is then rolled back to just before M028; the seeded MCC rows survive the rollback.
         await migrator.MigrateAsync();
         CategorySeeder.Seed(db);
-        await migrator.MigrateAsync(BeforeMigration);
-        // 4215 was hand-edited, so it must survive; the other three and 5832 are the stale live rows.
-        await db.MccCategories.Where(m => new[] { 4214, 4225, 5832 }.Contains(m.Mcc))
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.CategoryKey, CategoryKeys.Uncategorized));
-        await db.MccCategories.Where(m => m.Mcc == 4215)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.CategoryKey, CategoryKeys.FoodAndDrink));
-
+        // Rows are written on the full schema: the model has columns later migrations add, which the rolled-back schema lacks.
         var account = new BankAccount(userId, "ext-1", "Bank", "checking", "1234", "Owner", "UAH", userId, "monobank");
         Transaction Tx(int mcc, string category) =>
             new(account.Id, userId, -10m, DateTime.UtcNow, "x", Guid.NewGuid().ToString("N")) { Mcc = mcc, MerchantCategory = category };
@@ -60,6 +54,13 @@ public sealed class ConvergeMccCategoriesMigrationTests : IAsyncLifetime
         db.BankAccounts.Add(account);
         db.Transactions.AddRange(stale, stale5832, manual, other);
         await db.SaveChangesAsync();
+        await migrator.MigrateAsync(BeforeMigration);
+        // 4215 was hand-edited, so it must survive; the other three and 5832 are the stale live rows.
+        await db.MccCategories.Where(m => new[] { 4214, 4225, 5832 }.Contains(m.Mcc))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.CategoryKey, CategoryKeys.Uncategorized));
+        await db.MccCategories.Where(m => m.Mcc == 4215)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.CategoryKey, CategoryKeys.FoodAndDrink));
+
 
         await migrator.MigrateAsync(Migration);
         await migrator.MigrateAsync(BeforeMigration);

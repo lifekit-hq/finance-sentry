@@ -213,7 +213,7 @@ export class AccountsListComponent implements OnInit {
       )
     );
 
-    if (connected === 'truelayer') {
+    if (connected === 'truelayer' || connected === 'enablebanking') {
       this.toast.show('Bank connected. Syncing your accounts now.', 'success');
       this.clearConnectQueryParams();
       this.store.load();

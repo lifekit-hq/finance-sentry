@@ -129,7 +129,7 @@ public sealed class BankConnectionHealthPostgresTests : IAsyncLifetime
         var sync = new ScheduledSyncService(
             accounts, transactions.Object, new SyncJobRepository(context), encryption.Object, dedup.Object,
             Mock.Of<IBankSyncLogger>(), providerFactory.Object, monobankCredentials,
-            trueLayerConnections, Mock.Of<ITrueLayerClient>(),
+            trueLayerConnections, Mock.Of<IEnableBankingConnectionRepository>(), Mock.Of<ITrueLayerClient>(),
             new MonobankBalanceCache(TimeProvider.System), _alerts.Object, _preferences.Object,
             Mock.Of<IEventBus>(), Mock.Of<ITrueLayerTokenRefreshService>(),
             BankConnectionHealthFactory.Create(

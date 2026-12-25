@@ -11,12 +11,14 @@ using FinanceSentry.Modules.BankSync.Domain.Repositories;
 public sealed class BankConnectionHealthReader(
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository trueLayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     IBankAccountRepository accounts) : IConnectionHealthReader
 {
     public async Task<IReadOnlyList<ConnectionHealthEntry>> GetForUserAsync(Guid userId, CancellationToken ct = default)
     {
         var monobank = await monobankCredentials.GetHealthByUserUnscopedAsync(userId, ct);
         var trueLayer = await trueLayerConnections.GetHealthByUserUnscopedAsync(userId, ct);
+        var enableBanking = await enableBankingConnections.GetHealthByUserUnscopedAsync(userId, ct);
         var owned = await accounts.GetHealthByUserUnscopedAsync(userId, ct);
 
         return
@@ -25,6 +27,8 @@ public sealed class BankConnectionHealthReader(
                 MonobankFailureClassifier.ProviderName, nameof(MonobankCredential), c.Id, c.Health)),
             .. trueLayer.Select(c => new ConnectionHealthEntry(
                 TrueLayerFailureClassifier.ProviderName, nameof(TrueLayerConnection), c.Id, c.Health)),
+            .. enableBanking.Select(c => new ConnectionHealthEntry(
+                EnableBankingFailureClassifier.ProviderName, nameof(EnableBankingConnection), c.Id, c.Health)),
             .. owned.Select(a => new ConnectionHealthEntry(
                 a.Provider, nameof(BankAccount), a.Id, a.Health, IsAccount: true, ConnectionId: a.ConnectionId, Retired: a.Retired)),
         ];

@@ -7,7 +7,7 @@ A personal finance aggregation platform (ASP.NET Core modular monolith plus Angu
 One bounded slice of the modular monolith (`FinanceSentry.Modules.*`: BankSync, CryptoSync, BrokerageSync, Wealth, Research, Risk, Alerts, Companion, Radar, Events, ...), each with its own database schema and migrations run module by module.
 
 **Provider**:
-An external data source an account syncs from (TrueLayer, Monobank, Binance, Revolut X, Interactive Brokers, Inzhur), each behind an adapter. Providers listed in `ConnectionHealth:ActiveProviders` report a connection health state.
+An external data source an account syncs from (TrueLayer, Enable Banking, Monobank, Binance, Revolut X, Interactive Brokers, Inzhur), each behind an adapter. Providers listed in `ConnectionHealth:ActiveProviders` report a connection health state.
 
 **Connection health**:
 The provider-neutral state of one linked connection: `Healthy`, `Degraded`, `Failing`, `ActionRequired` or `Dormant`, driven by classified provider failures (`ConnectionHealthPolicy`, `ProviderFailure`).

@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.BankSync.Application.Services;
 using FinanceSentry.Modules.BankSync.Application.Connections;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Jobs;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using Hangfire;
 
 /// <summary>
@@ -31,6 +32,12 @@ public class TransactionSyncCoordinator(
     /// <summary>The result code of a sync of a retired account: nothing syncs it until it is reopened.</summary>
     public const string ClosedCode = "ACCOUNT_CLOSED";
 
+    /// <summary>The result code of a scheduled Enable Banking sync held back to keep the bank's four reads a day.</summary>
+    public const string PacedCode = "SYNC_PACED";
+
+    /// <summary>A day's four reads spread evenly: the scheduled run waits this long after the last successful one.</summary>
+    public static readonly TimeSpan EnableBankingMinGap = TimeSpan.FromHours(24.0 / ScheduledSyncService.EnableBankingMaxSyncsPerDay);
+
     private static readonly SyncResult ClosedResult =
         new(false, 0, 0, ClosedCode, "The account is retired; reopen it to sync again.");
 
@@ -58,6 +65,10 @@ public class TransactionSyncCoordinator(
         // A Dormant account or connection of an active provider syncs once a day.
         if (account is not null && await connectionHealth.DormantSyncPausedUntilAsync(account, ct) is { } dormantUntil)
             return new SyncResult(false, 0, 0, DormantCode, $"The connection is Dormant; its next scheduled sync is at {dormantUntil:O}.");
+
+        if (account is { Provider: EnableBankingAdapter.Name, LastTransactionSyncAt: { } last }
+            && DateTime.UtcNow - last < EnableBankingMinGap)
+            return new SyncResult(false, 0, 0, PacedCode, $"The bank allows about four reads a day; the next scheduled sync is after {last + EnableBankingMinGap:O}.");
 
         return ChaseWithDetection(await _syncService.PerformFullSyncAsync(accountId, ct: ct));
     }

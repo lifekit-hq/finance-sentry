@@ -22,7 +22,7 @@ using Xunit;
 /// Unit tests for ScheduledSyncService (T313), exercised through the TrueLayer provider path.
 /// All external dependencies are mocked; no database or network required.
 /// </summary>
-public class ScheduledSyncServiceTests
+public partial class ScheduledSyncServiceTests
 {
     // ── Shared test data ────────────────────────────────────────────────────
     private static readonly Guid AccountId = Guid.NewGuid();
@@ -60,7 +60,7 @@ public class ScheduledSyncServiceTests
         Mock<IAlertGeneratorService>? alertGen = null,
         Mock<IUserAlertPreferencesReader>? userPrefs = null,
         string provider = "truelayer",
-        bool policyDriven = false)
+        bool policyDriven = false, Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null)
     {
         var accountRepo = new Mock<IBankAccountRepository>();
         var txRepo = new Mock<ITransactionRepository>();
@@ -145,7 +145,7 @@ public class ScheduledSyncServiceTests
             accountRepo.Object, txRepo.Object, jobRepo.Object,
             encryption.Object, dedup.Object, logger.Object,
             providerFactory.Object, monobankCreds.Object,
-            truelayerConnections.Object, truelayerClient.Object,
+            truelayerConnections.Object, (enableBankingConnections ?? new Mock<IEnableBankingConnectionRepository>()).Object, truelayerClient.Object,
             monobankBalanceCache,
             alertGen.Object, userPrefs.Object, eventBus.Object,
             trueLayerTokenRefresh.Object, connectionHealth);

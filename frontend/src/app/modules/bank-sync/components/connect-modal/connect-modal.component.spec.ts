@@ -13,6 +13,7 @@ class BinanceFormStub {}
 class RevolutXFormStub {}
 class IbkrFormStub {}
 class InzhurFormStub {}
+class EnableBankingFormStub {}
 
 const STRATEGIES: readonly ConnectStrategy[] = [
   {
@@ -28,6 +29,7 @@ const STRATEGIES: readonly ConnectStrategy[] = [
   },
   {slug: 'ibkr', formComponent: IbkrFormStub, submit: () => null as never},
   {slug: 'inzhur', formComponent: InzhurFormStub, submit: () => null as never},
+  {slug: 'enablebanking', formComponent: EnableBankingFormStub, submit: () => null as never},
 ];
 
 function buildStore(modalStep: ModalStep) {
@@ -55,6 +57,7 @@ describe('ConnectModalComponent', () => {
     ['revolut-x-form', RevolutXFormStub],
     ['ibkr-form', IbkrFormStub],
     ['inzhur-form', InzhurFormStub],
+    ['enablebanking-form', EnableBankingFormStub],
   ] as const)('resolves the strategy form component for %s', (step, expected) => {
     configure(buildStore(step));
     const fixture = TestBed.createComponent(ConnectModalComponent);

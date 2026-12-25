@@ -17,6 +17,7 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Modules.BankSync.Infrastructure.Performance;
 using FinanceSentry.Modules.BankSync.Infrastructure.Persistence;
 using FinanceSentry.Modules.BankSync.Infrastructure.Persistence.Repositories;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 using FinanceSentry.Modules.BankSync.Infrastructure.Services;
 using FinanceSentry.Core.Interfaces;
@@ -56,6 +57,7 @@ public static class BankSyncModule
             services.AddCredentialEncryption(config);
             services.AddScoped<ICredentialRotationTarget, MonobankCredentialRotationTarget>();
             services.AddScoped<ICredentialRotationTarget, TrueLayerConnectionRotationTarget>();
+            services.AddScoped<ICredentialRotationTarget, EnableBankingConnectionRotationTarget>();
         }
     }
 
@@ -172,6 +174,7 @@ public static class BankSyncModule
         services.AddScoped<ISyncJobRepository, SyncJobRepository>();
         services.AddScoped<IMonobankCredentialRepository, MonobankCredentialRepository>();
         services.AddScoped<ITrueLayerConnectionRepository, TrueLayerConnectionRepository>();
+        services.AddScoped<IEnableBankingConnectionRepository, EnableBankingConnectionRepository>();
 
         // Required: existing transaction hashes are only comparable under the same key, so a host without it must not start.
         services.AddOptions<DeduplicationOptions>()
@@ -224,11 +227,30 @@ public static class BankSyncModule
         services.AddScoped<TrueLayerAdapter>();
         services.AddScoped<IBankProvider>(sp => sp.GetRequiredService<TrueLayerAdapter>());
 
+        // Optional like TrueLayer: a host without the application id and key still starts.
+        services.AddOptions<EnableBankingOptions>()
+            .BindConfiguration(EnableBankingOptions.SectionName)
+            .Configure<IConfiguration>((o, root) =>
+            {
+                if (!string.IsNullOrEmpty(root["PublicApiBaseUrl"]))
+                    o.PublicApiBaseUrl = root["PublicApiBaseUrl"]!;
+            })
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<EnableBankingOptions>, EnableBankingOptionsValidator>();
+        services.AddHttpClient(EnableBankingHttpClient.ClientName, (sp, c) =>
+                c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<EnableBankingOptions>>().Value.ApiBaseUrl))
+            .AddProviderResilience(ProviderHttpResilience.DefaultTimeout);
+        services.AddSingleton<IEnableBankingClient, EnableBankingHttpClient>();
+        services.AddScoped<EnableBankingAdapter>();
+        services.AddScoped<IBankProvider>(sp => sp.GetRequiredService<EnableBankingAdapter>());
+
         services.AddScoped<IBankProviderFactory, BankProviderFactory>();
 
         services.AddScoped<IBankSyncLogger, BankSyncLogger>();
         services.AddSingleton<MonobankFailureClassifier>();
         services.AddSingleton<TrueLayerFailureClassifier>();
+        services.AddSingleton<EnableBankingFailureClassifier>();
         services.AddScoped<IBankConnectionHealth, BankConnectionHealth>();
         services.AddScoped<IScheduledSyncService, ScheduledSyncService>();
         services.AddScoped<IProviderHistoryFetcher, ProviderHistoryFetcher>();

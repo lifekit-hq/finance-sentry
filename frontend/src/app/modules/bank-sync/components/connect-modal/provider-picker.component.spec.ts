@@ -36,7 +36,7 @@ describe('ProviderPickerComponent', () => {
     configure(buildStore('bank'));
     const fixture = TestBed.createComponent(ProviderPickerComponent);
     const providers = fixture.componentInstance.providers();
-    expect(providers.map(p => p.slug).sort()).toEqual(['monobank', 'truelayer']);
+    expect(providers.map(p => p.slug).sort()).toEqual(['enablebanking', 'monobank', 'truelayer']);
     expect(providers.every(p => p.institutionType === 'bank')).toBe(true);
     expect(fixture.componentInstance.prompt()).toBe(PROVIDER_PICKER_PROMPT.bank);
   });

@@ -57,6 +57,10 @@ export class BankSyncService extends ApiService {
     return this.get<TrueLayerProvider[]>('truelayer/providers', {country});
   }
 
+  public beginEnableBankingConnect(): Observable<BeginTrueLayerConnectResponse> {
+    return this.post<BeginTrueLayerConnectResponse>('enablebanking/connect', {});
+  }
+
   public beginTrueLayerConnect(
     request: BeginTrueLayerConnectRequest
   ): Observable<BeginTrueLayerConnectResponse> {

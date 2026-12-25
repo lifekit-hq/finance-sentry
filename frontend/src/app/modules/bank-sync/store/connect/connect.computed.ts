@@ -45,6 +45,7 @@ function mapErrorByProvider(
 const PROVIDER_SLUGS: readonly Provider[] = [
   'monobank',
   'truelayer',
+  'enablebanking',
   'binance',
   'revolut_x',
   'ibkr',

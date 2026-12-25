@@ -5,7 +5,7 @@ using FinanceSentry.Core.Interfaces;
 /// <summary>
 /// Everything the categorization ladder is allowed to read about one transaction. Providers fill
 /// only the signals they actually have — Monobank carries an <see cref="Mcc"/> and no
-/// <see cref="ProviderCategory"/>, TrueLayer the reverse — so the ladder is one order for all of
+/// <see cref="ProviderCategory"/>, TrueLayer the reverse, and Enable Banking only the transfer code of a card repayment — so the ladder is one order for all of
 /// them rather than one order per provider.
 /// </summary>
 /// <param name="Description">Free text as the provider rendered it.</param>
@@ -29,7 +29,7 @@ public sealed record CategorizationSignals(
 
 /// <summary>
 /// The single ordered categorization ladder. Every path that decides a transaction's category —
-/// Monobank ingest, TrueLayer ingest and the recategorization backfill — runs this and only this,
+/// Monobank, TrueLayer and Enable Banking ingest and the recategorization backfill — runs this and only this,
 /// so a row cannot be categorized one way at ingest and re-categorized another way by the next
 /// backfill (issue #553).
 /// </summary>

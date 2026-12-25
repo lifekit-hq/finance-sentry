@@ -111,6 +111,12 @@ public class TransferDetectionService : ITransferDetectionService
         if (eitherIsTransferType)
             return true;
 
+        // A credit the provider itself codes TRANSFER and the adapter categorised as a transfer (a credit-card
+        // repayment) is confirmed by the account pairing on amount and date alone: the card's remittance names
+        // no counterparty to compare against the paying account's wording.
+        if (credit.SourceCategory == "TRANSFER" && CategoryKeys.IsTransfer(credit.MerchantCategory))
+            return true;
+
         // Cross-currency legs live at different banks, often in different languages
         // ("To UAH account" vs «Від: …»), so shared wording is rare. A transfer category
         // on either leg (MCC 4829, directional-prefix classification, …) is accepted as

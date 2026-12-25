@@ -16,12 +16,37 @@ using Xunit;
 public class ConsentExpiryReminderJobTests
 {
     private readonly Mock<ITrueLayerConnectionRepository> _connections = new();
+    private readonly Mock<IEnableBankingConnectionRepository> _enableBanking = new();
     private readonly Mock<IAlertGeneratorService> _alerts = new();
 
     public ConsentExpiryReminderJobTests()
     {
         _connections.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
+        _enableBanking.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _enableBanking.Setup(r => r.GetLinkedExpiringBeforeUnscopedAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+    }
+
+    // Intent (FIS-26 card-feed): warn 7 days before the Revolut approval ends.
+    [Fact]
+    public async Task ExecuteAsync_RaisesAnAlertForAnExpiringEnableBankingConsent()
+    {
+        var expiresAt = DateTime.UtcNow.AddDays(5);
+        var conn = new EnableBankingConnection(Guid.NewGuid(), "revolut-ie", "Revolut", "ref-eb");
+        conn.MarkLinked(expiresAt);
+        _connections.Setup(r => r.GetLinkedExpiringBeforeUnscopedAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        DateTime? askedThreshold = null;
+        _enableBanking.Setup(r => r.GetLinkedExpiringBeforeUnscopedAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Callback((DateTime t, CancellationToken _) => askedThreshold = t)
+            .ReturnsAsync([conn]);
+
+        await MakeJob().ExecuteAsync();
+
+        _alerts.Verify(a => a.GenerateConsentExpiringAlertAsync(
+            conn.UserId, conn.Id, "Revolut", expiresAt, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.InRange(askedThreshold!.Value, DateTime.UtcNow.AddDays(6.9), DateTime.UtcNow.AddDays(7.1));
     }
 
     [Fact]
@@ -105,5 +130,5 @@ public class ConsentExpiryReminderJobTests
     }
 
     private ConsentExpiryReminderJob MakeJob()
-        => new(_connections.Object, _alerts.Object, Mock.Of<ILogger<ConsentExpiryReminderJob>>());
+        => new(_connections.Object, _enableBanking.Object, _alerts.Object, Mock.Of<ILogger<ConsentExpiryReminderJob>>());
 }

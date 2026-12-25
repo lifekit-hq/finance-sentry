@@ -13,6 +13,7 @@ using FinanceSentry.Modules.BankSync.Domain.Events;
 using FinanceSentry.Modules.BankSync.Domain.Interfaces;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 
 /// <summary>
@@ -49,6 +50,7 @@ public class ScheduledSyncService(
     IBankProviderFactory providerFactory,
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository truelayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     ITrueLayerClient truelayerClient,
     MonobankBalanceCache monobankBalanceCache,
     IAlertGeneratorService alerts,
@@ -66,6 +68,7 @@ public class ScheduledSyncService(
     private readonly IBankProviderFactory _providerFactory = providerFactory;
     private readonly IMonobankCredentialRepository _monobankCredentials = monobankCredentials;
     private readonly ITrueLayerConnectionRepository _truelayerConnections = truelayerConnections;
+    private readonly IEnableBankingConnectionRepository _enableBankingConnections = enableBankingConnections;
     private readonly ITrueLayerClient _truelayerClient = truelayerClient;
     private readonly MonobankBalanceCache _monobankBalanceCache = monobankBalanceCache;
     private readonly IAlertGeneratorService _alerts = alerts;
@@ -98,6 +101,15 @@ public class ScheduledSyncService(
             account = await _accounts.GetByIdUnscopedAsync(accountId, ct)
                 ?? throw new InvalidOperationException($"Account {accountId} vanished after its sync was claimed.");
 
+            // The bank's daily limit on unattended reads is checked before a job row exists: a refused run leaves
+            // no row to count against the next one, and it is a skip, not a provider failure.
+            if (account.Provider == EnableBankingAdapter.Name
+                && await _syncJobs.CountSucceededSinceAsync(accountId, startedAt.AddHours(-24), ct) >= EnableBankingMaxSyncsPerDay)
+            {
+                await ReleaseClaimAsync(accountId, CancellationToken.None);
+                return new SyncResult(false, 0, 0, RateLimitedCode, "The bank allows about four reads a day; the account is read again later.");
+            }
+
             job = new SyncJob(accountId, account.UserId)
             {
                 Status = "running",
@@ -121,6 +133,8 @@ public class ScheduledSyncService(
                 result = await SyncMonobankAsync(account, job, startedAt, ct);
             else if (account.Provider == "truelayer")
                 result = await SyncTrueLayerAsync(account, job, startedAt, ct, preAcquiredTrueLayerAccessToken);
+            else if (account.Provider == EnableBankingAdapter.Name)
+                result = await SyncEnableBankingAsync(account, job, startedAt, ct);
             else
                 throw new InvalidOperationException(
                     $"Unknown provider '{account.Provider}' for account {account.Id}.");
@@ -142,7 +156,8 @@ public class ScheduledSyncService(
             var cancelledByCaller = ex is OperationCanceledException && ct.IsCancellationRequested;
             var verdict = await _connectionHealth.RecordSyncFailureAsync(account, ex, cancelledByCaller, CancellationToken.None);
             var policyDriven = _connectionHealth.IsActive(account.Provider);
-            var (legacyCode, legacyKind) = Classify(ex, account.Provider);
+            var consentEnd = await ReadConsentEndForRefusalAsync(account, ex, accountId, job);
+            var (legacyCode, legacyKind) = Classify(ex, account.Provider, consentEnd);
             if (!policyDriven && verdict.Unconfirmed)
                 legacyKind = FailureKind.Transient;
             var errorCode = policyDriven ? verdict.Failure.Code : legacyCode;
@@ -376,6 +391,55 @@ public class ScheduledSyncService(
         return new SyncResult(true, candidates.Count, entities.Count, null, null);
     }
 
+    /// <summary>Syncs per account and day the bank lets an unattended reader make; the sync that would be the next is refused.</summary>
+    public const int EnableBankingMaxSyncsPerDay = 4;
+
+    public const string RateLimitedCode = "SYNC_RATE_LIMITED";
+
+    private async Task<SyncResult> SyncEnableBankingAsync(
+        Domain.BankAccount account, SyncJob job, DateTime startedAt, CancellationToken ct)
+    {
+        if (account.EnableBankingConnectionId is null)
+            throw new InvalidOperationException($"Enable Banking account {account.Id} has no connection id.");
+        var connectionId = account.EnableBankingConnectionId.Value;
+
+        var connection = await _enableBankingConnections.GetByIdUnscopedAsync(connectionId, ct)
+            ?? throw new InvalidOperationException($"Enable Banking connection {connectionId} not found.");
+        var sessionId = CredentialUnreadableException.Decrypt(
+            _encryption, connection.EncryptedSessionId, connection.Iv, connection.AuthTag, connection.KeyVersion);
+
+        var provider = (EnableBankingAdapter)_providerFactory.Resolve(EnableBankingAdapter.Name);
+        var (candidates, _) = await provider.SyncTransactionsAsync(
+            sessionId, account.ExternalAccountId, account.Id, account.UserId, account.LastTransactionSyncAt, ct);
+        var entities = await PersistAndReconcileAsync(account.Id, candidates, ct);
+
+        account.LastTransactionSyncAt = DateTime.UtcNow;
+        connection.LastSyncAt = DateTime.UtcNow;
+        await _enableBankingConnections.UpdateAsync(connection, ct);
+
+        // A balance that cannot be read keeps the prior one: zeroing it would record a phantom drop in net worth.
+        decimal? latestBalance = null;
+        try
+        {
+            latestBalance = await provider.GetBalanceAsync(
+                sessionId, account.ExternalAccountId, account.AccountType == "credit", ct);
+        }
+        catch (EnableBankingException)
+        {
+        }
+
+        account.MarkActive(latestBalance ?? account.CurrentBalance ?? 0m);
+        await _accounts.UpdateAsync(account, ct);
+
+        var lastTxDate = entities.Count > 0 ? entities.Max(t => t.PostedDate ?? t.TransactionDate) : (DateTime?)null;
+        job.MarkSuccess(candidates.Count, entities.Count, lastTxDate);
+        await _syncJobs.UpdateAsync(job, ct);
+
+        _logger.SyncCompleted(job.CorrelationId ?? job.Id.ToString(), account.Id, candidates.Count, entities.Count,
+            (long)(DateTime.UtcNow - startedAt).TotalMilliseconds);
+        return new SyncResult(true, candidates.Count, entities.Count, null, null);
+    }
+
     private async Task<SyncResult> SyncTrueLayerAsync(
         Domain.BankAccount account, SyncJob job, DateTime startedAt, CancellationToken ct,
         string? preAcquiredAccessToken = null)
@@ -523,6 +587,27 @@ public class ScheduledSyncService(
         ex.StatusCode >= ServerErrorStatus && !LocalFailureCodes.Contains(ex.ErrorCode);
 
     /// <summary>
+    /// The Enable Banking consent end, read only for a refusal (401, 403, 422) that could mean the consent ran out.
+    /// Null when it cannot be read: this runs before the bookkeeping that frees the claim, so a failed read must
+    /// never stop that bookkeeping.
+    /// </summary>
+    private async Task<DateTime?> ReadConsentEndForRefusalAsync(Domain.BankAccount account, Exception ex, Guid accountId, SyncJob job)
+    {
+        if (account.EnableBankingConnectionId is not { } connectionId
+            || ex is not EnableBankingException { StatusCode: 401 or 403 or 422 })
+            return null;
+        try
+        {
+            return (await _enableBankingConnections.GetByIdUnscopedAsync(connectionId, CancellationToken.None))?.ConnectionExpiresAt;
+        }
+        catch (Exception readEx)
+        {
+            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, ConsentReadFailedCode, readEx.Message, job.RetryCount);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Shadow mode: the sync's own classification, which decides its alert and account status while the provider is
     /// not in <see cref="ConnectionHealthOptions.ActiveProviders"/>.
     /// Classifies a failed sync from the typed exception (<see cref="TrueLayerException"/> /
@@ -530,7 +615,7 @@ public class ScheduledSyncService(
     /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
     /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
     /// </summary>
-    private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider)
+    private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider, DateTime? consentEnd = null)
     {
         switch (ex)
         {
@@ -561,10 +646,27 @@ public class ScheduledSyncService(
                     401 or 403 => (tl.ErrorCode, FailureKind.CredentialSuspect),
                     _ => (tl.ErrorCode, FailureKind.Other),
                 };
+
+            case EnableBankingException eb:
+                return eb.StatusCode switch
+                {
+                    429 => (eb.ErrorCode, FailureKind.Transient),
+                    >= 500 => (eb.ErrorCode, FailureKind.Transient),
+                    // A refusal once the consent's end has passed is the consent lost, as the health policy reads it.
+                    401 or 403 or 422 when consentEnd is { } end && DateTime.UtcNow >= end
+                        => (EnableBankingFailureClassifier.ConsentLostCode, FailureKind.Reauth),
+                    401 or 403 or 422 => (eb.ErrorCode, FailureKind.CredentialSuspect),
+                    _ => (eb.ErrorCode, FailureKind.Other),
+                };
         }
 
         if (JobFailureTransientClassifier.IsTransient(ex))
-            return (provider == "monobank" ? "MONOBANK_UNAVAILABLE" : "TRUELAYER_UNAVAILABLE", FailureKind.Transient);
+            return (provider switch
+            {
+                "monobank" => "MONOBANK_UNAVAILABLE",
+                EnableBankingAdapter.Name => EnableBankingFailureClassifier.UnavailableCode,
+                _ => "TRUELAYER_UNAVAILABLE",
+            }, FailureKind.Transient);
 
         return (null, FailureKind.Other);
     }
@@ -572,6 +674,7 @@ public class ScheduledSyncService(
     private const int MaxLastSyncErrorLength = 500;
     private const string ClaimReleaseFailedCode = "SYNC_CLAIM_RELEASE_FAILED";
     private const string JobUpdateFailedCode = "SYNC_JOB_UPDATE_FAILED";
+    private const string ConsentReadFailedCode = "SYNC_CONSENT_READ_FAILED";
 
     /// <summary>
     /// What <c>LastSyncError</c> records: the error code, plus Monobank's status and body, so a

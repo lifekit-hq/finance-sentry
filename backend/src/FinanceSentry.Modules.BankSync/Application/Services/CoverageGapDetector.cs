@@ -166,6 +166,33 @@ public static class CoverageGapDetector
     }
 
     /// <summary>
+    /// The week another account of the same person starts carrying the day-to-day spend a hole's account used to carry:
+    /// the earliest week from which the carrier's spend is not quiet against the hole's <paramref name="baselineWeeklySpendUsd"/>
+    /// for <see cref="MinQuietWeeks"/> weeks running. Only an account whose history begins inside the quiet run, or at most
+    /// <see cref="MinQuietWeeks"/> weeks before it, can be that carrier: an older parallel account was always there and says
+    /// nothing about where this spend went. It is not asked whether the carrier carries now, so the answer for a quiet run
+    /// does not change from day to day; a carrier that later stalls shows as its own hole. Null when there is none.
+    /// </summary>
+    public static DateOnly? CarrierStart(
+        IReadOnlyDictionary<DateOnly, decimal> carrierWeeklySpendUsd, decimal baselineWeeklySpendUsd,
+        DateOnly quietFrom, DateOnly latestCompleteWeek)
+    {
+        var begun = carrierWeeklySpendUsd.Where(w => w.Value > 0).Select(w => w.Key).Order().ToList();
+        if (begun.Count == 0 || begun[0] < quietFrom.AddDays(-7 * MinQuietWeeks))
+            return null;
+
+        foreach (var week in begun)
+        {
+            if (week > latestCompleteWeek)
+                break;
+            if (Enumerable.Range(0, MinQuietWeeks).All(i => !IsQuiet(Spend(carrierWeeklySpendUsd, week.AddDays(7 * i)), baselineWeeklySpendUsd)))
+                return week;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Weekly spend in USD by week-start Monday from an account's day-to-day debits; converted once here, where the
     /// account's currency is in scope.
     /// </summary>

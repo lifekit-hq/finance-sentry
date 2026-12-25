@@ -21,6 +21,7 @@ public sealed class DisconnectInstitutionCommandHandler(
     IBankAccountRepository accounts,
     IMonobankCredentialRepository monobankCredentials,
     ITrueLayerConnectionRepository trueLayerConnections,
+    IEnableBankingConnectionRepository enableBankingConnections,
     IAlertGeneratorService alerts,
     IRecurringJobManager recurringJobs)
     : ICommandHandler<DisconnectInstitutionCommand, DisconnectInstitutionResult>
@@ -54,6 +55,9 @@ public sealed class DisconnectInstitutionCommandHandler(
             case "truelayer":
                 await trueLayerConnections.DeleteAsync(command.InstitutionId, ct);
                 break;
+            case "enablebanking":
+                await enableBankingConnections.DeleteAsync(command.InstitutionId, ct);
+                break;
             default:
                 throw new InvalidOperationException(
                     $"Provider '{command.Provider}' is not routed through the banking institution disconnect handler.");
@@ -70,6 +74,7 @@ public sealed class DisconnectInstitutionCommandHandler(
         {
             "monobank" => [.. all.Where(a => a.MonobankCredentialId == institutionId)],
             "truelayer" => [.. all.Where(a => a.TrueLayerConnectionId == institutionId)],
+            "enablebanking" => [.. all.Where(a => a.EnableBankingConnectionId == institutionId)],
             _ => [],
         };
     }
@@ -80,6 +85,7 @@ public sealed class DisconnectInstitutionCommandHandler(
         {
             "monobank" => await monobankCredentials.GetByIdAsync(institutionId, ct) is { } m && m.UserId == userId,
             "truelayer" => await trueLayerConnections.GetByIdAsync(institutionId, ct) is { } t && t.UserId == userId,
+            "enablebanking" => await enableBankingConnections.GetByIdAsync(institutionId, ct) is { } e && e.UserId == userId,
             _ => false,
         };
     }

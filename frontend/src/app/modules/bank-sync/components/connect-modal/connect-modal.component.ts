@@ -62,6 +62,8 @@ export class ConnectModalComponent {
         return 'monobank';
       case 'truelayer-picker':
         return 'truelayer';
+      case 'enablebanking-form':
+        return 'enablebanking';
       case 'binance-form':
         return 'binance';
       case 'revolut-x-form':

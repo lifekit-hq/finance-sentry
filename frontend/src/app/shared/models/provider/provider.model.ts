@@ -1,7 +1,8 @@
 import {type Nullable} from '@lifekit-hq/ui';
-export type Provider = 'monobank' | 'binance' | 'revolut_x' | 'ibkr' | 'inzhur' | 'truelayer';
+export type Provider =
+  'monobank' | 'binance' | 'revolut_x' | 'ibkr' | 'inzhur' | 'truelayer' | 'enablebanking';
 
-export type BankProvider = Extract<Provider, 'monobank' | 'truelayer'>;
+export type BankProvider = Extract<Provider, 'monobank' | 'truelayer' | 'enablebanking'>;
 
 export type CryptoProvider = Extract<Provider, 'binance' | 'revolut_x'>;
 
@@ -18,7 +19,8 @@ export type ProviderFormShape =
   | 'key-private-key'
   | 'user-pass'
   | 'pasted-session'
-  | 'open-banking-picker';
+  | 'open-banking-picker'
+  | 'open-banking-redirect';
 
 export interface ProviderDescriptor {
   readonly slug: Provider;

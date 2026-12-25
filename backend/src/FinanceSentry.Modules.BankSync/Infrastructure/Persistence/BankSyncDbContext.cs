@@ -24,6 +24,7 @@ public class BankSyncDbContext(DbContextOptions<BankSyncDbContext> options, ICur
     public DbSet<SyncJob> SyncJobs { get; set; } = null!;
     public DbSet<MonobankCredential> MonobankCredentials { get; set; } = null!;
     public DbSet<TrueLayerConnection> TrueLayerConnections { get; set; } = null!;
+    public DbSet<EnableBankingConnection> EnableBankingConnections { get; set; } = null!;
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<MccCategory> MccCategories { get; set; } = null!;
     public DbSet<MerchantKeyword> MerchantKeywords { get; set; } = null!;
@@ -70,6 +71,7 @@ public class BankSyncDbContext(DbContextOptions<BankSyncDbContext> options, ICur
         bab.HasMany(ba => ba.SyncJobs).WithOne(sj => sj.Account).HasForeignKey(sj => sj.AccountId).OnDelete(DeleteBehavior.Cascade);
         bab.HasOne(ba => ba.MonobankCredential).WithMany(mc => mc.BankAccounts).HasForeignKey(ba => ba.MonobankCredentialId).OnDelete(DeleteBehavior.SetNull).IsRequired(false);
         bab.HasOne(ba => ba.TrueLayerConnection).WithMany(tc => tc.BankAccounts).HasForeignKey(ba => ba.TrueLayerConnectionId).OnDelete(DeleteBehavior.SetNull).IsRequired(false);
+        bab.HasOne(ba => ba.EnableBankingConnection).WithMany(ec => ec.BankAccounts).HasForeignKey(ba => ba.EnableBankingConnectionId).OnDelete(DeleteBehavior.SetNull).IsRequired(false);
         bab.HasConnectionHealth(ba => ba.Health);
 
         var mcb = modelBuilder.Entity<MonobankCredential>();
@@ -98,6 +100,22 @@ public class BankSyncDbContext(DbContextOptions<BankSyncDbContext> options, ICur
         tlb.Property(tc => tc.KeyVersion).HasDefaultValue(1);
         tlb.Property(tc => tc.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         tlb.HasConnectionHealth(tc => tc.Health);
+
+        var ebb = modelBuilder.Entity<EnableBankingConnection>();
+        ebb.HasKey(ec => ec.Id);
+        ebb.HasIndex(ec => ec.UserId).HasDatabaseName("idx_enablebanking_connection_user_id");
+        ebb.HasIndex(ec => new { ec.UserId, ec.ProviderId }).IsUnique().HasDatabaseName("idx_enablebanking_connection_user_provider_unique");
+        ebb.HasIndex(ec => ec.Reference).IsUnique().HasDatabaseName("idx_enablebanking_connection_reference_unique");
+        ebb.Property(ec => ec.ProviderId).IsRequired().HasMaxLength(64);
+        ebb.Property(ec => ec.ProviderDisplayName).IsRequired().HasMaxLength(255);
+        ebb.Property(ec => ec.Reference).IsRequired().HasMaxLength(64);
+        ebb.Property(ec => ec.Status).IsRequired().HasMaxLength(20).HasDefaultValue("CREATED");
+        ebb.Property(ec => ec.EncryptedSessionId).IsRequired();
+        ebb.Property(ec => ec.Iv).IsRequired();
+        ebb.Property(ec => ec.AuthTag).IsRequired();
+        ebb.Property(ec => ec.KeyVersion).HasDefaultValue(1);
+        ebb.Property(ec => ec.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        ebb.HasConnectionHealth(ec => ec.Health);
 
         var tb = modelBuilder.Entity<Transaction>();
         tb.HasKey(t => t.Id);

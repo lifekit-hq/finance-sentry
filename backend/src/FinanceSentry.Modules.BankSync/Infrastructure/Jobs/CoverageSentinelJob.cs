@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 /// <see cref="CoverageGapDetector"/>) while its syncs succeed is most likely not where the person pays any more. It
 /// raises a <c>CoverageGap</c> alert and records the period as a <see cref="CoverageHole"/> that budget and estimate
 /// readers skip (<see cref="ICoverageHoleReader"/>). The hole closes, and the alert resolves, when the account's spend
-/// flows again. Only reads transactions and sync history we already hold: no provider call.
+/// flows again, or when another account of the same person carries it (see <see cref="CoverageGapDetector.CarrierStart"/>). Only reads transactions and sync history we already hold: no provider call.
 /// </summary>
 public sealed class CoverageSentinelJob(
     BankSyncDbContext db,
@@ -80,6 +80,26 @@ public sealed class CoverageSentinelJob(
             .GroupBy(r => r.AccountId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var weeklyByAccount = new Dictionary<Guid, Dictionary<DateOnly, decimal>>();
+        foreach (var account in accounts)
+            weeklyByAccount[account.Id] = Weekly(account.Currency, spendByAccount.GetValueOrDefault(account.Id) ?? []);
+
+        // The week another account of the same person starts carrying the spend this account's baseline stands for.
+        DateOnly? CarrierWeek(AccountRow account, decimal baseline, DateOnly quietFrom) => accounts
+            .Where(other => other.Id != account.Id && other.UserId == account.UserId)
+            .Select(other => CoverageGapDetector.CarrierStart(weeklyByAccount[other.Id], baseline, quietFrom, latestWeek))
+            .Where(week => week is not null)
+            .Min();
+
+        // A quiet run that already had its hole closed (its spend moved to a carrier) is not opened again.
+        var closedHoleStarts = (await db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name])
+                .AsNoTracking()
+                .Where(h => h.To != null)
+                .Select(h => new { h.AccountId, h.From })
+                .ToListAsync(ct))
+            .Select(h => (h.AccountId, h.From))
+            .ToHashSet();
+
         foreach (var account in accounts)
         {
             openHoles.TryGetValue(account.Id, out var openHole);
@@ -92,9 +112,14 @@ public sealed class CoverageSentinelJob(
                 var synced = recentlySynced.Contains(account.Id);
 
                 if (openHole is not null)
-                    await ReviewOpenHoleAsync(account, openHole, weekly, latestWeek, synced, ct);
+                    await ReviewOpenHoleAsync(
+                        account, openHole, weekly, latestWeek, synced, ct,
+                        CarrierWeek(account, openHole.BaselineWeeklySpendUsd, openHole.From));
                 else if (synced)
-                    await DetectAsync(account, weekly, latestWeek, ct);
+                    await DetectAsync(
+                        account, weekly, latestWeek, ct,
+                        carrierOf: (baseline, quietFrom) => CarrierWeek(account, baseline, quietFrom),
+                        alreadyClosed: closedHoleStarts);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -131,13 +156,21 @@ public sealed class CoverageSentinelJob(
     }
 
     private async Task DetectAsync(
-        AccountRow account, Dictionary<DateOnly, decimal> weekly, DateOnly latestWeek, CancellationToken ct)
+        AccountRow account, Dictionary<DateOnly, decimal> weekly, DateOnly latestWeek, CancellationToken ct,
+        Func<decimal, DateOnly, DateOnly?> carrierOf, HashSet<(Guid AccountId, DateOnly From)> alreadyClosed)
     {
         if (weekly.Count == 0)
             return;
 
         var finding = CoverageGapDetector.Detect(weekly, weekly.Keys.Min(), latestWeek);
         if (finding is null)
+            return;
+
+        // The spend moved to another account of the person that we read: not a gap, so no hole opens over it. A carrier
+        // that began after the quiet run did leave a gap before it; that hole closed once and stays closed.
+        if (alreadyClosed.Contains((account.Id, finding.QuietFrom)))
+            return;
+        if (carrierOf(finding.BaselineWeeklySpendUsd, finding.QuietFrom) is { } carrierFrom && carrierFrom <= finding.QuietFrom)
             return;
 
         // Alert first: when it fails nothing is stored, so tomorrow's run finds the gap again instead of leaving a hole
@@ -161,8 +194,19 @@ public sealed class CoverageSentinelJob(
 
     private async Task ReviewOpenHoleAsync(
         AccountRow account, CoverageHole hole, Dictionary<DateOnly, decimal> weekly, DateOnly latestWeek, bool synced,
-        CancellationToken ct)
+        CancellationToken ct, DateOnly? carrierFrom)
     {
+        // Another account of the person carries the spend: the hole ends where that account's history begins (never before
+        // it began, so a carrier older than the hole leaves it empty).
+        if (carrierFrom is { } carried)
+        {
+            var end = carried.AddDays(-1) < hole.From.AddDays(-1) ? hole.From.AddDays(-1) : carried.AddDays(-1);
+            await alerts.ResolveCoverageGapAlertAsync(account.UserId, account.Id, ct);
+            await CloseHoleAsync(hole.Id, end, ct);
+            logger.LogInformation("Coverage gap on account {AccountId} closed: another account carries the spend from {Week}.", account.Id, carried);
+            return;
+        }
+
         // Closing mirrors opening: the hole stays open until MinQuietWeeks consecutive complete weeks are no longer
         // quiet, so one stray purchase in a quiet stretch does not end it. A sync that is not succeeding keeps it open
         // too: with no fresh read the account's weeks say nothing about whether the spend came back.

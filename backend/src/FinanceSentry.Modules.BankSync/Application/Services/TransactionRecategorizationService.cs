@@ -7,6 +7,7 @@ using FinanceSentry.Modules.BankSync.Application.Services.CategoryMapping;
 using FinanceSentry.Modules.BankSync.Domain;
 using FinanceSentry.Modules.BankSync.Domain.Interfaces;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 using Microsoft.Extensions.Logging;
@@ -207,8 +208,8 @@ public class TransactionRecategorizationService(
     // ingest decision — never reverse one (#553). A null means no rule claimed the row, which
     // leaves it eligible for a provider re-fetch in pass 2.
     //
-    // SourceCategory is written by the TrueLayer adapter alone and holds the provider's raw
-    // wording, so it goes through the same mapper ingest used; handing the ladder the raw string
+    // SourceCategory is written by the TrueLayer and Enable Banking adapters and holds the provider's raw
+    // wording, so it goes through the same mapping ingest used; handing the ladder the raw string
     // would fail canonical-key validation and silently drop the provider rung on this path only.
     private string? ResolveFromRaw(Transaction t, IReadOnlyList<ActiveInstallmentPlan> installmentPlans) =>
         _categorizer.Categorize(
@@ -218,7 +219,8 @@ public class TransactionRecategorizationService(
                 TransactionType: t.TransactionType,
                 Amount: t.Amount,
                 Mcc: t.Mcc,
-                ProviderCategory: _categoryMapper.MapStored(t.SourceCategory)),
+                ProviderCategory: EnableBankingAdapter.ProviderCategoryOf(t.SourceCategory, t.TransactionType)
+                    ?? _categoryMapper.MapStored(t.SourceCategory)),
             installmentPlans);
 
     private async Task<IReadOnlyList<TransactionCandidate>> FetchCandidatesAsync(

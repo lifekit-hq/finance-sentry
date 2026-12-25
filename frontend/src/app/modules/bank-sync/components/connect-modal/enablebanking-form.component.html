@@ -1,0 +1,24 @@
+<div class="flex flex-col gap-cmn-6">
+  <p class="text-cmn-sm text-text-secondary">
+    Reads your Revolut credit card (Ireland) read-only through Enable Banking. Start this from
+    Finance Sentry on your phone, in the browser you signed in with: Revolut offers the card only
+    when you approve inside its mobile app, and the approval must return to the same browser. Tick
+    the credit card when asked. The consent lasts about 180 days.
+  </p>
+
+  @if (store.errorMessage()) {
+    <cmn-alert variant="error">{{ store.errorMessage() }}</cmn-alert>
+  }
+
+  <cmn-dialog-actions align="between">
+    <cmn-button (clicked)="back()" variant="secondary" icon="ArrowLeft">Back</cmn-button>
+    <cmn-button
+      [loading]="store.isConnectLoading()"
+      [disabled]="store.isConnectLoading()"
+      (clicked)="connect()"
+      variant="primary"
+    >
+      Connect Revolut card
+    </cmn-button>
+  </cmn-dialog-actions>
+</div>

@@ -27,6 +27,7 @@ public class DisconnectInstitutionCommandTests
             accounts.Object,
             new Mock<IMonobankCredentialRepository>().Object,
             new Mock<ITrueLayerConnectionRepository>().Object,
+            new Mock<IEnableBankingConnectionRepository>().Object,
             new Mock<IAlertGeneratorService>().Object,
             recurringJobs.Object);
 

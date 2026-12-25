@@ -315,4 +315,111 @@ public class CoverageSentinelJobTests
         _alerts.Verify(a => a.ResolveCoverageGapAlertAsync(
             It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    private static DateTime Day(int month, int day) => new(2026, month, day, 0, 0, 0, DateTimeKind.Utc);
+
+    private async Task AdvanceToOctoberWithSuccessfulSyncsAsync(params BankAccount[] accounts)
+    {
+        foreach (var a in accounts)
+            _db.SyncJobs.Add(new SyncJob(a.Id, a.UserId)
+            {
+                Status = "success", StartedAt = Today.UtcDateTime.AddDays(15), CompletedAt = Today.UtcDateTime.AddDays(15),
+            });
+        await _db.SaveChangesAsync();
+        _time.SetUtcNow(Today.AddDays(15)); // 2026-10-07, latest complete week starts 09-28
+    }
+
+    [Fact]
+    public async Task Spend_that_moved_to_another_account_of_the_same_person_opens_no_hole()
+    {
+        var userId = Guid.NewGuid();
+        var current = AddAccount(userId);
+        var card = AddAccount(userId);
+        Spend(current, Start, Day(9, 6), 25m);
+        Spend(card, Day(8, 31), Day(9, 20), 25m); // carries the same weekly spend from the week the current account stops
+        await _db.SaveChangesAsync();
+
+        await Job().ExecuteAsync();
+
+        Assert.Empty(await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).ToListAsync());
+        _alerts.Verify(a => a.GenerateCoverageGapAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<decimal>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Another_persons_spend_is_not_a_carrier()
+    {
+        var current = AddAccount(Guid.NewGuid());
+        var strangersCard = AddAccount(Guid.NewGuid());
+        Spend(current, Start, Day(9, 6), 25m);
+        Spend(strangersCard, Day(8, 31), Day(9, 20), 25m);
+        await _db.SaveChangesAsync();
+
+        await Job().ExecuteAsync();
+
+        var hole = await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync();
+        Assert.Equal(current.Id, hole.AccountId);
+    }
+
+    [Fact]
+    public async Task An_open_hole_closes_the_week_before_another_account_of_the_person_starts_carrying_the_spend()
+    {
+        var userId = Guid.NewGuid();
+        var current = AddAccount(userId);
+        var card = AddAccount(userId);
+        Spend(current, Start, Day(9, 6), 25m);
+        await _db.SaveChangesAsync();
+        await Job().ExecuteAsync();
+        Assert.Null((await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync()).To);
+
+        Spend(card, Day(9, 14), Day(10, 4), 25m); // two normal weeks, 09-14 and 09-21, before the latest complete week
+        await AdvanceToOctoberWithSuccessfulSyncsAsync(current, card);
+
+        await Job().ExecuteAsync();
+
+        var hole = await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync();
+        Assert.Equal(new DateOnly(2026, 9, 13), hole.To);
+        _alerts.Verify(a => a.ResolveCoverageGapAlertAsync(userId, current.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task An_open_hole_stays_open_when_only_another_persons_account_carries_the_spend()
+    {
+        var current = AddAccount(Guid.NewGuid());
+        var strangersCard = AddAccount(Guid.NewGuid());
+        Spend(current, Start, Day(9, 6), 25m);
+        await _db.SaveChangesAsync();
+        await Job().ExecuteAsync();
+
+        Spend(strangersCard, Day(9, 14), Day(10, 4), 25m);
+        await AdvanceToOctoberWithSuccessfulSyncsAsync(current, strangersCard);
+
+        await Job().ExecuteAsync();
+
+        Assert.Null((await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleAsync(h => h.AccountId == current.Id)).To);
+    }
+
+    [Fact]
+    public async Task A_quiet_run_whose_hole_already_closed_is_not_opened_again()
+    {
+        var userId = Guid.NewGuid();
+        var current = AddAccount(userId);
+        var card = AddAccount(userId);
+        Spend(current, Start, Day(9, 6), 25m);
+        await _db.SaveChangesAsync();
+        await Job().ExecuteAsync();
+        Spend(card, Day(9, 14), Day(10, 4), 25m);
+        await AdvanceToOctoberWithSuccessfulSyncsAsync(current, card);
+        await Job().ExecuteAsync(); // closes the hole at 09-13
+
+        await Job().ExecuteAsync();
+
+        var holes = await _db.CoverageHoles.IgnoreQueryFilters([OwnerQueryFilter.Name]).ToListAsync();
+        Assert.Single(holes);
+        Assert.NotNull(holes[0].To);
+        _alerts.Verify(a => a.GenerateCoverageGapAlertAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<decimal>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

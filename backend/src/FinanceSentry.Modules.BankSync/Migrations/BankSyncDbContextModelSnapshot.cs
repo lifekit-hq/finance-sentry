@@ -18,7 +18,7 @@ namespace FinanceSentry.Modules.BankSync.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("bank_sync")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -84,6 +84,9 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                     b.Property<decimal?>("CurrentBalance")
                         .HasPrecision(15, 2)
                         .HasColumnType("numeric(15,2)");
+
+                    b.Property<Guid?>("EnableBankingConnectionId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ExternalAccountId")
                         .IsRequired()
@@ -154,6 +157,8 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EnableBankingConnectionId");
 
                     b.HasIndex("ExternalAccountId")
                         .IsUnique()
@@ -384,6 +389,84 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                         .HasDatabaseName("idx_detection_phrase_kind_phrase_unique");
 
                     b.ToTable("detection_phrases", "bank_sync");
+                });
+
+            modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.EnableBankingConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("AuthTag")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime?>("ConnectionExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<byte[]>("EncryptedSessionId")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("Iv")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("KeyVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<DateTime?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("CREATED");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasDatabaseName("idx_enablebanking_connection_reference_unique");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_enablebanking_connection_user_id");
+
+                    b.HasIndex("UserId", "ProviderId")
+                        .IsUnique()
+                        .HasDatabaseName("idx_enablebanking_connection_user_provider_unique");
+
+                    b.ToTable("EnableBankingConnections", "bank_sync");
                 });
 
             modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.MccCategory", b =>
@@ -777,6 +860,11 @@ namespace FinanceSentry.Modules.BankSync.Migrations
 
             modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.BankAccount", b =>
                 {
+                    b.HasOne("FinanceSentry.Modules.BankSync.Domain.EnableBankingConnection", "EnableBankingConnection")
+                        .WithMany("BankAccounts")
+                        .HasForeignKey("EnableBankingConnectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FinanceSentry.Modules.BankSync.Domain.MonobankCredential", "MonobankCredential")
                         .WithMany("BankAccounts")
                         .HasForeignKey("MonobankCredentialId")
@@ -834,6 +922,8 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                                 .HasForeignKey("BankAccountId");
                         });
 
+                    b.Navigation("EnableBankingConnection");
+
                     b.Navigation("Health")
                         .IsRequired();
 
@@ -851,6 +941,59 @@ namespace FinanceSentry.Modules.BankSync.Migrations
                         .IsRequired();
 
                     b.Navigation("Counterparty");
+                });
+
+            modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.EnableBankingConnection", b =>
+                {
+                    b.OwnsOne("FinanceSentry.Core.Connections.ConnectionHealth", "Health", b1 =>
+                        {
+                            b1.Property<Guid>("EnableBankingConnectionId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("ConsecutiveFailures")
+                                .HasColumnType("integer");
+
+                            b1.Property<DateTimeOffset?>("FirstFailureAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<DateTimeOffset?>("LastFailureAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastFailureClass")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<string>("LastFailureCode")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.Property<DateTimeOffset?>("LastSuccessAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<DateTimeOffset?>("NotBefore")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("State")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<DateTimeOffset?>("StateChangedAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<DateTimeOffset?>("SuspectSince")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.HasKey("EnableBankingConnectionId");
+
+                            b1.ToTable("EnableBankingConnections", "bank_sync");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EnableBankingConnectionId");
+                        });
+
+                    b.Navigation("Health")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.MccCategory", b =>
@@ -1009,6 +1152,11 @@ namespace FinanceSentry.Modules.BankSync.Migrations
             modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.Counterparty", b =>
                 {
                     b.Navigation("Rules");
+                });
+
+            modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.EnableBankingConnection", b =>
+                {
+                    b.Navigation("BankAccounts");
                 });
 
             modelBuilder.Entity("FinanceSentry.Modules.BankSync.Domain.MonobankCredential", b =>

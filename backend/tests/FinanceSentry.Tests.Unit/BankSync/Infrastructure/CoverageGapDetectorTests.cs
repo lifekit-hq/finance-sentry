@@ -240,4 +240,59 @@ public class CoverageGapDetectorTests
     [Fact]
     public void The_latest_complete_week_excludes_the_current_one()
         => Assert.Equal(new DateOnly(2026, 9, 14), CoverageGapDetector.LatestCompleteWeek(new DateOnly(2026, 9, 27)));
+
+    // Intent (FIS-26 card-feed): a hole ends where another account of the same person carries the spend.
+    [Fact]
+    public void CarrierStart_IsTheFirstWeekOfTwoNormalWeeksThatBeginNearTheHole()
+    {
+        var carrier = new Dictionary<DateOnly, decimal>
+        {
+            [new DateOnly(2026, 8, 24)] = 5m,
+            [new DateOnly(2026, 8, 31)] = 90m,
+            [new DateOnly(2026, 9, 7)] = 110m,
+            [new DateOnly(2026, 9, 14)] = 95m,
+        };
+
+        Assert.Equal(new DateOnly(2026, 8, 31), CoverageGapDetector.CarrierStart(carrier, Usual, QuietFrom, Latest));
+    }
+
+    // The answer must not flip when the carrier later stalls: a stall is its own hole.
+    [Fact]
+    public void CarrierStart_IsStillFoundWhenTheCarrierHasSinceGoneQuiet()
+    {
+        var carrier = new Dictionary<DateOnly, decimal>
+        {
+            [new DateOnly(2026, 8, 31)] = 90m,
+            [new DateOnly(2026, 9, 7)] = 110m,
+            [new DateOnly(2026, 9, 14)] = 10m,
+        };
+
+        Assert.Equal(new DateOnly(2026, 8, 31), CoverageGapDetector.CarrierStart(carrier, Usual, QuietFrom, Latest));
+    }
+
+    [Fact]
+    public void CarrierStart_IsNullWhenTheCarrierSpentLongBeforeTheHole()
+    {
+        var carrier = new Dictionary<DateOnly, decimal>
+        {
+            [new DateOnly(2026, 7, 6)] = 90m,
+            [new DateOnly(2026, 9, 7)] = 110m,
+            [new DateOnly(2026, 9, 14)] = 95m,
+        };
+
+        Assert.Null(CoverageGapDetector.CarrierStart(carrier, Usual, QuietFrom, Latest));
+    }
+
+    [Fact]
+    public void CarrierStart_IsNullWhenTheCarrierNeverHoldsTwoNormalWeeks()
+    {
+        var carrier = new Dictionary<DateOnly, decimal>
+        {
+            [new DateOnly(2026, 8, 31)] = 90m,
+            [new DateOnly(2026, 9, 7)] = 10m,
+            [new DateOnly(2026, 9, 14)] = 95m,
+        };
+
+        Assert.Null(CoverageGapDetector.CarrierStart(carrier, Usual, QuietFrom, Latest));
+    }
 }

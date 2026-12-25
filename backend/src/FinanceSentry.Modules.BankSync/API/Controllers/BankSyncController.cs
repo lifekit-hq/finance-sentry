@@ -35,6 +35,9 @@ public class BankSyncController(
     ICommandHandler<FinalizeTrueLayerConnectCommand, FinalizeTrueLayerConnectResult> finalizeTrueLayerConnectHandler,
     ICommandHandler<DisconnectInstitutionCommand, DisconnectInstitutionResult> disconnectInstitutionHandler,
     IOptions<TrueLayerOptions> trueLayerOptions,
+    ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult> beginEnableBankingConnectHandler,
+    ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult> finalizeEnableBankingConnectHandler,
+    IOptions<FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingOptions> enableBankingOptions,
     ILogger<BankSyncController> logger,
     IBankAccountRepository accounts,
     ITransactionRepository transactions,
@@ -420,6 +423,60 @@ public class BankSyncController(
         {
             logger.LogError(ex, "TrueLayer callback finalization failed: code={ErrorCode}, message={Message}",
                 ex.ErrorCode, ex.Message);
+            return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(ex.ErrorCode)}");
+        }
+    }
+
+    // ── POST /api/v1/accounts/enablebanking/connect ──────────────────────────
+    // Starts a consent at the configured bank (Revolut) and returns the address the person opens, on their phone for
+    // the card: Revolut offers a credit card only when the approval runs in its mobile app.
+
+    private const string EnableBankingStateCookie = "fs_enablebanking_state";
+
+    [Authorize(Policy = AuthPolicies.RequireConnectionsManage)]
+    [HttpPost("enablebanking/connect")]
+    public async Task<IActionResult> BeginEnableBankingConnect(CancellationToken ct)
+    {
+        var result = await beginEnableBankingConnectHandler.Handle(new BeginEnableBankingConnectCommand(User.RequireUserId()), ct);
+        Response.Cookies.Append(EnableBankingStateCookie, result.Reference, TrueLayerStateCookieOptions(
+            DateTimeOffset.UtcNow.Add(TrueLayerStateCookieLifetime)));
+        return Ok(result);
+    }
+
+    // ── GET /api/v1/accounts/enablebanking/callback?code=&state=&error= ─────
+    // Same correlation-cookie pattern as the TrueLayer callback: finalizes only for the browser that started the flow.
+
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingPolicies.Anonymous)]
+    [HttpGet("enablebanking/callback")]
+    public async Task<IActionResult> EnableBankingCallback(
+        [FromQuery] string? code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
+        CancellationToken ct = default)
+    {
+        var frontendBase = enableBankingOptions.Value.FrontendRedirectBase.TrimEnd('/');
+        var boundState = Request.Cookies[EnableBankingStateCookie];
+        Response.Cookies.Delete(EnableBankingStateCookie, TrueLayerStateCookieOptions(expires: null));
+
+        if (!string.IsNullOrEmpty(error))
+            return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_CONSENT_REFUSED");
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
+            return Redirect($"{frontendBase}/accounts/list?connectError=MISSING_CODE_OR_STATE");
+        if (!string.Equals(boundState, state, StringComparison.Ordinal))
+        {
+            logger.LogWarning("Enable Banking callback state does not match the connect flow started in this browser.");
+            return Redirect($"{frontendBase}/accounts/list?connectError=ENABLEBANKING_STATE_MISMATCH");
+        }
+
+        try
+        {
+            await finalizeEnableBankingConnectHandler.Handle(new FinalizeEnableBankingConnectCommand(state, code), ct);
+            return Redirect($"{frontendBase}/accounts/list?connected=enablebanking");
+        }
+        catch (FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking.EnableBankingException ex)
+        {
+            logger.LogError(ex, "Enable Banking callback finalization failed: code={ErrorCode}", ex.ErrorCode);
             return Redirect($"{frontendBase}/accounts/list?connectError={Uri.EscapeDataString(ex.ErrorCode)}");
         }
     }

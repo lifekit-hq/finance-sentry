@@ -1,5 +1,6 @@
 namespace FinanceSentry.Tests.Unit.BankSync.Connections;
 
+using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Modules.BankSync.Application.Connections;
@@ -44,10 +45,21 @@ public class BankConnectionHealthProbeTests
             .ReturnsAsync(new MonobankClientInfo("c1", "Client", [new MonobankAccountInfo("acc-1", "Black", "black", "**1234", 980, 100, 0)]));
     }
 
+    private readonly Mock<IEnableBankingConnectionRepository> _enableBanking = EmptyEnableBanking();
+
+    private static Mock<IEnableBankingConnectionRepository> EmptyEnableBanking()
+    {
+        var repo = new Mock<IEnableBankingConnectionRepository>();
+        repo.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        return repo;
+    }
+
     private BankConnectionHealthProbe CreateProbe() =>
         new(
             _monobank.Object,
             _trueLayer.Object,
+            _enableBanking.Object,
+            Mock.Of<IEnableBankingClient>(),
             _monobankAdapter.Object,
             _cache,
             _tokenRefresh.Object,
@@ -72,10 +84,14 @@ public class BankConnectionHealthProbeTests
         _trueLayer.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([_connection, new TrueLayerConnection(Guid.NewGuid(), "other", "Other", "ref-2")]);
 
+        var enableBanking = new EnableBankingConnection(Guid.NewGuid(), "revolut-ie", "Revolut", "ref-eb");
+        enableBanking.ApplyHealth(Suspect());
+        _enableBanking.Setup(r => r.GetAllLinkedUnscopedAsync(It.IsAny<CancellationToken>())).ReturnsAsync([enableBanking]);
+
         var candidates = await CreateProbe().ListCandidatesAsync();
 
         candidates.Select(c => c.Subject.Provider).Should().BeEquivalentTo(
-            [MonobankFailureClassifier.ProviderName, TrueLayerFailureClassifier.ProviderName]);
+            [MonobankFailureClassifier.ProviderName, TrueLayerFailureClassifier.ProviderName, EnableBankingFailureClassifier.ProviderName]);
         candidates.Should().OnlyContain(c => !c.ProbesDormant);
     }
 
