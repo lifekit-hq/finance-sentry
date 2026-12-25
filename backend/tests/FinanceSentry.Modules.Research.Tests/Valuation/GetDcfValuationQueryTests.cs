@@ -20,9 +20,9 @@ using Xunit;
 /// DCF reproduces the price), every override, every fallback flag, every not-applicable / not-evaluable path with its
 /// typed reason and no number, the equity bridge, the exit-multiple cross-check and the short-reply shape.
 /// Synthetic target (amounts in millions): revenue 1,000 / 1,100 / 1,200 at a flat 20% operating margin, D&amp;A 5%
-/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax cap,
-/// the base-year flag, the cost-of-debt ceiling and the equity-investments flag run on BP's and Eni's Yahoo readings
-/// instead.
+/// and capex 6% of revenue, net debt 300 over 100 shares priced at 20, beta 1.0 and a 4% 10-year yield. The tax rate,
+/// the base-year flag, the cost-of-debt ceiling and the equity-investments flag run on Yahoo readings of BP, Eni,
+/// Equinor, Harbour Energy and American Airlines instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
 public sealed class GetDcfValuationQueryTests : IDisposable
@@ -39,7 +39,7 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         int year, decimal revenue, decimal? tax = null, decimal? interest = null, decimal? workingCapital = null,
         decimal? depreciation = null, decimal? capex = null, decimal margin = 0.20m)
         => new(
-            new DateOnly(year, 12, 31), revenue, revenue * margin, tax, tax is null ? null : revenue * 0.175m,
+            new DateOnly(year, 12, 31), revenue, revenue * margin, tax, tax is null ? null : revenue * 0.175m, null,
             interest, depreciation ?? revenue * 0.05m, capex ?? -revenue * 0.06m, workingCapital);
 
     // Tax 35 / 40 / 45 over pretax 175 / 192.5 / 210 -> a 20.8% effective rate; working capital -6 / -5 (2025 / 2024).
@@ -50,28 +50,29 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         Year(2023, 1000m, tax: 35m, interest: null, workingCapital: null),
     ];
 
-    // BP's Yahoo fundamentals timeseries on Dec 25, 2026, in millions of dollars: revenue, operating income, tax
-    // provision, pretax income, interest, D&A, capex, change in working capital and equity-accounted investments.
+    // Yahoo fundamentals timeseries on Dec 25, 2026, in millions of the statements' currency (dollars, euros for Eni):
+    // revenue, operating income, tax provision, pretax income, total unusual items, interest, D&A, capex, change in
+    // working capital and, for BP and Eni, equity-accounted investments. Each filer's quoteSummary the same day: price,
+    // beta, total debt and cash, the implied share count in units of the quoted listing and the market capitalisation.
     private static List<DcfAnnualPeriod> BpHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, 5_128m, 17_822m, -13_221m, -4_820m, 20_725m),
-        new(new DateOnly(2024, 12, 31), 189_185m, 13_615m, 5_553m, 6_782m, 4_579m, 16_622m, -15_297m, 3_975m, 20_032m),
-        new(new DateOnly(2023, 12, 31), 210_130m, 31_049m, 7_869m, 23_749m, 3_826m, 15_928m, -14_285m, -3_338m, 20_249m),
-        new(new DateOnly(2022, 12, 31), 241_392m, 41_447m, 16_762m, 15_405m, 2_623m, 14_318m, -12_069m, -6_270m, 20_601m),
+        new(new DateOnly(2025, 12, 31), 189_335m, 15_808m, 6_451m, 7_746m, -5_393m, 5_128m, 17_822m, -13_221m, -4_820m, 20_725m),
+        new(new DateOnly(2024, 12, 31), 189_185m, 13_615m, 5_553m, 6_782m, -7_084m, 4_579m, 16_622m, -15_297m, 3_975m, 20_032m),
+        new(new DateOnly(2023, 12, 31), 210_130m, 31_049m, 7_869m, 23_749m, -6_283m, 3_826m, 15_928m, -14_285m, -3_338m, 20_249m),
+        new(new DateOnly(2022, 12, 31), 241_392m, 41_447m, 16_762m, 15_405m, -27_078m, 2_623m, 14_318m, -12_069m, -6_270m, 20_601m),
     ];
 
-    // BP's quoteSummary the same day: price, beta, total debt and cash, and the implied share count in ADR units.
     private static ValuationCurrentMetrics BpMetrics() => Metrics(
         "BP", price: 43.45m, beta: -0.214m, debt: 69_616m, cash: 43_053m, shares: 2_575.7126m, marketCap: 111_914.7m,
         industry: "Oil & Gas Integrated");
 
-    // Eni's Yahoo fundamentals timeseries on Dec 25, 2026, in millions of euros, in BpHistory's order.
+    // In millions of euros.
     private static List<DcfAnnualPeriod> EniHistory() =>
     [
-        new(new DateOnly(2025, 12, 31), 82_151m, 4_506m, 3_020m, 5_778m, 8_170m, 7_349m, -9_229m, 2_735m, 13_155m),
-        new(new DateOnly(2024, 12, 31), 88_797m, 6_653m, 3_725m, 6_489m, 8_980m, 7_600m, -8_490m, 1_286m, 14_150m),
-        new(new DateOnly(2023, 12, 31), 93_717m, 9_017m, 5_368m, 10_228m, 8_113m, 7_479m, -9_215m, 1_811m, 12_630m),
-        new(new DateOnly(2022, 12, 31), 132_512m, 19_810m, 8_088m, 22_049m, 9_333m, 7_205m, -8_059m, -1_279m, 12_092m),
+        new(new DateOnly(2025, 12, 31), 82_151m, 4_506m, 3_020m, 5_778m, -368m, 8_170m, 7_349m, -9_229m, 2_735m, 13_155m),
+        new(new DateOnly(2024, 12, 31), 88_797m, 6_653m, 3_725m, 6_489m, -2_134m, 8_980m, 7_600m, -8_490m, 1_286m, 14_150m),
+        new(new DateOnly(2023, 12, 31), 93_717m, 9_017m, 5_368m, 10_228m, -501m, 8_113m, 7_479m, -9_215m, 1_811m, 12_630m),
+        new(new DateOnly(2022, 12, 31), 132_512m, 19_810m, 8_088m, 22_049m, 154m, 9_333m, 7_205m, -8_059m, -1_279m, 12_092m),
     ];
 
     // Eni's quoteSummary the same day: its ADR's dollar price, beta, debt and cash in euros, and the implied share
@@ -79,6 +80,43 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     private static ValuationCurrentMetrics EniMetrics() => Metrics(
         "E", price: 52.33m, beta: 0.246m, debt: 39_898m, cash: 20_138m, shares: 1_420.000745m, marketCap: 74_308.64m,
         industry: "Oil & Gas Integrated", financialCurrency: "EUR");
+
+    private static List<DcfAnnualPeriod> EquinorHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 105_242m, 24_730m, 20_030m, 25_088m, 137m, 832m, 12_473m, -13_994m, 1_992m),
+        new(new DateOnly(2024, 12, 31), 101_298m, 30_354m, 22_157m, 30_986m, -161m, 1_057m, 9_906m, -12_177m, 2_218m),
+        new(new DateOnly(2023, 12, 31), 106_132m, 35_233m, 25_980m, 37_884m, 1_544m, 1_122m, 10_581m, -10_575m, 4_960m),
+        new(new DateOnly(2022, 12, 31), 150_262m, 77_741m, 49_861m, 78_604m, 42m, 929m, 6_733m, -8_758m, -4_616m),
+    ];
+
+    private static ValuationCurrentMetrics EquinorMetrics() => Metrics(
+        "EQNR", price: 38.54m, beta: -0.597m, debt: 29_662m, cash: 23_995m, shares: 2_362.1604m, marketCap: 91_037.7m,
+        industry: "Oil & Gas Integrated");
+
+    private static List<DcfAnnualPeriod> HarbourHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 10_091m, 4_133m, 2_983m, 2_801m, -309m, 537m, 2_959m, -1_912m, 55m),
+        new(new DateOnly(2024, 12, 31), 6_158m, 2_312m, 1_312m, 1_219m, -778m, 344m, 1_745m, -1_322m, -463m),
+        new(new DateOnly(2023, 12, 31), 3_715m, 1_223m, 571m, 616m, -189m, 259m, 1_449m, -799m, 412m),
+        new(new DateOnly(2022, 12, 31), 5_390m, 2_423m, 2_454m, 2_462m, 114m, 199m, 1_546m, -640m, 53m),
+    ];
+
+    // Quoted in pence on the London Stock Exchange; the market cap is in pounds.
+    private static ValuationCurrentMetrics HarbourMetrics() => Metrics(
+        "HBR.L", price: 258.4m, beta: -0.215m, debt: 7_675m, cash: 1_670m, shares: 1_469.6687m, marketCap: 3_797.6m,
+        industry: "Oil & Gas E&P", currency: "GBp", financialCurrency: "USD");
+
+    private static List<DcfAnnualPeriod> AmericanAirlinesHistory() =>
+    [
+        new(new DateOnly(2025, 12, 31), 50_482m, 1_626m, 79m, 190m, -159m, 1_716m, 2_219m, -3_779m, 974m),
+        new(new DateOnly(2024, 12, 31), 50_390m, 3_224m, 308m, 1_154m, -610m, 1_934m, 2_245m, -2_683m, 1_115m),
+        new(new DateOnly(2023, 12, 31), 49_324m, 4_005m, 299m, 1_121m, -971m, 2_145m, 2_254m, -2_596m, 309m),
+        new(new DateOnly(2022, 12, 31), 45_801m, 1_800m, 59m, 186m, -193m, 1_962m, 2_298m, -2_546m, -177m),
+    ];
+
+    private static ValuationCurrentMetrics AmericanAirlinesMetrics() => Metrics(
+        "AAL", price: 12.32m, beta: 1.422m, debt: 37_207m, cash: 8_738m, shares: 662.6184m, marketCap: 8_163.5m,
+        industry: "Airlines");
 
     private static ValuationCurrentMetrics Metrics(
         string ticker = "TGT",
@@ -499,15 +537,53 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         r.Assumptions.NwcPctOfRevenueChange.Should().Be(0m);
     }
 
-    // The owner's ruling of December 2026: a filer's own rate above the 40% cap shows heavy taxation, so the DCF cuts it
-    // to the cap instead of taxing the filer at the 21% default.
+    // The December 2026 tax-rate fix: write-offs cut BP's pretax income but not its tax, so its rate on pretax income
+    // (68%) is nearly twice the 36% of operating income it pays. Measured before unusual items it lands near that.
     [Fact]
-    public async Task A_tax_rate_above_forty_percent_is_cut_to_forty_not_replaced_with_the_default()
+    public async Task A_rate_above_forty_percent_that_write_offs_inflate_is_measured_before_unusual_items()
     {
         var r = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
 
-        r.Assumptions!.TaxRate.Should().Be(0.40m, "36,635 of tax over 53,682 of pretax income is 68%, above the cap");
-        r.Flags.Should().Contain(DcfFlags.TaxRateCapped).And.NotContain(DcfFlags.TaxRateDefaulted);
+        r.Assumptions!.TaxRate.Should().Be(0.3681m, "36,635 of tax over 99,520 of pretax income before unusual items");
+        r.Flags.Should().Contain(DcfFlags.TaxRateBeforeUnusualItems)
+            .And.NotContain([DcfFlags.TaxRateCapped, DcfFlags.TaxRateDefaulted]);
+    }
+
+    // The same fix: a filer taxed at a real high rate keeps it. Equinor pays Norway's 78% petroleum tax, and its
+    // unusual items are small, so its own rate survives the second measure.
+    [Fact]
+    public async Task A_real_high_tax_rate_is_kept_once_measured_before_unusual_items()
+    {
+        var r = await Run(target: EquinorMetrics(), history: EquinorHistory(), yield: 5.03m);
+
+        r.Assumptions!.TaxRate.Should().Be(0.6902m, "118,028 of tax over 171,000 of pretax income before unusual items");
+        r.Flags.Should().Contain(DcfFlags.TaxRateBeforeUnusualItems)
+            .And.NotContain([DcfFlags.TaxRateCapped, DcfFlags.TaxRateDefaulted]);
+    }
+
+    // The owner's ruling of December 2026: a rate above the cap shows heavy taxation, so the DCF cuts it to the cap
+    // instead of taxing the filer at the 21% default. The cap sits above the 78% petroleum rates of Norway and the
+    // United Kingdom now that the rate is measured before write-offs.
+    [Fact]
+    public async Task A_tax_rate_still_above_eighty_percent_is_cut_to_eighty_not_replaced_with_the_default()
+    {
+        var r = await Run(target: HarbourMetrics(), history: HarbourHistory(), yield: 5.03m);
+
+        r.Assumptions!.TaxRate.Should().Be(0.80m, "7,320 of tax over 8,260 of pretax income before unusual items is 89%");
+        r.Flags.Should().Contain([DcfFlags.TaxRateBeforeUnusualItems, DcfFlags.TaxRateCapped])
+            .And.NotContain(DcfFlags.TaxRateDefaulted);
+    }
+
+    // The tax-rate fix measures before unusual items only above 40%: below it most unusual charges are deductible, so
+    // taking them out of pretax income but not out of the tax would understate the rate (American Airlines' would read
+    // 16%).
+    [Fact]
+    public async Task A_rate_at_or_below_forty_percent_stays_on_pretax_income_as_reported()
+    {
+        var r = await Run(target: AmericanAirlinesMetrics(), history: AmericanAirlinesHistory(), yield: 5.03m);
+
+        r.Assumptions!.TaxRate.Should().Be(0.2810m, "745 of tax over 2,651 of pretax income as reported");
+        r.Flags.Should().NotContain([DcfFlags.TaxRateBeforeUnusualItems, DcfFlags.TaxRateCapped, DcfFlags.TaxRateDefaulted]);
     }
 
     // The defect behind Eni's DCF of December 2026: its interest line held 8,170 million euros of finance charges
@@ -519,13 +595,13 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var eni = await Run(target: EniMetrics(), history: EniHistory(), yield: 5.03m);
 
         eni.Assumptions!.Wacc.Should().Be(
-            0.0640m,
-            "7.03% on 68,806 of equity in euros and 7.03% x (1 - 40%) on 19,760 of net debt; 8,170 over 39,898 would give 8.20%");
+            0.0636m,
+            "7.03% on 68,806 of equity in euros and 7.03% x (1 - 42.6%) on 19,760 of net debt; 8,170 over 39,898 would give 8.08%");
         eni.Flags.Should().Contain(DcfFlags.CostOfDebtDefaulted);
 
         var bp = await Run(target: BpMetrics(), history: BpHistory(), yield: 5.03m);
 
-        bp.Assumptions!.Wacc.Should().Be(0.0653m, "5,128 over 69,616 of debt is 7.37%, under 5.03% + 10pt, after tax 4.42% on 26,563 of net debt");
+        bp.Assumptions!.Wacc.Should().Be(0.0657m, "5,128 over 69,616 of debt is 7.37%, under 5.03% + 10pt, after tax 4.65% on 26,563 of net debt");
         bp.Flags.Should().NotContain(DcfFlags.CostOfDebtDefaulted);
     }
 
@@ -709,8 +785,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
     }
 
     // The response names the input behind a value far from the price (December 2026): the value leaves out Eni's
-    // joint ventures and associates, 13,155 million euros at book beside a DCF equity value of about 20,800 million.
-    // BP's 20,725 million stand beside about 258,600 million, under a tenth.
+    // joint ventures and associates, 13,155 million euros at book beside a DCF equity value of about 18,300 million.
+    // BP's 20,725 million stand beside about 267,800 million, under a tenth.
     [Fact]
     public async Task Equity_accounted_investments_of_a_tenth_of_the_equity_value_or_more_are_flagged()
     {

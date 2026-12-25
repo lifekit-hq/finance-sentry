@@ -22,6 +22,8 @@ using Xunit;
 /// PBR, recorded on 2026-12-25, states every point in dollars while its quoteSummary reports debt and cash in reais.
 /// E (Eni), recorded on 2026-12-25 with LongTermEquityInvestment added to the list, holds a fifth of its market value
 /// in joint ventures and associates.
+/// BP, recorded on 2026-12-25 with TotalUnusualItems but not LongTermEquityInvestment in the list, carries the
+/// write-offs that cut its pretax income.
 /// </summary>
 public sealed class YahooDcfInputsSourceRecordedResponseTests
 {
@@ -80,6 +82,18 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
             [13_155_000_000m, 14_150_000_000m, 12_630_000_000m, 12_092_000_000m],
             "Eni's annual LongTermEquityInvestment points, 2025 back to 2022, in euros");
         inputs.Currency.Should().Be("EUR");
+    }
+
+    // The December 2026 tax-rate fix measures a rate above 40% on pretax income before these items: write-offs cut
+    // BP's pretax income over the four years to 53,682 million against 36,635 million of tax.
+    [Fact]
+    public async Task Unusual_items_are_read_from_TotalUnusualItems()
+    {
+        var inputs = await ReadRecorded("BP", "2026-12-25");
+
+        inputs!.Annual.Select(p => p.UnusualItems).Should().Equal(
+            [-5_393_000_000m, -7_084_000_000m, -6_283_000_000m, -27_078_000_000m],
+            "BP's total unusual items, 2025 back to 2022");
     }
 
     // The defect it guards: a filer that changed its reporting currency would be projected, and its growth measured,

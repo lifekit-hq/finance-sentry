@@ -27,8 +27,17 @@ public sealed class ValuationOptions
     /// <summary>Tax rate when the effective rate is not derivable or below 0 (flag <c>TAX_RATE_DEFAULTED</c>).</summary>
     public decimal DefaultTaxRate { get; set; } = 0.21m;
 
-    /// <summary>An effective rate above this is cut to it (flag <c>TAX_RATE_CAPPED</c>), never replaced by <see cref="DefaultTaxRate"/>.</summary>
-    public decimal MaxTaxRate { get; set; } = 0.40m;
+    /// <summary>
+    /// An effective rate above this, higher than ordinary corporate rates, is measured again on pretax income before
+    /// unusual items (flag <c>TAX_RATE_BEFORE_UNUSUAL_ITEMS</c>).
+    /// </summary>
+    public decimal HighTaxRate { get; set; } = 0.40m;
+
+    /// <summary>
+    /// An effective rate still above this, past the 78% petroleum rates of Norway and the United Kingdom, is cut to it
+    /// (flag <c>TAX_RATE_CAPPED</c>), never replaced by <see cref="DefaultTaxRate"/>.
+    /// </summary>
+    public decimal MaxTaxRate { get; set; } = 0.80m;
 
     /// <summary>
     /// Spread over the risk-free rate used as the cost of debt when interest expense is missing. The risk-free rate
