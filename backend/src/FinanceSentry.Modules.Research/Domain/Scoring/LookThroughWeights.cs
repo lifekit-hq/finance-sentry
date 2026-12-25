@@ -16,6 +16,19 @@ public static class LookThroughWeights
     /// <summary>Whether a word counts as "BUY or better".</summary>
     public static bool ReadsBuyOrBetter(VerdictWord? word) => word is VerdictWord.Buy or VerdictWord.StrongBuy;
 
+    /// <summary>Weight (percent) of the listed holdings reading AVOID.</summary>
+    public static decimal AvoidWeight(IEnumerable<WeightedWord> holdings) =>
+        holdings.Where(h => h.Word == VerdictWord.Avoid).Sum(h => h.WeightPct);
+
+    /// <summary>The AVOID share of the listed weight in percent (one decimal); null when no holdings are listed.</summary>
+    public static decimal? AvoidWeightSharePct(IReadOnlyCollection<WeightedWord> holdings)
+    {
+        var covered = Covered(holdings);
+        return covered <= 0m
+            ? null
+            : decimal.Round(AvoidWeight(holdings) / covered * PercentScale, Decimals);
+    }
+
     /// <summary>Total weight (percent) of the listed holdings.</summary>
     public static decimal Covered(IEnumerable<WeightedWord> holdings) => holdings.Sum(h => h.WeightPct);
 

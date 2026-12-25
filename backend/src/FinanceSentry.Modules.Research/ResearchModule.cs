@@ -11,6 +11,8 @@ using FinanceSentry.Modules.Research.Application.Services.Screens;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Ports;
 using FinanceSentry.Modules.Research.Domain.Repositories;
+using FinanceSentry.Modules.Research.Domain.Scoring;
+using FinanceSentry.Modules.Research.Infrastructure.Caching;
 using FinanceSentry.Modules.Research.Infrastructure.Jobs;
 using FinanceSentry.Modules.Research.Infrastructure.Persistence;
 using FinanceSentry.Modules.Research.Infrastructure.Sources;
@@ -93,6 +95,14 @@ public static class ResearchModule
                 CoverageEvaluationJob.RecurringJobId,
                 job => job.ExecuteAsync(CancellationToken.None),
                 Cron.Daily(coverageOptions.EvaluationHourUtc, coverageOptions.EvaluationMinuteUtc));
+
+            // The verdict word of every held and watchlist share, one row per share per day (verdict rules v3). Late enough
+            // that the day's prices are in, early enough to be there when the owner opens the app.
+            var verdictOptions = sp.GetRequiredService<IOptions<VerdictOptions>>().Value;
+            mgr.AddOrUpdate<VerdictRecordingJob>(
+                VerdictRecordingJob.RecurringJobId,
+                job => job.ExecuteAsync(CancellationToken.None),
+                Cron.Daily(verdictOptions.RecordingHourUtc, verdictOptions.RecordingMinuteUtc));
 
             // Discovery-funnel screens (stage 5): fundamentals, relative strength and dated catalyst over the reference
             // universe nominate into the candidate path before the 00:00 scan; the 01:10 coverage evaluation reads them.
@@ -360,6 +370,12 @@ public static class ResearchModule
         services.Configure<VerdictOptions>(config.GetSection(VerdictOptions.SectionName));
         services.Configure<NotableMoveOptions>(config.GetSection(NotableMoveOptions.SectionName));
         services.AddScoped<ScorecardReader>();
+
+        // The Business figures and the fair-value range are heavier than a word: one read per share per day, shared by every caller.
+        services.AddSingleton(sp => new TtlCache<IReadOnlyList<BusinessYear>>(sp.GetRequiredService<TimeProvider>(), TimeSpan.FromHours(24), 2000));
+        services.AddSingleton(sp => new TtlCache<FairValueRead>(sp.GetRequiredService<TimeProvider>(), TimeSpan.FromHours(24), 2000));
+        services.AddScoped<IBusinessInputsReader, BusinessInputsReader>();
+        services.AddScoped<IFairValueReader, FairValueReader>();
         services.AddScoped<PeerForwardPeReader>();
         services.AddScoped<ScorecardValuationReader>();
         services.AddScoped<EtfLookThroughReader>();
@@ -558,6 +574,10 @@ public static class ResearchModule
         // deterministic add and remove rules, evaluated daily. The Core port feeds the construction screen.
         services.Configure<CoverageOptions>(config.GetSection(CoverageOptions.SectionName));
         services.AddScoped<ICoverageRepository, CoverageRepository>();
+        services.AddScoped<IVerdictDayRepository, VerdictDayRepository>();
+        services.AddScoped<ICoverageUniverseUsers, CoverageUniverseUsers>();
+        services.AddScoped<VerdictDayRecorder>();
+        services.AddScoped<VerdictRecordingJob>();
         services.AddScoped<ICoverageVerdictSource, ScorecardCoverageVerdictSource>();
         services.AddScoped<CoverageSnapshotReader>();
         services.AddScoped<CoverageEvaluator>();

@@ -333,7 +333,9 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
         }
 
         var card = read.Value;
-        return (card, new CoverageVerdict(card.Verdict.Word, card.Verdict.FiredRuleId, card.Verdict.WaitReason, null));
+        return (card, new CoverageVerdict(
+            card.Verdict.Word, card.Verdict.FiredRuleId, card.Verdict.WaitReason, null, null,
+            card.Business?.Score, card.PriceTag?.Class, card.Timing?.Note));
     }
 
     private static CoverageSection LookThroughSection(

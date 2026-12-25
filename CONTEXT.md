@@ -61,8 +61,17 @@ An `OpportunityCandidate`: a nominated ticker under tracking, one active per use
 **Watchlist**:
 The owner's list of tickers (`WatchlistItem`) that detectors and scoring cover even when not held.
 
+**Business**:
+A 0 to 100 reading of the company itself, the average of five checks (Profit, Return, Growth, Strength, Dilution) over three fiscal years; unread with fewer than three readable checks.
+
+**Price tag**:
+Whether the price is Cheap, Fair or Rich against a fair-value range from the DCF and the peer comparison; unread when neither model reads.
+
+**Timing note**:
+The trend and crowding as a note (falling, stretched, steady); it never decides the verdict word.
+
 **Verdict**:
-The one-word reading a scorecard gives a name from a pure ordered decision list (`VerdictRules`): `StrongBuy`, `Buy`, `Wait`, `Avoid`, or `NotScored`. Recommend-only; the app never places a trade.
+The one-word reading a scorecard gives a name from a pure ordered decision list (`VerdictRules`): `StrongBuy`, `Buy`, `Wait`, `Avoid`, or `NotScored`. Recommend-only; the app never places a trade. The word comes from two readings, **Business** and the **Price tag**; the trend is a **timing note** that decides no word.
 
 **Discovery funnel**:
 The staged, mostly deterministic pipeline that finds names without the owner naming them: reference universe, scan and screens, coverage, catalysts, events, then the candidate path.

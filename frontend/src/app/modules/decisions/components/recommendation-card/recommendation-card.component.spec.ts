@@ -140,7 +140,7 @@ describe('RecommendationCardComponent', () => {
 
     expect(verdict?.textContent).toContain('Research verdict');
     expect(verdict?.querySelector('[data-testid="verdict-word"]')?.textContent?.trim()).toBe(
-      'AVOID'
+      'WAIT'
     );
     expect(verdict?.querySelector('[data-testid="verdict-why"]')).not.toBeNull();
   });

@@ -75,6 +75,8 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
 
     public DbSet<CoverageVerdictObservation> CoverageVerdictObservations { get; set; } = null!;
 
+    public DbSet<VerdictDay> VerdictDays { get; set; } = null!;
+
     public DbSet<CoverageEvent> CoverageEvents { get; set; } = null!;
 
     public DbSet<CatalystEvent> CatalystEvents { get; set; } = null!;
@@ -438,6 +440,21 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
         cvo.HasIndex(x => new { x.UserId, x.Ticker, x.ObservedOn }).IsUnique()
             .HasDatabaseName("ux_coverage_observations_user_ticker_day");
         cvo.HasIndex(x => x.ObservedOn).HasDatabaseName("idx_coverage_observations_day");
+
+        var vd = modelBuilder.Entity<VerdictDay>();
+        vd.ToTable("verdict_days");
+        vd.HasKey(x => x.Id);
+        vd.Property(x => x.UserId).IsRequired();
+        vd.Property(x => x.Ticker).IsRequired().HasMaxLength(20);
+        vd.Property(x => x.Word).IsRequired().HasMaxLength(20);
+        vd.Property(x => x.RuleId).IsRequired().HasMaxLength(40);
+        vd.Property(x => x.PriceTag).HasMaxLength(20);
+        vd.Property(x => x.Origin).IsRequired().HasMaxLength(20);
+        vd.Property(x => x.Readings).IsRequired().HasColumnType("jsonb");
+        vd.Property(x => x.RecordedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        vd.HasIndex(x => new { x.UserId, x.Ticker, x.AsOf }).IsUnique()
+            .HasDatabaseName("ux_verdict_days_user_ticker_day");
+        vd.HasIndex(x => x.AsOf).HasDatabaseName("idx_verdict_days_day");
 
         var cve = modelBuilder.Entity<CoverageEvent>();
         cve.ToTable("coverage_events");

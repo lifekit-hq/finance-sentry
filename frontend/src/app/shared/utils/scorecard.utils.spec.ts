@@ -30,8 +30,11 @@ function lines(view: ScorecardAxisView): string[] {
 }
 
 describe('ScorecardUtils.axes', () => {
-  it('returns the four axes in their fixed order', () => {
+  it('puts the three readings the word comes from before the facts behind them', () => {
     expect(ScorecardUtils.axes(card).map(a => a.axis)).toEqual([
+      'Business',
+      'PriceTag',
+      'Timing',
       'Structure',
       'Fundamentals',
       'Crowding',
@@ -300,40 +303,36 @@ describe('ScorecardUtils.rules', () => {
 
   it('keeps the whole table in order with the fired and matched flags', () => {
     expect(rules.map(r => r.id)).toEqual(card.verdict.rules.map(r => r.id));
-    expect(rules.filter(r => r.fired).map(r => r.id)).toEqual(['extended_and_rich']);
-    expect(rules.find(r => r.id === 'buy')?.matched).toBe(true);
+    expect(rules.filter(r => r.fired).map(r => r.id)).toEqual(['rich']);
+    expect(rules.find(r => r.id === 'buy')?.matched).toBe(false);
   });
 
   it('writes a comparison with its subject, operator, threshold and the value it read', () => {
-    expect(rules.find(r => r.id === 'weak_structure')?.conditions).toEqual([
-      {text: 'Adjusted structure < 30', actual: '88', met: false},
+    expect(rules.find(r => r.id === 'weak_business')?.conditions).toEqual([
+      {text: 'Business < 30', actual: '85', met: false},
     ]);
-  });
-
-  it('carries the valuation unit on the threshold and the value', () => {
-    expect(rules.find(r => r.id === 'extended_and_rich')?.conditions).toEqual([
-      {text: 'Crowding is Extended', actual: 'Extended', met: true},
-      {text: 'P/E premium to its 5-year average > 0%', actual: '29.2%', met: true},
-    ]);
-  });
-
-  it('words the valuation condition by the peer lens when the verdict read it', () => {
-    const peers = ScorecardUtils.rules({...card.verdict, priceLens: 'peers'});
-
-    expect(peers.find(r => r.id === 'extended_and_rich')?.conditions[1].text).toBe(
-      'Forward P/E premium to the peer median > 0%'
-    );
   });
 
   it('writes a token condition in words', () => {
     expect(rules.find(r => r.id === 'outside_universe')?.conditions).toEqual([
-      {text: 'Valuation is not applicable', actual: 'applicable', met: false},
+      {text: 'Universe is not applicable', actual: 'applicable', met: false},
     ]);
   });
 
-  it('writes a missing-axis test without a threshold', () => {
-    expect(rules.find(r => r.id === 'buy_fundamentals_missing')?.conditions).toEqual([
-      {text: 'Fundamentals is missing', actual: '80', met: false},
+  it('writes the price tag test as a class, and a list of classes as "or"', () => {
+    expect(rules.find(r => r.id === 'rich')?.conditions).toEqual([
+      {text: 'Price tag is Rich', actual: 'Rich', met: true},
+    ]);
+    expect(rules.find(r => r.id === 'buy')?.conditions[1]).toEqual({
+      text: 'Price tag is Cheap or Fair',
+      actual: 'Rich',
+      met: false,
+    });
+  });
+
+  it('writes a missing-reading test without a threshold', () => {
+    expect(rules.find(r => r.id === 'business_unread')?.conditions).toEqual([
+      {text: 'Business is missing', actual: '85', met: false},
     ]);
   });
 
@@ -342,14 +341,65 @@ describe('ScorecardUtils.rules', () => {
       ...card.verdict,
       rules: [
         ScorecardFixtures.rule('strong_buy', 'StrongBuy', false, [
-          ScorecardFixtures.condition('Fundamentals', 'AtLeast', '70', null, false),
-          ScorecardFixtures.condition('Crowding', 'IsNot', 'Extended', null, false),
+          ScorecardFixtures.condition('Business', 'AtLeast', '70', null, false),
+          ScorecardFixtures.condition('PriceTag', 'IsNot', 'Rich', null, false),
         ]),
       ],
     });
 
     expect(view.conditions.map(c => c.actual)).toEqual([SCORECARD_MISSING, SCORECARD_MISSING]);
-    expect(view.conditions[1].text).toBe('Crowding is not Extended');
+    expect(view.conditions[1].text).toBe('Price tag is not Rich');
+  });
+});
+
+describe('ScorecardUtils.readings', () => {
+  it('lists Business, the price tag and the timing note side by side', () => {
+    expect(ScorecardUtils.readings(card).map(r => [r.key, r.value, r.tone])).toEqual([
+      ['business', '85 / 100', 'positive'],
+      ['priceTag', 'Rich', 'negative'],
+      ['timing', 'Stretched', 'neutral'],
+    ]);
+  });
+
+  it('says a timing note decides no word', () => {
+    const timing = ScorecardUtils.readings(card).find(r => r.key === 'timing');
+
+    expect(timing?.detail).toContain('A timing note decides no word.');
+  });
+
+  it('reads an unread Business as not read, with the reason', () => {
+    const [business] = ScorecardUtils.readings(
+      ScorecardFixtures.scorecard({
+        business: {
+          score: null,
+          yearsRead: 3,
+          capReason: null,
+          unreadReason: 'only two checks could be read',
+          checks: [],
+        },
+      })
+    );
+
+    expect(business).toMatchObject({
+      value: 'Not read',
+      detail: 'only two checks could be read',
+      tone: 'unread',
+    });
+  });
+
+  it('shows a fund with only its timing note', () => {
+    expect(ScorecardUtils.readings(ScorecardFixtures.etf()).map(r => r.key)).toEqual(['timing']);
+  });
+
+  it('names the cap that held Business below the BUY bar', () => {
+    const [business] = ScorecardUtils.readings(
+      ScorecardFixtures.scorecard({
+        business: {...card.business!, score: 45, capReason: 'strength_failed'},
+      })
+    );
+
+    expect(business.detail).toBe('Held below 50: the Strength check failed.');
+    expect(business.tone).toBe('negative');
   });
 });
 
@@ -359,8 +409,12 @@ describe('ScorecardUtils.trail', () => {
 
     expect(trail.map(s => [s.number, s.id, s.fired])).toEqual([
       [1, 'outside_universe', false],
-      [2, 'weak_structure', false],
-      [3, 'extended_and_rich', true],
+      [2, 'no_axis_data', false],
+      [3, 'weak_business', false],
+      [4, 'business_unread', false],
+      [5, 'business_middling', false],
+      [6, 'price_unread', false],
+      [7, 'rich', true],
     ]);
   });
 
@@ -369,9 +423,9 @@ describe('ScorecardUtils.trail', () => {
   });
 
   it('reads each step like the rule table does, with the values the conditions read', () => {
-    const [, weak] = ScorecardUtils.trail(card.verdict);
+    const weak = ScorecardUtils.trail(card.verdict)[2];
 
-    expect(weak.conditions).toEqual([{text: 'Adjusted structure < 30', actual: '88', met: false}]);
+    expect(weak.conditions).toEqual([{text: 'Business < 30', actual: '85', met: false}]);
   });
 
   it('returns the whole table when it names no fired rule', () => {
@@ -423,7 +477,7 @@ describe('ScorecardUtils.unreadable', () => {
 
 describe('ScorecardUtils.firedRule', () => {
   it('returns the description of the rule that fired', () => {
-    expect(ScorecardUtils.firedRule(card.verdict)).toBe('Rule extended_and_rich.');
+    expect(ScorecardUtils.firedRule(card.verdict)).toBe('Rule rich.');
   });
 
   it('returns null when the table names no such rule', () => {

@@ -17,6 +17,8 @@
       <span class="text-cmn-xs text-text-secondary">Rules v{{ v.rulesVersion }}</span>
     </div>
 
+    <fns-verdict-readings [scorecard]="scorecard()" />
+
     @if (held()) {
       <p
         class="border-t border-border-default pt-cmn-3 text-cmn-sm text-text-primary"
