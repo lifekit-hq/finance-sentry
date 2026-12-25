@@ -5,6 +5,11 @@ name: Dependabot auto-merge
 # fires push workflows. Required checks on main hold back a red pull request.
 on: pull_request
 
+# One run per pull request: a newer push supersedes the older decision.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions: {}
 
 jobs:
