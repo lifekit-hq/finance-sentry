@@ -108,6 +108,10 @@ updates:
       interval: weekly
       day: monday
       time: "06:00"
+    ignore:
+      # Dependabot reads Docker Hub only; the .NET images live on mcr.microsoft.com (G4).
+      - dependency-name: "mcr.microsoft.com/dotnet/aspnet"
+      - dependency-name: "mcr.microsoft.com/dotnet/sdk"
     groups:
       docker-minor-and-patch:
         update-types:
