@@ -379,6 +379,25 @@ describe('RecommendationUtils.excessTone', () => {
   });
 });
 
+// Goal: a buy-back of a coin the owner sold names the crypto venue that recorded it, not IBKR.
+describe('RecommendationUtils.venue', () => {
+  it('is the venue the proposal names', () => {
+    expect(RecommendationUtils.venue(mkRecommendation({venue: 'Revolut X'}))).toBe('Revolut X');
+  });
+
+  it('reads your broker when the proposal names none', () => {
+    expect(RecommendationUtils.venue(mkRecommendation({venue: null}))).toBe('your broker');
+  });
+});
+
+describe('RecommendationUtils.noTradeWall', () => {
+  it('tells the owner to open the venue the order goes to', () => {
+    expect(RecommendationUtils.noTradeWall(mkRecommendation({venue: 'Revolut X'}))).toBe(
+      'Open Revolut X and place it yourself. Confirming only records your decision.'
+    );
+  });
+});
+
 describe('RecommendationUtils.orderLines', () => {
   it('splits the order text into its lines', () => {
     expect(RecommendationUtils.orderLines('SELL 660 GRAB / LIMIT 3.13 USD DAY / IBKR')).toEqual([

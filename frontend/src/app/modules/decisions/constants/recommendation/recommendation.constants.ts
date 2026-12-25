@@ -64,10 +64,8 @@ export const RECOMMENDATION_EVIDENCE_LABEL: Readonly<Record<RecommendationEviden
   Note: 'Note',
 };
 
-/** The no-trade wall: Finance Sentry records the decision; the owner places any order at the broker. */
+/** The no-trade wall: Finance Sentry records the decision; the owner places any order at its venue. */
 export const NO_TRADE_WALL_TITLE = "Finance Sentry won't place this.";
-export const NO_TRADE_WALL_TEXT =
-  'Open IBKR and place it yourself. Confirming only records your decision.';
 export const HOLD_NO_ORDER_TEXT =
   'Hold has no order: confirming records that you keep the position.';
 

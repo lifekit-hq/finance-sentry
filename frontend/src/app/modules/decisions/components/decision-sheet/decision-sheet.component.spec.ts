@@ -14,7 +14,6 @@ import {
 import {
   DECISION_FAILED_MESSAGE,
   HOLD_NO_ORDER_TEXT,
-  NO_TRADE_WALL_TEXT,
   NO_TRADE_WALL_TITLE,
   ORDER_COPIED_MESSAGE,
 } from '../../constants/recommendation/recommendation.constants';
@@ -117,8 +116,36 @@ describe('DecisionSheetComponent', () => {
     expect(order).toContain('IBKR');
     const wall = host.querySelector('[data-testid="decision-no-trade-wall"]')?.textContent ?? '';
     expect(wall).toContain(NO_TRADE_WALL_TITLE);
-    expect(wall).toContain(NO_TRADE_WALL_TEXT);
+    expect(wall).toContain(
+      'Open IBKR and place it yourself. Confirming only records your decision.'
+    );
     expect(host.querySelector('[data-testid="decision-reason"]')).toBeNull();
+  });
+
+  // Goal: a buy-back of a coin the owner sold names the crypto venue that recorded it, not IBKR.
+  it('names the order venue in the heading, the no-trade wall and the toast', () => {
+    const buyBack = mkRecommendation({
+      ticker: 'XRP',
+      action: 'Add',
+      sizeUsd: 500,
+      sizeShares: 615.763546,
+      limitPrice: 0.812,
+      venue: 'Revolut X',
+      orderText: 'BUY 615.763546 XRP / LIMIT 0.812 USD DAY / Revolut X',
+    });
+    const {host, submit} = render('confirm', buyBack);
+
+    expect(host.querySelector('#decision-order-heading')?.textContent?.trim()).toBe(
+      'Order to place at Revolut X'
+    );
+    expect(host.querySelector('[data-testid="decision-no-trade-wall"]')?.textContent).toContain(
+      'Open Revolut X and place it yourself.'
+    );
+    submit();
+    response.next({...buyBack, status: 'Confirmed'});
+    expect(success).toHaveBeenCalledWith(
+      'Decision recorded. Place the XRP order at Revolut X yourself.'
+    );
   });
 
   it('says no order is needed for a hold', () => {
