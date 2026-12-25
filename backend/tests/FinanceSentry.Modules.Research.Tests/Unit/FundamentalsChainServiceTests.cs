@@ -243,6 +243,27 @@ public sealed class FundamentalsChainServiceTests
     }
 
     [Fact]
+    public async Task RollingWindowSource_LineItStoppedServing_IsNotRevivedFromKeptPeriods()
+    {
+        // A kept period only extends a line the source still serves. A line it served earlier and now omits (GRAB's
+        // diluted EPS between October and December 2026) stays absent, so no reader takes the old quarters for the newest.
+        var history = InMemoryFundamentalsHistory.Create(new FixedTimeProvider(Now));
+        var q3 = new DateOnly(2025, 9, 30);
+        var firstRead = Now.AddDays(-60);
+
+        FundamentalFact Fact(string concept, DateOnly end, DateTimeOffset readAt) => new(
+            "GRAB", concept, concept, "USD", 1m, end, "3M", null, string.Empty, "test", new SourceProvenance("yahoo", null, readAt));
+        async Task<FundamentalsResult> ReadAt(DateTimeOffset readAt, params FundamentalFact[] served)
+            => await Chain([new ScriptedSource("yahoo", FundamentalsSourceResult.WithFacts(served.ToList()), rollingWindow: true)],
+                history: history, now: readAt).GetFundamentalsAsync("GRAB", 20);
+
+        await ReadAt(firstRead, Fact("Revenue", q3, firstRead), Fact("DilutedEps", q3, firstRead));
+        var result = await ReadAt(Now, Fact("Revenue", RecentQuarter, Now));
+
+        result.Facts.Should().NotContain(f => f.Concept == "DilutedEps");
+    }
+
+    [Fact]
     public async Task Facts_AreTrimmedPerConcept_NewestFirst()
     {
         var source = new ScriptedSource("s", Facts("s",

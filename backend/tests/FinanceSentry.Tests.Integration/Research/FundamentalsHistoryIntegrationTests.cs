@@ -79,28 +79,6 @@ public sealed class FundamentalsHistoryIntegrationTests
         grab.BrokenReason.Should().Contain("observed [0.2738, 0.2186]");
     }
 
-    [DockerRequiredFact]
-    public async Task ThesisMonitor_ReadsGrabsDilutedEpsAsNotReported_ThoughTheOctoberReadServedIt()
-    {
-        // Yahoo served GRAB's diluted EPS quarters in October and none in December. A kept period only extends a line
-        // the source still serves, so the trigger reads concept_not_reported instead of taking October's quarters for
-        // the newest.
-        await using var database = await PostgresServer.Postgres14.CreateDatabaseAsync();
-        await CreateSchemaAsync(database);
-        await new FundamentalsChainHarness()
-            .BuildChain(OctoberCapture, OctoberYahoo, o => o.UseNpgsql(database.ConnectionString))
-            .GetFundamentalsAsync("GRAB", 20);
-
-        var eps = new ThesisInvalidationTrigger(ThesisMetric.DilutedEps, "lessThan", 0m);
-        var summary = await RunMonitorAsync(
-            new FundamentalsChainHarness().BuildChain(
-                DecemberCapture, DecemberYahoo, o => o.UseNpgsql(database.ConnectionString)),
-            Thesis("GRAB", eps));
-
-        summary.Unmonitorable.Should().ContainSingle().Which.Triggers.Should().ContainSingle(t =>
-            t.Metric == ThesisMetric.DilutedEps && t.Reason == NonEvaluableReason.ConceptNotReported);
-    }
-
     // Research's migrations cannot run alone on a new database (its M012 needs Risk's schema), so the schema comes
     // from the model; ModelSnapshotSyncTests holds the migrations to that model.
     private static async Task CreateSchemaAsync(TestDatabase database)
