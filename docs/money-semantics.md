@@ -9,7 +9,7 @@ contract, the valuation rule for a new economy) live in [finance-framework.md](f
 This document records what each existing number means today; a PR that changes money math updates
 both, or says in its description why the framework doc is untouched.
 
-Last verified: 2026-12-01 (§10 Book vs SPY rows are the headline windows 1Y and since inception, 3M as context); 2026-11-05 (§16 goal progress, §15 cashflow profile, §14 exchange-rate insight); 2026-10-19 (§11 projections, one engine for the twelve-month figure and FIRE); §10 Book vs SPY relabelled 2026-10-15, holdings-based return added
+Last verified: 2026-12-25 (§3 the MCP host refreshes its own rate table); 2026-12-01 (§10 Book vs SPY rows are the headline windows 1Y and since inception, 3M as context); 2026-11-05 (§16 goal progress, §15 cashflow profile, §14 exchange-rate insight); 2026-10-19 (§11 projections, one engine for the twelve-month figure and FIRE); §10 Book vs SPY relabelled 2026-10-15, holdings-based return added
 2026-10-15; headline records (§8, §10) added 2026-10-15; §8 contributions vs growth and the §10 TWR
 2026-10-15.
 
@@ -410,8 +410,12 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   resolves to USD (`CurrencyConverter.ResolveBase`). The `…Usd` field names are historical: on
   those responses they hold base-currency amounts. MCP tools and the Telegram FIRE brief read the
   handlers directly and stay USD.
-- Rate table: process-wide, refreshed daily at midnight UTC by the FX job
-  (`Program.cs`), seeded with hardcoded fallbacks until the first refresh.
+- Rate table: process-wide, seeded with hardcoded fallbacks until the first refresh. The API
+  refreshes it on start and daily at midnight UTC with its Hangfire FX job (`ExchangeRateRefreshJob`,
+  enqueued by `StartupSweeps`, scheduled by `RecurringJobRegistrationService`); the MCP host runs no
+  Hangfire server and refreshes its own table before it serves its first call and every 24 hours
+  after (`ExchangeRateRefreshService`). A process that never refreshes converts on the seed alone,
+  so a currency outside it reads unknown: a valuation bridge from a CAD filer answers `FX_UNKNOWN`.
 - **Unknown currency falls back 1:1, and says so.** `CurrencyConverter.Convert(amount, currency)`
   returns a `ConvertResult(Amount, FxStatus)`; `ToUsd` is its amount-only adapter. Status, best to
   worst: `EXACT` (a rate from the last live refresh, or USD), `NEAREST_PUBLISHED` (historical: the

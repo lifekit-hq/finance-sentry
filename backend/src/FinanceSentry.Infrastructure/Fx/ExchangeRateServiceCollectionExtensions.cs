@@ -3,6 +3,7 @@ namespace FinanceSentry.Infrastructure.Fx;
 using FinanceSentry.Infrastructure.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 public static class ExchangeRateServiceCollectionExtensions
@@ -36,6 +37,19 @@ public static class ExchangeRateServiceCollectionExtensions
 
         AddHistoricalRates(services);
 
+        return services;
+    }
+
+    /// <summary>
+    /// Refreshes the live rate table when the host starts and every day after, for a host that runs no Hangfire server, such
+    /// as the MCP host; the API schedules <see cref="ExchangeRateRefreshJob"/> on Hangfire instead. Needs
+    /// <see cref="AddExchangeRates"/>. Register it before the services that serve calls, since hosted services start in
+    /// registration order.
+    /// </summary>
+    public static IServiceCollection AddExchangeRateRefresh(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHostedService<ExchangeRateRefreshService>();
         return services;
     }
 

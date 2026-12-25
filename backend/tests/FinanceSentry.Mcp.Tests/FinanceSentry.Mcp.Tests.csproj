@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- open.er-api.com's latest-rates response, recorded for the hosts these tests start. -->
+    <Content Include="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\FinanceSentry.Mcp\FinanceSentry.Mcp.csproj" />
   </ItemGroup>
 
