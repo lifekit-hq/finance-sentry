@@ -156,7 +156,7 @@ export const READING_PRICE_TAG_BASIS: Readonly<Record<ScorecardPriceTagAxis['bas
   own_history: 'Own P/E history',
   none: 'Nothing read',
 };
-export const READING_PRICE_TAG_MEANING = 'The price against the business\'s fair value.';
+export const READING_PRICE_TAG_MEANING = "The price against the business's fair value.";
 export const READING_TIMING_LABEL: Readonly<Record<ScorecardTimingAxis['note'], string>> = {
   falling: 'Falling',
   stretched: 'Stretched',
