@@ -27,7 +27,10 @@ public record SaveThesisCommand(
     // an empty list clears them; on create null means none.
     IReadOnlyList<string>? NarrativeFalsifiers = null,
     // Null leaves the stored coin record as it is, for the same reason; on create null records a listed security.
-    bool? SubjectIsCoin = null) : ICommand<ThesisDto>;
+    bool? SubjectIsCoin = null,
+    // Null leaves the stored price stand-in as it is, for the same reason; an empty string clears it; on create null
+    // prices the ticker as itself.
+    string? PriceProxyTicker = null) : ICommand<ThesisDto>;
 
 public class SaveThesisCommandHandler(
     IThesisRepository repo,
@@ -44,6 +47,8 @@ public class SaveThesisCommandHandler(
         var narrativeFalsifiers = cmd.NarrativeFalsifiers is null
             ? null
             : NarrativeFalsifierRules.Normalize(cmd.NarrativeFalsifiers);
+        var ticker = cmd.Ticker.Trim().ToUpperInvariant();
+        var priceProxy = cmd.PriceProxyTicker is null ? null : PriceProxyRules.Normalize(cmd.PriceProxyTicker, ticker);
 
         InvestmentThesis thesis;
         var isNewThesis = cmd.Id is null;
@@ -62,10 +67,10 @@ public class SaveThesisCommandHandler(
         }
 
         await ThesisTriggerBreachCheck.RefuseAlreadyBreachedAsync(
-            triggerEvaluator, logger, thesis, cmd.Ticker.Trim().ToUpperInvariant(),
+            triggerEvaluator, logger, thesis, ticker,
             cmd.InvalidationTriggers, cmd.EntryPrice, ct);
 
-        thesis.Ticker = cmd.Ticker.Trim().ToUpperInvariant();
+        thesis.Ticker = ticker;
         thesis.ThesisText = cmd.ThesisText.Trim();
         thesis.EntryPrice = cmd.EntryPrice;
         thesis.KeyDataPoints = cmd.KeyDataPoints.ToList();
@@ -79,6 +84,11 @@ public class SaveThesisCommandHandler(
         if (cmd.SubjectIsCoin is { } subjectIsCoin)
         {
             thesis.SubjectIsCoin = subjectIsCoin;
+        }
+
+        if (cmd.PriceProxyTicker is not null)
+        {
+            thesis.PriceProxyTicker = priceProxy;
         }
 
         var current = ThesisVersion.Of(thesis);
@@ -108,7 +118,7 @@ public class SaveThesisCommandHandler(
             thesis.Id, thesis.Ticker, thesis.ThesisText,
             thesis.KeyDataPoints, thesis.Catalysts, thesis.InvalidationTriggers,
             thesis.CreatedAt, thesis.UpdatedAt, thesis.BrokenAt, thesis.BrokenReason, thesis.EntryPrice,
-            origin.ToString(), thesis.NarrativeFalsifiers.ToList(), thesis.SubjectIsCoin);
+            origin.ToString(), thesis.NarrativeFalsifiers.ToList(), thesis.SubjectIsCoin, thesis.PriceProxyTicker);
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

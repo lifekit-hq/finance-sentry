@@ -48,5 +48,9 @@ public sealed class VenueCoinSymbolSource(CryptoSyncDbContext db) : ICoinSymbolS
                 StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>A venue holds and trades coins by their own symbols, so it records no price stand-in.</summary>
+    public Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
     private sealed record VenueRecord(string Asset, bool IsFiat, string Provider, DateTime At);
 }

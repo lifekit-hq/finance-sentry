@@ -21,7 +21,8 @@ public class GetThesesQueryHandler(IThesisRepository repo, ThesisOriginReader or
                 t.CreatedAt, t.UpdatedAt, t.BrokenAt, t.BrokenReason, t.EntryPrice,
                 ThesisOriginReader.Resolve(origins, t.Id).ToString(),
                 t.NarrativeFalsifiers.ToList(),
-                t.SubjectIsCoin))
+                t.SubjectIsCoin,
+                t.PriceProxyTicker))
             .ToList();
     }
 }

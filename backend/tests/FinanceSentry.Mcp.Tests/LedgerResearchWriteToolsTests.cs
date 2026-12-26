@@ -95,6 +95,22 @@ public sealed class LedgerResearchWriteToolsTests
         promoted!.Content!.SubjectIsCoin.Should().BeTrue();
     }
 
+    // Goal: the CRYPTO umbrella thesis is priced on the measure the owner chose for it (BITW), recorded through save_thesis.
+    [Fact]
+    public async Task ThePriceStandIn_ReachesTheCommand_FromSave()
+    {
+        var save = new Mock<ICommandHandler<SaveThesisCommand, ThesisDto>>();
+        SaveThesisCommand? saved = null;
+        save.Setup(h => h.Handle(It.IsAny<SaveThesisCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<SaveThesisCommand, CancellationToken>((c, _) => saved = c)
+            .ReturnsAsync((ThesisDto)null!);
+
+        await new SaveThesisTool(save.Object, Identity, Caller(false))
+            .ExecuteAsync("CRYPTO", "Case.", [], [], [], id: Guid.NewGuid(), priceProxyTicker: "BITW");
+
+        saved!.PriceProxyTicker.Should().Be("BITW");
+    }
+
     [Fact]
     public async Task PromoteAndReject_StampTheServiceTokenAsLedger()
     {

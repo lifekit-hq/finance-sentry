@@ -20,4 +20,12 @@ public interface ICoinSymbolReader
     /// at its own time. A coin only a thesis records names no venue and is left out, so its keys are no test of a coin.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> ReadVenuesAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The price stand-ins of every <see cref="ICoinSymbolSource"/>: each ticker that names no instrument (an umbrella
+    /// over an asset class, such as <c>CRYPTO</c>) mapped to the listed symbol the owner chose to price in its place
+    /// (<c>BITW</c>), both upper-case, keys matched ignoring case. A reader of a subject's price quotes the stand-in
+    /// wherever it would quote the ticker, through the same coin test.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default);
 }

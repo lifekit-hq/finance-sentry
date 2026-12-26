@@ -60,7 +60,8 @@ public class ThesesController(
                 body.Catalysts ?? [],
                 body.InvalidationTriggers ?? [],
                 NarrativeFalsifiers: body.NarrativeFalsifiers,
-                SubjectIsCoin: body.SubjectIsCoin),
+                SubjectIsCoin: body.SubjectIsCoin,
+                PriceProxyTicker: body.PriceProxyTicker),
             ct);
         return Ok(saved);
     }
@@ -86,4 +87,5 @@ public record SaveThesisRequest(
     IReadOnlyList<ThesisCatalyst>? Catalysts,
     IReadOnlyList<ThesisInvalidationTrigger>? InvalidationTriggers,
     IReadOnlyList<string>? NarrativeFalsifiers = null,
-    bool? SubjectIsCoin = null);
+    bool? SubjectIsCoin = null,
+    string? PriceProxyTicker = null);

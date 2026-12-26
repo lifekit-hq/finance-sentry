@@ -23,14 +23,17 @@ using Xunit;
 /// Goal: a thesis on a coin no crypto venue of the owner ever recorded reads its price under the coin's dollar pair.
 /// The owner records it on the thesis, and the theses' coin source names it to every price reader: a live thesis
 /// speaks for its ticker, and a closed one keeps speaking through its journal, because confirming a close deletes the
-/// thesis before its Closed event is stamped. The prices are the Yahoo chart endpoint's readings of 24-25 December
-/// 2026: LINK is Interlink Electronics (an equity) at 3.735, LINK-USD is Chainlink at 7.835, SPY closed at 740.23.
+/// thesis before its Closed event is stamped. Goal: the CRYPTO umbrella thesis is priced on the measure the owner
+/// chose for it (BITW), a price stand-in the same source names. The prices are the Yahoo chart endpoint's readings of
+/// 24-26 December 2026: LINK is Interlink Electronics (an equity) at 3.735, LINK-USD is Chainlink at 7.835, BITW is
+/// the Bitwise 10 Crypto Index Fund at 32.29, CRYPTO has no quote, SPY closed at 740.23.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
 {
     private const decimal InterlinkElectronics = 3.735m;
     private const decimal ChainlinkPair = 7.835m;
+    private const decimal BitwiseTenCryptoIndexFund = 32.29m;
     private const decimal Spy = 740.23m;
 
     private static readonly ThesisInvalidationTrigger Drawdown = new("price_drawdown", "greaterThan", 0.30m);
@@ -102,6 +105,45 @@ public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
         coins.Should().BeEquivalentTo(new[] { "ATOM" });
     }
 
+    [DockerRequiredFact]
+    public async Task An_umbrella_thesis_is_stamped_at_its_stand_in_when_saved_and_when_closed()
+    {
+        var saved = await SaveAsync("CRYPTO", subjectIsCoin: false, priceProxyTicker: "BITW");
+        var close = await SeedCloseProposalAsync(saved);
+
+        await ConfirmAsync(close);
+
+        var events = await EventsAsync(saved.Id);
+        events.Select(e => e.EventType).Should().Equal(ThesisEventType.Created, ThesisEventType.Closed);
+        events.Should().AllSatisfy(e =>
+        {
+            e.Ticker.Should().Be("CRYPTO");
+            e.SubjectPrice.Should().Be(BitwiseTenCryptoIndexFund);
+            e.BenchmarkPrice.Should().Be(Spy);
+            e.PricesPending.Should().BeFalse();
+        });
+    }
+
+    [DockerRequiredFact]
+    public async Task Names_the_stand_ins_of_the_owners_live_theses_and_of_closed_ones_whose_ticker_no_live_thesis_holds()
+    {
+        var closedUmbrella = Guid.NewGuid();
+        var closedUmbrellaNowPricedAsItself = Guid.NewGuid();
+        await SeedAsync(
+            Thesis(_owner, "CRYPTO", subjectIsCoin: false, priceProxyTicker: "BITW"),
+            Thesis(_owner, "MU", subjectIsCoin: false),
+            Thesis(_someoneElse, "DEFI", subjectIsCoin: false, priceProxyTicker: "DEFI-USD"),
+            Audited(closedUmbrella, "AI", ThesisEventType.Created, prior: null, next: Version("AI", false, "AIQ")),
+            Audited(closedUmbrella, "AI", ThesisEventType.Closed, prior: Version("AI", false, "AIQ"), next: null, minutesLater: 2),
+            Audited(closedUmbrellaNowPricedAsItself, "SMH", ThesisEventType.Created, prior: null, next: Version("SMH", false, "SOXX")),
+            Thesis(_owner, "SMH", subjectIsCoin: false));
+
+        await using var db = CreateContext();
+        var standIns = await new ThesisCoinSymbolSource(db).ReadPriceProxiesAsync(_owner);
+
+        standIns.Should().BeEquivalentTo(new Dictionary<string, string> { ["CRYPTO"] = "BITW", ["AI"] = "AIQ" });
+    }
+
     private ResearchDbContext CreateContext(Guid? actingUser = null) =>
         new(new DbContextOptionsBuilder<ResearchDbContext>().UseNpgsql(_database!.ConnectionString).Options,
             new FixedCurrentUser(actingUser));
@@ -112,29 +154,30 @@ public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
         return await new ThesisCoinSymbolSource(db).ReadAsync(_owner);
     }
 
-    private static ThesisVersion Version(string ticker, bool subjectIsCoin) =>
-        new(ticker, "Case.", null, [], [], [Drawdown], [], subjectIsCoin);
+    private static ThesisVersion Version(string ticker, bool subjectIsCoin, string? priceProxyTicker = null) =>
+        new(ticker, "Case.", null, [], [], [Drawdown], [], subjectIsCoin, priceProxyTicker);
 
-    private static InvestmentThesis Thesis(Guid userId, string ticker, bool subjectIsCoin) => new()
+    private static InvestmentThesis Thesis(Guid userId, string ticker, bool subjectIsCoin, string? priceProxyTicker = null) => new()
     {
         UserId = userId,
         Ticker = ticker,
         ThesisText = "Case.",
         InvalidationTriggers = [Drawdown],
         SubjectIsCoin = subjectIsCoin,
+        PriceProxyTicker = priceProxyTicker,
     };
 
     private ThesisEvent Audited(
         Guid thesisId, string ticker, ThesisEventType type, ThesisVersion? prior, ThesisVersion? next, int minutesLater = 0) => new()
-    {
-        UserId = _owner,
-        SubjectType = ThesisSubjectType.Thesis,
-        SubjectId = thesisId,
-        Ticker = ticker,
-        EventType = type,
-        Timestamp = new DateTimeOffset(2026, 12, 24, 15, minutesLater, 0, TimeSpan.Zero),
-        Audit = new ThesisAudit(prior, next, "Case changed.", null),
-    };
+        {
+            UserId = _owner,
+            SubjectType = ThesisSubjectType.Thesis,
+            SubjectId = thesisId,
+            Ticker = ticker,
+            EventType = type,
+            Timestamp = new DateTimeOffset(2026, 12, 24, 15, minutesLater, 0, TimeSpan.Zero),
+            Audit = new ThesisAudit(prior, next, "Case changed.", null),
+        };
 
     private async Task SeedAsync(params object[] rows)
     {
@@ -144,7 +187,7 @@ public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
     }
 
     // The owner's save through the real handler, journal and coin reader on Postgres; only the quotes are a stand-in.
-    private async Task<ThesisDto> SaveAsync(string ticker, bool subjectIsCoin)
+    private async Task<ThesisDto> SaveAsync(string ticker, bool subjectIsCoin, string? priceProxyTicker = null)
     {
         await using var ctx = CreateContext(_owner);
         var handler = new SaveThesisCommandHandler(
@@ -154,7 +197,7 @@ public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
             NullLogger<SaveThesisCommandHandler>.Instance);
         return await handler.Handle(
             new SaveThesisCommand(_owner, null, ticker, "Oracle network fees grow with the chains it serves.", [], [], [Drawdown],
-                SubjectIsCoin: subjectIsCoin),
+                SubjectIsCoin: subjectIsCoin, PriceProxyTicker: priceProxyTicker),
             CancellationToken.None);
     }
 
@@ -212,6 +255,7 @@ public sealed class ThesisCoinSymbolSourcePostgresTests : IAsyncLifetime
         {
             ["LINK"] = InterlinkElectronics,
             ["LINK-USD"] = ChainlinkPair,
+            ["BITW"] = BitwiseTenCryptoIndexFund,
             ["SPY"] = Spy,
         };
 

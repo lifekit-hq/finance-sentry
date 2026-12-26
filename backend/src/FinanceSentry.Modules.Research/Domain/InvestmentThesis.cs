@@ -22,6 +22,10 @@ public class InvestmentThesis : IHasUpdatedAt, IUserOwned
     // no crypto venue of theirs ever recorded it: the bare symbol can be an unrelated listed security (LINK is an
     // equity). False for a listed security, and for a coin a venue already recorded, which reads as one regardless.
     public bool SubjectIsCoin { get; set; }
+    // The owner's choice of a listed symbol that stands for a ticker naming no instrument (an umbrella over an asset
+    // class, such as CRYPTO priced on BITW), upper-case. Every reader of the subject's price quotes it in the ticker's
+    // place, under the same coin rule a ticker passes (SubjectQuoteSymbols). Null: the ticker is priced as itself.
+    public string? PriceProxyTicker { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? BrokenAt { get; set; }

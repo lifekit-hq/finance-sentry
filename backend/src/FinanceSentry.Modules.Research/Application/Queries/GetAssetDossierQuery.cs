@@ -67,7 +67,8 @@ public sealed class GetAssetDossierQueryHandler(
         // so one failure cannot 500 the rest.
         var book = await Safe(failed, "book figures", () => bookFigures.ReadAsync(userId, ct));
         var coins = await Safe(failed, "coin symbols", () => coinSymbols.ReadAsync(userId, ct));
-        var quoteSymbols = SubjectQuoteSymbols.WithHeldCoins(coins, book);
+        var priceProxies = await Safe(failed, "price stand-ins", () => coinSymbols.ReadPriceProxiesAsync(userId, ct));
+        var quoteSymbols = SubjectQuoteSymbols.WithHeldCoins(coins, book, priceProxies);
         var isCoin = quoteSymbols.IsCoin(symbol);
         var allTheses = await Safe(failed, "theses", () => theses.Handle(new GetThesesQuery(userId), ct));
 

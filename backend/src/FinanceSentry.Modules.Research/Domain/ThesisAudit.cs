@@ -22,7 +22,9 @@ public sealed record ThesisVersion(
     // Null in an audit written before narrative falsifiers existed; those theses had none.
     IReadOnlyList<string>? NarrativeFalsifiers = null,
     // Null in an audit written before the coin record existed; those theses were not recorded as coins.
-    bool? SubjectIsCoin = null)
+    bool? SubjectIsCoin = null,
+    // Null when the ticker is priced as itself, as every thesis was before the stand-in existed.
+    string? PriceProxyTicker = null)
 {
     public static ThesisVersion Of(InvestmentThesis thesis) => new(
         thesis.Ticker,
@@ -32,7 +34,8 @@ public sealed record ThesisVersion(
         thesis.Catalysts.ToList(),
         thesis.InvalidationTriggers.ToList(),
         thesis.NarrativeFalsifiers.ToList(),
-        thesis.SubjectIsCoin);
+        thesis.SubjectIsCoin,
+        thesis.PriceProxyTicker);
 
     /// <summary>Structural equality (the lists compare by element), which the record's own equality does not give.</summary>
     public bool SameContentAs(ThesisVersion other) =>
@@ -43,7 +46,8 @@ public sealed record ThesisVersion(
         && Catalysts.SequenceEqual(other.Catalysts)
         && InvalidationTriggers.SequenceEqual(other.InvalidationTriggers)
         && (NarrativeFalsifiers ?? []).SequenceEqual(other.NarrativeFalsifiers ?? [])
-        && (SubjectIsCoin ?? false) == (other.SubjectIsCoin ?? false);
+        && (SubjectIsCoin ?? false) == (other.SubjectIsCoin ?? false)
+        && PriceProxyTicker == other.PriceProxyTicker;
 
     public void ApplyTo(InvestmentThesis thesis)
     {
@@ -55,6 +59,7 @@ public sealed record ThesisVersion(
         thesis.InvalidationTriggers = InvalidationTriggers.ToList();
         thesis.NarrativeFalsifiers = (NarrativeFalsifiers ?? []).ToList();
         thesis.SubjectIsCoin = SubjectIsCoin ?? false;
+        thesis.PriceProxyTicker = PriceProxyTicker;
     }
 }
 
