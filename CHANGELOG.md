@@ -5,6 +5,99 @@ All notable changes to Finance Sentry are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Entries from v0.12.0 onward are
 generated automatically by [release-please](https://github.com/googleapis/release-please).
 
+## [1.26.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.25.0...v1.26.0) (2026-12-26)
+
+
+### Features
+
+* **alerts:** open a deduplicated issue when a data source goes stale ([8249dc2](https://github.com/lifekit-hq/finance-sentry/commit/8249dc2f79d0a6d65d3e9ce8258420661015ed96))
+* **banksync:** read the Revolut credit card through Enable Banking ([15bf5d1](https://github.com/lifekit-hq/finance-sentry/commit/15bf5d179ddde1cd119a0f6326e1764109825165))
+* **harness:** weekly outcome metrics in one data file ([9666499](https://github.com/lifekit-hq/finance-sentry/commit/96664993ea0b0766dd7e5ef457a20ed23f547f98)), refs [#1624](https://github.com/lifekit-hq/finance-sentry/issues/1624)
+* **mcp:** report essential and other outflow and account type ([97bffd6](https://github.com/lifekit-hq/finance-sentry/commit/97bffd6c4bf91b56fc1b69efe79e3e5088fd6be9))
+* **radar:** add the since-inception book return vs SPY ([5e8b90c](https://github.com/lifekit-hq/finance-sentry/commit/5e8b90c25098299ac327c451943959541401eec3)), refs [#1575](https://github.com/lifekit-hq/finance-sentry/issues/1575)
+* **secrets:** deploy with its own key file and publish docker/.env.sops through the stack's script ([548bff3](https://github.com/lifekit-hq/finance-sentry/commit/548bff3abc159cf4aa03dee2580d253cae73704d))
+* **sync:** count unattended sync days per account ([1df9aaf](https://github.com/lifekit-hq/finance-sentry/commit/1df9aaf7e0500a3c3cf4171fe169ab04a17490de))
+* **sync:** end the sync streak on a manual data fix and carry it in the weekly metrics ([f1f8695](https://github.com/lifekit-hq/finance-sentry/commit/f1f8695cc4ea090fab4f2edbe6c26700191626fb))
+* **sync:** open a deduplicated issue when a sync keeps failing ([ed74db4](https://github.com/lifekit-hq/finance-sentry/commit/ed74db49f4940c827b487de64a6d6f9b73133a0c))
+
+
+### Bug Fixes
+
+* **agent:** cut Ledger's OpenClaw rulebook to rules only, under 8 KB ([#1610](https://github.com/lifekit-hq/finance-sentry/issues/1610)) ([13ccaae](https://github.com/lifekit-hq/finance-sentry/commit/13ccaae041d04bdb7eae93dac6e8c90bb47a4adc))
+* **alerts:** file the MCP host's own SEC ticker map failures as issues ([ea422b6](https://github.com/lifekit-hq/finance-sentry/commit/ea422b6e2ebf3dcdb0e81a23efefb3c129266787)), refs [#1630](https://github.com/lifekit-hq/finance-sentry/issues/1630)
+* **bank-sync,assets:** land deep links on their target when the page loads slowly ([5c75fad](https://github.com/lifekit-hq/finance-sentry/commit/5c75fad1828414ce0570f5248d9689611eba8f63))
+* **bank-sync:** one path and one definition per Home figure ([a70e552](https://github.com/lifekit-hq/finance-sentry/commit/a70e55236c4c14e8f5f3df9cd4e7e3830516cb61)), refs [#1577](https://github.com/lifekit-hq/finance-sentry/issues/1577)
+* **banksync:** finish bank links in whichever signed-in browser the bank returns to ([29e5184](https://github.com/lifekit-hq/finance-sentry/commit/29e5184261c6b274d049f083406755ffb390bffa))
+* **banksync:** store Enable Banking accounts under a fixed-length id ([ecc36cc](https://github.com/lifekit-hq/finance-sentry/commit/ecc36cc976e4ff9ed080c6a6ab52cf4e4ea503a5))
+* **budgets:** count a month as a coverage gap only past a week of hole days ([a2ee917](https://github.com/lifekit-hq/finance-sentry/commit/a2ee9172480cb8de6d10939cdc467a0214e1d76e))
+* **ci:** block image scans only on fixes built for the image's architecture ([854dd78](https://github.com/lifekit-hq/finance-sentry/commit/854dd786968bc882e70917861e77fb33a5a0d559))
+* **ci:** retry an image push that ghcr.io answers with unknown blob ([e9888dd](https://github.com/lifekit-hq/finance-sentry/commit/e9888dd873a237f266baf363369d4e2116d8f955))
+* **ci:** run Frontend CI when a file its checks read changes ([62f731c](https://github.com/lifekit-hq/finance-sentry/commit/62f731ce60c0b416d69b627536dbc279a918e025))
+* **ci:** run the backend tests when a doc they read changes ([69b682e](https://github.com/lifekit-hq/finance-sentry/commit/69b682ebd06582caca63793d26db8ac3c150197f))
+* **ci:** run the post-deploy smoke at smoke.yml v3 ([d0fa7ca](https://github.com/lifekit-hq/finance-sentry/commit/d0fa7ca6bf4fdec15a2b4aa3e00a9163a41a8919))
+* **decisions:** read a coin proposal's size in coin units, not shares ([c55d52e](https://github.com/lifekit-hq/finance-sentry/commit/c55d52ef86f90dea30b4cf0acca573ee75c39f9d))
+* **decisions:** stop the Decisions page intro from naming IBKR for every order ([27199d3](https://github.com/lifekit-hq/finance-sentry/commit/27199d380c0b2746e93f3b7b487ac76784e87dbb))
+* **deploy:** decrypt with the deploy key alone through sops-one-key ([3e661d1](https://github.com/lifekit-hq/finance-sentry/commit/3e661d1f2873d92dae50fd0a15667cea1ac83b05))
+* **deps:** clear known-vulnerable dependencies for the Scorecard check ([0856f14](https://github.com/lifekit-hq/finance-sentry/commit/0856f1488f6a40da5149ab3ee9348df00715e7d3))
+* drop the tables the removed pieces left behind ([058ab35](https://github.com/lifekit-hq/finance-sentry/commit/058ab3511e85d790532455439e1575406b8a8e23))
+* **gateway:** log traced requests and drop successful health probe lines ([fee37eb](https://github.com/lifekit-hq/finance-sentry/commit/fee37ebe53cf047ecf74db57d6f3a8e9dbe7e15c))
+* make dispatch, decide and ack writes conditional or transactional ([b46e231](https://github.com/lifekit-hq/finance-sentry/commit/b46e2313f5426119dcfc750dcf2910d87c141770))
+* **mcp:** load live exchange rates in the MCP host ([8ca4c20](https://github.com/lifekit-hq/finance-sentry/commit/8ca4c2036d43541d7a0f42973decc1b64ec01345))
+* **mcp:** surface source failures instead of returning empty results ([a35ea54](https://github.com/lifekit-hq/finance-sentry/commit/a35ea54bfb48d311ae2be096257c61d325834376))
+* name a sold coin's crypto venue in its buy-back order ([91feb4a](https://github.com/lifekit-hq/finance-sentry/commit/91feb4ab2d5bd5495367e1a338d5d31ebffe3f96))
+* point five design-time factories at the app's migrations history table ([77fdd2c](https://github.com/lifekit-hq/finance-sentry/commit/77fdd2c04ef7ced63f6209d0d62ed394f9024f19))
+* remove the unused pieces ticked on the clean-up plan ([8545bfb](https://github.com/lifekit-hq/finance-sentry/commit/8545bfbf29e24639b51746fec4ff4ff2d6647a0c))
+* **research:** build every enterprise value from market cap, debt and cash in the reporting currency ([082b473](https://github.com/lifekit-hq/finance-sentry/commit/082b4734da8cb2bee1fd970d010d0b42b133aea2))
+* **research:** cap high DCF tax rates at 40% and flag a far-off base year ([2c2f212](https://github.com/lifekit-hq/finance-sentry/commit/2c2f212a3841c3514052e3e8a1cae0e4569946db))
+* **research:** count depletion in the DCF's depreciation add-back ([6fcc1d6](https://github.com/lifekit-hq/finance-sentry/commit/6fcc1d6f128f0fafa038c2f49eec7cc0fa07cae6))
+* **research:** cut a DCF interest rate over the ceiling to it when the filer paid most of it in cash ([36f1169](https://github.com/lifekit-hq/finance-sentry/commit/36f1169051051643c567d624935e962a34b4c82c))
+* **research:** default an implausible DCF cost of debt and flag omitted equity investments ([f694e8e](https://github.com/lifekit-hq/finance-sentry/commit/f694e8e2d01edd44264953c2983d7e5befec93db))
+* **research:** expire a thesis revision only while it is still pending ([174d257](https://github.com/lifekit-hq/finance-sentry/commit/174d257d25bb7e3ca6e4f2a526342ba9b40486ea))
+* **research:** flag a DCF revenue CAGR that spans an acquisition ([12abfdb](https://github.com/lifekit-hq/finance-sentry/commit/12abfdbd7fc194865259362952d06fd5c0c14d17))
+* **research:** flag a valuation conversion on the fallback rate as FX_SEED_RATE ([c0e6339](https://github.com/lifekit-hq/finance-sentry/commit/c0e63399a425aa66f3d0182eb812844de20cbb00))
+* **research:** floor the DCF cost of equity at the default cost of debt ([17621bb](https://github.com/lifekit-hq/finance-sentry/commit/17621bb1d3d10fbd84b0956030274b827bfe1abe))
+* **research:** keep an owner-dismissed thesis break closed until its evidence changes ([01f4b70](https://github.com/lifekit-hq/finance-sentry/commit/01f4b704834edf71b9155b1b5adf66a83132d215))
+* **research:** keep each fundamentals period Yahoo serves so short series fill ([1870b6a](https://github.com/lifekit-hq/finance-sentry/commit/1870b6a150fceada7d1e3ed76064fb1d704d9319))
+* **research:** let the thesis monitor read the triggers it reported as having no data ([acbfd98](https://github.com/lifekit-hq/finance-sentry/commit/acbfd98c2359f087d1b79fd0d398ae2ab11a1040))
+* **research:** measure a high DCF tax rate before unusual items ([5515026](https://github.com/lifekit-hq/finance-sentry/commit/5515026d6c946784fc780db2213fb7b8bd8ac639))
+* **research:** price a coin thesis no venue recorded under its dollar pair ([c767b63](https://github.com/lifekit-hq/finance-sentry/commit/c767b637315f39eec8f96221962feda5938deff5))
+* **research:** price a thesis whose ticker names no instrument on its chosen stand-in ([572153b](https://github.com/lifekit-hq/finance-sentry/commit/572153b4ecacf71782eb711633425de4bd477559))
+* **research:** quote a sold coin under its dollar pair in the dossier, charts and sizing ([cbb6bd5](https://github.com/lifekit-hq/finance-sentry/commit/cbb6bd57c3ff0028e692d4f8b3d378d94fc696de))
+* **research:** read a coin's price under its dollar pair in every thesis price reader ([45b908c](https://github.com/lifekit-hq/finance-sentry/commit/45b908cdf402ebaf37b1cc788a7199394bdc62c2))
+* **research:** read DCF revenue from OperatingRevenue when Yahoo serves no TotalRevenue ([1b64fd7](https://github.com/lifekit-hq/finance-sentry/commit/1b64fd71b88fa2c9e352668dc96c1e33e88b7919))
+* **research:** read EDGAR revenue tagged including assessed tax ([15795b2](https://github.com/lifekit-hq/finance-sentry/commit/15795b2f4b1ac649303f9a7dd43c4710e40fca4d))
+* **research:** read no growth off a zero or negative prior year in thesis triggers ([00afc87](https://github.com/lifekit-hq/finance-sentry/commit/00afc875d50263d09738b59540d8009d00be2c4c))
+* **research:** report a trigger whose line its source does not serve as concept_not_reported ([7542ed5](https://github.com/lifekit-hq/finance-sentry/commit/7542ed53938416a1048a0ebee2ef43b77f53f3a7))
+* **research:** score no quarterly growth off a zero or negative prior year ([23e806c](https://github.com/lifekit-hq/finance-sentry/commit/23e806c76574c81b0465367755e73bc1c3c9537a))
+* **research:** shield DCF interest at no more than 40% and flag depreciation above capex ([121f4b9](https://github.com/lifekit-hq/finance-sentry/commit/121f4b9ca3f4cdc1ae4789161c6c9ae3f94cfef5))
+* **research:** stop a write-off year's ROIC from reading zero NOPAT ([e2beec7](https://github.com/lifekit-hq/finance-sentry/commit/e2beec7a70b8f94df01ccdb1d95c36c5f0a83c73))
+* **research:** value ADRs and dual-class names on the quoted listing's share basis ([3fa7a23](https://github.com/lifekit-hq/finance-sentry/commit/3fa7a23b694753753deb8e7cc1f66ecbbf7d5f18))
+* **security:** escape line breaks in logged values through one shared rule ([ce7fe4b](https://github.com/lifekit-hq/finance-sentry/commit/ce7fe4b62e264f84b7c95146bdd2f29d801f4d4e))
+* **security:** prompt for the Stitch API key in VS Code instead of committing it ([c240f83](https://github.com/lifekit-hq/finance-sentry/commit/c240f839718861c13e04ecf4096ce24a81052805))
+* **sync,wealth:** make read-then-write sequences conditional or transactional ([9b69458](https://github.com/lifekit-hq/finance-sentry/commit/9b69458707049f5d6580123890c0feb15d8e6f7f)), refs [#1629](https://github.com/lifekit-hq/finance-sentry/issues/1629)
+* **sync:** end the sync streak when the owner reconnects a working connection ([a1e0d18](https://github.com/lifekit-hq/finance-sentry/commit/a1e0d1822e299fa58415081435afb8b1d434a9a9)), refs [#1623](https://github.com/lifekit-hq/finance-sentry/issues/1623)
+* **sync:** hold any other single failure on shadow-mode paths until a later attempt fails too ([192baea](https://github.com/lifekit-hq/finance-sentry/commit/192baea96469a921ee8df353e5576006b5044b53))
+* **sync:** tell a refused credential only after a later attempt is refused too ([cd70fba](https://github.com/lifekit-hq/finance-sentry/commit/cd70fba5801db02dffdecb9e36718a31a95ca977))
+* **sync:** wait for a confirmed refusal on shadow-mode sync paths too ([2f6eebb](https://github.com/lifekit-hq/finance-sentry/commit/2f6eebb184c5fa57a039b36953bb6052fecdac40))
+* **tests:** run no Hangfire jobs in the Testing host ([59dc206](https://github.com/lifekit-hq/finance-sentry/commit/59dc2063d63c3ef50f77ff99fa880c6f20276d00))
+
+
+### Refactoring
+
+* **bank-sync:** remove the unread category and balance queries ([d91206d](https://github.com/lifekit-hq/finance-sentry/commit/d91206de46fd1db31451d01a12e5421bc247e46b))
+* remove the table-less Agent and Budgets contexts ([7f85a81](https://github.com/lifekit-hq/finance-sentry/commit/7f85a81b4d74aff898f076bc4dcf32288ddbbd27))
+
+
+### Documentation
+
+* add scope freeze, harness budget, proof and gate rules to AGENTS.md ([c4adecf](https://github.com/lifekit-hq/finance-sentry/commit/c4adecf5e8ea162de9f1db55106a3addb625bdb0))
+* adopt repository gold standard v2 in finance-sentry ([9b349d8](https://github.com/lifekit-hq/finance-sentry/commit/9b349d80b6012833bed549d480af21a2a6146781))
+* **agent:** add Ledger's calendar-write rule and correct its vault-write line ([c144585](https://github.com/lifekit-hq/finance-sentry/commit/c144585e4e23a8d46528d1d8a2e7e7b3bf01d76d))
+* **audit:** record the saved drawdown tolerance and position flag ([9323ffe](https://github.com/lifekit-hq/finance-sentry/commit/9323ffedca39c2e4bd9c617ebb23ffba6071c660))
+* make VISION.md the acceptance policy with measurable Done ([d0dcdf1](https://github.com/lifekit-hq/finance-sentry/commit/d0dcdf14df8283031c63c0fa7bdd4e233f12dee0))
+* **standard:** adopt gold standard v4 ([5322aff](https://github.com/lifekit-hq/finance-sentry/commit/5322aff14b3b39c16f5946d598e789e49031d319))
+* truth pass on the constitution and agent docs ([415f2d3](https://github.com/lifekit-hq/finance-sentry/commit/415f2d3a387389e14eb227fa61e429f1b8b11cc1))
+
 ## [1.25.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.24.0...v1.25.0) (2026-12-10)
 
 
