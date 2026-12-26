@@ -27,7 +27,6 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
         var appearance = doc.RootElement.GetProperty("appearance");
         appearance.GetProperty("theme").GetString().Should().Be("system");
         appearance.TryGetProperty("seed", out _).Should().BeFalse();
-        appearance.TryGetProperty("intensity", out _).Should().BeFalse();
         doc.RootElement.GetProperty("verdictDisplay").GetString().Should().Be("simple");
     }
 
@@ -42,7 +41,7 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var saved = await response.Content.ReadFromJsonAsync<PreferencesShape>();
         saved!.VerdictDisplay.Should().Be("detailed");
-        saved.Appearance.Should().Be(new AppearanceShape("dark", "#4f46e5", null));
+        saved.Appearance.Should().Be(new AppearanceShape("dark", "#4f46e5"));
         (await client.GetFromJsonAsync<PreferencesShape>(Url))!.VerdictDisplay.Should().Be("detailed");
     }
 
@@ -62,11 +61,11 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
     {
         using var client = await ClientAsync();
 
-        var response = await PatchAsync(client, """{"appearance":{"theme":"dark","seed":"#4F46E5","intensity":0.3}}""");
+        var response = await PatchAsync(client, """{"appearance":{"theme":"dark","seed":"#4F46E5"}}""");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var saved = await response.Content.ReadFromJsonAsync<PreferencesShape>();
-        saved!.Appearance.Should().Be(new AppearanceShape("dark", "#4f46e5", 0.3));
+        saved!.Appearance.Should().Be(new AppearanceShape("dark", "#4f46e5"));
         (await client.GetFromJsonAsync<PreferencesShape>(Url))!.Appearance.Should().Be(saved.Appearance);
     }
 
@@ -74,12 +73,33 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
     public async Task Patch_WithAnOmittedSeed_ClearsTheStoredSeed()
     {
         using var client = await ClientAsync();
-        await PatchAsync(client, """{"appearance":{"theme":"light","seed":"#4f46e5","intensity":0.3}}""");
+        await PatchAsync(client, """{"appearance":{"theme":"light","seed":"#4f46e5"}}""");
 
         var response = await PatchAsync(client, """{"appearance":{"theme":"light"}}""");
 
         (await response.Content.ReadFromJsonAsync<PreferencesShape>())!.Appearance
-            .Should().Be(new AppearanceShape("light", null, null));
+            .Should().Be(new AppearanceShape("light", null));
+    }
+
+    // @lifekit-hq 7.0 removed the theme intensity and the backend dropped it with M022. An app built before 7.0
+    // still sends one, out of the old 0-1 range included: the rest of its appearance is saved, the intensity is
+    // not read, and no response carries it.
+    [Fact]
+    public async Task Patch_WithAnIntensity_SavesTheRestAndNeverReturnsIt()
+    {
+        using var client = await ClientAsync();
+
+        var response = await PatchAsync(client, """{"appearance":{"theme":"dark","seed":"#4f46e5","intensity":1.5}}""");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var saved = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var read = JsonDocument.Parse(await client.GetStringAsync(Url));
+        foreach (var appearance in new[] { saved.RootElement.GetProperty("appearance"), read.RootElement.GetProperty("appearance") })
+        {
+            appearance.GetProperty("theme").GetString().Should().Be("dark");
+            appearance.GetProperty("seed").GetString().Should().Be("#4f46e5");
+            appearance.TryGetProperty("intensity", out _).Should().BeFalse();
+        }
     }
 
     [Fact]
@@ -92,13 +112,12 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<PreferencesShape>())!.Appearance
-            .Should().Be(new AppearanceShape("dark", "#4f46e5", null));
+            .Should().Be(new AppearanceShape("dark", "#4f46e5"));
     }
 
     [Theory]
     [InlineData("""{"appearance":{"theme":"sepia"}}""")]
     [InlineData("""{"appearance":{"theme":"dark","seed":"blue"}}""")]
-    [InlineData("""{"appearance":{"theme":"dark","intensity":1.5}}""")]
     [InlineData("""{"verdictDisplay":"verbose"}""")]
     public async Task Patch_WithAnInvalidValue_Returns400AndSavesNothing(string body)
     {
@@ -119,7 +138,7 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
         await PatchAsync(first, """{"appearance":{"theme":"dark","seed":"#4f46e5"},"verdictDisplay":"detailed"}""");
 
         var other = (await second.GetFromJsonAsync<PreferencesShape>(Url))!;
-        other.Appearance.Should().Be(new AppearanceShape("system", null, null));
+        other.Appearance.Should().Be(new AppearanceShape("system", null));
         other.VerdictDisplay.Should().Be("simple");
     }
 
@@ -143,7 +162,7 @@ public class MePreferencesTests(AuthApiFactory factory) : IClassFixture<AuthApiF
     private static Task<HttpResponseMessage> PatchAsync(HttpClient client, string json) =>
         client.PatchAsync(Url, new StringContent(json, Encoding.UTF8, "application/json"));
 
-    private sealed record AppearanceShape(string Theme, string? Seed, double? Intensity);
+    private sealed record AppearanceShape(string Theme, string? Seed);
 
     private sealed record PreferencesShape(AppearanceShape Appearance, string VerdictDisplay);
 }

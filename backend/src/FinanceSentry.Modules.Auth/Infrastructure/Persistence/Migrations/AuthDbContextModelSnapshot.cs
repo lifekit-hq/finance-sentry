@@ -18,7 +18,7 @@ namespace FinanceSentry.Modules.Auth.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("auth")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -161,9 +161,6 @@ namespace FinanceSentry.Modules.Auth.Infrastructure.Persistence.Migrations
                     b.Property<string>("Theme")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<double?>("ThemeIntensity")
-                        .HasColumnType("double precision");
 
                     b.Property<string>("ThemeSeed")
                         .HasMaxLength(7)

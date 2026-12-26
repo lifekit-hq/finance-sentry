@@ -33,7 +33,6 @@ internal sealed class AuthUserDataExporter(AuthDbContext db) : IUserDataExporter
                 u.BaseCurrency,
                 u.Theme,
                 u.ThemeSeed,
-                u.ThemeIntensity,
                 u.VerdictDisplay,
                 u.EmailAlerts,
                 u.LowBalanceAlerts,
