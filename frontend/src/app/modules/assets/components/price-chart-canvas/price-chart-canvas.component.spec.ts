@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {type ComponentFixture, TestBed} from '@angular/core/testing';
-import {ThemeService} from '@lifekit-hq/ui';
-import {of} from 'rxjs';
+import {AppearanceService} from '@lifekit-hq/ui';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {MOVING_AVERAGES} from '../../constants/price-chart/price-chart.constants';
@@ -89,7 +89,7 @@ describe('PriceChartCanvasComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{provide: ThemeService, useValue: {activeTheme$: of('light')}}],
+      providers: [{provide: AppearanceService, useValue: {resolvedTheme: signal('light')}}],
     });
     fixture = TestBed.createComponent(PriceChartCanvasComponent);
     fixture.nativeElement.style.display = 'block';

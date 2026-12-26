@@ -11,8 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
-import {type Nullable, ThemeService} from '@lifekit-hq/ui';
+import {AppearanceService, type Nullable} from '@lifekit-hq/ui';
 import {
   type IChartApi,
   type IPriceLine,
@@ -77,7 +76,7 @@ const UNPIN_EVENTS = ['wheel', 'mousedown', 'touchstart', 'keydown'] as const;
 })
 export class PriceChartCanvasComponent {
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
-  private readonly theme = toSignal(inject(ThemeService).activeTheme$, {initialValue: null});
+  private readonly theme = inject(AppearanceService).resolvedTheme;
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly lib = signal<Nullable<ChartLib>>(null);
