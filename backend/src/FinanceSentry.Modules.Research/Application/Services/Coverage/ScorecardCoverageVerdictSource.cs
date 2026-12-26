@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Coverage;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using Microsoft.Extensions.Logging;
@@ -22,7 +23,9 @@ public sealed class ScorecardCoverageVerdictSource(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Coverage: the scorecard for {Ticker} could not be read; no verdict recorded today", ticker);
+            logger.LogWarning(
+                ex, "Coverage: the scorecard for {Ticker} could not be read; no verdict recorded today",
+                LogValue.Escape(ticker));
             return null;
         }
     }

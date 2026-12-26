@@ -117,7 +117,7 @@ public sealed class EtfLookThroughReader(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Look-through holding {Holding} of {Fund} could not be scored", holding.Symbol, LogValue.Escape(fund));
+            logger.LogWarning(ex, "Look-through holding {Holding} of {Fund} could not be scored", LogValue.Escape(holding.Symbol), LogValue.Escape(fund));
             return (null, null);
         }
     }

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -93,7 +94,7 @@ public sealed class ThesisTrackRecordSnapshotJob(
             {
                 logger.LogWarning(
                     ex, "ThesisTrackRecordSnapshotJob: backfill failed for event {EventId} ({Ticker})",
-                    thesisEvent.Id, thesisEvent.Ticker);
+                    thesisEvent.Id, LogValue.Escape(thesisEvent.Ticker));
             }
         }
     }
@@ -150,7 +151,7 @@ public sealed class ThesisTrackRecordSnapshotJob(
                 {
                     logger.LogWarning(
                         ex, "ThesisTrackRecordSnapshotJob: snapshot failed for thesis {ThesisId} ({Ticker})",
-                        thesis.Id, thesis.Ticker);
+                        thesis.Id, LogValue.Escape(thesis.Ticker));
                 }
             }
         }

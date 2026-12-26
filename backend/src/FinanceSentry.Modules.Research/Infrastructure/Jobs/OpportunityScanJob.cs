@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
@@ -58,8 +59,8 @@ public sealed class OpportunityScanJob(
                 nominations.Count - capped.Count,
                 _options.ScanMaxNominationsPerRun,
                 shortlistSize,
-                string.Join(", ", ranked.Skip(capped.Count).Select(n => n.Ticker)
-                    .Concat(nominations.Skip(shortlist.Count).Select(n => n.Ticker))));
+                LogValue.Escape(string.Join(", ", ranked.Skip(capped.Count).Select(n => n.Ticker)
+                    .Concat(nominations.Skip(shortlist.Count).Select(n => n.Ticker)))));
         }
 
         var userIds = await ipsRepo.GetUserIdsWithCurrentIpsUnscopedAsync(ct);
@@ -91,7 +92,7 @@ public sealed class OpportunityScanJob(
                 {
                     errors++;
                     logger.LogError(ex,
-                        "Opportunity scan failed to score {Ticker} for user {UserId}", nomination.Ticker, userId);
+                        "Opportunity scan failed to score {Ticker} for user {UserId}", LogValue.Escape(nomination.Ticker), userId);
                 }
             }
         }

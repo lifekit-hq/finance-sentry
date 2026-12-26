@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Net;
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Etf;
 using Microsoft.Extensions.Logging;
 
@@ -47,7 +48,8 @@ public sealed class YahooFundHoldingsProvider(
             var crumbValue = await GetCrumbAsync(client, forceRefresh: false, ct);
             if (crumbValue is null)
             {
-                logger.LogWarning("Yahoo crumb acquisition failed - cannot read holdings for {Symbol}", upper);
+                logger.LogWarning(
+                    "Yahoo crumb acquisition failed - cannot read holdings for {Symbol}", LogValue.Escape(upper));
                 return FundHoldingsLookup.Unknown;
             }
 
@@ -62,7 +64,7 @@ public sealed class YahooFundHoldingsProvider(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Yahoo holdings read failed for {Symbol}", upper);
+            logger.LogWarning(ex, "Yahoo holdings read failed for {Symbol}", LogValue.Escape(upper));
             return FundHoldingsLookup.Unknown;
         }
     }

@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Application.Services.Coverage;
 
 using System.Globalization;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Coverage;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -221,7 +222,7 @@ public sealed class CoverageEvaluator(
             logger.LogWarning(
                 "Coverage: the cap of {Cap} left {Deferred} qualifying name(s) out for user {UserId}: {Tickers}",
                 _options.MaxMembers, deferred, userId,
-                string.Join(", ", ranked.Except(winners).Select(r => $"{r.Facts.Ticker}({r.Rank})")));
+                LogValue.Escape(string.Join(", ", ranked.Except(winners).Select(r => $"{r.Facts.Ticker}({r.Rank})"))));
         }
 
         if (added.Count + keep.Count > _options.MaxMembers)
@@ -452,7 +453,8 @@ public sealed class CoverageEvaluator(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Coverage: the correlation of {Ticker} to the book could not be read", ticker);
+            logger.LogWarning(
+                ex, "Coverage: the correlation of {Ticker} to the book could not be read", LogValue.Escape(ticker));
             result = (null, 0);
         }
 

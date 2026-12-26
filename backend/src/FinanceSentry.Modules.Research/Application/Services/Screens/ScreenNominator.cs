@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Screens;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services.Coverage;
 using FinanceSentry.Modules.Research.Domain.Opportunity;
@@ -158,7 +159,9 @@ public sealed class ScreenNominator(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     summary = summary with { Errors = summary.Errors + 1 };
-                    logger.LogError(ex, "Screen {Tag} could not score {Ticker} for user {UserId}", hit.Tag, ticker, userId);
+                    logger.LogError(
+                        ex, "Screen {Tag} could not score {Ticker} for user {UserId}", hit.Tag, LogValue.Escape(ticker),
+                        userId);
                 }
             }
         }

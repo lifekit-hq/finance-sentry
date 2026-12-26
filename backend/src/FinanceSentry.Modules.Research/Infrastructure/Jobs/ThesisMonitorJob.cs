@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using Hangfire;
@@ -37,7 +38,7 @@ public sealed class ThesisMonitorJob(
                 summary.Skipped,
                 summary.Errors,
                 summary.Unmonitorable.Count,
-                string.Join(", ", summary.Unmonitorable.Select(u => $"{u.Ticker}:{u.Status}")),
+                LogValue.Escape(string.Join(", ", summary.Unmonitorable.Select(u => $"{u.Ticker}:{u.Status}"))),
                 summary.CoverageDegraded?.Count ?? 0);
         }
     }

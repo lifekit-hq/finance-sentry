@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Application.Services.Coverage;
 
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Domain.Coverage;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -139,7 +140,7 @@ public sealed class CoverageEventReviewer(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Coverage event rescore failed for {Ticker}", ticker);
+            logger.LogWarning(ex, "Coverage event rescore failed for {Ticker}", LogValue.Escape(ticker));
             return $"Re-score failed: {ex.GetType().Name}.";
         }
     }

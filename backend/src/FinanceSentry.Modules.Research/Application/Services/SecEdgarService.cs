@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Application.Services;
 using System.Globalization;
 using System.Text.Json;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Fundamentals;
@@ -325,7 +326,7 @@ public sealed class SecEdgarService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "EDGAR submissions fetch failed for {Ticker}", ticker);
+            logger.LogWarning(ex, "EDGAR submissions fetch failed for {Ticker}", LogValue.Escape(ticker));
             return null;
         }
     }
@@ -384,7 +385,7 @@ public sealed class SecEdgarService(
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 failures++;
-                logger.LogWarning(ex, "EDGAR concept {Tag} fetch failed for {Ticker}", tag, ticker);
+                logger.LogWarning(ex, "EDGAR concept {Tag} fetch failed for {Ticker}", tag, LogValue.Escape(ticker));
             }
         }
 

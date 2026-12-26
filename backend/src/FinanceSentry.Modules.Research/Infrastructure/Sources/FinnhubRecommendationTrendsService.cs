@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using Microsoft.Extensions.Logging;
@@ -105,7 +106,7 @@ public sealed class FinnhubRecommendationTrendsService(
             {
                 logger.LogDebug(
                     "Finnhub recommendation returned {Status} for {Ticker} — skipping",
-                    (int)response.StatusCode, ticker);
+                    (int)response.StatusCode, LogValue.Escape(ticker));
                 return null;
             }
 
@@ -117,7 +118,7 @@ public sealed class FinnhubRecommendationTrendsService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogDebug(ex, "Finnhub recommendation fetch failed for {Ticker} — skipping", ticker);
+            logger.LogDebug(ex, "Finnhub recommendation fetch failed for {Ticker} — skipping", LogValue.Escape(ticker));
             return null;
         }
     }

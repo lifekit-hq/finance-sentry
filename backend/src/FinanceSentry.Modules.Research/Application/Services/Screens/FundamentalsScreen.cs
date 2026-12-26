@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Screens;
 
 using System.Globalization;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Coverage;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.Screens;
@@ -62,7 +63,8 @@ public sealed class FundamentalsScreen(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failures++;
-                logger.LogWarning(ex, "Fundamentals screen could not read {Ticker}; it is skipped this run", ticker);
+                logger.LogWarning(
+                    ex, "Fundamentals screen could not read {Ticker}; it is skipped this run", LogValue.Escape(ticker));
             }
         }
 

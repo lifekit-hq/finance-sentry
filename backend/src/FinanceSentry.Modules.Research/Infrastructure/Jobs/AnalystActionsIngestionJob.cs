@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -128,7 +129,7 @@ public sealed class AnalystActionsIngestionJob(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Valuation snapshot capture failed for {Ticker}", ticker);
+                logger.LogWarning(ex, "Valuation snapshot capture failed for {Ticker}", LogValue.Escape(ticker));
             }
         }
 
