@@ -24,7 +24,17 @@ public sealed class BusinessInputsReaderTests
         new("ACME", concept, concept, unit, value, new DateOnly(year, 12, 31), "FY", year, "10-K");
 
     private static DcfAnnualPeriod Statement(int year, decimal? depreciation, decimal? interest, int dayOffset = 0) =>
-        new(new DateOnly(year, 12, 31).AddDays(dayOffset), null, null, null, null, interest, depreciation, null, null);
+        new(
+            PeriodEnd: new DateOnly(year, 12, 31).AddDays(dayOffset),
+            Revenue: null,
+            OperatingIncome: null,
+            TaxProvision: null,
+            PretaxIncome: null,
+            UnusualItems: null,
+            InterestExpense: interest,
+            DepreciationAndAmortization: depreciation,
+            CapitalExpenditure: null,
+            ChangeInWorkingCapital: null);
 
     private static (BusinessInputsReader Reader, Mock<IFundamentalsService> Fundamentals, Mock<IDcfInputsSource> Statements) Build(
         IReadOnlyList<FundamentalFact> facts, DcfInputs? statements)
