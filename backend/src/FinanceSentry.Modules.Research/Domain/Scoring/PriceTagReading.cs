@@ -22,6 +22,8 @@ public static class PriceTagBases
 /// <summary>
 /// The price tag: today's price against a fair-value range. <see cref="FairLow"/> and <see cref="FairHigh"/> are in the
 /// quote currency's major unit; null on the own-history fallback, where only the premium is read.
+/// <see cref="DcfReason"/>, <see cref="DcfDetail"/> and <see cref="PeerReason"/> are the models' own reasons for a missing
+/// figure; they change no class and no figure.
 /// <see cref="TurnsBuyBelow"/> is the price below which a Rich share reads Fair, so a WAIT can name the price at which it
 /// turns BUY.
 /// </summary>
@@ -37,7 +39,10 @@ public sealed record PriceTagReading(
     decimal? OwnHistoryPremiumPct,
     decimal? TurnsBuyBelow,
     string? Currency,
-    string Reason);
+    string Reason,
+    string? DcfReason = null,
+    string? DcfDetail = null,
+    string? PeerReason = null);
 
 /// <summary>What the price tag reads. A model that could not be evaluated leaves its figures null.</summary>
 public sealed record PriceTagInputs(
@@ -49,7 +54,10 @@ public sealed record PriceTagInputs(
     string? DcfCurrency,
     decimal? PeerValue,
     string? PeerCurrency,
-    decimal? OwnHistoryPremiumPct);
+    decimal? OwnHistoryPremiumPct,
+    string? DcfReason = null,
+    string? DcfDetail = null,
+    string? PeerReason = null);
 
 /// <summary>How the trend reads as a timing note (<see cref="TimingReading.Note"/>). It never decides the word.</summary>
 public static class TimingNotes

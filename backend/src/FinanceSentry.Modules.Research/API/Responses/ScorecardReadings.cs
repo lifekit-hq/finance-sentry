@@ -50,11 +50,15 @@ public sealed record ScorecardPriceTagAxis(
     decimal? OwnHistoryPremiumPct,
     decimal? TurnsBuyBelow,
     string? Currency,
-    string Reason)
+    string Reason,
+    string? DcfReason = null,
+    string? DcfDetail = null,
+    string? PeerReason = null)
 {
     public static ScorecardPriceTagAxis From(PriceTagReading reading) => new(
         reading.Class.ToString(), reading.Basis, reading.Price, reading.FairLow, reading.FairHigh, reading.DcfLow, reading.DcfHigh,
-        reading.PeerValue, reading.OwnHistoryPremiumPct, reading.TurnsBuyBelow, reading.Currency, reading.Reason);
+        reading.PeerValue, reading.OwnHistoryPremiumPct, reading.TurnsBuyBelow, reading.Currency, reading.Reason,
+        reading.DcfReason, reading.DcfDetail, reading.PeerReason);
 }
 
 /// <summary>The timing note: <see cref="Note"/> is <c>falling</c>, <c>stretched</c>, <c>steady</c> or <c>unread</c>. It never decides the word.</summary>

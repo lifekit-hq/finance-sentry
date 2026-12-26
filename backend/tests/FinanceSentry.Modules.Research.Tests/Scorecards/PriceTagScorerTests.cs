@@ -148,6 +148,41 @@ public sealed class PriceTagScorerTests
         PriceTagScorer.Read(Inputs(100m, dcf: (140m, 170m), peer: 150m), strict).Class.Should().Be(PriceTagClass.Fair);
     }
 
+    // FIS-100 reason fix: the read says why a model gave no figure, and changes no class and no figure.
+    [Fact]
+    public void ADcfWithNoOperatingProfit_NamesItsReason_WhereTheTagIsUnread()
+    {
+        var inputs = Inputs(100m, dcf: null, peer: null) with
+        {
+            DcfReason = "NO_OPERATING_PROFIT",
+            DcfDetail = "the latest annual operating income or the 3-year average margin is not positive",
+            PeerReason = "INSUFFICIENT_PEERS",
+        };
+
+        var tag = PriceTagScorer.Read(inputs, Options);
+
+        tag.Class.Should().Be(PriceTagClass.Unread);
+        tag.Reason.Should().Be(
+            "neither the DCF nor the peer comparison could be read: the DCF: no operating profit "
+            + "(the latest annual operating income or the 3-year average margin is not positive): "
+            + "the peer comparison: insufficient peers, and the P/E has no five-year average to read against");
+        (tag.DcfReason, tag.PeerReason).Should().Be(("NO_OPERATING_PROFIT", "INSUFFICIENT_PEERS"));
+    }
+
+    [Fact]
+    public void ASingleModel_SaysWhyTheOtherWasMissing_WithoutChangingTheClass()
+    {
+        var withReason = Inputs(70m, dcf: (90m, 120m), peer: null) with { PeerReason = "INSUFFICIENT_PEERS" };
+        var without = Inputs(70m, dcf: (90m, 120m), peer: null);
+
+        var tag = PriceTagScorer.Read(withReason, Options);
+        var plain = PriceTagScorer.Read(without, Options);
+
+        tag.Reason.Should().Contain("the DCF alone (the peer comparison could not be read: insufficient peers)");
+        (tag.Class, tag.FairLow, tag.FairHigh, tag.TurnsBuyBelow)
+            .Should().Be((plain.Class, plain.FairLow, plain.FairHigh, plain.TurnsBuyBelow));
+    }
+
     private static PriceTagInputs Inputs(
         decimal? price, (decimal Low, decimal High)? dcf, decimal? peer, decimal? premium = null) =>
         new(price, false, "USD", dcf?.Low, dcf?.High, dcf is null ? null : "USD", peer, peer is null ? null : "USD", premium);

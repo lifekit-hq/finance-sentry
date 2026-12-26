@@ -151,7 +151,8 @@ public sealed class ScorecardReader(
                 valuation.Price, valuation.IsStale, valuation.Currency,
                 fairValue?.DcfLow, fairValue?.DcfHigh, fairValue?.DcfCurrency,
                 fairValue?.PeerValue, fairValue?.PeerCurrency,
-                valuation.PremiumPct),
+                valuation.PremiumPct,
+                fairValue?.DcfReason, fairValue?.DcfDetail, fairValue?.PeerReason),
             verdictOptions);
         var timing = ReadTiming(composed, crowding, structureStale, verdictOptions);
         var verdict = VerdictRules.Evaluate(

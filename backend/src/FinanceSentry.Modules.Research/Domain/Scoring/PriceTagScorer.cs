@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Domain.Scoring;
 
 using System.Globalization;
 using FinanceSentry.Modules.Research.Application.Services;
+using FinanceSentry.Modules.Research.Domain.Valuation;
 
 /// <summary>
 /// The price tag (verdict rules v3): today's price against a fair-value range built from the DCF and the peer comparison.
@@ -73,16 +74,19 @@ public static class PriceTagScorer
             var source = basis switch
             {
                 PriceTagBases.DcfAndPeers => "the DCF and the peer comparison",
-                PriceTagBases.DcfOnly => "the DCF alone (the peer comparison could not be read)",
-                _ => "the peer comparison alone (the DCF could not be read)",
+                PriceTagBases.DcfOnly => $"the DCF alone (the peer comparison could not be read{PeerWhy(inputs)})",
+                _ => $"the peer comparison alone (the DCF could not be read{DcfWhy(inputs)})",
             };
             return new PriceTagReading(
                 cls, basis, price, l, h, dcf?.Low, dcf?.High, peers, inputs.OwnHistoryPremiumPct,
                 cls == PriceTagClass.Rich ? decimal.Round(buyBelow, 2) : null, inputs.Currency,
-                $"price {Money(price)} against fair value {Money(l)} to {Money(h)} from {source}");
+                $"price {Money(price)} against fair value {Money(l)} to {Money(h)} from {source}",
+                inputs.DcfReason, inputs.DcfDetail, inputs.PeerReason);
         }
 
-        return OwnHistory(inputs, options, "neither the DCF nor the peer comparison could be read");
+        return OwnHistory(
+            inputs, options,
+            $"neither the DCF nor the peer comparison could be read{DcfWhy(inputs, "the DCF: ")}{PeerWhy(inputs, "the peer comparison: ")}");
     }
 
     private static PriceTagReading OwnHistory(
@@ -103,12 +107,29 @@ public static class PriceTagScorer
             : (decimal?)null;
         return new PriceTagReading(
             cls, PriceTagBases.OwnHistory, inputs.Price, null, null, null, null, null, premium, buyBelow, inputs.Currency,
-            $"{whyFallback}; the P/E sits {Signed(premium)}% against its own five-year average");
+            $"{whyFallback}; the P/E sits {Signed(premium)}% against its own five-year average",
+            inputs.DcfReason, inputs.DcfDetail, inputs.PeerReason);
     }
 
     private static PriceTagReading Unread(PriceTagInputs inputs, string basis, string reason) =>
         new(PriceTagClass.Unread, basis, inputs.Price, null, null, inputs.DcfLow, inputs.DcfHigh, inputs.PeerValue,
-            inputs.OwnHistoryPremiumPct, null, inputs.Currency, reason);
+            inputs.OwnHistoryPremiumPct, null, inputs.Currency, reason, inputs.DcfReason, inputs.DcfDetail, inputs.PeerReason);
+
+    // Both helpers add nothing when the model gave no reason, so a read without one keeps its earlier words.
+    private static string DcfWhy(PriceTagInputs inputs, string lead = "") =>
+        inputs.DcfReason is null ? string.Empty
+            : $": {lead}{PlainReason(inputs.DcfReason)}{(inputs.DcfDetail is { Length: > 0 } detail ? $" ({detail})" : string.Empty)}";
+
+    private static string PeerWhy(PriceTagInputs inputs, string lead = "") =>
+        inputs.PeerReason is null ? string.Empty : $": {lead}{PlainReason(inputs.PeerReason)}";
+
+    private static string PlainReason(string code) => code switch
+    {
+        DcfReasons.NoOperatingProfit => "no operating profit",
+        DcfReasons.CashFlowUnavailable => "no cash-flow figures",
+        DcfReasons.EquityBridgeUnavailable => "no debt, cash or share count",
+        _ => code.ToLowerInvariant().Replace('_', ' '),
+    };
 
     private static (decimal Low, decimal High)? Usable(decimal? low, decimal? high, string? currency, string? priceCurrency)
     {
