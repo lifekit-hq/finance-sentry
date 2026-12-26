@@ -612,11 +612,9 @@ describe('ScorecardUtils.rules for an ETF', () => {
     );
 
     expect(rule?.conditions.map(c => c.text)).toEqual([
-      'Adjusted structure ≥ 50',
-      'Crowding is not Extended',
       'Top-10 weight reading BUY or better > 50%',
     ]);
-    expect(rule?.conditions[2].actual).toBe('60%');
+    expect(rule?.conditions[0].actual).toBe('60%');
   });
 
   it('words a missing look-through as an explicit rule', () => {

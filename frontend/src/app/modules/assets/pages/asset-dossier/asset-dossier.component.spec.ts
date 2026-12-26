@@ -156,7 +156,7 @@ describe('AssetDossierComponent', () => {
       const pills = Array.from(header()?.querySelectorAll('cmn-tag') ?? []).map(tag =>
         tag.textContent?.trim()
       );
-      expect(pills).toEqual(['For new money', 'Thesis active']);
+      expect(pills).toEqual(['Price is rich', 'For new money', 'Thesis active']);
     });
 
     it('carries the fixed held line as the caveat on a held name', () => {

@@ -50,6 +50,8 @@ function card(word: VerdictWord, turnsBuyWhen: string | null = null): ScorecardD
     verdict: {
       ...base.verdict,
       word,
+      waitReason: null,
+      waitReasonLabel: null,
       reasons: [
         REASON,
         {

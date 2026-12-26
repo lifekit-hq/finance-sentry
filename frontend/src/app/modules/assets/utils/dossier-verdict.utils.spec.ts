@@ -104,14 +104,15 @@ describe('DossierVerdictUtils.header', () => {
 
   it('puts "for new money" and the thesis state beside the word', () => {
     expect(DossierVerdictUtils.header(scorecard, true, thesis())?.pills).toEqual([
+      {label: 'Price is rich', tone: 'neutral'},
       {label: 'For new money', tone: 'neutral'},
       {label: 'Thesis active', tone: 'success'},
     ]);
     expect(
       DossierVerdictUtils.header(scorecard, true, thesis({brokenAt: '2026-10-02T00:00:00Z'}))
-        ?.pills[1]
+        ?.pills[2]
     ).toEqual({label: 'Thesis invalidated', tone: 'error'});
-    expect(DossierVerdictUtils.header(scorecard, false, null)?.pills[1]).toEqual({
+    expect(DossierVerdictUtils.header(scorecard, false, null)?.pills[2]).toEqual({
       label: 'No thesis on file',
       tone: 'neutral',
     });

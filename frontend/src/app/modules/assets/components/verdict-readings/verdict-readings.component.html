@@ -1,6 +1,6 @@
 @if (readings().length > 0) {
   <section class="flex flex-col gap-cmn-2" data-testid="verdict-readings">
-    <h3 class="text-cmn-xs font-semibold uppercase tracking-widest text-text-secondary">
+    <h3 class="text-cmn-sm font-medium text-text-primary">
       {{ heading }}
     </h3>
     <div class="grid gap-cmn-3 sm:grid-cols-3">
@@ -8,7 +8,7 @@
         <div
           [attr.data-testid]="'verdict-reading-' + reading.key"
           [attr.data-tone]="reading.tone"
-          class="flex min-w-0 flex-col gap-cmn-1 rounded-cmn-md border border-border-default px-cmn-3 py-cmn-2"
+          class="flex min-w-0 flex-col gap-cmn-1"
         >
           <span class="text-cmn-xs text-text-secondary">{{ reading.label }}</span>
           <span

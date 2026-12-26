@@ -472,7 +472,7 @@ export const DOSSIER_AAPL = {
       {date: '2026-08-06', returnPct: -5.3, links: []},
     ],
   },
-  // The owner reads a scorecard, so the page opens on its verdict (Avoid, for new money, on a held name).
+  // The owner reads a scorecard, so the page opens on its verdict (Wait, for new money, on a held name).
   scorecard: ScorecardFixtures.scorecard({symbol: 'AAPL'}),
   generatedAt: '2026-09-01T10:30:00Z',
 };
