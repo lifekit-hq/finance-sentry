@@ -125,7 +125,7 @@ test.describe('Asset dossier visual baseline', () => {
       const card = page.getByTestId('dossier-verdict');
       await card.getByRole('radio', {name: 'Detailed'}).click();
       await expect(card.getByTestId('verdict-trail')).toBeVisible();
-      await card.getByTestId('verdict-why').locator('summary').click();
+      await card.getByTestId('verdict-why').locator(':scope > summary').click();
       await expect(card.getByTestId('verdict-why')).toHaveAttribute('open', '');
       await expect(card).toHaveScreenshot(`verdict-detailed-why-${name}.png`, SCREENSHOT_OPTIONS);
     });
