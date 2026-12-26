@@ -8,7 +8,7 @@ using Xunit;
 /// <summary>
 /// The Business reading of verdict rules v3 (FIS-77 plan): five checks over three fiscal years, each 0 to 100; the average
 /// of the readable ones; unread under three; a failed Strength check or cash burn with no profit holds it below 50; a check
-/// that does not fit a bank, broker or insurer is left out and named, never scored zero. Figures are in millions and follow
+/// that does not fit a bank or insurer is left out and named, never scored zero. Figures are in millions and follow
 /// the shape of public annual filings.
 /// </summary>
 public sealed class BusinessScorerTests
@@ -117,7 +117,7 @@ public sealed class BusinessScorerTests
         Check(reading, BusinessCheckIds.Profit).State.Should().Be(BusinessCheckState.LeftOut);
         Check(reading, BusinessCheckIds.Profit).Score.Should().BeNull();
         Check(reading, BusinessCheckIds.Strength).State.Should().Be(BusinessCheckState.LeftOut);
-        Check(reading, BusinessCheckIds.Strength).Detail.Should().Contain("bank, broker or insurer");
+        Check(reading, BusinessCheckIds.Strength).Detail.Should().Contain("bank or insurer");
         Check(reading, BusinessCheckIds.Return).Inputs.Should().ContainKey("return_on_equity_pct");
         reading.Checks.Count(c => c.State == BusinessCheckState.Scored).Should().Be(3);
     }
@@ -147,8 +147,9 @@ public sealed class BusinessScorerTests
     {
         var reading = BusinessScorer.Score(Inputs(Compounder, revenueYoy: 0.15m, epsYoy: 0.16m, grossMargin: 0.69m, grossTrend: 0m), Options);
 
-        var average = reading.Checks.Where(c => c.State == BusinessCheckState.Scored).Average(c => c.Score!.Value);
-        reading.Score.Should().Be((int)Math.Round(average, MidpointRounding.AwayFromZero));
+        // Profit 88, Return 100, Growth 89, Strength 100 and Dilution 80 average 91.4.
+        reading.Checks.Select(c => c.Score).Should().Equal(88, 100, 89, 100, 80);
+        reading.Score.Should().Be(91);
     }
 
     [Fact]
@@ -169,4 +170,26 @@ public sealed class BusinessScorerTests
         new(years, isFinancial, revenueYoy, epsYoy, grossMargin, grossTrend);
 
     private static BusinessCheck Check(BusinessReading reading, string id) => reading.Checks.Single(c => c.Id == id);
+
+    [Fact]
+    public void AScaleWithMoreScoresThanValuesIsMalformed()
+    {
+        var options = new VerdictOptions { Business = { OperatingMarginPct = new ScoreScale([0m, 10m, 20m], [0m, 50m, 100m, 100m]) } };
+
+        options.MalformedScales().Should().Equal(nameof(BusinessThresholds.OperatingMarginPct));
+    }
+
+    [Fact]
+    public void AScaleWhoseValuesDoNotRiseIsMalformed()
+    {
+        var options = new VerdictOptions { Business = { RevenueGrowthPct = new ScoreScale([0m, 10m, 10m], [0m, 50m, 100m]) } };
+
+        options.MalformedScales().Should().Equal(nameof(BusinessThresholds.RevenueGrowthPct));
+    }
+
+    [Fact]
+    public void TheDefaultScalesAreAllWellFormed()
+    {
+        new VerdictOptions().MalformedScales().Should().BeEmpty();
+    }
 }

@@ -62,8 +62,14 @@ public sealed class BusinessInputsReader(
         {
             roic.TryGetValue(end, out var r);
             cash.TryGetValue(end, out var c);
-            var statement = inputs?.Annual.FirstOrDefault(a => Math.Abs(a.PeriodEnd.DayNumber - end.DayNumber) <= PeriodToleranceDays);
-            var operatingIncome = operating.GetValueOrDefault(end)?.Value;
+            var operatingFact = operating.GetValueOrDefault(end);
+            // EBITDA and interest cover join the chain's operating income to the statement's depreciation and interest, so
+            // they are read only when both are in one currency; a ratio never mixes figures a provider states differently.
+            var statement = inputs is { Currency: { } statementCurrency } && operatingFact is { } fact
+                && string.Equals(fact.Unit, statementCurrency, StringComparison.OrdinalIgnoreCase)
+                    ? inputs.Annual.FirstOrDefault(a => Math.Abs(a.PeriodEnd.DayNumber - end.DayNumber) <= PeriodToleranceDays)
+                    : null;
+            var operatingIncome = operatingFact?.Value;
             decimal? netDebt = r?.Debt is { } debt && r.Cash is { } held ? debt - held : null;
             decimal? ebitda = operatingIncome is { } oi && statement?.DepreciationAndAmortization is { } da ? oi + da : null;
             years.Add(new BusinessYear(

@@ -7,7 +7,7 @@ using FinanceSentry.Modules.Research.Application.Services;
 /// The Business reading (verdict rules v3): five checks, each 0 to 100, over the last three fiscal years where the figures
 /// exist. Business is the average of the scored checks, unread when fewer than <see cref="VerdictOptions.MinBusinessChecks"/>
 /// could be scored. Pure and deterministic. A figure the filings do not carry leaves its check unread, never zero; a check
-/// that does not fit a bank, broker or insurer is left out and named. A failed Strength check, or cash burn with no profit,
+/// that does not fit a bank or insurer is left out and named. A failed Strength check, or cash burn with no profit,
 /// holds Business below the BUY bar. Scales and bars are <see cref="BusinessThresholds"/>, each cited there.
 /// </summary>
 public static class BusinessScorer
@@ -23,10 +23,10 @@ public static class BusinessScorer
         var years = inputs.Years;
         var checks = new List<BusinessCheck>
         {
-            inputs.IsFinancial ? LeftOut(BusinessCheckIds.Profit, "operating and free-cash-flow margins do not describe a bank, broker or insurer") : Profit(inputs, t),
+            inputs.IsFinancial ? LeftOut(BusinessCheckIds.Profit, "operating and free-cash-flow margins do not describe a bank or insurer") : Profit(inputs, t),
             inputs.IsFinancial ? ReturnOnEquity(years, t) : ReturnOnCapital(years, t),
             Growth(inputs, t),
-            inputs.IsFinancial ? LeftOut(BusinessCheckIds.Strength, "net debt over EBITDA and interest cover do not describe a bank, broker or insurer, whose debt is its raw material") : Strength(years, t),
+            inputs.IsFinancial ? LeftOut(BusinessCheckIds.Strength, "net debt over EBITDA and interest cover do not describe a bank or insurer, whose debt is its raw material") : Strength(years, t),
             Dilution(years, t),
         };
 

@@ -30,6 +30,7 @@ public sealed class VerdictDayRecorderTests
         harness.Held("MSFT", "STK");
         harness.Held("AAPL", "STK");
         harness.Held("USD", "CASH");
+        harness.Held("Inzhur Residential Income Fund", "REIT");
         harness.Held("BTC", "STK");
         harness.Watched("AAPL", "NVDA", "ETH");
         harness.Coins("BTC", "ETH");

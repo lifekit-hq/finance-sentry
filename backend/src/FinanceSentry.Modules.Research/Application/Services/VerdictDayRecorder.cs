@@ -29,8 +29,9 @@ public sealed class VerdictDayRecorder(
     IVerdictDayRepository repository,
     ILogger<VerdictDayRecorder> logger)
 {
-    // Cash is no share; a fund reads through its holdings and a coin stays NOT SCORED, so only cash is left out by type.
-    private const string CashInstrumentType = "CASH";
+    // The same "held" universe as the other nightly readers: a REIT, bond, option or cash row is no share, and its name would
+    // not fit the 20-character ticker column and fail the whole night's run. A fund is an STK row and reads through its holdings.
+    private const string EquityInstrumentType = "STK";
     private const string Held = "held";
     private const string Watched = "watched";
 
@@ -67,7 +68,7 @@ public sealed class VerdictDayRecorder(
         var origins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var holding in await holdings.GetHoldingsAsync(userId, ct))
         {
-            if (!string.Equals(holding.InstrumentType, CashInstrumentType, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(holding.InstrumentType, EquityInstrumentType, StringComparison.OrdinalIgnoreCase))
             {
                 Add(origins, holding.Symbol, Held);
             }

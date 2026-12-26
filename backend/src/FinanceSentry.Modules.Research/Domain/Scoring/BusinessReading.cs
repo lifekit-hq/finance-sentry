@@ -68,7 +68,7 @@ public sealed record BusinessYear(
     decimal? DilutedShares);
 
 /// <summary>
-/// What the Business checks read: up to three fiscal years newest first, whether the company is a bank, broker or insurer,
+/// What the Business checks read: up to three fiscal years newest first, whether the company is a bank or insurer,
 /// and today's growth and gross-margin readings from the quarterly fundamentals scorer.
 /// </summary>
 public sealed record BusinessInputs(

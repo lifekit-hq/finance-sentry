@@ -31,7 +31,7 @@ new is stored and there is no migration.
 | FR-002 | Covered for the single-symbol read: one `ScorecardComposer` feeds both candidate scoring and the scorecard. | `Domain/Scoring/ScorecardComposer.cs` |
 | FR-004 | Covered: valuation is raw facts (trailing P/E, own average, premium, forward P/E, price, target). | `ScorecardValuationAxis` |
 | FR-005 | Covered: one word per scorecard from an ordered rule table; deterministic. | `Domain/Scoring/VerdictRules.cs`, `VerdictRulesTests` |
-| FR-006 | Covered: the whole table, the rules version and the fired rule travel in every payload and are tabled below. | `VerdictDto`, [Verdict rule table v2](#verdict-rule-table-v2) |
+| FR-006 | Covered: the whole table, the rules version and the fired rule travel in every payload and are tabled below. | `VerdictDto`, [Verdict rule table v2](#verdict-rule-table-v2), superseded by rules version 3 (ETF rules version 2) in the finance framework's verdict section |
 | FR-007 / 019 FR-007 amendment | Covered: the word is categorical; no composite, weighted or rank field exists (contract test). | `ScorecardReaderTests.Scorecard_CarriesNoCompositeNumber` |
 | FR-008 | Covered: every null axis has an explicit rule; a comparison against a missing axis is never met. | rules `no_axis_data`, `not_enough_data`, `buy_fundamentals_missing`, `weak_trend_business_unread` |
 | FR-009 | Partial: four per-axis rows, each expandable to its evidence, no radar or single shape. Not yet the lifekit chip strip. | `fns-scorecard-verdict` |
@@ -105,6 +105,8 @@ always subtracts exactly; a column may differ from its total by a rounding resid
 OnTarget. A refused policy (IPS targets over 100%) gives no gap.
 
 ### Verdict rule table v2
+
+> Superseded: rules version 3 words a share from its Business and Price tag readings and a fund from its top ten holdings (ETF rules version 2). The table below is the version 2 history; the current rules are in `docs/finance-framework.md`, "The verdict word (rules v3)".
 
 Issue #1325 (rules version 2), the owner's call on the table below: the same five words, three changes to v1.
 Thresholds are configuration (`Verdict` section, `VerdictOptions`); any change bumps the rules version.

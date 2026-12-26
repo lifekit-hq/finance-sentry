@@ -449,16 +449,62 @@ public sealed class ScorecardReaderTests
         valuation.Verify(v => v.GetPeerSymbolsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task ReadAsync_LeavesTheBankChecksOut_WhenTheIndustryIsABank()
+    {
+        var business = new Mock<IBusinessInputsReader>();
+        business.Setup(b => b.ReadAsync("JPM", It.IsAny<CancellationToken>())).ReturnsAsync(SoundBusiness.Years);
+        var fair = new Mock<IFairValueReader>();
+        fair.Setup(f => f.ReadAsync("JPM", It.IsAny<CancellationToken>())).ReturnsAsync(FairFairValue);
+        var reader = Reader(new CountingFundamentalsService(), business.Object, fair.Object);
+
+        var result = await reader.ReadAsync("JPM", FairValuation, [], CancellationToken.None, industry: "Banks - Diversified");
+
+        result.Business!.Checks.Single(c => c.Id == BusinessCheckIds.Profit).State.Should().Be(nameof(BusinessCheckState.LeftOut));
+        result.Business.Checks.Single(c => c.Id == BusinessCheckIds.Strength).State.Should().Be(nameof(BusinessCheckState.LeftOut));
+    }
+
+    [Fact]
+    public async Task ReadAsync_ReadsTheBusinessChecks_WhenTheIndustryIsNotAFinancial()
+    {
+        var business = new Mock<IBusinessInputsReader>();
+        business.Setup(b => b.ReadAsync("MSFT", It.IsAny<CancellationToken>())).ReturnsAsync(SoundBusiness.Years);
+        var reader = Reader(new CountingFundamentalsService(), business.Object, null);
+
+        var result = await reader.ReadAsync("MSFT", FairValuation, [], CancellationToken.None, industry: "Software - Infrastructure");
+
+        result.Business!.Checks.Single(c => c.Id == BusinessCheckIds.Profit).State.Should().Be(nameof(BusinessCheckState.Scored));
+    }
+
+    [Fact]
+    public async Task ReadAsync_LeavesBusinessUnreadButStillReadsFairValue_WhenTheBusinessFiguresFail()
+    {
+        var business = new Mock<IBusinessInputsReader>();
+        business.Setup(b => b.ReadAsync("MSFT", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("filings down"));
+        var fair = new Mock<IFairValueReader>();
+        fair.Setup(f => f.ReadAsync("MSFT", It.IsAny<CancellationToken>())).ReturnsAsync(FairFairValue);
+        var reader = Reader(new CountingFundamentalsService(), business.Object, fair.Object);
+
+        var result = await reader.ReadAsync("MSFT", FairValuation, [], CancellationToken.None);
+
+        result.Business!.Score.Should().BeNull();
+        result.PriceTag!.Class.Should().Be("Fair");
+        fair.Verify(f => f.ReadAsync("MSFT", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private static ValuationCurrentMetrics Metrics(string ticker, decimal forwardPe) =>
         new(ticker, 100m, 26m, forwardPe, null, null, 120m, IsStale: false, NotApplicable: false, "Technology", "Software");
 
-    private static ScorecardReader Reader(IFundamentalsService fundamentals) =>
+    private static ScorecardReader Reader(
+        IFundamentalsService fundamentals, IBusinessInputsReader? business = null, IFairValueReader? fairValue = null) =>
         new(
             new FakeMarketStructureReader(),
             fundamentals,
             new FakeMarketRegimeSource(),
             Options.Create(Opportunity),
-            Options.Create(VerdictTable));
+            Options.Create(VerdictTable),
+            businessReader: business,
+            fairValueReader: fairValue);
 
     private static ComposedScorecard Composed(
         int? raw, int? adjusted, int? fundamentals, decimal? extension, IReadOnlyList<string>? rationale = null)

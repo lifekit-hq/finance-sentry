@@ -60,6 +60,17 @@ public sealed class VerdictOptions
     /// <summary>The Business checks' scales and failure bars, each cited in <see cref="BusinessThresholds"/>.</summary>
     public BusinessThresholds Business { get; set; } = new();
 
+    /// <summary>
+    /// Names of the Business scales whose anchors cannot be walked. The configuration binder appends configured array
+    /// items to a property's default array, so a one-sided override leaves unequal lengths; start-up refuses that.
+    /// </summary>
+    public IReadOnlyList<string> MalformedScales() =>
+        typeof(BusinessThresholds).GetProperties()
+            .Where(p => p.PropertyType == typeof(ScoreScale))
+            .Where(p => !((ScoreScale)p.GetValue(Business)!).IsWellFormed())
+            .Select(p => p.Name)
+            .ToList();
+
     /// <summary>Version of the ETF rule table (<c>EtfVerdictRules</c>), carried on an ETF verdict.</summary>
     public int EtfRulesVersion { get; set; } = 2;
 
@@ -89,6 +100,25 @@ public sealed class ScoreScale
     {
         Values = values;
         Scores = scores;
+    }
+
+    /// <summary>True when the anchors can be walked: the same count of values and scores, at least one, values strictly rising.</summary>
+    public bool IsWellFormed()
+    {
+        if (Values.Length == 0 || Values.Length != Scores.Length)
+        {
+            return false;
+        }
+
+        for (var i = 1; i < Values.Length; i++)
+        {
+            if (Values[i] <= Values[i - 1])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public decimal Score(decimal value)
@@ -138,7 +168,7 @@ public sealed class BusinessThresholds
 
     public ScoreScale ReturnOnCapitalPct { get; set; } = new([0m, 8m, 15m], [0m, 50m, 100m]);
 
-    /// <summary>Return on equity stands in for return on invested capital for a bank, broker or insurer, whose debt is its raw material.</summary>
+    /// <summary>Return on equity stands in for return on invested capital for a bank or insurer, whose debt is its raw material.</summary>
     public ScoreScale ReturnOnEquityPct { get; set; } = new([0m, 10m, 20m], [0m, 50m, 100m]);
 
     public ScoreScale RevenueGrowthPct { get; set; } = new([-10m, 0m, 5m, 10m, 20m], [0m, 30m, 50m, 75m, 100m]);
