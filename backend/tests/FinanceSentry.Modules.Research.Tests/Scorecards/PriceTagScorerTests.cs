@@ -77,7 +77,7 @@ public sealed class PriceTagScorerTests
     [InlineData(-25.0)]
     public void ModelsThatDisagreeWidely_AreUnread_WhateverTheOwnHistoryPremiumSays(double premium)
     {
-        // Spec 726 US1, the approved plan: disagreeing models read unread and WAIT. DCF 50 to 60 and peers 130: the high end
+        // The approved plan: disagreeing models read unread and WAIT. DCF 50 to 60 and peers 130: the high end
         // is 2.6 times the low end, above the limit of 2, and the own-history P/E is not read in their place.
         var tag = PriceTagScorer.Read(Inputs(100m, dcf: (50m, 60m), peer: 130m, premium: (decimal)premium), Options);
 
