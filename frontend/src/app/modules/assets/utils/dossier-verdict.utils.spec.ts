@@ -103,7 +103,9 @@ describe('DossierVerdictUtils.header', () => {
   });
 
   it('puts "for new money" and the thesis state beside a word with no named reason', () => {
-    const buy = ScorecardFixtures.scorecard({verdict: {...scorecard.verdict, word: 'Buy'}});
+    const buy = ScorecardFixtures.scorecard({
+      verdict: {...scorecard.verdict, word: 'Buy', waitReason: null, waitReasonLabel: null},
+    });
 
     expect(DossierVerdictUtils.header(buy, true, thesis())?.pills).toEqual([
       {label: 'For new money', tone: 'neutral'},
