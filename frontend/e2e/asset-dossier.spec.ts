@@ -47,7 +47,7 @@ test.describe('Asset Dossier', () => {
   }) => {
     await page.goto('/assets/AAPL');
     const header = page.getByTestId('dossier-verdict-header');
-    await expect(header).toContainText('Avoid');
+    await expect(header).toContainText('Wait');
     await expect(header).toContainText('For new money');
     await expect(header).toContainText('Thesis active');
     await expect(header).toContainText('You hold this.');
@@ -633,9 +633,7 @@ test.describe('AI surfaces gated by the ai.use permission', () => {
     await expect(page).toHaveURL(/\/dashboard/);
   });
 
-  test('the owner keeps the Decisions nav item and the generate button', async ({
-    page,
-  }) => {
+  test('the owner keeps the Decisions nav item and the generate button', async ({page}) => {
     await page.goto('/assets/AAPL');
 
     await expect(page.getByTestId('ledger-read-generate')).toBeVisible();

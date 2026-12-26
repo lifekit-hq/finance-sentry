@@ -33,7 +33,7 @@ test.describe('Verdict display', () => {
     await expect(card.getByTestId('verdict-trail')).toBeVisible();
     await expect(card.getByTestId('verdict-reasons')).toHaveCount(0);
     await expect(card.getByTestId('verdict-trail-step-1')).toBeVisible();
-    await expect(card.getByTestId('verdict-trail-step-3')).toHaveAttribute('data-fired', 'true');
+    await expect(card.getByTestId('verdict-trail-step-7')).toHaveAttribute('data-fired', 'true');
     expect(patches).toEqual([{verdictDisplay: 'detailed'}]);
 
     await page.reload();
