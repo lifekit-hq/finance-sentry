@@ -83,8 +83,8 @@ public sealed record ScorecardCrowdingAxis(
 /// trailing P/E's distance from its own five-year average in percent (31 vs 24 is 29.2); the verdict
 /// reads it. Prices are in major units of <see cref="Currency"/>. When that premium is missing (no five-year
 /// history) and the peers' forward P/Es are known, <see cref="PeerPremiumPct"/> is the forward P/E's distance
-/// from the peer median in percent and the verdict reads it instead (rules v2); <see cref="PriceLens"/> names
-/// the yardstick the verdict read (<see cref="PriceLenses"/>), null when neither exists.
+/// from the peer median in percent and the valuation conditions of the scorecard read it instead; <see cref="PriceLens"/> names
+/// the yardstick read here (<see cref="PriceLenses"/>), null when neither exists.
 /// </summary>
 public sealed record ScorecardValuationAxis(
     bool NotApplicable,
@@ -214,8 +214,8 @@ public sealed record ScorecardValuationAxis(
 /// when the word is already BUY or better, or the name is not scored. They ride the verdict, so they
 /// reach only the callers the verdict reaches (<c>ai.use</c>). <see cref="WaitReason"/> (a code) and
 /// <see cref="WaitReasonLabel"/> (its short label) name why a WAIT waits and are null for every other word;
-/// <see cref="PriceLens"/> says which yardstick the valuation conditions read (<c>own_history</c> or
-/// <c>peers</c>), null when there was none. <see cref="Note"/> is unused by rules version 3.
+/// <see cref="PriceLens"/> says which basis the price tag read (<c>dcf_and_peers</c>, <c>dcf_only</c>,
+/// <c>peers_only</c> or <c>own_history</c>), null when there was none. <see cref="Note"/> is unused by rules version 3.
 /// </summary>
 public sealed record VerdictDto(
     string Word,

@@ -370,7 +370,10 @@ public static class ResearchModule
         services.AddScoped<IAssetLedgerReadRepository, AssetLedgerReadRepository>();
         services.AddScoped<IAssetPriceTargetRepository, AssetPriceTargetRepository>();
         services.Configure<OpportunityOptions>(config.GetSection(OpportunityOptions.SectionName));
-        services.Configure<VerdictOptions>(config.GetSection(VerdictOptions.SectionName));
+        services.AddOptions<VerdictOptions>()
+            .Bind(config.GetSection(VerdictOptions.SectionName))
+            .Validate(o => o.MalformedScales().Count == 0, "A Verdict:Business scale has unequal Values and Scores, or values that do not rise.")
+            .ValidateOnStart();
         services.Configure<NotableMoveOptions>(config.GetSection(NotableMoveOptions.SectionName));
         services.AddScoped<ScorecardReader>();
 
