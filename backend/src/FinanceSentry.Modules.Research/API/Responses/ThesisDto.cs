@@ -19,4 +19,6 @@ public record ThesisDto(
     // Free-text kill-switches outside the metric vocabulary; model-checked on each review, never monitored.
     IReadOnlyList<string>? NarrativeFalsifiers = null,
     // The owner's record that the ticker names a coin, priced under its dollar pair (SOL-USD).
-    bool SubjectIsCoin = false);
+    bool SubjectIsCoin = false,
+    // The listed symbol priced in place of a ticker that names no instrument (CRYPTO on BITW); null for none.
+    string? PriceProxyTicker = null);

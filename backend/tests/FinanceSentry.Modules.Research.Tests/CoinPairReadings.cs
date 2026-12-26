@@ -7,7 +7,9 @@ using FinanceSentry.Modules.Research.Domain;
 /// Readings from the Yahoo chart endpoint on 2026-12-24, rounded to four places: each coin under its dollar pair beside
 /// the listed security that answers to the coin's bare symbol, plus Micron and the SPY benchmark. The bare ETH is the
 /// Grayscale Ethereum Mini Trust ETF and the bare XRP the Bitwise XRP ETF; the bare SOL is an equity with no quote and
-/// no closes, so it has no row. Coins trade every day; MU, SPY and the funds skip the weekend of 19-20 December.
+/// no closes, so it has no row. BITW, the Bitwise 10 Crypto Index Fund that can stand in for a CRYPTO umbrella ticker
+/// (which the endpoint answers with 404, so it has no row), was read on 2026-12-26 for the same days. Coins trade every
+/// day; MU, SPY and the funds skip the weekend of 19-20 December.
 /// </summary>
 internal static class CoinPairReadings
 {
@@ -19,6 +21,7 @@ internal static class CoinPairReadings
         ["XRP"] = 9.113m,
         ["SOL-USD"] = 60.99m,
         ["MU"] = 760.19m,
+        ["BITW"] = 32.29m,
         ["SPY"] = 740.21m,
     };
 
@@ -39,6 +42,9 @@ internal static class CoinPairReadings
             ["MU"] = Daily(
                 (14, 739.65m), (15, 743.26m), (16, 801.79m), (17, 859.81m), (18, 806.37m),
                 (21, 800.00m), (22, 773.92m), (23, 771.03m), (24, 760.19m)),
+            ["BITW"] = Daily(
+                (14, 30.10m), (15, 29.44m), (16, 28.43m), (17, 30.17m), (18, 29.94m),
+                (21, 29.33m), (22, 30.87m), (23, 30.869m), (24, 32.29m)),
             ["SPY"] = Daily(
                 (14, 697.43m), (15, 688.57m), (16, 696.15m), (17, 719.14m), (18, 727.39m),
                 (21, 731.48m), (22, 728.70m), (23, 734.44m), (24, 740.21m)),

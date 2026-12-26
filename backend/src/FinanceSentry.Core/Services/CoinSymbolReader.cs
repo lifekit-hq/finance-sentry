@@ -35,4 +35,20 @@ public sealed class CoinSymbolReader(IEnumerable<ICoinSymbolSource> sources) : I
 
         return venues;
     }
+
+    public async Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default)
+    {
+        var proxies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources)
+        {
+            // Only the theses' source records a stand-in; were a second one added, the first registered would keep a
+            // ticker both name.
+            foreach (var (ticker, proxy) in await source.ReadPriceProxiesAsync(userId, ct))
+            {
+                proxies.TryAdd(ticker, proxy);
+            }
+        }
+
+        return proxies;
+    }
 }

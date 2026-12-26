@@ -44,6 +44,22 @@ public class ThesisTrackRecordSnapshotJobTests
         pending.BenchmarkPrice.Should().Be(731.48m);
     }
 
+    // Goal: the CRYPTO umbrella thesis's events are priced on the measure the owner chose for it (BITW) instead of
+    // staying pending because the price source has no CRYPTO symbol.
+    [Fact]
+    public async Task ExecuteAsync_BackfillsAnUmbrellaThesissEvent_AtItsStandInsDayClose()
+    {
+        var pending = Pending("CRYPTO", new DateTimeOffset(2026, 12, 15, 14, 30, 0, TimeSpan.Zero));
+        var events = EventsWithPending(pending);
+
+        await Job(events, NoTheses(), FixedCoinSymbolReader.None.WithPriceProxy("CRYPTO", "BITW")).ExecuteAsync();
+
+        pending.PricesPending.Should().BeFalse();
+        pending.Ticker.Should().Be("CRYPTO");
+        pending.SubjectPrice.Should().Be(29.44m);
+        pending.BenchmarkPrice.Should().Be(688.57m);
+    }
+
     // Same bug: no close dated before the event's day stands in for it, though an earlier event in the same batch
     // brings those closes in.
     [Fact]
@@ -96,6 +112,26 @@ public class ThesisTrackRecordSnapshotJobTests
         appended.Should().NotBeNull();
         appended!.Ticker.Should().Be("ETH");
         appended.SubjectPrice.Should().Be(1569.32m);
+        appended.BenchmarkPrice.Should().Be(740.21m);
+        appended.PricesPending.Should().BeFalse();
+    }
+
+    // Goal: the CRYPTO umbrella thesis's events are priced on the measure the owner chose for it (BITW).
+    [Fact]
+    public async Task ExecuteAsync_SnapshotsAnUmbrellaThesis_AtItsStandIn()
+    {
+        var thesis = new InvestmentThesis { UserId = UserId, Ticker = "CRYPTO", PriceProxyTicker = "BITW" };
+        var (events, theses) = Journal(thesis, ThesisEventType.Created);
+        ThesisEvent? appended = null;
+        events.Setup(r => r.AppendAsync(It.IsAny<ThesisEvent>(), It.IsAny<CancellationToken>()))
+            .Callback<ThesisEvent, CancellationToken>((e, _) => appended = e)
+            .Returns(Task.CompletedTask);
+
+        await Job(events, theses, FixedCoinSymbolReader.None.WithPriceProxy("CRYPTO", "BITW")).ExecuteAsync();
+
+        appended.Should().NotBeNull();
+        appended!.Ticker.Should().Be("CRYPTO");
+        appended.SubjectPrice.Should().Be(32.29m);
         appended.BenchmarkPrice.Should().Be(740.21m);
         appended.PricesPending.Should().BeFalse();
     }

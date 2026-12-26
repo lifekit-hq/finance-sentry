@@ -928,6 +928,10 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .HasColumnType("jsonb")
                         .HasDefaultValueSql("'[]'::jsonb");
 
+                    b.Property<string>("PriceProxyTicker")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<bool>("SubjectIsCoin")
                         .HasColumnType("boolean");
 

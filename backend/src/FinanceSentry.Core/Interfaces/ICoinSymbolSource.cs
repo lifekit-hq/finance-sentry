@@ -16,4 +16,10 @@ public interface ICoinSymbolSource
     /// A source that records no venue, such as a thesis, returns none.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> ReadVenuesAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The price stand-ins this source records, as <see cref="ICoinSymbolReader.ReadPriceProxiesAsync"/> reads them.
+    /// Only a thesis records one; a crypto venue returns none.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default);
 }

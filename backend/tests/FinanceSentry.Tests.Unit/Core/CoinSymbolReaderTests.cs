@@ -25,6 +25,9 @@ public sealed class CoinSymbolReaderTests
 
         public Task<IReadOnlyDictionary<string, string>> ReadVenuesAsync(Guid userId, CancellationToken ct = default)
             => Task.FromResult(Recorded);
+
+        public Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
     }
 
     private sealed class Theses : ICoinSymbolSource
@@ -34,6 +37,9 @@ public sealed class CoinSymbolReaderTests
 
         public Task<IReadOnlyDictionary<string, string>> ReadVenuesAsync(Guid userId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+        public Task<IReadOnlyDictionary<string, string>> ReadPriceProxiesAsync(Guid userId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { ["CRYPTO"] = "BITW" });
     }
 
     [Fact]
@@ -62,6 +68,20 @@ public sealed class CoinSymbolReaderTests
 
         venues.Should().BeEquivalentTo(new Dictionary<string, string> { ["SOL"] = "binance", ["XRP"] = "revolut_x" });
         venues["xrp"].Should().Be("revolut_x", "the order line looks a ticker up ignoring case");
+    }
+
+    // Goal: the CRYPTO umbrella thesis is priced on the measure the owner chose for it (BITW). The theses' record of
+    // that stand-in reaches the readers beside the venues, which record none.
+    [Fact]
+    public async Task A_thesis_stand_in_reaches_the_readers_beside_the_venues()
+    {
+        await using var provider = Registered();
+        using var scope = provider.CreateScope();
+
+        var standIns = await scope.ServiceProvider.GetRequiredService<ICoinSymbolReader>().ReadPriceProxiesAsync(Guid.NewGuid());
+
+        standIns.Should().BeEquivalentTo(new Dictionary<string, string> { ["CRYPTO"] = "BITW" });
+        standIns["crypto"].Should().Be("BITW", "the readers look a thesis ticker up ignoring case");
     }
 
     private static ServiceProvider Registered()

@@ -113,6 +113,7 @@ public class ResearchDbContext(DbContextOptions<ResearchDbContext> options, ICur
         tb.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         tb.Property(x => x.EntryPrice).HasColumnType("numeric(18,6)");
         tb.Property(x => x.BrokenReason).HasMaxLength(1000);
+        tb.Property(x => x.PriceProxyTicker).HasMaxLength(20);
         // JSON-mapped complex collections; the property names stay the camelCase the former string
         // conversion wrote (System.Text.Json web defaults), so stored rows read back unchanged.
         tb.ComplexCollection(x => x.KeyDataPoints, c =>

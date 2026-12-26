@@ -1522,6 +1522,18 @@ return percentages, not money, but they sit next to cost basis, so their rules a
   written: `reprice-coin-events` reprices those. The dossier of a coin, held or sold, reads no valuation and carries
   the not-applicable marker the page draws its crypto layout from; the verdict coverage audit reads
   a sold coin's row as crypto too.
+- **A ticker that names no instrument is priced on its stand-in.** An umbrella thesis over an asset
+  class, such as `CRYPTO`, has no quote of its own: the price source answers 404, so its events stay
+  pending and it has no return or track record. The owner records on the thesis the listed symbol
+  that measures it (`priceProxyTicker`, such as `BITW`), and every reader of the subject's price
+  named above quotes that stand-in in the ticker's place (`SubjectQuoteSymbols`, through the
+  stand-ins `ICoinSymbolReader` reads). The stand-in then passes the coin test as a ticker would, so
+  one recorded as a coin reads its pair, and it wins over the ticker's own coin record. It is read
+  the way the coin record is: a live thesis speaks for its ticker, a closed one through the last
+  version its journal carries; a ticker two theses give different stand-ins reads the one saved
+  last. The event keeps the thesis ticker. Recording a stand-in changes no price already stamped;
+  the next weekly job backfills the pending events at the stand-in's closes. A trigger's own
+  `proxyTicker` is separate and measures that trigger only.
 - **Backfill at the event's day.** An event recorded `PricesPending` is priced by the weekly job
   at the first daily close on or after its UTC day, subject and SPY alike (`EventDayPricer`), the
   rule the monitor anchors a drawdown to. It stays pending while either has no close yet. Before
