@@ -10,14 +10,18 @@ using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// What the two fair-value models say, in the major unit of their currency (a pence or cents quote is converted).
-/// Null figures mean the model could not be read: never zero.
+/// Null figures mean the model could not be read: never zero. A model that answered with no figure carries its own
+/// reason (and the DCF its detail), so the price tag can say why it is missing.
 /// </summary>
 public sealed record FairValueRead(
     decimal? DcfLow,
     decimal? DcfHigh,
     string? DcfCurrency,
     decimal? PeerValue,
-    string? PeerCurrency);
+    string? PeerCurrency,
+    string? DcfReason = null,
+    string? DcfDetail = null,
+    string? PeerReason = null);
 
 /// <summary>The fair-value range behind the price tag, as a seam so the scorecard can be read against fixed models.</summary>
 public interface IFairValueReader
@@ -51,6 +55,8 @@ public sealed class FairValueReader(
         decimal? dcfLow = null;
         decimal? dcfHigh = null;
         string? dcfCurrency = null;
+        string? dcfReason = null;
+        string? dcfDetail = null;
         try
         {
             var result = await dcf.Handle(new GetDcfValuationQuery(ticker), ct);
@@ -61,6 +67,11 @@ public sealed class FairValueReader(
                 dcfHigh = (summary.RangeHigh ?? summary.ValuePerShare) / divisor;
                 dcfCurrency = currency;
             }
+            else
+            {
+                dcfReason = result.NotEvaluableReason;
+                dcfDetail = result.Detail;
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -70,6 +81,7 @@ public sealed class FairValueReader(
 
         decimal? peerValue = null;
         string? peerCurrency = null;
+        string? peerReason = null;
         try
         {
             var result = await comps.Handle(new GetCompsValuationQuery(ticker, null), ct);
@@ -79,6 +91,10 @@ public sealed class FairValueReader(
                 peerValue = median / divisor;
                 peerCurrency = currency;
             }
+            else
+            {
+                peerReason = result.NotEvaluableReason;
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -86,6 +102,6 @@ public sealed class FairValueReader(
             logger.LogWarning(ex, "Fair value: the peer comparison for {Ticker} could not be read", LogValue.Escape(ticker));
         }
 
-        return (new FairValueRead(dcfLow, dcfHigh, dcfCurrency, peerValue, peerCurrency), cacheable);
+        return (new FairValueRead(dcfLow, dcfHigh, dcfCurrency, peerValue, peerCurrency, dcfReason, dcfDetail, peerReason), cacheable);
     }
 }

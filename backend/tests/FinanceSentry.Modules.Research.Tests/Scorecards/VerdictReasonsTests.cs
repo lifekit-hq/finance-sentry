@@ -68,6 +68,19 @@ public sealed class VerdictReasonsTests
         explanation.TurnsBuyWhen.Should().Be("the price falls below 180 (reads 260)");
     }
 
+    // FIS-100 reason fix: the trail says why the price tag is unread, without moving the word.
+    [Fact]
+    public void Explain_UnreadPriceTag_ShowsTheDcfsReason()
+    {
+        var tag = PriceTagScorer.Read(
+            new PriceTagInputs(100m, false, "USD", null, null, null, null, null, null, "NO_OPERATING_PROFIT", null, null), Options);
+
+        var explanation = Explain(Reading(80), tag, Timing(60));
+
+        explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Missing);
+        explanation.Reasons[1].Text.Should().Contain("the DCF: no operating profit");
+    }
+
     [Fact]
     public void Explain_MiddlingBusiness_NamesTheBarAndWhatItWouldTake()
     {

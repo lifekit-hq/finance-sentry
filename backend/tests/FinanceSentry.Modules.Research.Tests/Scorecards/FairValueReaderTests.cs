@@ -100,6 +100,24 @@ public sealed class FairValueReaderTests
         dcf.Verify(h => h.Handle(It.IsAny<GetDcfValuationQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
+    // FIS-100 reason fix: a model that answered without a figure hands its own reason on.
+    [Fact]
+    public async Task AModelWithNoFigure_CarriesItsReason()
+    {
+        var (reader, _) = Build(
+            () => DcfValuationResult.NotEvaluable(
+                "ACME", null, "USD", "NO_OPERATING_PROFIT", "the 3-year average margin is not positive", Now),
+            () => CompsValuationResult.Unavailable("ACME") with { NotEvaluableReason = "INSUFFICIENT_PEERS" });
+
+        var read = await reader.ReadAsync("ACME", CancellationToken.None);
+
+        read.DcfLow.Should().BeNull();
+        read.PeerValue.Should().BeNull();
+        read.DcfReason.Should().Be("NO_OPERATING_PROFIT");
+        read.DcfDetail.Should().Be("the 3-year average margin is not positive");
+        read.PeerReason.Should().Be("INSUFFICIENT_PEERS");
+    }
+
     [Fact]
     public async Task AGoodDay_IsCached()
     {
