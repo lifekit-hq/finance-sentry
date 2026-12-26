@@ -64,7 +64,7 @@ public sealed class VerdictReasonsTests
 
         explanation.Reasons[1].Status.Should().Be(VerdictReasonStatus.Fail);
         explanation.Reasons[1].Decisive.Should().BeTrue("the Rich price is what names this WAIT");
-        explanation.Reasons[1].Text.Should().Contain("It turns BUY below 180.");
+        explanation.Reasons[1].Text.Should().NotContain("turns BUY", "the price at which it turns BUY has one home, TurnsBuyWhen");
         explanation.TurnsBuyWhen.Should().Be("the price falls below 180 (reads 260)");
     }
 

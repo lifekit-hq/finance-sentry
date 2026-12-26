@@ -141,7 +141,7 @@ public static class VerdictReasons
         {
             PriceTagClass.Unread => (VerdictReasonStatus.Missing, $"Price tag: not read ({tag.Reason}), so no word above WAIT is possible."),
             PriceTagClass.Rich => (VerdictReasonStatus.Fail,
-                $"Price tag Rich: {tag.Reason}.{(tag.TurnsBuyBelow is { } below ? $" It turns BUY below {Plain(below)}." : string.Empty)}"),
+                $"Price tag Rich: {tag.Reason}."),
             PriceTagClass.Cheap => (VerdictReasonStatus.Pass, $"Price tag Cheap: {tag.Reason}."),
             _ => (VerdictReasonStatus.Pass, $"Price tag Fair: {tag.Reason}."),
         };

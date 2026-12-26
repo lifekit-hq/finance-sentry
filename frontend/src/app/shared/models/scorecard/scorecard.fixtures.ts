@@ -181,7 +181,7 @@ export class ScorecardFixtures {
           {
             axis: 'PriceTag',
             status: 'Fail',
-            text: 'Price tag Rich: price 260 against fair value 140 to 170 from the DCF and the peer comparison. It turns BUY below 204.',
+            text: 'Price tag Rich: price 260 against fair value 140 to 170 from the DCF and the peer comparison.',
             decisive: true,
           },
           {

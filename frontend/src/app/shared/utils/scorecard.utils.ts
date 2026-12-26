@@ -9,6 +9,7 @@ import {
   READING_LABEL,
   READING_NOT_READ,
   READING_PRICE_TAG_BASIS,
+  READING_PRICE_TAG_MEANING,
   READING_TIMING_DECIDES_NOTHING,
   READING_TIMING_LABEL,
   SCORECARD_MISSING,
@@ -255,7 +256,7 @@ export class ScorecardUtils {
       key: 'priceTag',
       label: READING_LABEL.priceTag,
       value: axis.class === 'Unread' ? READING_NOT_READ : axis.class,
-      detail: capitalise(axis.reason),
+      detail: READING_PRICE_TAG_MEANING,
       tone: tones[axis.class],
     };
   }
@@ -265,7 +266,7 @@ export class ScorecardUtils {
       key: 'timing',
       label: READING_LABEL.timing,
       value: READING_TIMING_LABEL[axis.note],
-      detail: `${axis.reason} ${READING_TIMING_DECIDES_NOTHING}`,
+      detail: READING_TIMING_DECIDES_NOTHING,
       tone: axis.note === 'unread' ? 'unread' : 'neutral',
     };
   }
