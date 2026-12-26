@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FinanceSentry.Modules.Research.Migrations
 {
     [DbContext(typeof(ResearchDbContext))]
-    [Migration("20261226090000_M034_VerdictDays")]
-    partial class M034_VerdictDays
+    [Migration("20261226110000_M035_VerdictDays")]
+    partial class M035_VerdictDays
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -930,6 +930,10 @@ namespace FinanceSentry.Modules.Research.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
                         .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("PriceProxyTicker")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<bool>("SubjectIsCoin")
                         .HasColumnType("boolean");
