@@ -138,6 +138,9 @@ internal static class RecommendationTestBook
     public static BookFigurePosition Stock(string symbol, decimal quantity, decimal usdValue, string provider = "ibkr")
         => new(symbol, "Equity", quantity, null, usdValue, provider);
 
+    /// <summary>An owner holding nothing, so only the venues' coins are coins.</summary>
+    public static IBookFiguresService NoHoldings => new FixedBookFigures(With(0m));
+
     /// <summary>Without <paramref name="coins"/> the owner has no crypto venue, so only a held crypto position is a coin.</summary>
     public static RecommendationPositionReader Reader(
         BookFigures book, IReadOnlyDictionary<string, decimal> prices, ICoinSymbolReader? coins = null)

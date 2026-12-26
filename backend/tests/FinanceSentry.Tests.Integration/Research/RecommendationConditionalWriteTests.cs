@@ -1,5 +1,6 @@
 namespace FinanceSentry.Tests.Integration.Research;
 
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
@@ -25,6 +26,8 @@ public sealed class RecommendationConditionalWriteTests : IAsyncLifetime
     private readonly Guid _user = Guid.NewGuid();
     private readonly List<ThesisEventType> _journal = [];
     private readonly Mock<IThesisEventRecorder> _recorder = new();
+    private readonly Mock<ICoinSymbolReader> _coins = new();
+    private readonly Mock<IBookFiguresService> _book = new();
     private TestDatabase? _database;
 
     public async Task InitializeAsync()
@@ -34,6 +37,10 @@ public sealed class RecommendationConditionalWriteTests : IAsyncLifetime
                 It.IsAny<ThesisEventType>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Callback<Guid, ThesisSubjectType, Guid, string, ThesisEventType, string?, CancellationToken>(
                 (_, _, _, _, type, _, _) => _journal.Add(type));
+        _coins.Setup(c => c.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<string>());
+        _book.Setup(b => b.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BookFigures(0m, 0m, 0m, 0m, 0m, [], false, []));
 
         _database = await PostgresServer.Postgres16.CreateDatabaseAsync();
 
@@ -80,7 +87,7 @@ public sealed class RecommendationConditionalWriteTests : IAsyncLifetime
     private async Task DecideAsync(Guid id, RecommendationVerdict verdict, string note)
     {
         await using var ctx = CreateContext(_user);
-        await new DecideRecommendationCommandHandler(new RecommendationRepository(ctx), _recorder.Object)
+        await new DecideRecommendationCommandHandler(new RecommendationRepository(ctx), _recorder.Object, _coins.Object, _book.Object)
             .Handle(new DecideRecommendationCommand(_user, id, verdict, note), default);
     }
 
@@ -113,7 +120,7 @@ public sealed class RecommendationConditionalWriteTests : IAsyncLifetime
         paused.Setup(r => r.TryExpireUnscopedAsync(_user, id, It.IsAny<CancellationToken>()))
             .Returns((Guid user, Guid row, CancellationToken ct) => real.TryExpireUnscopedAsync(user, row, ct));
 
-        await new DecideRecommendationCommandHandler(paused.Object, _recorder.Object)
+        await new DecideRecommendationCommandHandler(paused.Object, _recorder.Object, _coins.Object, _book.Object)
             .Handle(new DecideRecommendationCommand(_user, id, RecommendationVerdict.Confirm, "first reader"), default);
     }
 

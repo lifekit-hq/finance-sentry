@@ -1,5 +1,7 @@
 namespace FinanceSentry.Modules.Research.Tests.Recommendations;
 
+using FinanceSentry.Core.Domain;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain;
@@ -15,14 +17,16 @@ public sealed class DecideRecommendationCommandTests
     private readonly InMemoryRecommendationRepository _repo = new();
     private readonly JournalRecorder _journal = new();
 
-    private DecideRecommendationCommandHandler Handler() => new(_repo, _journal);
+    private DecideRecommendationCommandHandler Handler(ICoinSymbolReader? coins = null)
+        => new(_repo, _journal, coins ?? FixedCoinSymbolReader.None, RecommendationTestBook.NoHoldings);
 
-    private Recommendation Pending(RecommendationAction action = RecommendationAction.Trim, DateTimeOffset? expiresAt = null)
+    private Recommendation Pending(
+        RecommendationAction action = RecommendationAction.Trim, DateTimeOffset? expiresAt = null, string ticker = "GRAB")
     {
         var r = new Recommendation
         {
             UserId = User,
-            Ticker = "GRAB",
+            Ticker = ticker,
             Action = action,
             Origin = RecommendationOrigin.Rules,
             TriggerKind = RecommendationTriggerKind.RiskRule,
@@ -146,9 +150,46 @@ public sealed class DecideRecommendationCommandTests
         var old = new Recommendation { UserId = User, Ticker = "AAPL", Status = RecommendationStatus.Confirmed, DecidedAt = DateTimeOffset.UtcNow.AddDays(-45) };
         _repo.Rows.AddRange([older, recent, old]);
 
-        var result = await new GetRecommendationsQueryHandler(_repo).Handle(new GetRecommendationsQuery(User), CancellationToken.None);
+        var result = await new GetRecommendationsQueryHandler(_repo, FixedCoinSymbolReader.None, RecommendationTestBook.NoHoldings)
+            .Handle(new GetRecommendationsQuery(User), CancellationToken.None);
 
         result.Pending.Select(p => p.Ticker).Should().Equal("DRAM", "GRAB");
         result.Decided.Select(p => p.Ticker).Should().Equal("MU");
+    }
+
+    /// <summary>
+    /// Goal: a proposal on a coin reads its size in the coin's units ("Buy 615.7635 XRP"), never shares, on the Decisions
+    /// page and the decision sheet. A coin is one the crypto venues recorded, held or sold (XRP), or one the book holds
+    /// now under the crypto asset class, such as a broker's crypto position (BTC at IBKR); a stock is neither.
+    /// </summary>
+    [Fact]
+    public async Task The_queue_marks_a_proposal_on_a_coin_a_venue_recorded_or_the_broker_holds_and_no_stock()
+    {
+        var stock = Pending();
+        var soldCoin = Pending(RecommendationAction.Add, ticker: "XRP");
+        var brokerCoin = Pending(ticker: "BTC");
+        var book = RecommendationTestBook.With(
+            76_000m,
+            RecommendationTestBook.Stock("GRAB", 2_962m, 9_272m),
+            new BookFigurePosition("BTC", AssetClassNormalizer.Crypto, 0.05m, null, 4_400m, "ibkr"));
+
+        var result = await new GetRecommendationsQueryHandler(_repo, new FixedCoinSymbolReader("XRP"), new FixedBookFigures(book))
+            .Handle(new GetRecommendationsQuery(User), CancellationToken.None);
+
+        result.Pending.Single(p => p.Id == soldCoin.Id).IsCoin.Should().BeTrue();
+        result.Pending.Single(p => p.Id == brokerCoin.Id).IsCoin.Should().BeTrue();
+        result.Pending.Single(p => p.Id == stock.Id).IsCoin.Should().BeFalse();
+    }
+
+    /// <summary>Goal: the decided proposal the page shows after a verdict still reads its size in the coin's units.</summary>
+    [Fact]
+    public async Task A_decided_proposal_on_a_coin_is_still_marked_as_a_coin()
+    {
+        var r = Pending(RecommendationAction.Add, ticker: "XRP");
+
+        var dto = await Handler(new FixedCoinSymbolReader("XRP"))
+            .Handle(new DecideRecommendationCommand(User, r.Id, RecommendationVerdict.Confirm, null), CancellationToken.None);
+
+        dto.IsCoin.Should().BeTrue();
     }
 }

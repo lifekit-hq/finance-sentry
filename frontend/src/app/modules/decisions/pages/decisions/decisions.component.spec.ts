@@ -40,6 +40,7 @@ function mkRecommendation(overrides: Partial<RecommendationDto> = {}): Recommend
     evidence: [],
     sizeUsd: 2080,
     sizeShares: 660,
+    isCoin: false,
     shareOfBookBeforePct: 12.2,
     shareOfBookAfterPct: 9.5,
     limitPrice: 3.13,

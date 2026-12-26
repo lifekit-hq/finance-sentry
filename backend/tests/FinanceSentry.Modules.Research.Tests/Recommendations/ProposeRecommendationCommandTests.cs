@@ -27,11 +27,13 @@ public sealed class ProposeRecommendationCommandTests
     private readonly Mock<IFiredEventSource> _events = new();
 
     private ProposeRecommendationCommandHandler Handler(
-        RiskGateVerdict? gate = null, decimal? cap = Cap, BookFigures? book = null)
+        RiskGateVerdict? gate = null, decimal? cap = Cap, BookFigures? book = null, ICoinSymbolReader? coins = null)
     {
         _theses.Setup(t => t.FindByTickerAsync(User, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
         var figures = book ?? RecommendationTestBook.With(76_000m, RecommendationTestBook.Stock("GRAB", 2_962m, 9_272m));
+        var venues = coins ?? FixedCoinSymbolReader.None;
+        var quotes = new Dictionary<string, decimal>(CoinPairReadings.LiveQuotes) { ["GRAB"] = 3.13m, ["MSFT"] = 400m };
         return new ProposeRecommendationCommandHandler(
             _theses.Object,
             new FakePositionCapSource(cap),
@@ -39,8 +41,10 @@ public sealed class ProposeRecommendationCommandTests
             _signals.Object,
             _events.Object,
             new FakeRiskPolicyGate(gate ?? new RiskGateVerdict(RiskGateDecision.Allowed, null, null, null, null)),
-            RecommendationTestBook.Reader(figures, new Dictionary<string, decimal> { ["GRAB"] = 3.13m, ["MSFT"] = 400m }),
-            new RecommendationWriter(_repo, _journal));
+            RecommendationTestBook.Reader(figures, quotes, venues),
+            new RecommendationWriter(_repo, _journal),
+            venues,
+            new FixedBookFigures(figures));
     }
 
     private static ProposeRecommendationCommand Command(
@@ -263,6 +267,20 @@ public sealed class ProposeRecommendationCommandTests
 
         await act.Should().ThrowAsync<InvalidRecommendationException>().WithMessage("*refuses*");
         _repo.Rows.Should().BeEmpty();
+    }
+
+    /// <summary>Goal: a proposal on a coin reads its size in the coin's units, never shares, from the moment it is queued.</summary>
+    [Fact]
+    public async Task A_buy_back_of_a_sold_coin_is_queued_marked_as_a_coin()
+    {
+        _signals.Setup(s => s.GetRecentAsync("XRP", It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new DossierSignalItem(DateTimeOffset.UtcNow.AddDays(-2), "momentum", "breakout", "info", NoPayload)]);
+
+        var dto = await Handler(coins: new FixedCoinSymbolReader("XRP")).Handle(
+            Command(RecommendationAction.Add, RecommendationTriggerKind.RadarSignal, ticker: "xrp", sizeUsd: 500m),
+            CancellationToken.None);
+
+        dto.IsCoin.Should().BeTrue();
     }
 
     [Fact]

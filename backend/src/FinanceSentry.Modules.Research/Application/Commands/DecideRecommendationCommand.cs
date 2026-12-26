@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
@@ -26,7 +27,9 @@ public sealed record DecideRecommendationCommand(
 
 public sealed class DecideRecommendationCommandHandler(
     IRecommendationRepository repo,
-    IThesisEventRecorder recorder)
+    IThesisEventRecorder recorder,
+    ICoinSymbolReader coinSymbols,
+    IBookFiguresService bookFigures)
     : ICommandHandler<DecideRecommendationCommand, RecommendationDto>
 {
     public async Task<RecommendationDto> Handle(DecideRecommendationCommand command, CancellationToken ct)
@@ -55,6 +58,8 @@ public sealed class DecideRecommendationCommandHandler(
             throw new RecommendationNotPendingException(expired ? recommendation.Status.ToString() : "decided");
         }
 
+        // Read before the claim: a read failing after it would answer an error for a decision already recorded.
+        var symbols = await SubjectQuoteSymbols.ReadAsync(coinSymbols, bookFigures, command.UserId, ct);
         var confirmed = command.Verdict == RecommendationVerdict.Confirm;
         var status = confirmed ? RecommendationStatus.Confirmed : RecommendationStatus.Rejected;
         var decidedAt = DateTimeOffset.UtcNow;
@@ -75,6 +80,6 @@ public sealed class DecideRecommendationCommandHandler(
             command.UserId, ThesisSubjectType.Recommendation, recommendation.Id, recommendation.Ticker,
             confirmed ? ThesisEventType.Confirmed : ThesisEventType.Rejected, note, ct);
 
-        return RecommendationDto.From(recommendation);
+        return RecommendationDto.From(recommendation, symbols);
     }
 }

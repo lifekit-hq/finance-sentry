@@ -161,7 +161,7 @@ public sealed class GetAssetDossierQueryHandler(
             UserTarget: userTarget is null
                 ? null
                 : new DossierUserTarget(userTarget.TargetPrice, userTarget.Currency, userTarget.UpdatedAt),
-            PendingRecommendation: pending is null ? null : RecommendationDto.From(pending),
+            PendingRecommendation: pending is null ? null : RecommendationDto.From(pending, quoteSymbols),
             Scorecard: scorecard,
             NotableMoves: notableMoves,
             ScorecardGap: scorecardGap,

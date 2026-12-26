@@ -54,6 +54,8 @@ export interface RecommendationDto extends Timestamped {
   evidence: RecommendationEvidenceDto[];
   sizeUsd: Nullable<number>;
   sizeShares: Nullable<number>;
+  /** The subject is a coin (the server's one coin rule), so `sizeShares` counts its units, not shares. */
+  isCoin: boolean;
   shareOfBookBeforePct: Nullable<number>;
   shareOfBookAfterPct: Nullable<number>;
   limitPrice: Nullable<number>;

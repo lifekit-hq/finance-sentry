@@ -1,11 +1,14 @@
 namespace FinanceSentry.Modules.Research.API.Responses;
 
+using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain.Recommendations;
 
 /// <summary>
 /// One proposal as the Decisions queue, the asset dossier and Ledger's tools see it (#1069). Enums cross as their names.
 /// <see cref="CreatedBy"/> is always Ledger; <see cref="Origin"/> says whether Ledger drafted it or the rule sweep did.
-/// <see cref="OrderText"/> is display text for the owner to place at the broker - nothing sends it.
+/// <see cref="IsCoin"/>: the subject is a coin (<see cref="SubjectQuoteSymbols"/>, read when the proposal is
+/// served), so <see cref="SizeShares"/> counts coin units, not shares. <see cref="OrderText"/> is display text for the
+/// owner to place at the broker - nothing sends it.
 /// <see cref="ExcessReturnPct"/>: the name's return since the decision minus the S&amp;P 500's, null until scored.
 /// <see cref="DecisionValuePct"/>: what the owner's decision earned over the S&amp;P 500, signed by its direction
 /// (<see cref="RecommendationValue.DecisionValuePct"/>, the one definition the Decisions page reads).
@@ -25,6 +28,7 @@ public sealed record RecommendationDto(
     IReadOnlyList<RecommendationEvidenceDto> Evidence,
     decimal? SizeUsd,
     decimal? SizeShares,
+    bool IsCoin,
     decimal? ShareOfBookBeforePct,
     decimal? ShareOfBookAfterPct,
     decimal? LimitPrice,
@@ -45,7 +49,7 @@ public sealed record RecommendationDto(
 {
     public const string LedgerAuthor = "Ledger";
 
-    public static RecommendationDto From(Recommendation r) => new(
+    public static RecommendationDto From(Recommendation r, SubjectQuoteSymbols symbols) => new(
         r.Id,
         r.Ticker,
         r.Action.ToString(),
@@ -60,6 +64,7 @@ public sealed record RecommendationDto(
         r.Evidence.Select(e => new RecommendationEvidenceDto(e.Kind, e.Label, e.RefId)).ToList(),
         r.SizeUsd,
         r.SizeShares,
+        symbols.IsCoin(r.Ticker),
         r.ShareOfBookBeforePct,
         r.ShareOfBookAfterPct,
         r.LimitPrice,
