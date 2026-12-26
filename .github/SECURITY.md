@@ -43,5 +43,7 @@ Only the latest release on `main` is supported.
 ## Known limits
 
 - A person's data export (`GET /api/v1/account/export`) covers their own rows and never stored secrets; see [`docs/DATA_EXPORT_GUIDE.md`](../docs/DATA_EXPORT_GUIDE.md) for what is left out.
-- Static analysis is GitHub CodeQL default setup (repository-level scanning) plus Dependabot; there is no third-party penetration test.
+- Static analysis is GitHub CodeQL (`.github/workflows/codeql.yml`, on every pull request) plus Dependabot; there is no third-party penetration test.
+  A ruleset on `main` holds a pull request whose CodeQL results bring a new alert of security severity medium or higher,
+  or of severity error, until the code is fixed or the alert is dismissed with a reason.
 - Self-hosters own their TLS termination, host hardening, key custody and backups.

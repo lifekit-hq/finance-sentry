@@ -2,6 +2,8 @@ name: CodeQL
 
 # Static analysis of the C# backend and the TypeScript frontend on every pull request and on main,
 # and weekly for new queries. Scorecard's SAST check reads this workflow.
+# The ruleset on main requires CodeQL results before a pull request merges, so pull_request takes
+# no paths filter: a pull request this workflow skips has no results and cannot merge.
 
 on:
   push:
