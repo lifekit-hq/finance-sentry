@@ -106,6 +106,29 @@ describe('ThesisRevisionUtils.changes', () => {
     expect(change.after).toBe('$42.50');
   });
 
+  // Goal: a thesis on a coin no crypto venue recorded reads its dollar pair once the owner confirms recording it.
+  it('shows a proposal to record the ticker as a coin against the thesis as it stands', () => {
+    const [change] = ThesisRevisionUtils.changes(
+      revision({ticker: 'LINK', proposed: content({subjectIsCoin: true})}),
+      thesis({ticker: 'LINK', subjectIsCoin: false})
+    );
+
+    expect(change.field).toBe('coin');
+    expect(change.label).toBe('Recorded as a coin');
+    expect(change.before).toBe('No');
+    expect(change.after).toBe('Yes');
+  });
+
+  it('shows a promotion recording a coin against no thesis', () => {
+    const [change] = ThesisRevisionUtils.changes(
+      revision({kind: 'Promote', ticker: 'LINK', proposed: content({subjectIsCoin: true})}),
+      null
+    );
+
+    expect(change.before).toBeNull();
+    expect(change.after).toBe('Yes');
+  });
+
   it('reads a promotion against no thesis: everything proposed is new', () => {
     const [change] = ThesisRevisionUtils.changes(
       revision({kind: 'Promote', proposed: content({invalidationTriggers: [trigger()]})}),

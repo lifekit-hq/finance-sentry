@@ -14,5 +14,6 @@ public static class ThesisRevisionMerge
         Catalysts = content.Catalysts ?? current.Catalysts,
         InvalidationTriggers = content.InvalidationTriggers ?? current.InvalidationTriggers,
         NarrativeFalsifiers = content.NarrativeFalsifiers ?? current.NarrativeFalsifiers,
+        SubjectIsCoin = content.SubjectIsCoin ?? current.SubjectIsCoin,
     };
 }

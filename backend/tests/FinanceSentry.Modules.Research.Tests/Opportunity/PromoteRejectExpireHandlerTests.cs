@@ -7,6 +7,7 @@ using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Opportunity;
+using FinanceSentry.Modules.Research.Domain.Revisions;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using FinanceSentry.Modules.Research.Tests.Persistence;
 using FluentAssertions;
@@ -177,6 +178,27 @@ public sealed class PromoteRejectExpireHandlerTests
         result.ThesisId.Should().Be(save.ThesisId);
         candidate.Status.Should().Be(CandidateStatus.Promoted);
         candidate.PromotedThesisId.Should().Be(save.ThesisId);
+    }
+
+    // Goal: a thesis on a coin no crypto venue recorded reads its dollar pair once the owner confirms recording it.
+    [Fact]
+    public async Task Promote_OfAProposalRecordingACoin_SavesTheThesisAsACoin_AndOneWithoutTheRecordAsAListedSecurity()
+    {
+        var candidates = new FakeCandidateRepository();
+        var userId = Guid.NewGuid();
+        var coin = SeedActive(candidates, userId, "LINK");
+        var listed = SeedActive(candidates, userId, "MU");
+        var allowed = new RiskGateVerdict(RiskGateDecision.Allowed, null, null, null, null, "no rules on file");
+        var save = new RecordingSaveThesisHandler();
+        var handler = BuildPromote(candidates, new FakeCandidateScoreRepository(), allowed, save, new RecordingRadarSignalWriter());
+
+        await handler.Handle(
+            new PromoteCandidateCommand(userId, coin.Id, Content: new ThesisRevisionContent(SubjectIsCoin: true)), CancellationToken.None);
+        var savedCoin = save.LastCommand!;
+        await handler.Handle(new PromoteCandidateCommand(userId, listed.Id), CancellationToken.None);
+
+        savedCoin.SubjectIsCoin.Should().BeTrue();
+        save.LastCommand!.SubjectIsCoin.Should().NotBe(true, "a save that leaves the record out creates a listed security");
     }
 
     [Fact]

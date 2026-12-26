@@ -15,6 +15,8 @@ import {ThesisTriggerUtils} from '../../../shared/utils/thesis-trigger.utils';
 import {
   THESIS_REVISION_CHANGE_LABEL,
   THESIS_REVISION_DISMISSED_BREAK_TEXT,
+  THESIS_REVISION_NO_TEXT,
+  THESIS_REVISION_YES_TEXT,
 } from '../constants/thesis-revision/thesis-revision.constants';
 
 const LESS_THAN = 'lessThan';
@@ -81,6 +83,15 @@ export class ThesisRevisionUtils {
         )
       );
     }
+    if (proposed.subjectIsCoin != null) {
+      changes.push(
+        ThesisRevisionUtils.textChange(
+          'coin',
+          thesis == null ? null : ThesisRevisionUtils.yesNo(thesis.subjectIsCoin === true),
+          ThesisRevisionUtils.yesNo(proposed.subjectIsCoin)
+        )
+      );
+    }
     if (proposed.dismissedBreak != null) {
       changes.push(
         ThesisRevisionUtils.textChange(
@@ -135,6 +146,10 @@ export class ThesisRevisionUtils {
       removed: before.filter(item => !after.includes(item)),
       kept: after.filter(item => before.includes(item)),
     };
+  }
+
+  private static yesNo(value: boolean): string {
+    return value ? THESIS_REVISION_YES_TEXT : THESIS_REVISION_NO_TEXT;
   }
 
   private static dataPoint(point: ThesisDataPoint): string {

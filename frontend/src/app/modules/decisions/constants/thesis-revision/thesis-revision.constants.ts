@@ -45,6 +45,7 @@ export const THESIS_REVISION_CHANGE_LABEL: Readonly<Record<ThesisRevisionChangeF
   catalysts: 'Catalysts',
   falsifiers: 'Narrative falsifiers',
   entryPrice: 'Entry price',
+  coin: 'Recorded as a coin',
   break: 'Break',
 };
 
@@ -60,6 +61,8 @@ export const THESIS_REVISION_CLOSE_TEXT =
 export const THESIS_REVISION_DISMISSED_BREAK_TEXT =
   'Dismissed. Raised again only if the evidence changes.';
 export const THESIS_REVISION_NO_BEFORE_TEXT = 'No thesis yet';
+export const THESIS_REVISION_YES_TEXT = 'Yes';
+export const THESIS_REVISION_NO_TEXT = 'No';
 export const THESIS_REVISION_UNCHANGED_TEXT = 'Unchanged';
 
 export const THESIS_REVISION_NOTE_MAX_LENGTH = 2000;

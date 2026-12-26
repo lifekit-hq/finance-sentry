@@ -156,6 +156,24 @@ public sealed class ProposeThesisRevisionCommandTests
         await mixed.Should().ThrowAsync<InvalidThesisRevisionException>();
     }
 
+    // Goal: a thesis on a coin no crypto venue recorded reads its dollar pair once the owner confirms recording it.
+    [Fact]
+    public async Task ANarrativeUpdate_MayRecordTheTickerAsACoinOnItsOwn_AndATriggerChangeMayNot()
+    {
+        var thesis = Thesis();
+
+        var dto = await Handler().Handle(
+            Propose(ThesisRevisionKind.NarrativeUpdate, thesis.Id, new ThesisRevisionContent(SubjectIsCoin: true)), CancellationToken.None);
+        var withTriggers = () => Handler().Handle(
+            Propose(ThesisRevisionKind.TriggerChange, thesis.Id,
+                new ThesisRevisionContent(InvalidationTriggers: [new ThesisInvalidationTrigger("price_drawdown", "greaterThan", 0.5m)], SubjectIsCoin: true)),
+            CancellationToken.None);
+
+        dto.Status.Should().Be("Pending");
+        dto.Proposed.SubjectIsCoin.Should().BeTrue();
+        await withTriggers.Should().ThrowAsync<InvalidThesisRevisionException>().WithMessage("*NarrativeUpdate*");
+    }
+
     [Fact]
     public async Task Close_CarriesNoContent()
     {

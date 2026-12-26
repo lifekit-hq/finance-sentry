@@ -19,7 +19,7 @@ public sealed class SaveThesisTool(
 {
     [Authorize(Policy = AuthPolicies.RequireMcpPersonalToken)]
     [McpServerTool(Name = "save_thesis")]
-    [Description("Owner only (Ledger proposes a thesis change with propose_thesis_revision; the owner's confirm then saves it). Creates or updates an investment thesis. Pass id=null to create; pass an existing id to update. Every create and revision is journaled (origin User or Ledger, prior and new version, rationale, evidence) and a revision can be undone with revert_thesis_revision. Pass rationale (why) and evidence (the news article ids, filing accessions, event ids and fundamentals as-of it rests on) so the trail says what the change rested on. At least one invalidationTrigger is expected for thesis-break detection to work. Provide entryPrice so that price_drawdown triggers are anchored to your entry, not the asset's historical peak.")]
+    [Description("Owner only (Ledger proposes a thesis change with propose_thesis_revision; the owner's confirm then saves it). Creates or updates an investment thesis. Pass id=null to create; pass an existing id to update. Every create and revision is journaled (origin User or Ledger, prior and new version, rationale, evidence) and a revision can be undone with revert_thesis_revision. Pass rationale (why) and evidence (the news article ids, filing accessions, event ids and fundamentals as-of it rests on) so the trail says what the change rested on. At least one invalidationTrigger is expected for thesis-break detection to work. Provide entryPrice so that price_drawdown triggers are anchored to your entry, not the asset's historical peak. Set subjectIsCoin=true for a coin (crypto asset): its price is then read under the dollar pair (e.g. LINK-USD), not the listed security that can share the bare symbol (LINK is an equity); a coin your crypto venue has recorded already reads as one.")]
     public async Task<ThesisDto?> ExecuteAsync(
         [Description("Ticker symbol the thesis is about.")] string ticker,
         [Description("Free-form thesis narrative — the investment case in Denys's words.")] string thesisText,
@@ -32,6 +32,7 @@ public sealed class SaveThesisTool(
         [Description("Why the thesis is being created or revised; kept in the audit trail.")] string? rationale = null,
         [Description("References the change rests on: newsArticleIds, filingAccessions, eventIds, fundamentalsAsOf. Kept in the audit trail.")] ThesisEvidenceRefs? evidence = null,
         [Description("Narrative falsifiers: free-text kill-switches no metric can express (a lost customer, a ruling, a management change). Not monitored by any job: they are model-checked, and handed to Ledger on every thesis review. Omit to leave the stored ones unchanged on an update; pass [] to clear them. At most 20, 500 characters each.")] IReadOnlyList<string>? narrativeFalsifiers = null,
+        [Description("True when the ticker names a coin (crypto asset), priced under its dollar pair TICKER-USD; false for a listed security. Omit to leave it unchanged on an update; omitted on create means a listed security.")] bool? subjectIsCoin = null,
         CancellationToken cancellationToken = default)
     {
         var effective = identity.GetUserId();
@@ -54,7 +55,8 @@ public sealed class SaveThesisTool(
                 McpCallerOrigin.Of(httpContextAccessor),
                 rationale,
                 evidence,
-                narrativeFalsifiers),
+                narrativeFalsifiers,
+                subjectIsCoin),
             cancellationToken);
     }
 }

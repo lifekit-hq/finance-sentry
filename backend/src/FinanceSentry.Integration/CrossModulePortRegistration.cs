@@ -17,6 +17,8 @@ public static class CrossModulePortRegistration
     public static IServiceCollection AddCrossModulePorts(this IServiceCollection services)
     {
         services.AddBookFigures();
+        // The coin set every reader of a research subject's price quotes by: CryptoSync's venues and Research's theses.
+        services.AddCoinSymbols();
 
         services.AddScoped<IAllocationPolicySource, IpsAllocationPolicySource>();
         services.AddScoped<IDrawdownPolicySource, IpsDrawdownPolicySource>();

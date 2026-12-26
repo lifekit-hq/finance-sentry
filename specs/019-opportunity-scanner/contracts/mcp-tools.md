@@ -44,7 +44,8 @@ every caller. Pinned by `ResearchWriteAuthorizationTests`.
 - **Params**: `id: Guid`, `triggers?: ThesisInvalidationTrigger[]` (override the deterministic prefill),
   `overrideRisk?: bool`, `proposedUsd?: decimal`, `decisionNote?: string`, `userId?`, `paper?: bool`
   (finance-sentry#704, default `false`), `evidence?: { newsArticleIds?, filingAccessions?, eventIds?, fundamentalsAsOf? }`
-  (kept in the audit payload)
+  (kept in the audit payload), `subjectIsCoin?: bool` (default `false`; `true` records the ticker as a coin, so the thesis
+  is priced under its dollar pair, such as `LINK-USD`)
 - **Evidence at entry**: the created thesis carries the candidate's latest scorecard summary (structure /
   fundamentals scores, crowding class, scored date) and the `decisionNote` in `ThesisText`, and the
   scorecard's observed figures (structure/fundamentals score, revenue YoY, gross margin, EPS YoY) as

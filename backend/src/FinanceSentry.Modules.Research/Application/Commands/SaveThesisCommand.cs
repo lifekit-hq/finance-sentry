@@ -25,7 +25,9 @@ public record SaveThesisCommand(
     ThesisEvidenceRefs? Evidence = null,
     // Null leaves the stored falsifiers as they are (a caller that does not know the field must not wipe them);
     // an empty list clears them; on create null means none.
-    IReadOnlyList<string>? NarrativeFalsifiers = null) : ICommand<ThesisDto>;
+    IReadOnlyList<string>? NarrativeFalsifiers = null,
+    // Null leaves the stored coin record as it is, for the same reason; on create null records a listed security.
+    bool? SubjectIsCoin = null) : ICommand<ThesisDto>;
 
 public class SaveThesisCommandHandler(
     IThesisRepository repo,
@@ -74,6 +76,11 @@ public class SaveThesisCommandHandler(
             thesis.NarrativeFalsifiers = narrativeFalsifiers.ToList();
         }
 
+        if (cmd.SubjectIsCoin is { } subjectIsCoin)
+        {
+            thesis.SubjectIsCoin = subjectIsCoin;
+        }
+
         var current = ThesisVersion.Of(thesis);
         var revised = prior is not null && !prior.SameContentAs(current);
 
@@ -101,7 +108,7 @@ public class SaveThesisCommandHandler(
             thesis.Id, thesis.Ticker, thesis.ThesisText,
             thesis.KeyDataPoints, thesis.Catalysts, thesis.InvalidationTriggers,
             thesis.CreatedAt, thesis.UpdatedAt, thesis.BrokenAt, thesis.BrokenReason, thesis.EntryPrice,
-            origin.ToString(), thesis.NarrativeFalsifiers.ToList());
+            origin.ToString(), thesis.NarrativeFalsifiers.ToList(), thesis.SubjectIsCoin);
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

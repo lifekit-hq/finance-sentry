@@ -6,12 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceSentry.Modules.CryptoSync.Application.Services;
 
 /// <summary>
-/// <see cref="ICoinSymbolReader"/> over the three records a venue leaves: holdings (a closed row stays until its venue
-/// is disconnected), fills and transfers (both kept after a disconnect). A trade's base asset carries no fiat flag, so
-/// an asset any holding or transfer marks as fiat is left out. The coin set is the venue map's keys, so the two reads
-/// never disagree on what is a coin.
+/// The crypto venues' <see cref="ICoinSymbolSource"/>, over the three records a venue leaves: holdings (a closed row
+/// stays until its venue is disconnected), fills and transfers (both kept after a disconnect). A trade's base asset
+/// carries no fiat flag, so an asset any holding or transfer marks as fiat is left out. The coin set is the venue map's
+/// keys, so the two reads never disagree on what is a coin.
 /// </summary>
-public sealed class CoinSymbolReader(CryptoSyncDbContext db) : ICoinSymbolReader
+public sealed class VenueCoinSymbolSource(CryptoSyncDbContext db) : ICoinSymbolSource
 {
     public async Task<IReadOnlySet<string>> ReadAsync(Guid userId, CancellationToken ct = default)
         => (await ReadVenuesAsync(userId, ct)).Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);

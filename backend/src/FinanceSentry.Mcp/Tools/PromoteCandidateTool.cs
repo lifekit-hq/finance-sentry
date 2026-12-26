@@ -4,6 +4,7 @@ using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Domain;
+using FinanceSentry.Modules.Research.Domain.Revisions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Server;
@@ -27,6 +28,7 @@ public sealed class PromoteCandidateTool(
         [Description("Optional contemporaneous reasoning captured at promotion time.")] string? decisionNote = null,
         [Description("Set true for a paper/tracking-only promotion: the risk gate skips the real-book cash-funding rule (MinCashBuffer) but still enforces concentration/sizing rules. Defaults to false (real-book rule set unchanged).")] bool paper = false,
         [Description("References the promotion rests on: newsArticleIds, filingAccessions, eventIds, fundamentalsAsOf. Kept in the audit trail.")] ThesisEvidenceRefs? evidence = null,
+        [Description("Set true when the candidate's ticker names a coin (crypto asset), so the thesis is priced under its dollar pair (e.g. LINK-USD), not the listed security sharing the bare symbol. Defaults to false.")] bool subjectIsCoin = false,
         CancellationToken cancellationToken = default)
     {
         var effective = identity.GetUserId();
@@ -37,7 +39,8 @@ public sealed class PromoteCandidateTool(
 
         return await handler.Handle(
             new PromoteCandidateCommand(effective.Value, id, triggers, overrideRisk, proposedUsd, decisionNote, paper,
-                McpCallerOrigin.Of(httpContextAccessor), evidence),
+                McpCallerOrigin.Of(httpContextAccessor), evidence,
+                subjectIsCoin ? new ThesisRevisionContent(SubjectIsCoin: true) : null),
             cancellationToken);
     }
 }

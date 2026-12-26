@@ -17,4 +17,6 @@ public record ThesisDto(
     // Who made the last write: "User" (the owner's session) or "Ledger" (its service token).
     string Origin = "User",
     // Free-text kill-switches outside the metric vocabulary; model-checked on each review, never monitored.
-    IReadOnlyList<string>? NarrativeFalsifiers = null);
+    IReadOnlyList<string>? NarrativeFalsifiers = null,
+    // The owner's record that the ticker names a coin, priced under its dollar pair (SOL-USD).
+    bool SubjectIsCoin = false);

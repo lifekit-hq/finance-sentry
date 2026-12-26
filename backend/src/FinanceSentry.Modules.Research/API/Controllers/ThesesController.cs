@@ -59,7 +59,8 @@ public class ThesesController(
                 body.KeyDataPoints ?? [],
                 body.Catalysts ?? [],
                 body.InvalidationTriggers ?? [],
-                NarrativeFalsifiers: body.NarrativeFalsifiers),
+                NarrativeFalsifiers: body.NarrativeFalsifiers,
+                SubjectIsCoin: body.SubjectIsCoin),
             ct);
         return Ok(saved);
     }
@@ -84,4 +85,5 @@ public record SaveThesisRequest(
     IReadOnlyList<ThesisDataPoint>? KeyDataPoints,
     IReadOnlyList<ThesisCatalyst>? Catalysts,
     IReadOnlyList<ThesisInvalidationTrigger>? InvalidationTriggers,
-    IReadOnlyList<string>? NarrativeFalsifiers = null);
+    IReadOnlyList<string>? NarrativeFalsifiers = null,
+    bool? SubjectIsCoin = null);

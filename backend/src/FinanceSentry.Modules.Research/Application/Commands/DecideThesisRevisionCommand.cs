@@ -193,7 +193,8 @@ public sealed class DecideThesisRevisionCommandHandler(
                 ThesisEventOrigin.User,
                 Rationale: ConfirmedRationale(revision),
                 Evidence: revision.Evidence,
-                NarrativeFalsifiers: merged.NarrativeFalsifiers),
+                NarrativeFalsifiers: merged.NarrativeFalsifiers,
+                SubjectIsCoin: merged.SubjectIsCoin),
             ct);
 
         await Finish(revision, saved.Id, ct);

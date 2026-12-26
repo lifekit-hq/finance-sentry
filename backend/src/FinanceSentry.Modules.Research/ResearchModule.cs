@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Services;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Catalyst;
 using FinanceSentry.Modules.Research.Application.Services.Coverage;
@@ -316,6 +317,8 @@ public static class ResearchModule
         services.AddScoped<IThesisRepository, ThesisRepository>();
         services.AddScoped<IBrokenThesisReader, BrokenThesisReader>();
         services.AddScoped<IThesisTickerReader, ThesisTickerReader>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ICoinSymbolSource, ThesisCoinSymbolSource>());
+        services.AddCoinSymbols();
 
         // #673: published read ports - the Integration adapters reach Research only through these.
         services.AddScoped<IEarningsCalendarReader, EarningsCalendarReader>();
