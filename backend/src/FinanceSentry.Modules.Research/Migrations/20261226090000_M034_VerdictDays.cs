@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace FinanceSentry.Modules.Research.Migrations
 {
     /// <inheritdoc />
-    public partial class M033_VerdictDays : Migration
+    public partial class M034_VerdictDays : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
