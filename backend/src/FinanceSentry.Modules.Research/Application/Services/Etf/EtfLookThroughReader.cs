@@ -31,7 +31,7 @@ public sealed class EtfLookThroughReader(
 {
     public const string UnavailableNote =
         "Holdings for this fund could not be read from Yahoo or an issuer file, so the look-through was not applied: "
-        + "the word cannot reach BUY, and AVOID still applies to the fund's own structure.";
+        + "the word cannot reach BUY and reads WAIT.";
 
     /// <summary>
     /// The look-through for <paramref name="fund"/>, or null when the symbol is not an ETF (or the source could not tell),

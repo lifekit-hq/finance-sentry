@@ -174,7 +174,7 @@ at BUY.
 Holdings come from Yahoo `topHoldings`, then the issuer's holdings CSV mapped per fund in `FundHoldings:IssuerFiles`
 (nothing mapped by default), cached for a day. The scorecard carries the basis (`lookThrough`: source, read time,
 covered weight, the share against its bar, each holding with its word). When holdings are missing the basis says
-so (`unavailable`, or `partial` when some holding could not be scored or fewer than ten were listed): the word cannot reach BUY and reads WAIT (NOT SCORED when the fund's own timing note is unread too). A symbol the source cannot type at all keeps `outside_universe`.
+so (`unavailable`, or `partial` when some holding could not be scored or fewer than ten were listed): with no holdings read (`unavailable`) the word cannot reach BUY and reads WAIT (NOT SCORED when the fund's own timing note is unread too); a `partial` basis keeps the rules above over the weight it covers. A symbol the source cannot type at all keeps `outside_universe`.
 
 ## Context
 
