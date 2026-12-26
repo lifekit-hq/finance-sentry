@@ -3,14 +3,12 @@ using System.Text.Json.Serialization;
 namespace FinanceSentry.Modules.Auth.Application.Commands;
 
 /// <summary>
-/// A person's appearance as the app shell stores it: the choices only (<see cref="Seed"/> and
-/// <see cref="Intensity"/> are inputs to the tokens engine, never the derived CSS). Absent seed or
-/// intensity means the app's own default seed and the engine's default intensity.
+/// A person's appearance as the app shell stores it: the choices only (<see cref="Seed"/> is an input to the
+/// tokens engine, never the derived CSS). An absent seed means the app's own default seed.
 /// </summary>
 public record AppearanceDto(
     string Theme,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Seed,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Intensity);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Seed);
 
 /// <summary>
 /// Body of <c>GET</c> and <c>PATCH /me/preferences</c>, the account tier of the lifekit app-shell standard.

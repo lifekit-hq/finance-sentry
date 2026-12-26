@@ -17,7 +17,7 @@ public class UpdatePreferencesCommandValidatorTests
     [InlineData("Dark", false)]
     [InlineData("sepia", false)]
     public void Theme_MustBeAKnownMode(string theme, bool valid) =>
-        _validator.Validate(Command(new AppearanceDto(theme, null, null))).IsValid.Should().Be(valid);
+        _validator.Validate(Command(new AppearanceDto(theme, null))).IsValid.Should().Be(valid);
 
     [Theory]
     [InlineData("#175a6d", true)]
@@ -28,16 +28,7 @@ public class UpdatePreferencesCommandValidatorTests
     [InlineData("#gggggg", false)]
     [InlineData("", false)]
     public void Seed_MustBeAHexColour(string seed, bool valid) =>
-        _validator.Validate(Command(new AppearanceDto("system", seed, null))).IsValid.Should().Be(valid);
-
-    [Theory]
-    [InlineData(0d, true)]
-    [InlineData(0.5d, true)]
-    [InlineData(1d, true)]
-    [InlineData(-0.01d, false)]
-    [InlineData(1.01d, false)]
-    public void Intensity_IsBoundedToZeroThroughOne(double intensity, bool valid) =>
-        _validator.Validate(Command(new AppearanceDto("system", null, intensity))).IsValid.Should().Be(valid);
+        _validator.Validate(Command(new AppearanceDto("system", seed))).IsValid.Should().Be(valid);
 
     [Theory]
     [InlineData("simple", true)]

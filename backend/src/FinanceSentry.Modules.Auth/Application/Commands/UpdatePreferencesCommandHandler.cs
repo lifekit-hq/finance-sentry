@@ -17,10 +17,9 @@ public class UpdatePreferencesCommandHandler(UserManager<ApplicationUser> userMa
         {
             if (command.Appearance is { } appearance)
             {
-                // Written as a whole: an omitted seed or intensity clears the stored one.
+                // Written as a whole: an omitted seed clears the stored one.
                 user.Theme = appearance.Theme;
                 user.ThemeSeed = appearance.Seed?.ToLowerInvariant();
-                user.ThemeIntensity = appearance.Intensity;
             }
 
             if (command.VerdictDisplay is { } verdictDisplay)

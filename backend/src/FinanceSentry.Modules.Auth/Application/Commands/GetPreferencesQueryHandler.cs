@@ -20,7 +20,6 @@ public class GetPreferencesQueryHandler(UserManager<ApplicationUser> userManager
         new(
             new AppearanceDto(
                 ThemeModes.IsKnown(user.Theme) ? user.Theme : ThemeModes.System,
-                user.ThemeSeed,
-                user.ThemeIntensity),
+                user.ThemeSeed),
             VerdictDisplayModes.IsKnown(user.VerdictDisplay) ? user.VerdictDisplay : VerdictDisplayModes.Simple);
 }

@@ -30,7 +30,7 @@ public class AccountUpdateConflictTests
     {
         var user = new ApplicationUser();
         var handler = new UpdatePreferencesCommandHandler(UserManagerUpdating(user, ConcurrencyFailure).Object);
-        var command = new UpdatePreferencesCommand(Guid.NewGuid(), new AppearanceDto(ThemeModes.Dark, "#112233", 0.5));
+        var command = new UpdatePreferencesCommand(Guid.NewGuid(), new AppearanceDto(ThemeModes.Dark, "#112233"));
 
         var act = () => handler.Handle(command, CancellationToken.None);
 
@@ -43,11 +43,11 @@ public class AccountUpdateConflictTests
     {
         var user = new ApplicationUser();
         var handler = new UpdatePreferencesCommandHandler(UserManagerUpdating(user, IdentityResult.Success).Object);
-        var command = new UpdatePreferencesCommand(Guid.NewGuid(), new AppearanceDto(ThemeModes.Dark, "#AABBCC", 0.5));
+        var command = new UpdatePreferencesCommand(Guid.NewGuid(), new AppearanceDto(ThemeModes.Dark, "#AABBCC"));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        result.Appearance.Should().Be(new AppearanceDto(ThemeModes.Dark, "#aabbcc", 0.5));
+        result.Appearance.Should().Be(new AppearanceDto(ThemeModes.Dark, "#aabbcc"));
     }
 
     [Fact]
