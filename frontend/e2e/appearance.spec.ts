@@ -98,6 +98,39 @@ test.describe('Settings > Appearance', () => {
     expect(await accent(page)).toBe(APP_ACCENT);
   });
 
+  // Warm is the default look and Calm the one second look; a design stored as `linear` (the old
+  // name of Calm) must paint as Calm from the first frame, not flash Warm first.
+  test('a stored linear design paints as Calm from the first frame and the Warm or Calm pick survives a reload', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('cmn-preset')) localStorage.setItem('cmn-preset', 'linear');
+      const seen: string[] = [];
+      (window as unknown as {presets: string[]}).presets = seen;
+      new MutationObserver(() => {
+        seen.push(document.documentElement.getAttribute('data-preset') ?? '');
+      }).observe(document, {attributes: true, attributeFilter: ['data-preset'], subtree: true});
+    });
+    await openSettings(page);
+
+    const design = page.getByRole('radiogroup', {name: 'Design'});
+    await expect(design.getByRole('radio', {name: 'Calm'})).toBeChecked();
+    const presets = await page.evaluate(() => (window as unknown as {presets: string[]}).presets);
+    expect(new Set(presets)).toEqual(new Set(['calm']));
+
+    await design.getByText('Warm', {exact: true}).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-preset', /.+/);
+    await page.reload();
+    await expect(design.getByRole('radio', {name: 'Warm'})).toBeChecked();
+    await expect(page.locator('html')).not.toHaveAttribute('data-preset', /.+/);
+
+    await design.getByText('Calm', {exact: true}).click();
+    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+    await page.reload();
+    await expect(design.getByRole('radio', {name: 'Calm'})).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-preset', 'calm');
+  });
+
   test('the colour pick leaves the layout where it was', async ({page}) => {
     await openSettings(page);
     // The click scrolls the page, so the layout is read relative to the section heading.

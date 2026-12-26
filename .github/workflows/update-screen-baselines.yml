@@ -36,7 +36,7 @@ jobs:
       build-command: npm run build
       # The per-screen visual specs and the screen gates, each against its own Playwright config.
       command: >-
-        npx playwright test e2e/*-visual.spec.ts e2e/appearance.spec.ts --update-snapshots=changed &&
+        npx playwright test e2e/*-visual.spec.ts e2e/appearance.spec.ts --update-snapshots=all &&
         npm run test:screens:update
       baselines: frontend/e2e
       ci-workflow: frontend-ci.yml

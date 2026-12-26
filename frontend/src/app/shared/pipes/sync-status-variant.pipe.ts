@@ -10,10 +10,8 @@ const VARIANT_MAP: Record<SyncStatus, TagVariant> = {
   syncing: 'warning',
   stale: 'warning',
   failed: 'error',
-
   reauth_required: 'error',
   retrying: 'warning',
-
   reconnect_needed: 'error',
   dormant: 'neutral',
 };

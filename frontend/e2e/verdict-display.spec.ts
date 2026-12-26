@@ -43,11 +43,7 @@ test.describe('Verdict display', () => {
   });
 
   test('starts detailed when the account says so, and goes back to simple', async ({page}) => {
-    const {patches} = await mockPreferences(
-      page,
-      {theme: 'system', seed: null, intensity: null},
-      'detailed'
-    );
+    const {patches} = await mockPreferences(page, {theme: 'system', seed: null}, 'detailed');
     await page.goto('/assets/AAPL');
     const card = page.getByTestId('dossier-verdict');
     await expect(card.getByTestId('verdict-trail')).toBeVisible();
@@ -61,7 +57,7 @@ test.describe('Verdict display', () => {
 
   for (const [name, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP})) {
     test(`the detailed trail fits the ${name} without sideways scroll`, async ({page}) => {
-      await mockPreferences(page, {theme: 'system', seed: null, intensity: null}, 'detailed');
+      await mockPreferences(page, {theme: 'system', seed: null}, 'detailed');
       await page.setViewportSize(viewport);
       await page.goto('/assets/AAPL');
       await expect(page.getByTestId('verdict-trail')).toBeVisible();

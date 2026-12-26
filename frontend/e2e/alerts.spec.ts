@@ -159,7 +159,11 @@ test.describe('Alerts page', () => {
     await expect(page).toHaveURL(/\/alerts$/);
   });
 
-  test('the swipe tray offers Dismiss as a button that keyboard users reach', async ({page}) => {
+  // lifekit-common 5.9.1 keeps one keyboard stop per alert: a row with its own Dismiss X marks the
+  // closed swipe tray inert, so the X is the button keyboard users reach.
+  test('a keyboard user dismisses an alert with its Dismiss button, and the closed swipe tray is inert', async ({
+    page,
+  }) => {
     const dismissed: string[] = [];
     await page.route(`${API}/alerts/job-1`, route => {
       dismissed.push(route.request().url());
@@ -167,10 +171,15 @@ test.describe('Alerts page', () => {
     });
     await page.goto('/alerts');
 
-    const tray = page.getByRole('button', {name: 'Dismiss A background job failed'});
-    await expect(tray).toHaveCount(1);
-    await tray.focus();
-    await tray.press('Enter');
+    const row = page.locator('cmn-alert-item', {hasText: 'A background job failed'});
+    const inertTray = row
+      .locator('[inert]')
+      .getByRole('button', {name: 'Dismiss A background job failed', includeHidden: true});
+    await expect(inertTray).toHaveCount(1);
+
+    const dismiss = row.getByRole('button', {name: 'Dismiss', exact: true});
+    await dismiss.focus();
+    await dismiss.press('Enter');
 
     await expect(page.getByText('A background job failed')).toHaveCount(0);
     expect(dismissed).toHaveLength(1);

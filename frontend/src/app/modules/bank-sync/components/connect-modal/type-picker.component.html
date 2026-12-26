@@ -2,7 +2,8 @@
   Choose a provider type to begin syncing your assets.
 </p>
 
-<div class="grid grid-cols-1 gap-cmn-3 min-[22.5rem]:grid-cols-3">
+<!-- eslint-disable-next-line lifekit/no-restricted-classes -- Tailwind drops a rem min-* variant when screens mix units, so the 360px phone breakpoint stays in px -->
+<div class="grid grid-cols-1 gap-cmn-3 min-[360px]:grid-cols-3">
   @for (tile of tiles; track tile.id) {
     <cmn-selectable-card (clicked)="select(tile.id)" orientation="vertical">
       <div
