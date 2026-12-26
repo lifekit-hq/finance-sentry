@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain;
@@ -64,7 +65,7 @@ public sealed class FairValueReader(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             cacheable = false;
-            logger.LogWarning(ex, "Fair value: the DCF for {Ticker} could not be read", ticker);
+            logger.LogWarning(ex, "Fair value: the DCF for {Ticker} could not be read", LogValue.Escape(ticker));
         }
 
         decimal? peerValue = null;
@@ -82,7 +83,7 @@ public sealed class FairValueReader(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             cacheable = false;
-            logger.LogWarning(ex, "Fair value: the peer comparison for {Ticker} could not be read", ticker);
+            logger.LogWarning(ex, "Fair value: the peer comparison for {Ticker} could not be read", LogValue.Escape(ticker));
         }
 
         return (new FairValueRead(dcfLow, dcfHigh, dcfCurrency, peerValue, peerCurrency), cacheable);

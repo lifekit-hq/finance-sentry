@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Application.Services;
 using System.Text.Json;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Domain.Repositories;
@@ -97,7 +98,7 @@ public sealed class VerdictDayRecorder(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
-                logger.LogWarning(ex, "Verdict recording: {Ticker} could not be read for user {UserId}", ticker, userId);
+                logger.LogWarning(ex, "Verdict recording: {Ticker} could not be read for user {UserId}", LogValue.Escape(ticker), userId);
             }
         }
 

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services.Etf;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
@@ -111,7 +112,7 @@ public sealed class ScorecardReader(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger?.LogWarning(ex, "Scorecard: the Business figures for {Symbol} could not be read", symbol);
+                logger?.LogWarning(ex, "Scorecard: the Business figures for {Symbol} could not be read", LogValue.Escape(symbol));
             }
         }
 
