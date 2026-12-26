@@ -9,8 +9,9 @@ using FinanceSentry.Modules.Research.Application.Services;
 /// <see cref="VerdictOptions.CheapAtOrBelowFairLowShare"/> of low, Rich at or above
 /// <see cref="VerdictOptions.RichAtOrAboveFairHighShare"/> of high, Fair between. Unread when neither model could be read,
 /// or when the high end is more than <see cref="VerdictOptions.ModelsDisagreeAboveRatio"/> times the low end (the models
-/// disagree widely); the own-history P/E premium then stands in, and is unread when it is missing too. A stale price
-/// decides nothing: the tag is unread. Pure and deterministic.
+/// disagree widely). Only when neither model could be read does the own-history P/E premium stand in, and it is unread
+/// when it is missing too: a pair of models that contradict each other is no reason to trust a third reading over them.
+/// A stale price decides nothing: the tag is unread. Pure and deterministic.
 /// </summary>
 public static class PriceTagScorer
 {
@@ -60,8 +61,9 @@ public static class PriceTagScorer
         {
             if (h > l * options.ModelsDisagreeAboveRatio)
             {
-                return OwnHistory(
-                    inputs, options, dcf, peers, $"the DCF and the peer comparison disagree widely ({Money(l)} to {Money(h)})");
+                return Unread(
+                    inputs, PriceTagBases.None,
+                    $"the DCF and the peer comparison disagree widely ({Money(l)} to {Money(h)}), so the price tag is unread");
             }
 
             var buyBelow = h * options.RichAtOrAboveFairHighShare;
@@ -80,11 +82,11 @@ public static class PriceTagScorer
                 $"price {Money(price)} against fair value {Money(l)} to {Money(h)} from {source}");
         }
 
-        return OwnHistory(inputs, options, dcf, peers, "neither the DCF nor the peer comparison could be read");
+        return OwnHistory(inputs, options, "neither the DCF nor the peer comparison could be read");
     }
 
     private static PriceTagReading OwnHistory(
-        PriceTagInputs inputs, VerdictOptions options, (decimal Low, decimal High)? dcf, decimal? peers, string whyFallback)
+        PriceTagInputs inputs, VerdictOptions options, string whyFallback)
     {
         if (inputs.OwnHistoryPremiumPct is not { } premium)
         {
@@ -100,7 +102,7 @@ public static class PriceTagScorer
             ? decimal.Round(price * (1m + (options.OwnHistoryBandPct / PercentScale)) / (1m + (premium / PercentScale)), 2)
             : (decimal?)null;
         return new PriceTagReading(
-            cls, PriceTagBases.OwnHistory, inputs.Price, null, null, dcf?.Low, dcf?.High, peers, premium, buyBelow, inputs.Currency,
+            cls, PriceTagBases.OwnHistory, inputs.Price, null, null, null, null, null, premium, buyBelow, inputs.Currency,
             $"{whyFallback}; the P/E sits {Signed(premium)}% against its own five-year average");
     }
 

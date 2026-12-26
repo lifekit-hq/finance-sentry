@@ -8,7 +8,7 @@ using Xunit;
 /// <summary>
 /// The price tag of verdict rules v3 (FIS-77 plan, "How the new word is decided"): the price against a fair-value range
 /// from the DCF and the peer comparison. Cheap at or below 0.8 times the low end, Rich at or above 1.2 times the high end,
-/// Fair between, unread when the models cannot be read or disagree by more than twice.
+/// Fair between, unread when the models cannot be read or disagree by more than twice; the own-history premium reads only when neither model does.
 /// </summary>
 public sealed class PriceTagScorerTests
 {
@@ -72,18 +72,17 @@ public sealed class PriceTagScorerTests
     }
 
     [Theory]
-    [InlineData(25.0, PriceTagClass.Rich)]
-    [InlineData(20.0, PriceTagClass.Fair)]
-    [InlineData(0.0, PriceTagClass.Fair)]
-    [InlineData(-20.0, PriceTagClass.Fair)]
-    [InlineData(-25.0, PriceTagClass.Cheap)]
-    public void ModelsThatDisagreeWidely_FallBackToThePriceEarningsPremiumAgainstItsOwnHistory(double premium, PriceTagClass expected)
+    [InlineData(25.0)]
+    [InlineData(0.0)]
+    [InlineData(-25.0)]
+    public void ModelsThatDisagreeWidely_AreUnread_WhateverTheOwnHistoryPremiumSays(double premium)
     {
-        // DCF 50 to 60 and peers 130: the high end is 2.6 times the low end, above the limit of 2.
+        // Spec 726 US1, the approved plan: disagreeing models read unread and WAIT. DCF 50 to 60 and peers 130: the high end
+        // is 2.6 times the low end, above the limit of 2, and the own-history P/E is not read in their place.
         var tag = PriceTagScorer.Read(Inputs(100m, dcf: (50m, 60m), peer: 130m, premium: (decimal)premium), Options);
 
-        tag.Class.Should().Be(expected);
-        tag.Basis.Should().Be(PriceTagBases.OwnHistory);
+        tag.Class.Should().Be(PriceTagClass.Unread);
+        tag.Basis.Should().Be(PriceTagBases.None);
         tag.Reason.Should().Contain("the DCF and the peer comparison disagree widely (50 to 130)");
     }
 
