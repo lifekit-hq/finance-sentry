@@ -56,11 +56,11 @@ const PE_DIGITS = 1;
 const UNARY_OPERATORS = new Set(['Is', 'IsNot', 'IsOneOf', 'IsMissing']);
 
 /** The Business score the BUY rules need; a reading below it shows as a point against the word. */
-const BUSINESS_BUY_BAR = 50;
+const BUSINESS_BUY_BAR = 90;
 
 type MaybeFact = Nullable<ScorecardFact>;
 
-const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalise = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
  * Turns a scorecard (spec 726 US2) into what its drill-down shows: each axis with the facts behind it,
