@@ -49,7 +49,7 @@ test.describe('Asset Dossier', () => {
     const header = page.getByTestId('dossier-verdict-header');
     await expect(header).toContainText('Wait');
     await expect(header).toContainText('For new money');
-    await expect(header).toContainText('Thesis active');
+    await expect(header).toContainText('Price is rich');
     await expect(header).toContainText('You hold this.');
     await expect(header).toContainText('$189.30');
     await expect(header).toContainText('+1.23%');
