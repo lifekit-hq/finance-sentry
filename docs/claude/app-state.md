@@ -369,6 +369,8 @@ Deduplication:MasterKeyBase64 = "<base64-key>"
 #### A person's or a caller's value in a log line
 A ticker, a currency code, a date range or any other value that came from a person or a remote caller is logged through `LogValue.Escape` (`FinanceSentry.Core/Utils/LogValue.cs`). It writes line breaks, every other control character and the Unicode line and paragraph separators as visible `\uXXXX` text, so the value cannot start a forged log line. CodeQL's `cs/log-forging` query reads its `Regex.Replace` as the sanitizer: a new log argument that CodeQL traces back to a request shows up as an alert on the pull request until it goes through `LogValue.Escape`, and the `main` ruleset holds the merge while that alert is open (`.github/SECURITY.md`, Known limits). The shared Serilog configuration also applies the rule to every string in every event's properties (`LogValueEnricher`, registered last), which covers values CodeQL cannot trace, such as a ticker a job reads back from the database or the path in the request log.
 
+A logged ticker or symbol goes through `LogValue.Escape` at its call site even when it came from the database. A new log line is usually copied from a neighbouring one, so one raw neighbour spreads, and a request path that reaches an existing raw line later turns it into a CodeQL alert.
+
 
 ### Test-harness gotchas
 
