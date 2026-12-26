@@ -113,4 +113,21 @@ test.describe('Asset dossier visual baseline', () => {
     await expect(page.getByTestId('dossier-no-data')).toBeVisible();
     await expect(page).toHaveScreenshot('dossier-no-data.png', SCREENSHOT_OPTIONS);
   });
+  for (const [name, viewport] of [
+    ['desktop', DESKTOP],
+    ['phone', PHONE_FULL],
+  ] as const) {
+    test(`verdict card in the detailed trail with its drill-down open on ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openDossier(page, 'AAPL');
+      const card = page.getByTestId('dossier-verdict');
+      await card.getByRole('radio', {name: 'Detailed'}).click();
+      await expect(card.getByTestId('verdict-trail')).toBeVisible();
+      await card.getByTestId('verdict-why').locator(':scope > summary').click();
+      await expect(card.getByTestId('verdict-why')).toHaveAttribute('open', '');
+      await expect(card).toHaveScreenshot(`verdict-detailed-why-${name}.png`, SCREENSHOT_OPTIONS);
+    });
+  }
 });

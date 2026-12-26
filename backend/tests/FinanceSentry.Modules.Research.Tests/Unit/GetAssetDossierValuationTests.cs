@@ -146,11 +146,12 @@ public class GetAssetDossierValuationTests
 
         var dossier = await HandleAsync(Held("Equities"), withPeers, analystHandler);
 
-        // No five-year history in this fixture, so the verdict reads the peer lens: 18 against a median of 24.
+        // No five-year history in this fixture, so the peer lens rides beside the verdict as a fact: 18 against a median of 24.
+        // No rule reads it (rules v3 take the price tag from the DCF and peer fair-value range), and this fixture has none.
         dossier.Scorecard!.Valuation.PeerForwardPeMedian.Should().Be(24m);
         dossier.Scorecard.Valuation.PeerPremiumPct.Should().Be(-25.0m);
         dossier.Scorecard.Valuation.PriceLens.Should().Be(PriceLenses.Peers);
-        dossier.Scorecard.Verdict.PriceLens.Should().Be(PriceLenses.Peers);
+        dossier.Scorecard.Verdict.PriceLens.Should().BeNull();
     }
 
     [Theory]

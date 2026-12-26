@@ -145,18 +145,18 @@ describe('AssetDossierComponent', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
-      expect(header()?.textContent).toContain('Avoid');
+      expect(header()?.textContent).toContain('Wait');
       expect(header()?.nextElementSibling).toBe(byTestId('dossier-hero'));
     });
 
-    it('keeps the word honest with "for new money" and the thesis state beside it', () => {
+    it('keeps the word honest with its named reason and "for new money" beside it', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
       const pills = Array.from(header()?.querySelectorAll('cmn-tag') ?? []).map(tag =>
         tag.textContent?.trim()
       );
-      expect(pills).toEqual(['For new money', 'Thesis active']);
+      expect(pills).toEqual(['Price is rich', 'For new money']);
     });
 
     it('carries the fixed held line as the caveat on a held name', () => {
@@ -190,7 +190,7 @@ describe('AssetDossierComponent', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
-      expect(header()?.textContent).toContain('Avoid');
+      expect(header()?.textContent).toContain('Wait');
       expect(header()?.textContent).not.toContain('$');
     });
   });
@@ -283,12 +283,15 @@ describe('AssetDossierComponent', () => {
     expect(byTestId('dossier-hero')?.nextElementSibling).toBe(verdict);
     expect(verdict?.nextElementSibling?.tagName.toLowerCase()).toBe('fns-recommendation-card');
     expect(verdict?.querySelector('[data-testid="verdict-word"]')?.textContent?.trim()).toBe(
-      'AVOID'
+      'WAIT'
     );
     expect(verdict?.querySelector('[data-testid="verdict-for-new-money"]')).not.toBeNull();
-    expect(verdict?.querySelectorAll('[data-testid="verdict-reason"]').length).toBe(4);
-    expect(verdict?.querySelector('[data-testid="verdict-axis-Valuation"]')).not.toBeNull();
-    expect(verdict?.querySelector('[data-testid="verdict-rule-extended_and_rich"]')).not.toBeNull();
+    expect(verdict?.querySelectorAll('[data-testid="verdict-reason"]').length).toBe(3);
+    expect(verdict?.querySelectorAll('[data-testid^="verdict-reading-"]').length).toBeGreaterThan(
+      0
+    );
+    expect(verdict?.querySelector('[data-testid="verdict-axis-PriceTag"]')).not.toBeNull();
+    expect(verdict?.querySelector('[data-testid="verdict-rule-rich"]')).not.toBeNull();
     expect(verdict?.textContent).toContain('It places no trade.');
   });
 

@@ -74,6 +74,8 @@ public sealed class SecEdgarService(
         ("CommercialPaper", ["CommercialPaper"]),
         ("NotesPayableCurrent", ["NotesPayableCurrent"]),
         ("CashAndEquivalents", ["CashAndCashEquivalentsAtCarryingValue"]),
+        // The Business reading's dilution check: the weighted-average diluted share count of each fiscal year.
+        ("DilutedShares", ["WeightedAverageNumberOfDilutedSharesOutstanding"]),
     ];
 
     // us-gaap tags read as a series of their own, never merged period by period into the concept's tags above.
@@ -110,6 +112,7 @@ public sealed class SecEdgarService(
         ("PretaxIncome", ["ProfitLossBeforeTax"]),
         ("TotalDebt", ["Borrowings"]),
         ("CashAndEquivalents", ["CashAndCashEquivalents"]),
+        ("DilutedShares", ["AdjustedWeightedAverageShares"]),
     ];
 
     private readonly EdgarTickerMap tickerMap = new(httpFactory, clock, logger, tickerMapOptions ?? new EdgarTickerMapOptions());

@@ -64,13 +64,21 @@ public sealed record CoverageBars(int Count, DateOnly? LastDate);
 /// </summary>
 public sealed record CoverageFund(string Kind, string? HoldingsSource, int HoldingsCount);
 
-/// <summary>The verdict the scorecard read gave, or <see cref="VerdictCoverageGap.ScorecardThrew"/> with the exception type in <see cref="Detail"/>.</summary>
+/// <summary>
+/// The verdict the scorecard read gave, or <see cref="VerdictCoverageGap.ScorecardThrew"/> with the exception type in
+/// <see cref="Detail"/>. <see cref="BusinessScore"/>, <see cref="PriceTag"/> (Cheap, Fair, Rich or Unread) and
+/// <see cref="Timing"/> (falling, stretched, steady or unread) are the readings the word came from, side by side; the timing
+/// note decides no word. Null for a fund, which is read through its holdings.
+/// </summary>
 public sealed record CoverageVerdict(
     string? Word,
     string? FiredRuleId,
     string? WaitReason,
     VerdictCoverageGap? Gap,
-    string? Detail = null);
+    string? Detail = null,
+    int? BusinessScore = null,
+    string? PriceTag = null,
+    string? Timing = null);
 
 /// <summary>The lists a symbol of the audit came from.</summary>
 public static class VerdictCoverageOrigins

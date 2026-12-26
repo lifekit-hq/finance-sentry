@@ -84,8 +84,8 @@ describe('DossierVerdictUtils.header', () => {
 
   it('words the verdict in sentence case and tints it by the verdict block tones', () => {
     expect(DossierVerdictUtils.header(scorecard, false, null)?.status).toEqual({
-      tone: 'error',
-      label: 'Avoid',
+      tone: 'neutral',
+      label: 'Wait',
     });
   });
 
@@ -102,16 +102,19 @@ describe('DossierVerdictUtils.header', () => {
     expect(DossierVerdictUtils.header(scored, false, null)?.status).toEqual({tone, label});
   });
 
-  it('puts "for new money" and the thesis state beside the word', () => {
-    expect(DossierVerdictUtils.header(scorecard, true, thesis())?.pills).toEqual([
+  it('puts "for new money" and the thesis state beside a word with no named reason', () => {
+    const buy = ScorecardFixtures.scorecard({
+      verdict: {...scorecard.verdict, word: 'Buy', waitReason: null, waitReasonLabel: null},
+    });
+
+    expect(DossierVerdictUtils.header(buy, true, thesis())?.pills).toEqual([
       {label: 'For new money', tone: 'neutral'},
       {label: 'Thesis active', tone: 'success'},
     ]);
     expect(
-      DossierVerdictUtils.header(scorecard, true, thesis({brokenAt: '2026-10-02T00:00:00Z'}))
-        ?.pills[1]
+      DossierVerdictUtils.header(buy, true, thesis({brokenAt: '2026-10-02T00:00:00Z'}))?.pills[1]
     ).toEqual({label: 'Thesis invalidated', tone: 'error'});
-    expect(DossierVerdictUtils.header(scorecard, false, null)?.pills[1]).toEqual({
+    expect(DossierVerdictUtils.header(buy, false, null)?.pills[1]).toEqual({
       label: 'No thesis on file',
       tone: 'neutral',
     });
@@ -122,15 +125,15 @@ describe('DossierVerdictUtils.header', () => {
       verdict: {
         ...scorecard.verdict,
         word: 'Wait',
-        waitReason: 'trend_without_business',
-        waitReasonLabel: 'Trend without the business',
+        waitReason: 'rich',
+        waitReasonLabel: 'Price is rich',
       },
     });
 
-    expect(DossierVerdictUtils.header(waiting, false, null)?.pills[0]).toEqual({
-      label: 'Trend without the business',
-      tone: 'neutral',
-    });
+    expect(DossierVerdictUtils.header(waiting, false, null)?.pills).toEqual([
+      {label: 'Price is rich', tone: 'neutral'},
+      {label: 'For new money', tone: 'neutral'},
+    ]);
   });
 
   it('carries the fixed held line on a held name, whatever turns it BUY', () => {
@@ -141,7 +144,7 @@ describe('DossierVerdictUtils.header', () => {
 
   it('carries what turns the word BUY on a name that is not held', () => {
     expect(DossierVerdictUtils.header(scorecard, false, null)?.caveat).toBe(
-      'Turns BUY when crowding is no longer Extended or the P/E premium falls to 0% or below (reads +29.2%).'
+      'Turns BUY when the price falls below 204 (reads 260).'
     );
   });
 

@@ -15,7 +15,7 @@ public delegate Task<ScorecardResult> ScoreSingleName(
     CancellationToken ct);
 
 /// <summary>An ETF's look-through: the published basis and the BUY-or-better share the ETF table reads.</summary>
-public sealed record EtfLookThroughRead(ScorecardLookThrough Basis, decimal? BuyWeightSharePct);
+public sealed record EtfLookThroughRead(ScorecardLookThrough Basis, decimal? BuyWeightSharePct, decimal? AvoidWeightSharePct = null);
 
 /// <summary>
 /// Looks an ETF through to its top 10 holdings (issue #1324): reads the holdings (<see cref="IFundHoldingsSource"/>),
@@ -31,7 +31,7 @@ public sealed class EtfLookThroughReader(
 {
     public const string UnavailableNote =
         "Holdings for this fund could not be read from Yahoo or an issuer file, so the look-through was not applied: "
-        + "the word cannot reach BUY, and AVOID still applies to the fund's own structure.";
+        + "the word cannot reach BUY and reads WAIT.";
 
     /// <summary>
     /// The look-through for <paramref name="fund"/>, or null when the symbol is not an ETF (or the source could not tell),
@@ -65,6 +65,7 @@ public sealed class EtfLookThroughReader(
 
         var unscored = weighted.Count(w => w.Word is null or VerdictWord.NotScored);
         var share = LookThroughWeights.BuyWeightSharePct(weighted);
+        var avoidShare = LookThroughWeights.AvoidWeightSharePct(weighted);
         var complete = unscored == 0 && rows.Count >= FundHoldingsLookup.TopCount;
         return new EtfLookThroughRead(
             new ScorecardLookThrough(
@@ -76,8 +77,10 @@ public sealed class EtfLookThroughReader(
                 share,
                 buyShareRequiredPct,
                 rows,
-                complete ? null : PartialNote(rows.Count, unscored)),
-            share);
+                complete ? null : PartialNote(rows.Count, unscored),
+                avoidShare),
+            share,
+            avoidShare);
     }
 
 

@@ -3,7 +3,8 @@ namespace FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 
 /// <summary>
-/// One symbol's scorecard as the four axes and the verdict word they map to, with every fact behind
+/// One symbol's scorecard as the four axes, the three readings of rules version 3 (<see cref="Business"/>,
+/// <see cref="PriceTag"/>, <see cref="Timing"/>; the word comes from those) and the verdict word, with every fact behind
 /// each axis and the whole rule table (spec 726 US2, FR-005/FR-006). Computed at read time by the
 /// unchanged 019 scorers; nothing here is stored. There is no composite, weighted or overall number
 /// (019 FR-007, spec 726 FR-007, SC-003). Enums cross as their names. <see cref="Sector"/> and
@@ -24,7 +25,10 @@ public sealed record ScorecardResult(
     VerdictDto Verdict,
     string? Sector = null,
     string? Industry = null,
-    ScorecardLookThrough? LookThrough = null);
+    ScorecardLookThrough? LookThrough = null,
+    ScorecardBusinessAxis? Business = null,
+    ScorecardPriceTagAxis? PriceTag = null,
+    ScorecardTimingAxis? Timing = null);
 
 /// <summary>
 /// Structure: the raw 0-100 score and, beside it, the regime-adjusted one the verdict reads (spec 726
@@ -79,8 +83,8 @@ public sealed record ScorecardCrowdingAxis(
 /// trailing P/E's distance from its own five-year average in percent (31 vs 24 is 29.2); the verdict
 /// reads it. Prices are in major units of <see cref="Currency"/>. When that premium is missing (no five-year
 /// history) and the peers' forward P/Es are known, <see cref="PeerPremiumPct"/> is the forward P/E's distance
-/// from the peer median in percent and the verdict reads it instead (rules v2); <see cref="PriceLens"/> names
-/// the yardstick the verdict read (<see cref="PriceLenses"/>), null when neither exists.
+/// from the peer median in percent and the valuation conditions of the scorecard read it instead; <see cref="PriceLens"/> names
+/// the yardstick read here (<see cref="PriceLenses"/>), null when neither exists.
 /// </summary>
 public sealed record ScorecardValuationAxis(
     bool NotApplicable,
@@ -210,9 +214,8 @@ public sealed record ScorecardValuationAxis(
 /// when the word is already BUY or better, or the name is not scored. They ride the verdict, so they
 /// reach only the callers the verdict reaches (<c>ai.use</c>). <see cref="WaitReason"/> (a code) and
 /// <see cref="WaitReasonLabel"/> (its short label) name why a WAIT waits and are null for every other word;
-/// <see cref="PriceLens"/> says which yardstick the valuation conditions read (<c>own_history</c> or
-/// <c>peers</c>), null when there was none. <see cref="Note"/> is set only on an AVOID that the weak-structure rule
-/// alone produced: the word comes from price structure and fundamentals and valuation did not enter it.
+/// <see cref="PriceLens"/> says which basis the price tag read (<c>dcf_and_peers</c>, <c>dcf_only</c>,
+/// <c>peers_only</c> or <c>own_history</c>), null when there was none. <see cref="Note"/> is unused by rules version 3.
 /// </summary>
 public sealed record VerdictDto(
     string Word,
@@ -301,7 +304,8 @@ public sealed record ScorecardLookThrough(
     decimal? BuyWeightSharePct,
     decimal BuyWeightSharePctRequired,
     IReadOnlyList<LookThroughHolding> Holdings,
-    string? Note)
+    string? Note,
+    decimal? AvoidWeightSharePct = null)
 {
     public const string Complete = "complete";
     public const string Partial = "partial";

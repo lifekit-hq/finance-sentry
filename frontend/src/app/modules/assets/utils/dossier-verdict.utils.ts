@@ -78,10 +78,14 @@ export class DossierVerdictUtils {
     const thesisState = DossierVerdictUtils.thesisStatus(thesis);
     return {
       status: {tone: VERDICT_WORD_VARIANT[word], label: VERDICT_HEADER_WORD_LABEL[word]},
+      // The header shows two pills: cmn-verdict-header drops a third. A WAIT's named reason takes the thesis pill's
+      // place; the verdict block below the hero still carries the thesis state.
       pills: [
         ...(waitReasonLabel ? [{label: waitReasonLabel, tone: 'neutral' as const}] : []),
         {label: VERDICT_HEADER_NEW_MONEY_PILL, tone: 'neutral'},
-        {label: thesisState.thesisLabel, tone: THESIS_STATE_VARIANT[thesisState.state]},
+        ...(waitReasonLabel
+          ? []
+          : [{label: thesisState.thesisLabel, tone: THESIS_STATE_VARIANT[thesisState.state]}]),
       ],
       // A held name carries the fixed line (the word never drives a sale or an add); otherwise what turns it BUY.
       caveat: held ? VERDICT_HELD_LINE : ScorecardUtils.turnsBuyLine(turnsBuyWhen),
