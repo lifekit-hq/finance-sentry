@@ -44,7 +44,8 @@ public class RiskController(
                     body.MinCashBufferPct,
                     body.MaxLossPerThesisPct,
                     body.MaxNewPositionPct,
-                    body.TurnoverBudgetPerQuarter),
+                    body.TurnoverBudgetPerQuarter,
+                    body.Clear),
                 ct);
             return Ok(saved);
         }
@@ -108,13 +109,18 @@ public class RiskController(
     }
 }
 
+/// <summary>
+/// A rule left null keeps its current value; <c>Clear</c> names the rules to drop
+/// (<see cref="RiskRuleNames"/>), the same rule as the save tool.
+/// </summary>
 public record SaveRiskRulesRequest(
     decimal? MaxPositionWeightPct,
     decimal? MaxSleeveWeightPct,
     decimal? MinCashBufferPct,
     decimal? MaxLossPerThesisPct,
     decimal? MaxNewPositionPct,
-    int? TurnoverBudgetPerQuarter);
+    int? TurnoverBudgetPerQuarter,
+    IReadOnlyList<string>? Clear = null);
 
 public record CheckProposalRequest(string Ticker, decimal ProposedUsd, bool Override = false);
 

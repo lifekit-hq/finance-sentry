@@ -1789,6 +1789,26 @@ public sealed class ToolParityTests
         callerRules!.MaxPositionWeightPct.Should().Be(0.25m);
     }
 
+    // A model's save names only what changed: the defect this guards let a call carrying one new limit erase the
+    // saved position cap. Omitted keys keep their rule and the clear argument drops the one it names.
+    [Fact]
+    public async Task SaveRiskRules_ToolCall_KeepsTheRulesItOmits_AndDropsTheOneItClears()
+    {
+        var userId = Guid.NewGuid();
+        await using var sp = BuildProvider(Guid.NewGuid().ToString("N"), actingUserId: userId);
+        await using var scope = sp.CreateAsyncScope();
+        var svc = scope.ServiceProvider;
+
+        await CallToolAsync(svc, "save_risk_rules", new { maxPositionWeightPct = 0.30m, minCashBufferPct = 0.10m });
+        await CallToolAsync(svc, "save_risk_rules", new { maxLossPerThesisPct = 0.15m, clear = new[] { "minCashBufferPct" } });
+
+        var current = await svc.GetRequiredService<GetRiskRulesTool>().ExecuteAsync();
+        current!.Version.Should().Be(2);
+        current.MaxPositionWeightPct.Should().Be(0.30m);
+        current.MaxLossPerThesisPct.Should().Be(0.15m);
+        current.MinCashBufferPct.Should().BeNull();
+    }
+
     [Fact]
     public async Task DeleteThesis_WithAnotherUsersIdInArguments_LeavesTheirThesisInPlace()
     {
