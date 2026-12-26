@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Globalization;
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Infrastructure.Caching;
 using Microsoft.Extensions.Logging;
@@ -101,7 +102,7 @@ public sealed class YahooDcfInputsSource(
         // An HttpClient timeout is a TaskCanceledException too: only the caller's own cancellation propagates.
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Yahoo DCF inputs fetch failed for {Ticker}", upper);
+            logger.LogWarning(ex, "Yahoo DCF inputs fetch failed for {Ticker}", LogValue.Escape(upper));
             return (null, false);
         }
     }

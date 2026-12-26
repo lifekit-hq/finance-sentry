@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Jobs;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using Microsoft.Extensions.Logging;
@@ -120,7 +121,7 @@ public sealed class FilingWatchJob(
         {
             // EDGAR submissions have no contract — a failed fetch means no signal this run, not a
             // job failure. The hourly cron simply tries again next hour.
-            logger.LogWarning(ex, "FilingWatch: EDGAR submissions fetch failed for {Ticker}", ticker);
+            logger.LogWarning(ex, "FilingWatch: EDGAR submissions fetch failed for {Ticker}", LogValue.Escape(ticker));
             return;
         }
 

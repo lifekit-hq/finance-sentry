@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Catalyst;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Coverage;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Catalyst;
@@ -94,7 +95,8 @@ public sealed class CatalystFilingScanner(
             {
                 failed++;
                 lastError = ex.Message;
-                logger.LogWarning(ex, "Catalyst scan fallback: the submissions read failed for {Ticker}", ticker);
+                logger.LogWarning(
+                    ex, "Catalyst scan fallback: the submissions read failed for {Ticker}", LogValue.Escape(ticker));
                 continue;
             }
 

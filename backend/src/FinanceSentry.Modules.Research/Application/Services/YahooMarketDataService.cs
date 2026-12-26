@@ -171,7 +171,7 @@ public class YahooMarketDataService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Yahoo Finance quote fetch failed for {Ticker}", ticker);
+            logger.LogWarning(ex, "Yahoo Finance quote fetch failed for {Ticker}", LogValue.Escape(ticker));
             return null;
         }
     }

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Infrastructure.Caching;
@@ -165,7 +166,9 @@ public sealed class YahooPriceBarService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Yahoo price bars fetch failed for {Ticker} ({Interval}, {Range})", ticker, interval, sourceRange);
+            logger.LogWarning(
+                ex, "Yahoo price bars fetch failed for {Ticker} ({Interval}, {Range})", LogValue.Escape(ticker), interval,
+                sourceRange);
             return (PriceBarSeries.Empty, false);
         }
     }

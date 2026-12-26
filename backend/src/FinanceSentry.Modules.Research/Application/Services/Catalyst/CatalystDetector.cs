@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Application.Services.Catalyst;
 using System.Globalization;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Commands;
 using FinanceSentry.Modules.Research.Application.Services.ReferenceUniverse;
 using FinanceSentry.Modules.Research.Domain.Catalyst;
@@ -213,7 +214,9 @@ public sealed class CatalystDetector(
             {
                 // Not recorded: the filing is reconsidered on the next run inside the lookback window.
                 errors++;
-                logger.LogError(ex, "Catalyst nomination failed to score {Ticker} for user {UserId}", filing.Ticker, userId);
+                logger.LogError(
+                    ex, "Catalyst nomination failed to score {Ticker} for user {UserId}",
+                    LogValue.Escape(filing.Ticker), userId);
                 continue;
             }
 

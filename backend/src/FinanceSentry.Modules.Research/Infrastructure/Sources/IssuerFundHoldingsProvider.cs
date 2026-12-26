@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Globalization;
 using System.Text;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Etf;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -59,7 +60,7 @@ public sealed class IssuerFundHoldingsProvider(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Issuer holdings file for {Symbol} could not be read", upper);
+            logger.LogWarning(ex, "Issuer holdings file for {Symbol} could not be read", LogValue.Escape(upper));
             return empty;
         }
     }

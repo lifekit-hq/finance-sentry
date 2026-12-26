@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Queries;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using Microsoft.Extensions.Logging;
@@ -48,7 +49,9 @@ public sealed class GetScorecardVerdictsQueryHandler(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Scorecard verdict for {Symbol} could not be read and was reported as a gap", symbol);
+                logger.LogWarning(
+                    ex, "Scorecard verdict for {Symbol} could not be read and was reported as a gap",
+                    LogValue.Escape(symbol));
                 result.Add(new ScorecardVerdictSummary(symbol, null, null, null, null, ScorecardGapReason.Unreadable));
             }
         }

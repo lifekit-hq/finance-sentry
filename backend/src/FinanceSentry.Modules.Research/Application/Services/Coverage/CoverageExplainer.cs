@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Application.Services.Coverage;
 
 using System.Globalization;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Coverage;
 using FinanceSentry.Modules.Research.Domain.Opportunity;
@@ -191,7 +192,8 @@ public sealed class CoverageExplainer(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Coverage explain: the earnings calendar for {Ticker} could not be read", ticker);
+            logger.LogWarning(
+                ex, "Coverage explain: the earnings calendar for {Ticker} could not be read", LogValue.Escape(ticker));
             return (null, false);
         }
     }
@@ -208,7 +210,8 @@ public sealed class CoverageExplainer(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Coverage explain: the correlation of {Ticker} to the book could not be read", ticker);
+            logger.LogWarning(
+                ex, "Coverage explain: the correlation of {Ticker} to the book could not be read", LogValue.Escape(ticker));
             return (null, 0);
         }
     }

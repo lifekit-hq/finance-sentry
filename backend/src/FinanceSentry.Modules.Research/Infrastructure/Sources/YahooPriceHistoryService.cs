@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Infrastructure.Caching;
@@ -68,7 +69,8 @@ public sealed class YahooPriceHistoryService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Yahoo price history fetch failed for {Ticker} ({Range})", ticker, range);
+            logger.LogWarning(
+                ex, "Yahoo price history fetch failed for {Ticker} ({Range})", LogValue.Escape(ticker), range);
             return (PriceHistory.Empty, false);
         }
     }

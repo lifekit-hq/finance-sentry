@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Application.Queries;
 
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Etf;
@@ -378,7 +379,8 @@ public sealed class GetVerdictCoverageAuditQueryHandler(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Verdict-coverage audit: the {Section} read for {Symbol} threw", section, symbol);
+            logger.LogWarning(
+                ex, "Verdict-coverage audit: the {Section} read for {Symbol} threw", section, LogValue.Escape(symbol));
             return new Attempt<T>(default!, ex.GetType().Name);
         }
     }

@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Application.Commands;
 using System.Globalization;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain;
@@ -161,7 +162,7 @@ public class RunThesisMonitorCommandHandler(
             catch (Exception ex)
             {
                 logger.LogWarning(
-                    ex, "Thesis monitor failed for thesis {ThesisId} ({Ticker})", thesis.Id, thesis.Ticker);
+                    ex, "Thesis monitor failed for thesis {ThesisId} ({Ticker})", thesis.Id, LogValue.Escape(thesis.Ticker));
                 errors++;
             }
         }
@@ -233,7 +234,8 @@ public class RunThesisMonitorCommandHandler(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(
-                ex, "Saving the monitor snapshot failed for thesis {ThesisId} ({Ticker})", thesis.Id, thesis.Ticker);
+                ex, "Saving the monitor snapshot failed for thesis {ThesisId} ({Ticker})", thesis.Id,
+                LogValue.Escape(thesis.Ticker));
         }
 
         return regression;
@@ -399,7 +401,7 @@ public class RunThesisMonitorCommandHandler(
         {
             logger.LogWarning(
                 ex, "Thesis event recording failed for thesis {ThesisId} ({Ticker}, {EventType})",
-                thesis.Id, thesis.Ticker, eventType);
+                thesis.Id, LogValue.Escape(thesis.Ticker), eventType);
         }
     }
 

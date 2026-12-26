@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
 using System.Text.Json;
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Ports;
 using FinanceSentry.Modules.Research.Infrastructure.Caching;
@@ -195,7 +196,7 @@ public sealed class YahooEarningsCalendarService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Yahoo earnings fetch failed for {Ticker}", ticker);
+            logger.LogWarning(ex, "Yahoo earnings fetch failed for {Ticker}", LogValue.Escape(ticker));
             return ([], false, true);
         }
     }

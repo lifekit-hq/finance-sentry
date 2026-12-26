@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services;
 
+using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using Microsoft.Extensions.Logging;
@@ -35,7 +36,7 @@ internal static class FundamentalsGrading
                 grades[ticker] = null;
                 logger.LogWarning(ex,
                     "Opportunity scan could not grade fundamentals for {Ticker}; ranking it on momentum only",
-                    ticker);
+                    LogValue.Escape(ticker));
             }
         }
 
