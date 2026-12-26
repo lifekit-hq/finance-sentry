@@ -199,7 +199,8 @@ export interface ScorecardValuationAxis {
   peerForwardPeMedian?: Nullable<number>;
   peerCount?: Nullable<number>;
   peerPremiumPct?: Nullable<number>;
-  priceLens?: Nullable<VerdictPriceLens>;
+  /** The yardstick the valuation axis itself read: the own-history premium, or the peers when that is missing. */
+  priceLens?: Nullable<'own_history' | 'peers'>;
 }
 
 /** How much of an ETF's top-10 look-through could be read: every holding scored, some not, or no holdings found. */
