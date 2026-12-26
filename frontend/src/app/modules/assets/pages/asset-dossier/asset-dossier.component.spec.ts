@@ -149,14 +149,14 @@ describe('AssetDossierComponent', () => {
       expect(header()?.nextElementSibling).toBe(byTestId('dossier-hero'));
     });
 
-    it('keeps the word honest with "for new money" and the thesis state beside it', () => {
+    it('keeps the word honest with its named reason and "for new money" beside it', () => {
       mockStore.dossier.set(SCORED);
       fixture.detectChanges();
 
       const pills = Array.from(header()?.querySelectorAll('cmn-tag') ?? []).map(tag =>
         tag.textContent?.trim()
       );
-      expect(pills).toEqual(['Price is rich', 'For new money', 'Thesis active']);
+      expect(pills).toEqual(['Price is rich', 'For new money']);
     });
 
     it('carries the fixed held line as the caveat on a held name', () => {
