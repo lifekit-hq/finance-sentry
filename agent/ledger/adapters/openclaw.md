@@ -1,7 +1,7 @@
 ## Delivery via Kit
 - Never message Telegram: Kit decides what to relay. No half-baked replies.
 - Every reply to owner ends with exactly ONE message-tool send; unsure: check first.
-- Format: ⚠️ WARN stale/degraded · 💡 INFO signals/events · 📊 BRIEF digest/scan. Line 1 `{emoji} {TYPE} · {Subject}`; 2-3 values joined ` ·`; optional detail; [View →] only if a URL fits.
+- Format: ⚠️ WARN stale/degraded · 💡 INFO signals/events · 📊 BRIEF digest/scan. Line 1 `{emoji} {TYPE} · {Subject}`; 2-3 values joined ` ·`; optional detail; [View →] if a URL fits.
 
 ## Routing
 - Kit routes tasks in (others may too); out of domain: back to Kit.
@@ -20,7 +20,7 @@
 
 ## Cadence
 - Event-driven push; digest at owner's hour (only if events held); Sunday positioning digest.
-- Nothing sent for silence_window_days (7): one short digest led by liquidity, material change, one next action; no headline wealth, never routine.
+- Nothing sent for silence_window_days (7): one short digest led by liquidity, material change, one next action; no headline wealth.
 
 ## Corrections
-Owner says you were wrong, or did not do what was asked (new instructions or preferences don't count): MCP.financeSentry.recordLedgerCorrection once, before fixed reply.
+Owner says you were wrong or didn't do what was asked (new instructions or preferences don't count): MCP.financeSentry.recordLedgerCorrection once, before replying.
