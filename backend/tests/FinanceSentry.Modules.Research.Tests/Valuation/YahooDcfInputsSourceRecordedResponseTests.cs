@@ -20,8 +20,9 @@ using Xunit;
 /// Filers that report depletion carried depreciation only in DepreciationAmortizationDepletion and answered
 /// CASH_FLOW_UNAVAILABLE (XOM), or had a DepreciationAndAmortization that left depletion out (WPM).
 /// PBR, recorded on 2026-12-25, states every point in dollars while its quoteSummary reports debt and cash in reais.
-/// E (Eni), recorded on 2026-12-25 with LongTermEquityInvestment added to the list, holds a fifth of its market value
-/// in joint ventures and associates.
+/// E (Eni), recorded on 2026-12-25 with LongTermEquityInvestment, TotalUnusualItems and the interest-paid series in the
+/// list, holds a fifth of its market value in joint ventures and associates and reports interest paid in operating
+/// activities beside the coupons of its perpetual hybrid bonds in financing activities.
 /// BP, recorded on 2026-12-25 with TotalUnusualItems but not LongTermEquityInvestment in the list, carries the
 /// write-offs that cut its pretax income.
 /// HBR.L (Harbour Energy), recorded on 2026-12-25 with the acquisition lines added to the list, paid for Wintershall
@@ -84,6 +85,19 @@ public sealed class YahooDcfInputsSourceRecordedResponseTests
             [13_155_000_000m, 14_150_000_000m, 12_630_000_000m, 12_092_000_000m],
             "Eni's annual LongTermEquityInvestment points, 2025 back to 2022, in euros");
         inputs.Currency.Should().Be("EUR");
+    }
+
+    // The cost-of-debt ceiling keeps a high interest rate that a filer mostly paid in cash. Eni's InterestPaidCFF holds
+    // the coupons of its perpetual hybrid bonds (310 million euros in 2025, 138 million in 2024), which are equity and
+    // sit outside the debt the rate is measured on.
+    [Fact]
+    public async Task Interest_paid_is_read_from_InterestPaidCFO_before_InterestPaidCFF_as_an_amount_paid()
+    {
+        var inputs = await ReadRecorded("E", "2026-12-25");
+
+        inputs!.Annual.Select(p => p.InterestPaid).Should().Equal(
+            [1_269_000_000m, 1_130_000_000m, 919_000_000m, 851_000_000m],
+            "Eni's annual InterestPaidCFO points, 2025 back to 2022, which Yahoo serves as outflows");
     }
 
     // The December 2026 tax-rate fix measures a rate above 40% on pretax income before these items: write-offs cut

@@ -503,14 +503,24 @@ public class GetDcfValuationQueryHandler(
             return costOfEquity;
         }
 
-        // An interest line far above any rate a borrower pays is finance charges, not interest: some IFRS filers book
-        // currency and derivative losses in it (December 2026: Eni's 8.17 billion euros against 7.20 billion of finance
-        // income, 20.5% of its 39.9 billion of debt, where its cash interest paid was 3.2%).
-        var interest = history.Annual.Select(p => p.InterestExpense).FirstOrDefault(i => i is not null);
+        // An interest line above the ceiling either holds finance charges that are not interest or is a distressed
+        // borrower's real rate; the interest paid in cash that year tells them apart. Some IFRS filers book currency and
+        // derivative losses in the line (December 2026: Eni's 8.17 billion euros were 20.5% of its 39.9 billion of debt,
+        // and it paid 1.27 billion, 16% of the line), so the default cost of debt replaces it. A filer that paid most of
+        // its line pays a high rate (Tullow Oil paid 216 million of its 315 million, 16.2% of a debt that has fallen
+        // since), so the rate is cut to the ceiling, never replaced by the lower default, as a tax rate above its cap is.
+        var interestYear = history.Annual.FirstOrDefault(p => p.InterestExpense is not null);
+        var interest = interestYear?.InterestExpense;
+        var ceiling = riskFree + settings.MaxDebtSpread;
         decimal preTaxCostOfDebt;
-        if (interest is > 0m && debt is > 0m && interest.Value / debt.Value <= riskFree + settings.MaxDebtSpread)
+        if (interest is > 0m && debt is > 0m && interest.Value / debt.Value <= ceiling)
         {
             preTaxCostOfDebt = interest.Value / debt.Value;
+        }
+        else if (interest is > 0m && debt is > 0m && interestYear?.InterestPaid >= settings.MinInterestPaidShare * interest.Value)
+        {
+            preTaxCostOfDebt = ceiling;
+            flags.Add(DcfFlags.CostOfDebtCapped);
         }
         else
         {

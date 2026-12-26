@@ -61,10 +61,18 @@ public sealed class ValuationOptions
     public decimal DefaultDebtSpread { get; set; } = 0.02m;
 
     /// <summary>
-    /// A pre-tax cost of debt (interest expense over total debt) more than this above the risk-free rate is not taken
-    /// as a borrowing rate: the default cost of debt replaces it (flag <c>COST_OF_DEBT_DEFAULTED</c>).
+    /// The highest pre-tax cost of debt (interest expense over total debt) the DCF uses is the risk-free rate plus this.
+    /// A higher one is cut to that ceiling when the filer paid at least <see cref="MinInterestPaidShare"/> of its
+    /// interest line in cash that year (flag <c>COST_OF_DEBT_CAPPED</c>); otherwise the default cost of debt replaces
+    /// it (flag <c>COST_OF_DEBT_DEFAULTED</c>).
     /// </summary>
     public decimal MaxDebtSpread { get; set; } = 0.10m;
+
+    /// <summary>
+    /// The share of an interest line above the <see cref="MaxDebtSpread"/> ceiling that the filer must have paid in cash
+    /// the same year for the line to count as a real borrowing rate rather than finance charges that are not interest.
+    /// </summary>
+    public decimal MinInterestPaidShare { get; set; } = 0.5m;
 
     /// <summary>
     /// Depreciation above capital expenditure (3-year averages, shares of revenue) that makes up at least this share of

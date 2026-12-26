@@ -36,6 +36,8 @@ public sealed record DcfInputs(
 /// count of ordinary shares, <see cref="BusinessPurchases"/> the cash paid for businesses net of the cash they held
 /// (a cash-flow line, negative when paid), <see cref="Goodwill"/> and <see cref="TotalAssets"/> year-end balances, and
 /// <see cref="ShareIssuance"/> the cash raised by issuing shares (positive when raised).
+/// <see cref="InterestPaid"/> is the interest paid in cash in the year, positive when paid, whichever part of the
+/// cash-flow statement the filer reports it in.
 /// </summary>
 public sealed record DcfAnnualPeriod(
     DateOnly PeriodEnd,
@@ -53,4 +55,5 @@ public sealed record DcfAnnualPeriod(
     decimal? BusinessPurchases = null,
     decimal? Goodwill = null,
     decimal? TotalAssets = null,
-    decimal? ShareIssuance = null);
+    decimal? ShareIssuance = null,
+    decimal? InterestPaid = null);
