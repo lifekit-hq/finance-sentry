@@ -212,7 +212,7 @@ services:
       lifekit.contract: "v1"
       lifekit.contract.port: "5100"
       lifekit.contract.health: /health        # anonymous — [AllowAnonymous] in McpPlatformEndpoints
-      lifekit.contract.ready: /ready          # Npgsql check, api-shaped JSON
+      lifekit.contract.ready: /ready          # Npgsql check and start-up warm-up, api-shaped JSON
       lifekit.contract.metrics: /metrics      # scraped as job finance-sentry-mcp (lifekit-stack prometheus.yml)
       lifekit.contract.ingress: internal
       lifekit.contract.service: finance-sentry-mcp
