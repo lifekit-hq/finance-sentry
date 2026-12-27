@@ -24,6 +24,12 @@ public static class DcfFlags
     public const string ExitMultipleUnavailable = "EXIT_MULTIPLE_UNAVAILABLE";
     public const string OverridesApplied = "OVERRIDES_APPLIED";
 
+    // A line Yahoo did not carry, read from the next source the app already reads.
+    public const string DebtCashFromSec = "DEBT_CASH_FROM_SEC";
+    public const string DebtFromLongTermLineOnly = "DEBT_FROM_LONG_TERM_LINE_ONLY";
+    public const string BetaMeasured = "BETA_MEASURED";
+    public const string CapexFromEarlierYear = "CAPEX_FROM_EARLIER_YEAR";
+
     // The equity bridge is the comps tool's, so its caveats carry the same codes.
     public const string FxConverted = CompsFlags.FxConverted;
     public const string FxSeedRate = CompsFlags.FxSeedRate;

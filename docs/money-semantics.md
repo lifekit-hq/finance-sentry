@@ -450,6 +450,12 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   reverse, `ValuationBridge.EnterpriseValue`, builds every enterprise value the comps tool and the valuation
   snapshot compare: the market cap converted the other way, quote to reporting currency, on the same graded
   rate, plus debt less cash; no rate leaves no enterprise value (`FX_UNKNOWN`), never Yahoo's mixed-currency one.
+  When the quote summary has no debt or no cash, the DCF reads both from the newest annual SEC balance sheet
+  (`DerivedFundamentalsMath.LatestAnnualDebtAndCash`: total borrowings, else the long-term line plus current
+  borrowings, as the return on invested capital reads them) and flags `DEBT_CASH_FROM_SEC`, plus
+  `DEBT_FROM_LONG_TERM_LINE_ONLY` when no current-borrowings line exists. Both lines come from one balance sheet,
+  in the statements' own currency, never converted; a year missing either line, or in another unit, fills nothing
+  and the DCF still refuses with `EQUITY_BRIDGE_UNAVAILABLE`. A missing line is never a zero.
 - **Net-worth history in a non-USD base converts each row at its own date's rate (C4).** One batched,
   cached lookup of the base currency's published rates covers the window
   (`IHistoricalExchangeRateService.GetPublishedSeriesAsync`; the stored USD rows are not rewritten). A row
