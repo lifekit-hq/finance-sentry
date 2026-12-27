@@ -136,9 +136,11 @@ GET /health/ready → 503
 2. Fix the underlying migration issue (or restore database connectivity) and ship a new commit.
 3. Migrations are idempotent: the next start resumes from the failed migration rather than re-running earlier ones.
 
-## 9. Rollback and Host Image Pruning
+## 9. Rollback, Missed Deploys and Host Image Pruning
 
 **Rollback:** run the *Deploy to VPS* workflow (`workflow_dispatch`) with `sha` set to the full commit SHA to return to. It redeploys that commit's images under the current compose config. The commit must postdate deploy-by-SHA, and its images must still exist in ghcr (the weekly *Prune Images* workflow keeps the newest 30 versions per service).
+
+**Missed deploy:** when a push to `main` started no workflow runs (the commit shows none under Actions), its images were never published and it was never deployed. Run the *Docker Build* workflow (`workflow_dispatch`) on `main`: a dispatch on `main` publishes the images of `main`'s head at that moment, as a push does; a dispatch on any other branch only builds and scans. Once that run has succeeded, run *Deploy to VPS* (`workflow_dispatch`) on `main` with `sha` empty. A dispatched build does not start a deploy by itself.
 
 **Rollback past a migration that drops tables:** redeploying an earlier SHA runs code that still maps the dropped tables, so it fails on them and the tables stay gone. Undo in this order: (1) run each affected module's `Down` to the migration before the drop (`dotnet ef database update <previous migration> --context <Context>`), (2) restore the dropped tables' rows from the latest nightly backup (`pg_restore --data-only` of just those tables), (3) then redeploy the earlier SHA. Check each module's migration history before step 3 shows the earlier migration as the last applied. The migration's pull request names the tables it drops and the previous migration of each module, never their rows.
 

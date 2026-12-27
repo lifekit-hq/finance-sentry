@@ -9,7 +9,8 @@ on:
   # happens inside the workflow instead (changes job + aggregate job below).
   pull_request:
     branches: [ main ]
-  # Dispatched by weekly-release.yml against the release-please branch (see backend-ci.yml).
+  # Dispatched by weekly-release.yml against the release-please branch (see backend-ci.yml): build only.
+  # A dispatch on main publishes main's head as a push does, for a push that ran no workflows (runbook §9).
   workflow_dispatch:
 
 concurrency:
@@ -29,6 +30,7 @@ jobs:
       contents: read
     outputs:
       images: ${{ steps.matrix.outputs.images }}
+      publish: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,11 +82,11 @@ jobs:
         echo "images=$images" >> "$GITHUB_OUTPUT"
         echo "images: $images"
 
-  # PRs (and dispatches): build and scan each image, never push. Read-only token, so a PR
+  # PRs (and dispatches off main): build and scan each image, never push. Read-only token, so a PR
   # build cannot publish even by mistake; the layer cache is read from ghcr but not written.
   image:
     needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.images != '[]'
+    if: needs.changes.outputs.publish != 'true' && needs.changes.outputs.images != '[]'
     name: image (${{ matrix.service }})
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -105,11 +107,11 @@ jobs:
         dockerfile: ${{ matrix.dockerfile }}
         token: ${{ secrets.GITHUB_TOKEN }}
 
-  # Pushes to main: build, scan, then publish ghcr.io/lifekit-hq/finance-sentry-<service>
+  # Pushes to main and dispatches on main: build, scan, then publish ghcr.io/lifekit-hq/finance-sentry-<service>
   # as :<sha> and :main, and refresh the :buildcache layer cache. The only job with write access.
   publish:
     needs: changes
-    if: github.event_name == 'push'
+    if: needs.changes.outputs.publish == 'true'
     name: publish (${{ matrix.service }})
     runs-on: ubuntu-24.04-arm
     permissions:
