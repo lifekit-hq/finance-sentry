@@ -1,4 +1,5 @@
 using FinanceSentry.Core.Auth;
+using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Mcp.Authentication;
 using FinanceSentry.Mcp.Middleware;
 using FinanceSentry.Modules.Alerts;
@@ -27,6 +28,10 @@ public static class McpHttpHost
         // transport scans: stdio sessions are short-lived and several can run at once under the same name, and two processes
         // filing one subject could each open an issue before GitHub lists the other's.
         services.AddDataSourceIssueScanner(McpPlatformEndpoints.ServiceName);
+
+        // After RegisterShared, whose modules register the contexts it warms. This host runs no migrations at start-up,
+        // so without it the first call after a restart that reads a context builds that context's model. /ready reports it.
+        services.AddDbContextWarmup(McpPlatformEndpoints.ReadyTag);
 
         // After RegisterShared: Identity (Auth module) registers its cookie scheme as the default; this host
         // authenticates with JwtBearer (aud=mcp).

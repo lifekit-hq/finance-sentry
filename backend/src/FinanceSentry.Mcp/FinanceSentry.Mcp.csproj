@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The image's runtime, so its ReadyToRun publish (docker/Dockerfile.mcp) restores in locked mode: the lock
+         file carries this runtime's section. Libraries stay runtime-agnostic, so theirs do not. -->
+    <RuntimeIdentifiers>linux-musl-arm64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>

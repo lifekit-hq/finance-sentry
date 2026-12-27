@@ -20,6 +20,15 @@
 - HTTP clients refresh through the MCP token endpoint using dedicated MCP refresh tokens.
 - The browser-based `auth login` flow is intended for a host-run `stdio` MCP process. Containerized clients should prefer HTTP MCP. A desktop client reaching the deployed stack runs stdio over ssh through `scripts/mcp-stdio.sh` (see the MCP section of docs/development.md); the gateway serves no `/mcp` route.
 
+## Start-up warm-up
+
+After a restart, the `http` transport's first session took 3-4 s and each first read 1-5 s, against 50-400 ms for the same calls later. Two things move that work ahead of the first call:
+
+- **Database contexts.** As soon as it serves, the host warms every database context its modules register (`AddDbContextWarmup` in `FinanceSentry.Infrastructure.Persistence`): it builds each EF Core model, opens a connection and runs one query. The API host needs none, since its start-up migrations build every model. A call that arrives during the warm-up is answered and reuses what is already built. `/ready` reports the `warmup` check Degraded until every context has been tried (still a 200, since the host answers meanwhile); a context that fails to warm leaves it Healthy, is named in its description, and is built by its first call as before.
+- **ReadyToRun.** `docker/Dockerfile.mcp` publishes the app and its packages compiled ahead of time, so their code does not wait for the JIT on first use. The project lists the image's runtime in `RuntimeIdentifiers`, so the locked restore covers it. This also shortens each `stdio` session, which starts its own process from the same image.
+
+Each EF Core query still compiles the first time it runs, tens of milliseconds apiece, so a tool that issues many distinct queries answers its first call slower than later ones. The `stdio` transport does not warm its contexts: each session is its own short-lived process.
+
 ## Audit trail for profile reads
 
 A tool that returns profile data (income, goals, risk) carries `[SensitiveProfile("FieldName", ...)]` (`FinanceSentry.Mcp.Auditing`), on the method or its class. Marking it is all a tool does: the MCP host's call-tool filter (`WithSensitiveReadAudit`, part of `WithFinanceSentryTools`) and the in-app agent's `McpToolBridge` both record the call on `auth.audit_events` **before** the tool runs - the tool's name, whose data, the actor kind (`McpPersonal`, `McpService` or `InAppAgent`), and the field names it can disclose; never a value. If the trail cannot be written the call is refused. `get_income_profile`, `get_goals_progress`, `get_financial_profile` (the aggregate over all of them) and `record_risk_remeasurement` (whose capacity indicator reads the same data) are marked. Pinned by `SensitiveProfileReadAuditTests`.

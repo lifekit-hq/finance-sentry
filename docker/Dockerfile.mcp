@@ -16,16 +16,21 @@ ENV NUGET_PACKAGES=/src/.nuget/packages
 COPY backend/Directory.*.props backend/
 COPY --parents backend/src/**/*.csproj backend/src/**/packages.lock.json ./
 
+# ReadyToRun: the publish compiles the app's and its packages' code ahead of time, so the first calls after a
+# restart do not wait for the JIT to compile it (the base image's framework is compiled already). The image grows
+# by about 120 MB. The restore takes the flag so it fetches the compiler; the runtime is the one the project lists
+# in RuntimeIdentifiers, which its lock file covers.
 WORKDIR /src/backend
-RUN dotnet restore src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj --locked-mode
+RUN dotnet restore src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj --locked-mode -p:PublishReadyToRun=true
 
 WORKDIR /src
 COPY backend/ backend/
 
 WORKDIR /src/backend
-RUN dotnet build src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj -c Release --no-restore
+RUN dotnet build src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj -c Release --no-restore -r linux-musl-arm64 --self-contained false
 
-RUN dotnet publish src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj -c Release -o /app/publish --no-build
+RUN dotnet publish src/FinanceSentry.Mcp/FinanceSentry.Mcp.csproj -c Release -o /app/publish --no-build \
+    -r linux-musl-arm64 --self-contained false -p:PublishReadyToRun=true
 
 # Stage 2: Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
