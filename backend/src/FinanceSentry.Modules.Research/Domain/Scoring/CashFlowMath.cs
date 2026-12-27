@@ -206,6 +206,58 @@ public static class DerivedFundamentalsMath
             .ToList();
     }
 
+    // Debt: the filer's total borrowings when it tags one, else the long-term line plus its current
+    // borrowings (the filer's current-debt total, or the current portion of long-term debt plus short-term
+    // borrowings). A filer with no debt line reports none, which is not read as "no debt".
+    // Short-term borrowings: the filer's total when tagged, else the one component line it reported. Commercial
+    // paper and notes payable together without a total may overlap or be separate, so debt is not determinable.
+    private static (FundamentalFact[] Facts, bool Undeterminable, bool LongTermOnly) DebtAt(DateOnly end, RoicInputs inputs)
+    {
+        var total = inputs.TotalDebt.GetValueOrDefault(end);
+        var longTerm = inputs.LongTermDebt.GetValueOrDefault(end);
+        var shortTermTotal = inputs.ShortTermDebt.GetValueOrDefault(end);
+        var commercialPaper = inputs.CommercialPaper.GetValueOrDefault(end);
+        var notesPayable = inputs.NotesPayable.GetValueOrDefault(end);
+        var shortTermSplit = inputs.CurrentDebt.GetValueOrDefault(end) is null && shortTermTotal is null
+            && commercialPaper is not null && notesPayable is not null;
+        var shortTerm = shortTermTotal ?? commercialPaper ?? notesPayable;
+        FundamentalFact[] current = inputs.CurrentDebt.GetValueOrDefault(end) is { } currentTotal
+            ? [currentTotal]
+            : new[] { inputs.CurrentLongTermDebt.GetValueOrDefault(end), shortTerm }.OfType<FundamentalFact>().ToArray();
+        var undeterminable = total is null && longTerm is not null && shortTermSplit;
+        FundamentalFact[] facts = total is not null ? [total] : longTerm is not null && !undeterminable ? [longTerm, .. current] : [];
+        return (facts, undeterminable, total is null && longTerm is not null && current.Length == 0);
+    }
+
+    /// <summary>
+    /// The newest fiscal year's annual balance sheet, for a reader whose own source has no debt or cash (the DCF's
+    /// equity bridge when Yahoo carries none). Debt is read as the return on invested capital reads it, so one filer
+    /// has one debt figure in both. Null when that newest year lacks cash or a determinable debt, or reports them in
+    /// two units: an older year is never used, since its debt would not be today's, and nothing is read as zero. All
+    /// amounts are in <see cref="BalanceSheetDebtAndCash.Unit"/>. <see cref="BalanceSheetDebtAndCash.LongTermOnly"/> marks a debt
+    /// that has no current-borrowings line behind it.
+    /// </summary>
+    public static BalanceSheetDebtAndCash? LatestAnnualDebtAndCash(IReadOnlyList<FundamentalFact> facts)
+    {
+        var inputs = new RoicInputs(
+            Annual(facts, IncomeTaxExpenseConcept), Annual(facts, PretaxIncomeConcept), Annual(facts, LongTermDebtConcept),
+            Annual(facts, CurrentDebtConcept), Annual(facts, CurrentLongTermDebtConcept), Annual(facts, ShortTermDebtConcept),
+            Annual(facts, CommercialPaperConcept), Annual(facts, NotesPayableCurrentConcept),
+            Annual(facts, TotalDebtConcept), Annual(facts, CashConcept));
+        if (inputs.Cash.Count == 0)
+        {
+            return null;
+        }
+
+        var end = inputs.Cash.Keys.Max();
+        var (debtFacts, _, longTermOnly) = DebtAt(end, inputs);
+        var cash = inputs.Cash[end];
+        var units = debtFacts.Select(f => f.Unit).Append(cash.Unit).Distinct(StringComparer.Ordinal).ToList();
+        return debtFacts.Length > 0 && units.Count == 1
+            ? new BalanceSheetDebtAndCash(end, debtFacts.Sum(f => f.Value), cash.Value, units[0], longTermOnly)
+            : null;
+    }
+
     private sealed record RoicInputs(
         Dictionary<DateOnly, FundamentalFact> Tax,
         Dictionary<DateOnly, FundamentalFact> Pretax,
@@ -224,27 +276,8 @@ public static class DerivedFundamentalsMath
         var tax = inputs.Tax.GetValueOrDefault(end);
         var pretax = inputs.Pretax.GetValueOrDefault(end);
         var cash = inputs.Cash.GetValueOrDefault(end);
-        var total = inputs.TotalDebt.GetValueOrDefault(end);
-        var longTerm = inputs.LongTermDebt.GetValueOrDefault(end);
-
-        // Debt: the filer's total borrowings when it tags one, else the long-term line plus its current
-        // borrowings (the filer's current-debt total, or the current portion of long-term debt plus short-term
-        // borrowings). A filer with no debt line reports none, which is not read as "no debt".
-        // Short-term borrowings: the filer's total when tagged, else the one component line it reported. Commercial
-        // paper and notes payable together without a total may overlap or be separate, so debt is not determinable.
-        var shortTermTotal = inputs.ShortTermDebt.GetValueOrDefault(end);
-        var commercialPaper = inputs.CommercialPaper.GetValueOrDefault(end);
-        var notesPayable = inputs.NotesPayable.GetValueOrDefault(end);
-        var shortTermSplit = inputs.CurrentDebt.GetValueOrDefault(end) is null && shortTermTotal is null
-            && commercialPaper is not null && notesPayable is not null;
-        var shortTerm = shortTermTotal ?? commercialPaper ?? notesPayable;
-        FundamentalFact[] current = inputs.CurrentDebt.GetValueOrDefault(end) is { } currentTotal
-            ? [currentTotal]
-            : new[] { inputs.CurrentLongTermDebt.GetValueOrDefault(end), shortTerm }.OfType<FundamentalFact>().ToArray();
-        var debtUndeterminable = total is null && longTerm is not null && shortTermSplit;
-        FundamentalFact[] debtFacts = total is not null ? [total] : longTerm is not null && !debtUndeterminable ? [longTerm, .. current] : [];
+        var (debtFacts, debtUndeterminable, longTermOnly) = DebtAt(end, inputs);
         decimal? debt = debtFacts.Length > 0 ? debtFacts.Sum(f => f.Value) : null;
-        var longTermOnly = total is null && longTerm is not null && current.Length == 0;
 
         var present = new[] { operatingIncome, tax, pretax, equity, cash }.OfType<FundamentalFact>().Concat(debtFacts).ToList();
         var units = present.Select(f => f.Unit).Distinct(StringComparer.Ordinal).ToList();
@@ -389,3 +422,6 @@ public static class DerivedFundamentalsMath
             : ((now - before) / Math.Abs(before), null);
     }
 }
+
+/// <summary>One fiscal year-end's debt and cash from a filer's own balance sheet, both in <see cref="Unit"/>.</summary>
+public sealed record BalanceSheetDebtAndCash(DateOnly PeriodEnd, decimal Debt, decimal Cash, string Unit, bool LongTermOnly);

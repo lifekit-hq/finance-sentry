@@ -1,10 +1,13 @@
 namespace FinanceSentry.Modules.Research.Application.Queries;
 
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Core.Measures;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Fundamentals;
 using FinanceSentry.Modules.Research.Domain.Fundamentals;
+using FinanceSentry.Modules.Research.Domain.Scoring;
 using FinanceSentry.Modules.Research.Domain.Valuation;
 using Microsoft.Extensions.Options;
 
@@ -31,12 +34,21 @@ public class GetDcfValuationQueryHandler(
     IMarketDataService marketData,
     IQueryHandler<GetCompsValuationQuery, CompsValuationResult> comps,
     IOptions<ValuationOptions> options,
-    TimeProvider clock) : IQueryHandler<GetDcfValuationQuery, DcfValuationResult>
+    TimeProvider clock,
+    IAdjustedCloseReader closes) : IQueryHandler<GetDcfValuationQuery, DcfValuationResult>
 {
     private const string TreasuryYieldSymbol = "^TNX";
     private const string TimeseriesSource = "yahoo:fundamentals-timeseries";
     private const string QuoteSummarySource = "yahoo:quoteSummary";
     private const string TreasurySource = "yahoo:^TNX";
+    private const string SecSource = "sec-edgar:xbrl";
+    private const string StoredBarsSource = "radar:daily-bars";
+    private const string BenchmarkTicker = "SPY";
+
+    // Yahoo's beta is five years of monthly returns; a measured one needs the three years GIPS asks of any
+    // three-year figure, so it never rests on a short or gappy history.
+    private const int BetaWindowYears = 5;
+    private const int SecFactsPerConcept = 20;
 
     private const decimal PercentScale = 100m;
     private const int MoneyDecimals = 2;
@@ -138,6 +150,12 @@ public class GetDcfValuationQueryHandler(
         }
 
         var bridge = ValuationBridge.Resolve(current, flags, statementCurrency);
+        var sources = new List<string> { TimeseriesSource, QuoteSummarySource };
+        if (bridge.NetDebt is null)
+        {
+            bridge = await FillDebtAndCashFromSecAsync(ticker, bridge, statementCurrency, flags, sources, ct);
+        }
+
         if (bridge.NetDebt is not { } netDebt || bridge.ToQuotedUnit is not { } toQuoted)
         {
             return NotEvaluable(DcfReasons.EquityBridgeUnavailable, "net debt, or a currency conversion it needs, is missing", flags);
@@ -154,7 +172,6 @@ public class GetDcfValuationQueryHandler(
         drivers = drivers with { OperatingMargin = margin };
         var years = query.Years ?? settings.ProjectionYears;
 
-        var sources = new List<string> { TimeseriesSource, QuoteSummarySource };
         var riskFree = await RiskFreeAsync(ct);
         if (riskFree is not null)
         {
@@ -162,9 +179,15 @@ public class GetDcfValuationQueryHandler(
         }
 
         var wacc = query.Wacc;
+        var beta = current.Beta;
         if (wacc is null)
         {
-            if (riskFree is null || current.Beta is null)
+            if (beta is null && riskFree is not null)
+            {
+                beta = await MeasureBetaAsync(ticker, flags, sources, ct);
+            }
+
+            if (riskFree is null || beta is null)
             {
                 return NotEvaluable(
                     riskFree is null ? DcfReasons.RiskFreeUnavailable : DcfReasons.BetaUnavailable,
@@ -172,7 +195,7 @@ public class GetDcfValuationQueryHandler(
                     flags);
             }
 
-            wacc = BuildWacc(riskFree.Value, current.Beta.Value, derived.Drivers.TaxRate, netDebt, bridge.Debt, shares * price / toQuoted, history, flags);
+            wacc = BuildWacc(riskFree.Value, beta.Value, derived.Drivers.TaxRate, netDebt, bridge.Debt, shares * price / toQuoted, history, flags);
             if (wacc < MinWaccOverride)
             {
                 wacc = MinWaccOverride;
@@ -267,7 +290,7 @@ public class GetDcfValuationQueryHandler(
             Math.Round(wacc.Value, RateDecimals),
             Math.Round(terminalGrowth, RateDecimals),
             riskFree is { } rf ? Math.Round(rf, RateDecimals) : null,
-            current.Beta,
+            beta,
             settings.EquityRiskPremium,
             Math.Round(drivers.TaxRate, RateDecimals),
             years,
@@ -351,6 +374,12 @@ public class GetDcfValuationQueryHandler(
 
         var depreciation = Mean(window, p => Ratio(p.DepreciationAndAmortization, p.Revenue));
         var capex = Mean(window, p => Ratio(p.CapitalExpenditure, p.Revenue));
+        if (capex is null && Mean(periods.Skip(AveragingYears), p => Ratio(p.CapitalExpenditure, p.Revenue), first: true) is { } earlier)
+        {
+            capex = earlier;
+            flags.Add(DcfFlags.CapexFromEarlierYear);
+        }
+
         if (depreciation is null || capex is null)
         {
             return (null, new Failure(DcfReasons.CashFlowUnavailable, "depreciation and amortization or capital expenditure is missing"));
@@ -399,10 +428,11 @@ public class GetDcfValuationQueryHandler(
     private static decimal? Ratio(decimal? amount, decimal? revenue)
         => amount is { } a && revenue is > 0m ? a / revenue.Value : null;
 
-    private static decimal? Mean(IEnumerable<DcfAnnualPeriod> periods, Func<DcfAnnualPeriod, decimal?> ratio)
+    // With first: the newest year that has the ratio alone, not an average over the years that do.
+    private static decimal? Mean(IEnumerable<DcfAnnualPeriod> periods, Func<DcfAnnualPeriod, decimal?> ratio, bool first = false)
     {
         var values = periods.Select(ratio).OfType<decimal>().ToList();
-        return values.Count == 0 ? null : values.Average();
+        return values.Count == 0 ? null : first ? values[0] : values.Average();
     }
 
     // Tax provision over pretax income, summed over the history: one loss-making year does not skew it. A rate above
@@ -584,6 +614,62 @@ public class GetDcfValuationQueryHandler(
         return quotes.TryGetValue(TreasuryYieldSymbol, out var quote) && quote.Price is > 0m and < MaxPlausibleYieldPercent
             ? quote.Price / PercentScale
             : null;
+    }
+
+    // --- fallbacks to the next source the app already reads ---
+
+    // Yahoo carries no debt or cash for some filers (December 2026: FISV, after its ticker change). The latest
+    // annual balance sheet from SEC EDGAR replaces both, never one of them: net debt must come from one balance sheet.
+    // Its unit must be the statements' own currency, since no rate is applied to it here.
+    private async Task<ValuationBridge> FillDebtAndCashFromSecAsync(
+        string ticker, ValuationBridge bridge, string statementCurrency, List<string> flags, List<string> sources, CancellationToken ct)
+    {
+        var facts = (await fundamentals.GetFundamentalsAsync(ticker, SecFactsPerConcept, ct)).Facts;
+        if (DerivedFundamentalsMath.LatestAnnualDebtAndCash(facts) is not { } sheet
+            || !string.Equals(sheet.Unit, statementCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            return bridge;
+        }
+
+        flags.Remove(CompsFlags.NetDebtUnavailable);
+        flags.Add(DcfFlags.DebtCashFromSec);
+        if (sheet.LongTermOnly)
+        {
+            flags.Add(DcfFlags.DebtFromLongTermLineOnly);
+        }
+
+        sources.Add(SecSource);
+        return bridge with { NetDebt = sheet.Debt - sheet.Cash, Debt = sheet.Debt };
+    }
+
+    // The beta of the ticker's stored monthly returns against SPY, through Core's MarketBeta, when Yahoo has none.
+    // Null when either series is not stored or fewer than 36 months are shared, never a beta from a short history.
+    private async Task<decimal?> MeasureBetaAsync(string ticker, List<string> flags, List<string> sources, CancellationToken ct)
+    {
+        var since = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddYears(-BetaWindowYears).AddMonths(-1);
+        var own = await MonthlyReturnsAsync(ticker, since, ct);
+        var benchmark = await MonthlyReturnsAsync(BenchmarkTicker, since, ct);
+        if (own is null || benchmark is null)
+        {
+            return null;
+        }
+
+        var beta = MarketBeta.Measure(own, benchmark, out var months);
+        if (beta.Value is not { } value || months < RiskStatistics.ThreeYearMonths)
+        {
+            return null;
+        }
+
+        flags.Add(DcfFlags.BetaMeasured);
+        sources.Add(StoredBarsSource);
+        return Math.Round(value, RateDecimals);
+    }
+
+    private async Task<IReadOnlyList<SubPeriodReturn>?> MonthlyReturnsAsync(string ticker, DateOnly since, CancellationToken ct)
+    {
+        var bars = await closes.GetSinceAsync(ticker, since, ct);
+        var measured = RiskStatistics.Measure([.. bars.Select(b => new ValuePoint(b.Date, b.Close))], []);
+        return measured.MonthlyReturns.Count > 0 ? measured.MonthlyReturns : null;
     }
 
     // --- grids, cross-check ---

@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.Research.Tests.Valuation;
 
 using System.Text.Json;
 using FinanceSentry.Core.Cqrs;
+using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Application.Queries;
@@ -26,7 +27,7 @@ using Xunit;
 /// instead.
 /// </summary>
 [Collection(RateTableCollection.Name)]
-public sealed class GetDcfValuationQueryTests : IDisposable
+public sealed partial class GetDcfValuationQueryTests : IDisposable
 {
     private const decimal Price = 20m;
     private const decimal TenYearYield = 4m;
@@ -159,10 +160,18 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         public Task<DcfInputs?> GetAsync(string ticker, CancellationToken ct = default) => Task.FromResult(inputs);
     }
 
-    private sealed class StubFundamentals(FundamentalsCoverage coverage) : IFundamentalsService
+    private sealed class StubFundamentals(FundamentalsCoverage coverage, IReadOnlyList<FundamentalFact>? facts = null) : IFundamentalsService
     {
         public Task<FundamentalsResult> GetFundamentalsAsync(string ticker, int maxPerConcept, CancellationToken ct = default)
-            => Task.FromResult(new FundamentalsResult(ticker, [], coverage));
+            => Task.FromResult(new FundamentalsResult(ticker, facts ?? [], coverage));
+    }
+
+    private sealed class StubCloses(IReadOnlyDictionary<string, IReadOnlyList<AdjustedClose>>? bySymbol) : IAdjustedCloseReader
+    {
+        public Task<IReadOnlyList<AdjustedClose>> GetSinceAsync(string ticker, DateOnly since, CancellationToken ct = default)
+            => Task.FromResult(bySymbol is not null && bySymbol.TryGetValue(ticker, out var bars)
+                ? (IReadOnlyList<AdjustedClose>)[.. bars.Where(b => b.Date >= since)]
+                : []);
     }
 
     private sealed class StubYield(decimal? yieldPercent) : IMarketDataService
@@ -188,6 +197,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         FundamentalsCoverage? coverage = null,
         bool noHistory = false,
         DcfInputs? inputs = null,
+        IReadOnlyList<FundamentalFact>? secFacts = null,
+        IReadOnlyDictionary<string, IReadOnlyList<AdjustedClose>>? closes = null,
         params ValuationCurrentMetrics[] peers)
     {
         var data = new FakeValuationDataService();
@@ -203,12 +214,13 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         IQueryHandler<GetCompsValuationQuery, CompsValuationResult> comps = new GetCompsValuationQueryHandler(data);
         var handler = new GetDcfValuationQueryHandler(
             data,
-            new StubFundamentals(coverage ?? Covered),
+            new StubFundamentals(coverage ?? Covered, secFacts),
             new StubInputs(dcfInputs),
             new StubYield(yield),
             comps,
             Options.Create(new ValuationOptions()),
-            TimeProvider.System);
+            TimeProvider.System,
+            new StubCloses(closes));
         return handler.Handle(query ?? new GetDcfValuationQuery(tgt.Ticker), default);
     }
 
@@ -336,7 +348,8 @@ public sealed class GetDcfValuationQueryTests : IDisposable
         var data = new FakeValuationDataService();
         var handler = new GetDcfValuationQueryHandler(
             data, new StubFundamentals(Covered), new StubInputs(null), new StubYield(4m),
-            new GetCompsValuationQueryHandler(data), Options.Create(new ValuationOptions()), TimeProvider.System);
+            new GetCompsValuationQueryHandler(data), Options.Create(new ValuationOptions()), TimeProvider.System,
+            new StubCloses(null));
 
         var r = await handler.Handle(new GetDcfValuationQuery("nope"), default);
 
