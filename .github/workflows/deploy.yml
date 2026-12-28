@@ -132,7 +132,7 @@ jobs:
   smoke:
     needs: deploy
     if: needs.deploy.outputs.stale != 'true'
-    uses: lifekit-hq/.github/.github/workflows/smoke.yml@v4
+    uses: lifekit-hq/.github/.github/workflows/smoke.yml@v9.11.2
     with:
       base-url: ${{ vars.FRONTEND_BASE_URL }}
       directory: frontend
