@@ -45,6 +45,7 @@ import {
   type AccountBalanceItem,
   type AccountCategory,
   type Institution,
+  type SideFeed,
 } from '../../../../shared/models/wealth/wealth.model';
 import {AssetLogoPipe} from '../../../../shared/pipes/asset-logo.pipe';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
@@ -160,6 +161,7 @@ export class AccountsListComponent implements OnInit {
   public readonly holdings = inject(HoldingsStore);
   /** The `?provider=` a link named: that institution's accordion opens and scrolls into view. */
   public readonly deepLinkProvider = this.route.snapshot.queryParamMap.get('provider');
+  public readonly reconnectTargets = RECONNECT_TARGET;
   public readonly skeletonSections = SKELETON_SECTIONS;
   public readonly skeletonBreakdownRows = Array.from({length: SKELETON_BREAKDOWN_ROWS});
   public readonly attentionInstitutions = computed(() =>
@@ -410,6 +412,13 @@ export class AccountsListComponent implements OnInit {
     return this.needsReconnect(institution)
       ? `Balances frozen since ${since}`
       : `Last synced ${since}`;
+  }
+
+  /** What is wrong with a side feed, in words: it has no sync line of its own, so its health label is all there is. */
+  public sideFeedProblem(feed: Pick<SideFeed, 'syncStatus'>): string {
+    return feed.syncStatus === 'reconnect_needed'
+      ? 'needs a new token; nothing from it is imported until then'
+      : 'sync is failing and retrying.';
   }
 
   public canReconnect(institution: Institution): boolean {

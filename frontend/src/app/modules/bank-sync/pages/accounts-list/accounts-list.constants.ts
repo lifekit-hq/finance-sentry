@@ -26,6 +26,8 @@ export const RECONNECT_TARGET: Readonly<Record<string, {slug: PickableProvider; 
   truelayer: {slug: 'truelayer', title: 'Reconnect bank'},
   enablebanking: {slug: 'enablebanking', title: 'Reconnect Revolut card'},
   inzhur: {slug: 'inzhur', title: 'Reconnect Inzhur'},
+  // An expired Flex token is entered in the IBKR form, which holds the Flex token and query id fields.
+  'ibkr-flex': {slug: 'ibkr', title: 'Update IBKR Flex token'},
 };
 
 /** Stable arrays, so the menu input does not change identity on every change-detection pass. */

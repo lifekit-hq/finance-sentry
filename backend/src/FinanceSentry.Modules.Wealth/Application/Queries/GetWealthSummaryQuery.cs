@@ -53,6 +53,9 @@ public record CardGroupDto(
 /// TrueLayer connection (Revolut, AIB), one Binance account, one IBKR account.
 /// Every disconnect flow operates at this level.
 /// </summary>
+/// <summary>A side feed beside an institution's live feed (IBKR Flex), named in words with its own health label.</summary>
+public record SideFeedDto(string Provider, string Name, string SyncStatus);
+
 public record InstitutionDto(
     Guid InstitutionId,
     string Provider,
@@ -63,7 +66,8 @@ public record InstitutionDto(
     DateTime? LastSyncTimestamp,
     DateTime? LastSuccessfulSyncTimestamp,
     IReadOnlyList<AccountBalanceDto> Accounts,
-    IReadOnlyList<CardGroupDto>? Cards = null)
+    IReadOnlyList<CardGroupDto>? Cards = null,
+    IReadOnlyList<SideFeedDto>? SideFeeds = null)
 {
     // Hidden rows stay in every total; these say how many rows the list tucked away and what they add up to
     // (signed like the total, in the same currency as the rows), so the arithmetic stays visible.

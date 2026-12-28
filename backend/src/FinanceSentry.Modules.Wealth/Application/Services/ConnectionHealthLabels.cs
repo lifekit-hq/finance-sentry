@@ -74,16 +74,44 @@ internal sealed class ConnectionHealthLabels
     }
 
     /// <summary>
-    /// A provider-level institution's label (a crypto venue, a broker): the most urgent state of its listed connections,
-    /// or null to keep the status the holdings give it.
+    /// A provider-level institution's label (a crypto venue, a broker): the most urgent state of the institution's own
+    /// connections, or null to keep the status the holdings give it. A side feed (<c>ibkr-flex</c>, a daily statement
+    /// beside the live feed) labels the institution only when no own connection is listed - a Flex-only account has
+    /// nothing else to go by; beside a live feed its trouble is shown on its own line (<see cref="SideFeedsFor"/>),
+    /// because the live feed's fresh holdings are what the balance is read from.
     /// </summary>
     public string? ForInstitution(string provider)
     {
-        var states = _connections.Values
-            .Where(e => string.Equals(ConnectionHealthSurface.InstitutionOf(e.Provider), provider, StringComparison.OrdinalIgnoreCase))
-            .Select(e => e.Health.State)
-            .ToList();
+        var own = ConnectionsOf(provider).Where(e => !IsSideFeed(e, provider)).Select(e => e.Health.State).ToList();
+        var states = own.Count > 0 ? own : ConnectionsOf(provider).Select(e => e.Health.State).ToList();
 
         return ConnectionHealthSurface.Worst(states) is { } state ? ConnectionHealthSurface.StatusFor(state) : null;
     }
+
+    /// <summary>
+    /// The side feeds of <paramref name="provider"/>'s institution that carry a label of their own, each named in words,
+    /// when the institution also has an own connection; empty otherwise (a side feed alone already labels the institution).
+    /// </summary>
+    public IReadOnlyList<SideFeedLabel> SideFeedsFor(string provider)
+    {
+        var connections = ConnectionsOf(provider).ToList();
+        if (!connections.Any(e => !IsSideFeed(e, provider)))
+            return [];
+
+        return [.. connections
+            .Where(e => IsSideFeed(e, provider))
+            .Select(e => (Entry: e, Label: ConnectionHealthSurface.StatusFor(e.Health.State)))
+            .Where(x => x.Label is not null)
+            .Select(x => new SideFeedLabel(x.Entry.Provider, ConnectionHealthSurface.FeedName(x.Entry.Provider), x.Label!))];
+    }
+
+    private IEnumerable<ConnectionHealthEntry> ConnectionsOf(string provider)
+        => _connections.Values.Where(e =>
+            string.Equals(ConnectionHealthSurface.InstitutionOf(e.Provider), provider, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsSideFeed(ConnectionHealthEntry entry, string institution)
+        => !string.Equals(entry.Provider, institution, StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>A side feed's own line on its institution: the feed in words and its health label.</summary>
+internal sealed record SideFeedLabel(string Provider, string Name, string Status);

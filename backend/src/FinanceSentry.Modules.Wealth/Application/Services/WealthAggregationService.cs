@@ -160,7 +160,10 @@ public class WealthAggregationService(
                             ?? BrokerageSyncStatus(pg.Key, pg.Max(h => h.SyncedAt), now, connectionStatuses),
                         LastSyncTimestamp: pg.Max(h => (DateTime?)h.SyncedAt),
                         LastSuccessfulSyncTimestamp: pg.Max(h => (DateTime?)h.SyncedAt),
-                        Accounts: accounts.Where(a => string.Equals(a.Provider, pg.Key, StringComparison.OrdinalIgnoreCase)).ToList()))
+                        Accounts: accounts.Where(a => string.Equals(a.Provider, pg.Key, StringComparison.OrdinalIgnoreCase)).ToList(),
+                        SideFeeds: labels.SideFeedsFor(pg.Key) is { Count: > 0 } side
+                            ? [.. side.Select(f => new SideFeedDto(f.Provider, f.Name, f.Status))]
+                            : null))
                     .ToList();
 
                 grouped.Add(new CategorySummaryDto("brokerage", institutionsByProvider.Sum(i => i.TotalInBaseCurrency), institutionsByProvider.Count, institutionsByProvider));

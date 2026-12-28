@@ -84,6 +84,13 @@ public static class ConnectionHealthSurface
     /// <summary>The institution <paramref name="provider"/>'s health is shown under (<c>ibkr-flex</c> under <c>ibkr</c>).</summary>
     public static string InstitutionOf(string provider) => Institutions.GetValueOrDefault(provider, provider);
 
+    /// <summary>
+    /// A feed named in words for a person (an alert, an Accounts line): a side feed says what it brings, since "ibkr-flex"
+    /// means nothing to its owner. Any other provider is named as it is listed.
+    /// </summary>
+    public static string FeedName(string provider)
+        => provider.Equals("ibkr-flex", StringComparison.OrdinalIgnoreCase) ? "IBKR Flex statement (trades and dividends)" : provider;
+
     private static int Urgency(ConnectionHealthState state) => state switch
     {
         ConnectionHealthState.ActionRequired => 4,

@@ -59,6 +59,13 @@ export interface CardGroup {
  * Composed by the backend so the frontend never has to guess grouping.
  * Disconnect operates at this level and cascades to every account inside.
  */
+/** A side feed beside an institution's live feed (IBKR Flex), named in words with its own health label. */
+export interface SideFeed {
+  provider: string;
+  name: string;
+  syncStatus: SyncStatus;
+}
+
 export interface Institution {
   institutionId: string;
   provider: string;
@@ -73,6 +80,7 @@ export interface Institution {
   /** Rows the list tucks away and their signed sum; both are already inside `totalInBaseCurrency`. */
   hiddenCount?: number;
   hiddenTotal?: number;
+  sideFeeds?: Nullable<SideFeed[]>;
 }
 
 export interface CategorySummary {
