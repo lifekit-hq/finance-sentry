@@ -74,7 +74,7 @@ class ScrubTests(unittest.TestCase):
         self.assertEqual(line, scrub.scrub(line))
 
     def test_request_urls_and_migration_ids_are_kept(self):
-        # Intent: a failing call and a failing migration stay named in the kept log (review finding scrub-blob-erases-calls).
+        # Intent: a failing call and a failing migration stay named in the kept log.
         url = "Sending HTTP request GET http://127.0.0.1:40615/personal/statement/sandboxAccountBlack01/1766000000/1768000000"
         migration = "Applying migration 20261220162059_M009_SyncDaysWithAVeryLongDescriptiveMigrationName"
         self.assertEqual(url, scrub.scrub(url))

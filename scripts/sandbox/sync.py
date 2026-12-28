@@ -4,7 +4,7 @@
 The same program runs in the nightly workflow and on a fix task's machine:
     scripts/sandbox-sync.sh <provider>
 
-It starts a throwaway Postgres the API, and, for a provider with
+It starts a throwaway Postgres, the API, and, for a provider with
 no sandbox, the recorded-reply server; signs in as the API's seeded smoke account with a token it
 signs itself; connects the provider; waits for the connect's first sync; then fails when the sync
 errored, the API logged at Error or Fatal, or no account or no transaction arrived. The API log is
@@ -18,6 +18,7 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -168,6 +169,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("provider")
     args = ap.parse_args()
+    # The API and replay server run in their own sessions, so a group kill misses them: turn the
+    # signals a cancelled job sends into an exit that runs the cleanup in the finally block below.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
     log_dir = Path(os.environ.get("SANDBOX_LOG_DIR", "sandbox-logs")).resolve()
     log_dir.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="sandbox-run-"))
