@@ -86,7 +86,7 @@ printed, stored on disk or passed as a command argument, so nobody reads it. Its
 it (listed at the top of the script); a failed secret write after the Logto change is fixed by running it again. Rotate
 only while `deploy.yml` calls a shared smoke workflow whose failed results cannot carry a smoke secret into an upload:
 the browser writes them as the runner's user, a scrub drops every file holding the email or password, and the upload
-runs only after that scrub succeeded (lifekit-hq/.github `smoke.yml` at v4 from f7bc95a, v3 from 180b56e). An older one
+runs only after that scrub succeeded (lifekit-hq/.github `smoke.yml` at v9.11.2 from 331f397, v4 from f7bc95a, v3 from 180b56e). An older one
 publishes the new password with the first failed smoke. A deploy run created before the rotation keeps the old secret
 value and fails its sign-in; the first deploy created after it signing in proves both sides hold the same value.
 
