@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Recorded-reply Activity Flex statement for the nightly sandbox run. IBKR paper accounts get no Flex
+  Web Service token, so no sandbox can serve this. The symbols, ISINs and AAPL's ids are real listings; the
+  account id, VT's conid, quantities, prices and trade ids are made up: never replace them with a real account's (public repo).
+  The replay server writes {day-N} as the UTC date N days ago (yyyyMMdd), so the statement is current.
+-->
+<FlexQueryResponse queryName="SandboxActivity" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U0000001" fromDate="{day-30}" toDate="{day-1}" period="Last30CalendarDays" whenGenerated="{day-0};020000">
+      <Trades>
+        <Trade accountId="U0000001" currency="USD" fxRateToBase="1" assetCategory="STK" symbol="AAPL" description="APPLE INC" conid="265598" securityID="US0378331005" cusip="037833100" isin="US0378331005" figi="BBG000B9XRY4" listingExchange="NASDAQ" tradeID="7000000101" reportDate="{day-20}" tradeDate="{day-20}" tradeTime="153012" settleDateTarget="{day-19}" transactionType="ExchTrade" quantity="12" tradePrice="232.10" tradeMoney="2785.20" proceeds="-2785.20" taxes="0" ibCommission="-1.00" ibCommissionCurrency="USD" closePrice="233.05" openCloseIndicator="O" notes="" cost="2786.20" fifoPnlRealized="0" mtmPnl="11.40" buySell="BUY" ibOrderID="8000000101" ibExecID="0000e0d5.6b8c1a01.01.01" openDateTime="" holdingPeriodDateTime="" netCash="-2786.20" levelOfDetail="EXECUTION" />
+        <Trade accountId="U0000001" currency="USD" fxRateToBase="1" assetCategory="STK" symbol="VT" description="VANGUARD TOT WORLD STK ETF" conid="52197301" securityID="US9220427424" cusip="922042742" isin="US9220427424" figi="" listingExchange="ARCA" tradeID="7000000102" reportDate="{day-9}" tradeDate="{day-9}" tradeTime="160501" settleDateTarget="{day-8}" transactionType="ExchTrade" quantity="25" tradePrice="131.42" tradeMoney="3285.50" proceeds="-3285.50" taxes="0" ibCommission="-1.00" ibCommissionCurrency="USD" closePrice="131.60" openCloseIndicator="O" notes="" cost="3286.50" fifoPnlRealized="0" mtmPnl="4.50" buySell="BUY" ibOrderID="8000000102" ibExecID="0000e0d5.6b8c1a02.01.01" openDateTime="" holdingPeriodDateTime="" netCash="-3286.50" levelOfDetail="EXECUTION" />
+      </Trades>
+      <CashTransactions>
+        <CashTransaction accountId="U0000001" currency="USD" fxRateToBase="1" assetCategory="" symbol="" description="ELECTRONIC FUND TRANSFER" conid="" securityID="" cusip="" isin="" figi="" dateTime="{day-25};000000" amount="7500.00" type="Deposits/Withdrawals" tradeID="" code="" section871m="" />
+        <CashTransaction accountId="U0000001" currency="USD" fxRateToBase="1" assetCategory="STK" symbol="AAPL" description="AAPL(US0378331005) CASH DIVIDEND USD 0.26 PER SHARE (Ordinary Dividend)" conid="265598" securityID="US0378331005" cusip="037833100" isin="US0378331005" figi="BBG000B9XRY4" dateTime="{day-4};202000" amount="3.12" type="Dividends" tradeID="" code="" section871m="" />
+        <CashTransaction accountId="U0000001" currency="USD" fxRateToBase="1" assetCategory="STK" symbol="AAPL" description="AAPL(US0378331005) CASH DIVIDEND USD 0.26 PER SHARE - US TAX" conid="265598" securityID="US0378331005" cusip="037833100" isin="US0378331005" figi="BBG000B9XRY4" dateTime="{day-4};202000" amount="-0.47" type="Withholding Tax" tradeID="" code="" section871m="" />
+      </CashTransactions>
+      <FinancialInstrumentInformation>
+        <FinancialInstrument assetCategory="STK" symbol="AAPL" description="APPLE INC" conid="265598" securityID="US0378331005" cusip="037833100" isin="US0378331005" figi="BBG000B9XRY4" listingExchange="NASDAQ" subCategory="COMMON" multiplier="1" expiry="" strike="" issuer="" maturity="" issueDate="" code="" type="COMMON" />
+        <FinancialInstrument assetCategory="STK" symbol="VT" description="VANGUARD TOT WORLD STK ETF" conid="52197301" securityID="US9220427424" cusip="922042742" isin="US9220427424" figi="" listingExchange="ARCA" subCategory="ETF" multiplier="1" expiry="" strike="" issuer="" maturity="" issueDate="" code="" type="ETF" />
+      </FinancialInstrumentInformation>
+      <OpenPositions>
+        <OpenPosition accountId="U0000001" currency="USD" assetCategory="STK" symbol="AAPL" description="APPLE INC" conid="265598" isin="US0378331005" listingExchange="NASDAQ" reportDate="{day-1}" position="12" markPrice="236.80" positionValue="2841.60" costBasisPrice="232.183333" levelOfDetail="SUMMARY" />
+        <OpenPosition accountId="U0000001" currency="USD" assetCategory="STK" symbol="VT" description="VANGUARD TOT WORLD STK ETF" conid="52197301" isin="US9220427424" listingExchange="ARCA" reportDate="{day-1}" position="25" markPrice="132.05" positionValue="3301.25" costBasisPrice="131.46" levelOfDetail="SUMMARY" />
+      </OpenPositions>
+      <CashReport>
+        <CashReportCurrency accountId="U0000001" currency="BASE_SUMMARY" endingCash="1429.95" levelOfDetail="BaseCurrency" />
+        <CashReportCurrency accountId="U0000001" currency="USD" endingCash="1429.95" levelOfDetail="Currency" />
+      </CashReport>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>

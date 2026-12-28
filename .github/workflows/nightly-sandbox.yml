@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       wrong_address:
-        description: Point Monobank at a closed local port, to prove a failing sync fails the run with a readable log.
+        description: Point every provider at a closed local port, to prove a failing sync fails the run with a readable log.
         required: false
         type: boolean
         default: false
@@ -46,7 +46,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [monobank]
+        # monobank and ibkr replay recorded replies. truelayer, enablebanking and binance call their sandboxes
+        # and join this list once their sandbox accounts and repository secrets exist (docs/sandbox-sync.md).
+        provider: [monobank, ibkr]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -58,11 +60,36 @@ jobs:
       - name: Restore the API
         run: dotnet restore backend/src/FinanceSentry.API --locked-mode
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: matrix.provider == 'truelayer' || matrix.provider == 'enablebanking'
+        with:
+          node-version: "22.x"
+
+      - name: Install the consent page browser
+        if: matrix.provider == 'truelayer' || matrix.provider == 'enablebanking'
+        run: |
+          npm ci --prefix scripts/sandbox/consent --no-audit --no-fund
+          npx --prefix scripts/sandbox/consent playwright install --with-deps chromium
+
       - name: Sync ${{ matrix.provider }} against its sandbox
         env:
-          # Only the deliberate-failure dispatch sets an address; every other run leaves the provider's
-          # own configured one (the recorded-reply server for Monobank).
+          # Only the deliberate-failure dispatch sets an address; every other run leaves the provider's own
+          # sandbox address (or, for monobank and ibkr, the recorded-reply server).
           Monobank__BaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          IbkrFlex__BaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          Binance__BaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          TrueLayer__AuthBaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          TrueLayer__ApiBaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          EnableBanking__ApiBaseUrl: ${{ inputs.wrong_address && 'http://127.0.0.1:9' || '' }}
+          # Each job gets only its own provider's sandbox keys.
+          TrueLayer__ClientId: ${{ matrix.provider == 'truelayer' && secrets.SANDBOX_TRUELAYER_CLIENT_ID || '' }}
+          TrueLayer__ClientSecret: ${{ matrix.provider == 'truelayer' && secrets.SANDBOX_TRUELAYER_CLIENT_SECRET || '' }}
+          EnableBanking__ApplicationId: ${{ matrix.provider == 'enablebanking' && secrets.SANDBOX_ENABLEBANKING_APPLICATION_ID || '' }}
+          EnableBanking__PrivateKeyPem: ${{ matrix.provider == 'enablebanking' && secrets.SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM || '' }}
+          SANDBOX_BINANCE_API_KEY: ${{ matrix.provider == 'binance' && secrets.SANDBOX_BINANCE_API_KEY || '' }}
+          SANDBOX_BINANCE_API_SECRET: ${{ matrix.provider == 'binance' && secrets.SANDBOX_BINANCE_API_SECRET || '' }}
+          # The kept log and the failure reasons are scrubbed of these values.
+          SCRUB_ENV: TrueLayer__ClientId,TrueLayer__ClientSecret,EnableBanking__ApplicationId,EnableBanking__PrivateKeyPem,SANDBOX_BINANCE_API_KEY,SANDBOX_BINANCE_API_SECRET
         run: scripts/sandbox-sync.sh ${{ matrix.provider }}
 
       - name: Keep the scrubbed log

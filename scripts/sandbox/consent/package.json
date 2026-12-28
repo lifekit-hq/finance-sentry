@@ -1,0 +1,12 @@
+{
+  "name": "sandbox-consent",
+  "private": true,
+  "type": "module",
+  "description": "Walks the sandbox banks' consent pages for the nightly sandbox sync (scripts/sandbox/sync.py).",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
