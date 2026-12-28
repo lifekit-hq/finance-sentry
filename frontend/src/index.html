@@ -147,10 +147,9 @@
 })();
 </script>
     <!-- theme-init:end -->
-    <!-- Installed iOS PWA: draw under the status bar instead of an opaque system band above the app. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- No apple-mobile-web-app-status-bar-style: on current iOS a Home Screen icon added under black-translucent gets a viewport a status bar's height short of the screen's bottom edge, so the tab bar floats above an empty band (WebKit bugs 313800 and 336512). -->
   </head>
   <body>
     <fns-root></fns-root>

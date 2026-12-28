@@ -64,8 +64,9 @@ async function box(
   return b;
 }
 
-// Installed-PWA shape: the status bar and home indicator are drawn under, so the safe-area insets
-// are non-zero. Chromium can simulate them through CDP.
+// Installed-PWA shape: the home indicator is drawn under, and so is the status bar for a Home Screen
+// icon added while the page still declared black-translucent, so the safe-area insets are non-zero.
+// Chromium can simulate them through CDP.
 async function simulateInsets(page: Page, top: number, bottom: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top, bottom, left: 0, right: 0}});
