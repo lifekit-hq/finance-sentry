@@ -6,9 +6,10 @@ The same program runs in the nightly workflow and on a fix task's machine:
 
 It starts a throwaway Postgres, the API, and, for a provider with
 no sandbox, the recorded-reply server; signs in as the API's seeded smoke account with a token it
-signs itself; connects the provider; waits for the connect's first sync; then fails when the sync
-errored, the API logged at Error or Fatal, or no account or no transaction arrived. The API log is
-scrubbed and kept in SANDBOX_LOG_DIR (default: ./sandbox-logs).
+signs itself; connects the provider (through its consent page in a headless browser for a bank that
+asks one); waits for the connect's first sync; then fails when the sync errored, the API logged at
+Error or Fatal, or no account, holding or transaction arrived. The API log is scrubbed and kept in
+SANDBOX_LOG_DIR (default: ./sandbox-logs).
 """
 import argparse
 import base64
@@ -28,7 +29,9 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard  # noqa: E402
@@ -39,6 +42,10 @@ SMOKE_EMAIL = "sandbox-nightly@example.test"
 API = "http://127.0.0.1:{port}/api/v1"
 REPLAY_TOKEN = "sandbox-replay-token-0001"
 SYNC_WAIT_SECONDS = 240
+# PublicApiBaseUrl: the bank returns the browser to <this>/api/v1/accounts/<provider>/callback, the address
+# registered on each sandbox application. Nothing listens there; the consent script reads the code off it.
+CALLBACK_BASE = "http://localhost:5001"
+CONSENT = ROOT / "scripts/sandbox/consent/consent.mjs"
 
 
 class RunFailed(Exception):
@@ -151,18 +158,173 @@ class Stack:
             subprocess.run(["docker", "rm", "-f", c], capture_output=True)
 
 
-def provider_env(provider: str, stack: Stack) -> dict[str, str]:
-    """Provider configuration for the API process; starts the replay server for a provider with no sandbox."""
-    if provider != "monobank":
-        raise RunFailed(f"provider {provider} is not wired into the sandbox run yet")
-    if os.environ.get("Monobank__BaseUrl"):
-        return {"Monobank__BaseUrl": os.environ["Monobank__BaseUrl"]}
-    p = stack.spawn([sys.executable, str(ROOT / "scripts/sandbox/replay_server.py"), "monobank",
+def _replay(stack: Stack, provider: str) -> str:
+    p = stack.spawn([sys.executable, str(ROOT / "scripts/sandbox/replay_server.py"), provider,
                      "--token", REPLAY_TOKEN], dict(os.environ), capture_stdout=True)
     line = p.stdout.readline().strip()
     if not line.isdigit():
         raise RunFailed("the replay server did not start")
-    return {"Monobank__BaseUrl": f"http://127.0.0.1:{line}"}
+    return f"http://127.0.0.1:{line}"
+
+
+def _required(*names: str) -> dict[str, str]:
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        raise RunFailed(f"{', '.join(missing)} not set: the sandbox account's keys come from the repository secrets "
+                        "(see docs/sandbox-sync.md)")
+    return {n: os.environ[n] for n in names}
+
+
+def monobank_env(stack: Stack) -> dict[str, str]:
+    return {"Monobank__BaseUrl": os.environ.get("Monobank__BaseUrl") or _replay(stack, "monobank")}
+
+
+def ibkr_env(stack: Stack) -> dict[str, str]:
+    return {"IbkrFlex__BaseUrl": os.environ.get("IbkrFlex__BaseUrl") or _replay(stack, "ibkr")}
+
+
+def binance_env(stack: Stack) -> dict[str, str]:
+    _required("SANDBOX_BINANCE_API_KEY", "SANDBOX_BINANCE_API_SECRET")
+    return {"Binance__BaseUrl": os.environ.get("Binance__BaseUrl") or "https://testnet.binance.vision"}
+
+
+def truelayer_env(stack: Stack) -> dict[str, str]:
+    return {
+        **_required("TrueLayer__ClientId", "TrueLayer__ClientSecret"),
+        "TrueLayer__AuthBaseUrl": os.environ.get("TrueLayer__AuthBaseUrl") or "https://auth.truelayer-sandbox.com",
+        "TrueLayer__ApiBaseUrl": os.environ.get("TrueLayer__ApiBaseUrl") or "https://api.truelayer-sandbox.com",
+        "PublicApiBaseUrl": CALLBACK_BASE,
+    }
+
+
+def enablebanking_env(stack: Stack) -> dict[str, str]:
+    return {
+        **_required("EnableBanking__ApplicationId", "EnableBanking__PrivateKeyPem"),
+        "EnableBanking__ApiBaseUrl": os.environ.get("EnableBanking__ApiBaseUrl") or "https://api.enablebanking.com",
+        # The sandbox's own bank: its accounts and transactions are the ones entered in the control panel.
+        "EnableBanking__AspspName": "Mock ASPSP",
+        "EnableBanking__AspspCountry": "FI",
+        "PublicApiBaseUrl": CALLBACK_BASE,
+    }
+
+
+@dataclass
+class Session:
+    provider: str
+    base: str
+    token: str
+    raw_log: Path
+    stack: Stack
+    user_id: str
+    since: str = ""
+
+    def call(self, method: str, path: str, body: dict | None, expect: int, what: str):
+        status, answer = http(method, f"{self.base}{path}", self.token, body)
+        if status != expect:
+            cause = error_lines(self.raw_log, self.since)
+            raise RunFailed(f"{what} answered {status}: {str(answer)[:200]}"
+                            + (f"; the API logged: {cause[0]}" if cause else ""))
+        return answer
+
+
+def consent(session: Session, link: str) -> dict[str, str]:
+    """Walks the bank's consent page in a headless browser; returns the code and state it hands back."""
+    redirect = f"{CALLBACK_BASE}/api/v1/accounts/{session.provider}/callback"
+    shot = Path(os.environ.get("SANDBOX_LOG_DIR", "sandbox-logs")).resolve() / f"{session.provider}-consent.png"
+    try:
+        done = subprocess.run(["node", str(CONSENT), session.provider, link, redirect, str(shot)],
+                              capture_output=True, text=True, timeout=180)
+    except subprocess.TimeoutExpired as e:
+        raise RunFailed(f"the {session.provider} consent page did not finish in 180 s") from e
+    if done.returncode != 0:
+        last = (done.stderr.strip().splitlines() or ["no output"])[-1]
+        raise RunFailed(f"the {session.provider} consent page failed: {last[:300]} (screenshot: {shot.name})")
+    answer = json.loads(done.stdout)
+    if answer.get("error"):
+        raise RunFailed(f"the {session.provider} consent page returned error {answer['error']!r}")
+    return answer
+
+
+def connect_monobank(s: Session) -> None:
+    s.call("POST", "/accounts/monobank/connect", {"Token": REPLAY_TOKEN}, 201, "connecting monobank")
+
+
+def connect_ibkr(s: Session) -> None:
+    s.call("POST", "/brokerage/ibkr/flex/connect", {"Token": REPLAY_TOKEN, "QueryId": "900001"}, 204,
+           "connecting the IBKR Flex feed")
+
+
+def connect_binance(s: Session) -> None:
+    s.call("POST", "/crypto/binance/connect", {"ApiKey": os.environ["SANDBOX_BINANCE_API_KEY"],
+                                               "ApiSecret": os.environ["SANDBOX_BINANCE_API_SECRET"]},
+           201, "connecting binance")
+
+
+def connect_truelayer(s: Session) -> None:
+    begun = s.call("POST", "/accounts/truelayer/connect", {"ProviderId": "uk-cs-mock", "ProviderName": "Mock Bank"},
+                   200, "starting the truelayer connect")
+    back = consent(s, begun["link"])
+    s.call("POST", "/accounts/truelayer/finalize", {"State": back["state"], "Code": back["code"]}, 200,
+           "finishing the truelayer connect")
+
+
+def connect_enablebanking(s: Session) -> None:
+    begun = s.call("POST", "/accounts/enablebanking/connect", None, 200, "starting the enablebanking connect")
+    back = consent(s, begun["link"])
+    s.call("POST", "/accounts/enablebanking/finalize", {"State": back["state"], "Code": back["code"]}, 200,
+           "finishing the enablebanking connect")
+
+
+def judge_bank(s: Session) -> tuple[list[str], str]:
+    accounts, txs = wait_for_sync(s.base, s.token, s.provider)
+    problems = [f"account sync status is {a.get('syncStatus')!r}, not 'active'"
+                for a in accounts if a.get("syncStatus") != "active"]
+    if not accounts:
+        problems.append("the sync brought no accounts")
+    if txs == 0:
+        problems.append("the sync brought no transactions")
+    return problems, f"{len(accounts)} accounts, {txs} transactions"
+
+
+def judge_binance(s: Session) -> tuple[list[str], str]:
+    # The connect call runs the first sync before it answers, so one read sees its result.
+    status, body = http("GET", f"{s.base}/crypto/holdings", s.token)
+    holdings = [h for h in (body.get("holdings") or []) if h.get("provider") == "binance"] \
+        if status == 200 and isinstance(body, dict) else []
+    return ([] if holdings else ["the sync brought no holdings"]), f"{len(holdings)} holdings"
+
+
+def judge_ibkr(s: Session) -> tuple[list[str], str]:
+    deadline = time.time() + SYNC_WAIT_SECONDS
+    positions: list[dict] = []
+    while time.time() < deadline and not positions:
+        status, body = http("GET", f"{s.base}/brokerage/holdings", s.token)
+        positions = [p for p in (body.get("positions") or []) if p.get("provider") == "ibkr"] \
+            if status == 200 and isinstance(body, dict) else []
+        if not positions:
+            time.sleep(3)
+    trades = int(s.stack.psql('select count(*) from brokerage_sync."BrokerageTrades" '
+                              f"where \"UserId\" = '{s.user_id}';") or 0)
+    problems = [] if positions else ["the sync brought no holdings"]
+    if trades == 0:
+        problems.append("the sync brought no trades")
+    return problems, f"{len(positions)} holdings, {trades} trades"
+
+
+@dataclass(frozen=True)
+class Provider:
+    env: Callable[[Stack], dict[str, str]]
+    connect: Callable[[Session], None]
+    judge: Callable[[Session], tuple[list[str], str]]
+
+
+PROVIDERS = {
+    "monobank": Provider(monobank_env, connect_monobank, judge_bank),
+    "truelayer": Provider(truelayer_env, connect_truelayer, judge_bank),
+    "enablebanking": Provider(enablebanking_env, connect_enablebanking, judge_bank),
+    "binance": Provider(binance_env, connect_binance, judge_binance),
+    "ibkr": Provider(ibkr_env, connect_ibkr, judge_ibkr),
+}
 
 
 def main() -> int:
@@ -189,15 +351,15 @@ def main() -> int:
     finally:
         stack.close()
         keep = log_dir / f"{args.provider}.log"
+        names = [n for n in os.environ.get("SCRUB_ENV", "").split(",") if n]
+        secret_values = [os.environ[n] for n in names if os.environ.get(n)]
         if raw_log.exists():
-            names = [n for n in os.environ.get("SCRUB_ENV", "").split(",") if n]
-            keep.write_text(scrub.scrub(raw_log.read_text(errors="replace"),
-                                        [os.environ[n] for n in names if os.environ.get(n)]))
+            keep.write_text(scrub.scrub(raw_log.read_text(errors="replace"), secret_values))
         shutil.rmtree(work, ignore_errors=True)
     if problems:
         print(f"FAILED {args.provider} sandbox sync:", file=sys.stderr)
         for p in problems:
-            print(f"  - {scrub.scrub(p)}", file=sys.stderr)
+            print(f"  - {scrub.scrub(p, secret_values)}", file=sys.stderr)
         print(f"  scrubbed API log: {log_dir / (args.provider + '.log')}", file=sys.stderr)
         return 1
     print(f"PASSED {args.provider} sandbox sync: {summary}")
@@ -205,17 +367,20 @@ def main() -> int:
 
 
 def run(provider: str, stack: Stack, raw_log: Path) -> str:
-    if provider not in guard.PROVIDER_KEYS:
-        raise RunFailed(f"unknown provider {provider}")
+    if provider not in PROVIDERS or provider not in guard.PROVIDER_KEYS:
+        raise RunFailed(f"unknown provider {provider}; known: {', '.join(PROVIDERS)}")
+    spec = PROVIDERS[provider]
     dsn = stack.start_db()
-    penv = provider_env(provider, stack)
-    refusal = guard.check(provider, penv)
+    penv = spec.env(stack)
+    refusal = guard.check(provider, {**os.environ, **penv})
     if refusal:
         raise RunFailed("refused to start: " + "; ".join(refusal))
 
     port = free_port()
     jwt_secret = secrets.token_hex(32)
-    env = dict(os.environ)
+    # The workflow sets every provider's variables and leaves the ones a job does not use empty; the API would
+    # read an empty one as a value (an empty address fails its startup checks), so an empty one is unset.
+    env = {k: v for k, v in os.environ.items() if v or "__" not in k}
     env.update({
         "ASPNETCORE_URLS": f"http://127.0.0.1:{port}",
         "ASPNETCORE_ENVIRONMENT": "Production",
@@ -249,30 +414,16 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
     user_id = stack.psql(f"select \"Id\" from auth.\"AspNetUsers\" where \"Email\" = '{SMOKE_EMAIL}';")
     if not user_id:
         raise RunFailed("the API did not seed its smoke account")
-    token = mint_token(jwt_secret, user_id)
-
-    connected_at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
-    status, body = http("POST", f"{base}/accounts/monobank/connect", token, {"Token": REPLAY_TOKEN})
-    if status != 201:
-        cause = error_lines(raw_log, connected_at)
-        raise RunFailed(f"connecting {provider} answered {status}: {str(body)[:200]}"
-                        + (f"; the API logged: {cause[0]}" if cause else ""))
-
-    accounts, txs = wait_for_sync(base, token, provider)
-    problems: list[str] = []
-    errors = error_lines(raw_log, connected_at)
+    session = Session(provider, base, mint_token(jwt_secret, user_id), raw_log, stack, user_id,
+                      since=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))
+    spec.connect(session)
+    problems, summary = spec.judge(session)
+    errors = error_lines(raw_log, session.since)
     if errors:
-        problems.append(f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
-    for a in accounts:
-        if a.get("syncStatus") != "active":
-            problems.append(f"account sync status is {a.get('syncStatus')!r}, not 'active'")
-    if not accounts:
-        problems.append("the sync brought no accounts")
-    if txs == 0:
-        problems.append("the sync brought no transactions")
+        problems.insert(0, f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
     if problems:
         raise RunFailed(problems)
-    return f"{len(accounts)} accounts, {txs} transactions, 0 Error events"
+    return f"{summary}, 0 Error events"
 
 
 def wait_for_sync(base: str, token: str, provider: str) -> tuple[list[dict], int]:

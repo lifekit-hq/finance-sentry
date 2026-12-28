@@ -4,8 +4,14 @@ Intent: LIS-295 part fs-sandbox, "refuse to start the run with a production addr
 keeps a scrubbed log". Run: python3 -m unittest discover -s tests/sandbox
 """
 import json
+import re
+import subprocess
 import sys
+import threading
 import unittest
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,7 +20,9 @@ import guard  # noqa: E402
 import replay_server  # noqa: E402
 import scrub  # noqa: E402
 import sync  # noqa: E402
+import base64  # noqa: E402
 import tempfile  # noqa: E402
+import urllib.error  # noqa: E402
 
 PRODUCTION = {
     "Monobank__BaseUrl": "https://api.monobank.ua",
@@ -54,6 +62,74 @@ class GuardTests(unittest.TestCase):
     def test_uppercase_sandbox_host_passes_and_uppercase_production_does_not(self):
         self.assertEqual([], guard.check("binance", {"Binance__BaseUrl": "https://TESTNET.binance.vision"}))
         self.assertTrue(guard.check("binance", {"Binance__BaseUrl": "https://API.BINANCE.COM"}))
+
+
+class EnableBankingKeyCheckTests(unittest.TestCase):
+    """Intent: Enable Banking's sandbox and production share api.enablebanking.com, so the run may use that
+    host only with a key Enable Banking itself reports as a SANDBOX application's."""
+
+    SHARED = "https://api.enablebanking.com"
+
+    def env(self, **extra):
+        return {"EnableBanking__ApiBaseUrl": self.SHARED, "EnableBanking__ApplicationId": "app-1",
+                "EnableBanking__PrivateKeyPem": "pem", **extra}
+
+    def test_a_sandbox_key_passes_and_a_production_key_is_refused(self):
+        self.assertEqual([], guard.check("enablebanking", self.env(), lambda base, app, pem: "SANDBOX"))
+        refusal = guard.check("enablebanking", self.env(), lambda base, app, pem: "PRODUCTION")
+        self.assertEqual(["the Enable Banking key belongs to a PRODUCTION application, not a SANDBOX one"], refusal)
+
+    def test_the_shared_host_without_a_key_or_with_an_unreadable_answer_is_refused(self):
+        no_key = {"EnableBanking__ApiBaseUrl": self.SHARED}
+        self.assertTrue(guard.check("enablebanking", no_key, lambda *a: "SANDBOX"))
+
+        def unreachable(*_):
+            raise urllib.error.URLError("Connection refused")
+        self.assertIn("could not ask Enable Banking", guard.check("enablebanking", self.env(), unreachable)[0])
+
+    def test_a_lookalike_of_the_shared_host_never_reaches_the_key_check(self):
+        for url in ("https://api.enablebanking.com.evil.example", "http://api.enablebanking.com",
+                    "https://x@api.enablebanking.com"):
+            self.assertTrue(guard.check("enablebanking", self.env(EnableBanking__ApiBaseUrl=url),
+                                        lambda *a: "SANDBOX"), url)
+
+    def test_the_environment_is_read_with_a_jwt_the_key_signs(self):
+        with tempfile.TemporaryDirectory() as d:
+            key, pub = Path(d) / "key.pem", Path(d) / "pub.pem"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048",
+                            "-out", str(key)], check=True, capture_output=True)
+            subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(pub)], check=True,
+                           capture_output=True)
+            seen = []
+
+            class Application(BaseHTTPRequestHandler):
+                def do_GET(self):  # noqa: N802
+                    head, body, sig = self.headers["Authorization"].removeprefix("Bearer ").split(".")
+                    sig_file = Path(d) / "sig"
+                    sig_file.write_bytes(base64.urlsafe_b64decode(sig + "=" * (-len(sig) % 4)))
+                    ok = subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(pub), "-signature",
+                                         str(sig_file)], input=f"{head}.{body}".encode(), capture_output=True)
+                    claims = json.loads(base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)))
+                    seen.append((self.path, claims.get("kid"), ok.returncode))
+                    data = json.dumps({"kid": claims.get("kid"), "environment": "SANDBOX"}).encode()
+                    self.send_response(200 if ok.returncode == 0 else 401)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+
+                def log_message(self, *args):
+                    pass
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Application)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                environment = guard.enable_banking_environment(
+                    f"http://127.0.0.1:{server.server_address[1]}", "app-1", key.read_text())
+            finally:
+                server.shutdown()
+                server.server_close()
+        self.assertEqual("SANDBOX", environment)
+        self.assertEqual([("/application", "app-1", 0)], seen)
 
 
 class ScrubTests(unittest.TestCase):
@@ -113,6 +189,42 @@ class ReplayTests(unittest.TestCase):
         raw = json.loads((d / "statement.json").read_text())
         self.assertEqual(sum(1 for e in raw if e["daysAgo"] <= 10), len(entries))
         self.assertTrue(all(now - 10 * 86400 <= e["time"] <= now and "daysAgo" not in e for e in entries))
+
+
+class IbkrReplayTests(unittest.TestCase):
+    """Intent: IBKR paper accounts get no Flex Web Service token, so the nightly run replays a recorded Flex
+    statement through the API's own Flex client, current enough for the API to apply its holdings."""
+
+    def test_the_statement_dates_are_written_relative_to_today(self):
+        xml = replay_server.flex_statement(ROOT / "tests" / "sandbox" / "replies" / "ibkr",
+                                           datetime(2026, 12, 28, tzinfo=timezone.utc))
+        self.assertIn('fromDate="20261128" toDate="20261227"', xml)
+        self.assertIn('whenGenerated="20261228;020000"', xml)
+        self.assertIsNone(re.search(r"\{day-\d+\}", xml))
+
+    def test_a_statement_is_served_after_one_in_progress_poll_and_a_wrong_token_is_refused(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), replay_server.make_ibkr_handler(
+            "tok-1", ROOT / "tests" / "sandbox" / "replies" / "ibkr"))
+        server.RequestHandlerClass.log_message = lambda *a: None
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        def get(path):
+            with urllib.request.urlopen(base + path, timeout=10) as r:
+                return r.read().decode()
+        try:
+            refused = get("/SendRequest?t=wrong&q=900001&v=3")
+            ack = get("/SendRequest?t=tok-1&q=900001&v=3")
+            ref = ack.split("<ReferenceCode>")[1].split("<")[0]
+            first = get(f"/GetStatement?t=tok-1&q={ref}&v=3")
+            second = get(f"/GetStatement?t=tok-1&q={ref}&v=3")
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertIn("<ErrorCode>1015</ErrorCode>", refused)
+        self.assertIn("<Status>Success</Status>", ack)
+        self.assertIn("<ErrorCode>1019</ErrorCode>", first)
+        self.assertTrue(second.lstrip().startswith("<?xml") and "<FlexQueryResponse" in second)
 
 
 if __name__ == "__main__":
