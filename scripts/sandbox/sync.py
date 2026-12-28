@@ -78,15 +78,19 @@ def http(method: str, url: str, token: str | None = None, body: dict | None = No
             return e.code, raw.decode(errors="replace")[:300]
 
 
-def error_lines(log_path: Path) -> list[str]:
-    """Rendered messages of the API's Error and Fatal events (compact JSON log, one object a line)."""
+def error_lines(log_path: Path, since: str = "") -> list[str]:
+    """Rendered messages of the API's Error and Fatal events from `since` on (compact JSON log, one object a line).
+
+    Counting starts at the connect call: on a fresh database the API's startup logs its migration-history
+    probe at Error before the first table exists, which is not a sync fault.
+    """
     found = []
     for line in log_path.read_text(errors="replace").splitlines():
         try:
             event = json.loads(line)
         except ValueError:
             continue
-        if isinstance(event, dict) and event.get("@l") in ("Error", "Fatal"):
+        if isinstance(event, dict) and event.get("@l") in ("Error", "Fatal") and event.get("@t", "") >= since:
             found.append(f'{event.get("@l")}: {event.get("@m", event.get("@mt", ""))}'[:400])
     return found
 
@@ -124,9 +128,10 @@ class Stack:
             cmd = ["psql", f"postgresql://{kv['Username']}:{kv['Password']}@{kv['Host']}:{kv['Port']}/{kv['Database']}", "-tA"]
         return subprocess.run(cmd, input=sql, capture_output=True, text=True, check=True).stdout.strip()
 
-    def spawn(self, argv: list[str], env: dict, log: Path | None = None, capture_stdout: bool = False) -> subprocess.Popen:
+    def spawn(self, argv: list[str], env: dict, log: Path | None = None, capture_stdout: bool = False,
+              cwd: Path = ROOT) -> subprocess.Popen:
         out = subprocess.PIPE if capture_stdout else (open(log, "w") if log else subprocess.DEVNULL)
-        p = subprocess.Popen(argv, env=env, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+        p = subprocess.Popen(argv, env=env, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
                              text=capture_stdout)
         self.procs.append(p)
         return p
@@ -214,8 +219,12 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
         "Auth__SmokeAccount__Email": SMOKE_EMAIL,
         **penv,
     })
-    stack.spawn(["dotnet", "run", "--project", "backend/src/FinanceSentry.API", "-c", "Release",
-                 "--no-launch-profile"], env, log=raw_log)
+    api_dll = ROOT / "backend/src/FinanceSentry.API/bin/Release/net10.0/FinanceSentry.API.dll"
+    if not api_dll.exists():
+        subprocess.run(["dotnet", "build", "backend/src/FinanceSentry.API", "-c", "Release", "-v", "q"],
+                       cwd=ROOT, check=True)
+    # The content root is the project folder: appsettings.json is read from there.
+    stack.spawn(["dotnet", str(api_dll)], env, log=raw_log, cwd=api_dll.parents[3])
     base = API.format(port=port)
     deadline = time.time() + 300
     while time.time() < deadline:
@@ -233,13 +242,14 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
         raise RunFailed("the API did not seed its smoke account")
     token = mint_token(jwt_secret, user_id)
 
+    connected_at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
     status, body = http("POST", f"{base}/accounts/monobank/connect", token, {"Token": REPLAY_TOKEN})
     if status != 201:
         raise RunFailed(f"connecting {provider} answered {status}: {str(body)[:300]}")
 
-    accounts, txs = wait_for_sync(base, token)
+    accounts, txs = wait_for_sync(base, token, provider)
     problems: list[str] = []
-    errors = error_lines(raw_log)
+    errors = error_lines(raw_log, connected_at)
     if errors:
         problems.append(f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
     for a in accounts:
@@ -254,15 +264,22 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
     return f"{len(accounts)} accounts, {txs} transactions, 0 Error events"
 
 
-def wait_for_sync(base: str, token: str) -> tuple[list[dict], int]:
+def wait_for_sync(base: str, token: str, provider: str) -> tuple[list[dict], int]:
+    """Waits for the provider's accounts to leave pending/syncing; counts only that provider's rows.
+
+    The API seeds the smoke account with a fake account and transactions of its own, which must not
+    count as the provider's sync result.
+    """
     deadline = time.time() + SYNC_WAIT_SECONDS
     accounts: list[dict] = []
     txs = 0
     while time.time() < deadline:
         status, body = http("GET", f"{base}/accounts", token)
-        accounts = (body.get("accounts") or []) if status == 200 and isinstance(body, dict) else []
+        accounts = [a for a in (body.get("accounts") or []) if a.get("provider") == provider] \
+            if status == 200 and isinstance(body, dict) else []
         if accounts and all(a.get("syncStatus") not in ("pending", "syncing") for a in accounts):
-            status, tb = http("GET", f"{base}/accounts/transactions?limit=1", token)
+            ids = "&".join(f"accountId={a['accountId']}" for a in accounts)
+            status, tb = http("GET", f"{base}/accounts/transactions?limit=1&{ids}", token)
             txs = (tb or {}).get("totalCount", 0) if status == 200 and isinstance(tb, dict) else 0
             if txs or all(a.get("syncStatus") in ("active", "failed", "reauth_required") for a in accounts):
                 break
