@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT / "scripts" / "sandbox"))
 import guard  # noqa: E402
 import replay_server  # noqa: E402
 import scrub  # noqa: E402
+import sync  # noqa: E402
+import tempfile  # noqa: E402
 
 PRODUCTION = {
     "Monobank__BaseUrl": "https://api.monobank.ua",
@@ -82,6 +84,25 @@ class ScrubTests(unittest.TestCase):
 
     def test_a_bare_key_blob_is_removed(self):
         self.assertNotIn("Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MEFCQ0RFRkdISUpLTE1O", scrub.scrub("key Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MEFCQ0RFRkdISUpLTE1O end"))
+
+
+class ErrorJudgementTests(unittest.TestCase):
+    """Intent: the run fails when the API logs at Error after the connect call, and only then."""
+
+    LOG = "\n".join([
+        '{"@t":"2026-12-28T09:01:02.7480000Z","@m":"Failed executing DbCommand SELECT MigrationId FROM __EFMigrationsHistory","@l":"Error"}',
+        '{"@t":"2026-12-28T09:03:49.5870000Z","@m":"Sending HTTP request GET /personal/client-info"}',
+        '{"@t":"2026-12-28T09:04:00.9960000Z","@m":"An exception occurred while saving changes","@l":"Error"}',
+        '{"@t":"2026-12-28T09:04:01.0000000Z","@m":"Unhandled crash","@l":"Fatal"}',
+        'not json at all',
+    ])
+
+    def test_only_error_and_fatal_events_from_connect_on_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "api.log"
+            log.write_text(self.LOG)
+            found = sync.error_lines(log, "2026-12-28T09:03:49")
+        self.assertEqual(["Error: An exception occurred while saving changes", "Fatal: Unhandled crash"], found)
 
 
 class ReplayTests(unittest.TestCase):
