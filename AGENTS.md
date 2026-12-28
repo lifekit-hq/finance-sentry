@@ -43,7 +43,7 @@ PreToolUse blocks `Edit`/`Write` on `Migrations/`, lint and format configs and s
 - Money math: [money semantics](docs/money-semantics.md) and [finance framework](docs/finance-framework.md), changed in the same diff as the code.
 - Stack, layout, conventions, CQRS, migrations ordering, auth, encryption: [app state](docs/claude/app-state.md). Test creds and golden paths: [QA guide](docs/claude/qa.md). Agent pipeline: [AI pipeline](docs/claude/ai-pipeline.md).
 - Operations: [reference runbook](docs/OPERATIONS_RUNBOOK.md). Roadmap: [specs/ROADMAP.md](specs/ROADMAP.md). Domain words: [CONTEXT.md](CONTEXT.md).
-- Memory: durable project facts live in the vault, `~/memory/projects/finance-sentry/` (`plan.md`, `STATUS.md` while parked, `log.md`). Auto-memory is disabled by policy (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`).
+- Memory: durable project facts live in the vault, `~/memory/projects/finance-sentry/` (`plan.md`, `log.md`). Auto-memory is disabled by policy (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`).
 
 ## Held paths
 
