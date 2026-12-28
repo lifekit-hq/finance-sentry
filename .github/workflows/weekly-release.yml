@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: lifekit-hq/.github/.github/workflows/weekly-release.yml@v4
+    uses: lifekit-hq/.github/.github/workflows/weekly-release.yml@v9.6.1
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
