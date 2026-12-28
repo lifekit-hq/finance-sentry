@@ -62,8 +62,8 @@ class ScrubTests(unittest.TestCase):
             '{"@m":"call failed X-Token: uLpq9Vw3sampleTokenValue"}',
             'Authorization: Bearer abcdefghijklmnop1234',
             "iban UA213223130000026007233566001 owner anna@example.org",
-            "key -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----",
-            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3OCJ9.abcDEF123_-",
+            "key -----BEGIN " + "PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END " + "PRIVATE KEY-----",
+            "jwt " + ".".join(["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3OCJ9", "abcDEF123_-"]),
             "apiKey=ZXhhbXBsZWtleXZhbHVl&other=1",
         ])
         out = scrub.scrub(log, ["ZXhhbXBsZWtleXZhbHVl"])

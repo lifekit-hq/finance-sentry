@@ -91,3 +91,7 @@ afd28ead62b2e4ad109a098563848acb64e51b0f:backend/tests/FinanceSentry.Tests.Unit/
 485371957275d6ac37d28da7daff4e0a5e8219b7:.claude/worktrees/agent-aa582e96e74cc539a/backend/src/FinanceSentry.API/appsettings.json:generic-api-key:11
 f0b6f5a060959b6d09f24083179026bd5e64104e:.vscode/mcp.json:generic-api-key:7
 0402fac33c8e6965361b10ef78f7426464b4f7f3:backend/src/FinanceSentry.API/appsettings.json:generic-api-key:10
+# Sandbox scrubber test: fake private key and token shaped input in the first commit of the sandbox change.
+# The test now builds them at run time, so the merged tree holds neither.
+10b1cfbdbee707393d851c5028767b76b5e43b2e:tests/sandbox/test_sandbox.py:jwt:62
+10b1cfbdbee707393d851c5028767b76b5e43b2e:tests/sandbox/test_sandbox.py:private-key:61
