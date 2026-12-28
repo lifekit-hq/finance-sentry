@@ -46,8 +46,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # monobank and ibkr replay recorded replies; truelayer, enablebanking and binance call their sandboxes.
-        provider: [monobank, truelayer, enablebanking, binance, ibkr]
+        # monobank and ibkr replay recorded replies. truelayer, enablebanking and binance call their sandboxes
+        # and join this list once their sandbox accounts and repository secrets exist (docs/sandbox-sync.md).
+        provider: [monobank, ibkr]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

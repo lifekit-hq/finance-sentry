@@ -6,20 +6,24 @@ account. It starts a throwaway Postgres and the API, connects the provider, lets
 sync run, and fails when the sync errors, the API logs at Error or Fatal, or no account, holding or
 transaction arrives. A failing run keeps the scrubbed API log as the `sandbox-log-<provider>` artifact.
 
-| Provider | Source of replies | What a pass needs | Keys (repository secrets) |
-| --- | --- | --- | --- |
-| Monobank | recorded replies (`tests/sandbox/replies/monobank/`); Monobank has no sandbox | accounts and transactions | none |
-| TrueLayer | the sandbox Mock Bank (`uk-cs-mock`, test user `john` / `doe`), reached through its consent page in a headless browser | accounts and transactions | `SANDBOX_TRUELAYER_CLIENT_ID`, `SANDBOX_TRUELAYER_CLIENT_SECRET` |
-| Enable Banking | the Mock ASPSP of a SANDBOX application, whose accounts and transactions are entered in the Enable Banking control panel; consent page in a headless browser | accounts and transactions | `SANDBOX_ENABLEBANKING_APPLICATION_ID`, `SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM` |
-| Binance | Spot testnet (`testnet.binance.vision`), whose accounts start with test balances | holdings | `SANDBOX_BINANCE_API_KEY`, `SANDBOX_BINANCE_API_SECRET` |
-| Interactive Brokers | recorded Flex replies (`tests/sandbox/replies/ibkr/`): IBKR paper accounts get no Flex Web Service token | holdings and trades | none |
+| Provider | Source of replies | What a pass needs | Keys (repository secrets) | In the nightly |
+| --- | --- | --- | --- | --- |
+| Monobank | recorded replies (`tests/sandbox/replies/monobank/`); Monobank has no sandbox | accounts and transactions | none | yes |
+| Interactive Brokers | recorded Flex replies (`tests/sandbox/replies/ibkr/`): IBKR paper accounts get no Flex Web Service token | holdings and trades | none | yes |
+| TrueLayer | the sandbox Mock Bank (`uk-cs-mock`, test user `john` / `doe`), reached through its consent page in a headless browser | accounts and transactions | `SANDBOX_TRUELAYER_CLIENT_ID`, `SANDBOX_TRUELAYER_CLIENT_SECRET` | not yet: the sandbox application and its secrets do not exist yet |
+| Enable Banking | the Mock ASPSP of a SANDBOX application, whose accounts and transactions are entered in the Enable Banking control panel; consent page in a headless browser | accounts and transactions | `SANDBOX_ENABLEBANKING_APPLICATION_ID`, `SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM` | not yet: the sandbox application and its secrets do not exist yet |
+| Binance | Spot testnet (`testnet.binance.vision`), whose accounts start with test balances | holdings | `SANDBOX_BINANCE_API_KEY`, `SANDBOX_BINANCE_API_SECRET` | not yet: the testnet key and its secrets do not exist yet |
+
+A provider marked "not yet" has its connect, consent and judgement written in `scripts/sandbox/sync.py` but has
+not run against its sandbox; it joins the workflow's matrix once its keys are repository secrets.
 
 Both replay providers run through `scripts/sandbox/replay_server.py`, which dates every recorded entry
 relative to the day of the run. The IBKR replay answers the first poll of each statement with
 "generation in progress" (code 1019), as IBKR does.
 
 The Binance testnet serves only the `/api` endpoints, so the funding wallet, Earn and transfer history
-reads (`/sapi`) are refused there; the API logs those at Warning and carries on, so they do not fail a run.
+reads (`/sapi`) are refused there (404). The API reads those as optional sources and logs a refusal at
+Warning, which does not fail a run; the first testnet run is what confirms it.
 
 The TrueLayer and Enable Banking sandbox applications register
 `http://localhost:5001/api/v1/accounts/<provider>/callback` as their redirect address. Nothing listens
