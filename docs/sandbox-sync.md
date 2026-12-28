@@ -57,4 +57,5 @@ and differ by the application key, so the guard signs a request with the configu
 ## Failure drill
 
 Dispatch the workflow with `wrong_address` checked: every provider points at a closed local port, each
-provider's sync fails, the run is red and each job's log names the failing call.
+provider's sync fails, the run is red and each job's log names the failing call. IBKR's sync runs as a
+background job, which the API retries and logs only at Warning, so its reason quotes the job's exception.

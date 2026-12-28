@@ -181,6 +181,26 @@ class ErrorJudgementTests(unittest.TestCase):
         self.assertEqual(["Error: An exception occurred while saving changes", "Fatal: Unhandled crash"], found)
 
 
+class JobFailureTests(unittest.TestCase):
+    """Intent: a wrong provider address fails the run with a reason that names the failing call. The IBKR sync
+    runs as a background job, whose failure the API logs only as Hangfire's retry warning (events as the
+    wrong-address drill logged them, stack traces cut)."""
+
+    LOG = "\n".join([
+        '{"@t":"2026-12-28T15:08:35.8201076Z","@m":"Failed to determine the https port for redirect.","@i":"ca76cc21","@l":"Warning","EventId":{"Id":3,"Name":"FailedToDeterminePort"},"SourceContext":"Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware","RequestPath":"/api/v1/health/ready","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T15:08:36.0377564Z","@m":"HTTP \\"POST\\" \\"/api/v1/brokerage/ibkr/flex/connect\\" responded 204 in 122.4024 ms","@i":"62d0885c","StatusCode":204,"SourceContext":"Serilog.AspNetCore.RequestLoggingMiddleware"}',
+        '{"@t":"2026-12-28T15:08:36.1503388Z","@m":"Failed to process the job \'4\': an exception occurred. Retry attempt 1 of 10 will be performed in 00:00:26.","@i":"3b5ca34b","@l":"Warning","@x":"System.Net.Http.HttpRequestException: Connection refused (127.0.0.1:9)\\n ---> System.Net.Sockets.SocketException (111): Connection refused\\n   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)","SourceContext":"Hangfire.AutomaticRetryAttribute","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T15:09:05.6869648Z","@m":"Failed to process the job \'4\': an exception occurred. Retry attempt 2 of 10 will be performed in 00:01:00.","@i":"3b5ca34b","@l":"Warning","@x":"System.Net.Http.HttpRequestException: Connection refused (127.0.0.1:9)\\n ---> System.Net.Sockets.SocketException (111): Connection refused","SourceContext":"Hangfire.AutomaticRetryAttribute","module":"app","app":"finance-sentry"}',
+    ])
+
+    def test_each_failed_job_attempt_gives_its_exception_and_other_warnings_do_not_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "api.log"
+            log.write_text(self.LOG)
+            found = sync.job_failures(log, "2026-12-28T15:08:35")
+        self.assertEqual(["System.Net.Http.HttpRequestException: Connection refused (127.0.0.1:9)"] * 2, found)
+
+
 class ReplayTests(unittest.TestCase):
     def test_statement_entries_are_rebased_and_windowed(self):
         now = 1_800_000_000

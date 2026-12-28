@@ -94,20 +94,38 @@ def _decode(raw: bytes):
         return raw.decode(errors="replace")[:300]
 
 
-def error_lines(log_path: Path, since: str = "") -> list[str]:
-    """Rendered messages of the API's Error and Fatal events from `since` on (compact JSON log, one object a line).
-
-    Counting starts at the connect call: on a fresh database the API's startup logs its migration-history
-    probe at Error before the first table exists, which is not a sync fault.
-    """
-    found = []
+def _events(log_path: Path, since: str):
+    """The API's log events from `since` on (compact JSON log, one object a line)."""
     for line in log_path.read_text(errors="replace").splitlines():
         try:
             event = json.loads(line)
         except ValueError:
             continue
-        if isinstance(event, dict) and event.get("@l") in ("Error", "Fatal") and event.get("@t", "") >= since:
-            found.append(f'{event.get("@l")}: {event.get("@m", event.get("@mt", ""))}'[:400])
+        if isinstance(event, dict) and event.get("@t", "") >= since:
+            yield event
+
+
+def error_lines(log_path: Path, since: str = "") -> list[str]:
+    """Rendered messages of the API's Error and Fatal events from `since` on.
+
+    Counting starts at the connect call: on a fresh database the API's startup logs its migration-history
+    probe at Error before the first table exists, which is not a sync fault.
+    """
+    return [f'{e.get("@l")}: {e.get("@m", e.get("@mt", ""))}'[:400]
+            for e in _events(log_path, since) if e.get("@l") in ("Error", "Fatal")]
+
+
+def job_failures(log_path: Path, since: str = "") -> list[str]:
+    """First exception line of each background job attempt that threw from `since` on.
+
+    A sync that runs as a Hangfire job (IBKR Flex) surfaces a failure only here: Hangfire catches the
+    exception and logs the retry at Warning, so no Error event names the failing call.
+    """
+    found = []
+    for e in _events(log_path, since):
+        if e.get("SourceContext") == "Hangfire.AutomaticRetryAttribute":
+            first = (e.get("@x") or e.get("@m") or "").splitlines()
+            found.append((first[0] if first else "")[:400])
     return found
 
 
@@ -418,6 +436,9 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
                       since=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))
     spec.connect(session)
     problems, summary = spec.judge(session)
+    failed_jobs = job_failures(raw_log, session.since)
+    if problems and failed_jobs:
+        problems.append(f"the sync's background job failed {len(failed_jobs)} time(s); first: {failed_jobs[0]}")
     errors = error_lines(raw_log, session.since)
     if errors:
         problems.insert(0, f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
