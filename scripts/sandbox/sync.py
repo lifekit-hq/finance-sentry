@@ -245,7 +245,9 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
     connected_at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
     status, body = http("POST", f"{base}/accounts/monobank/connect", token, {"Token": REPLAY_TOKEN})
     if status != 201:
-        raise RunFailed(f"connecting {provider} answered {status}: {str(body)[:300]}")
+        cause = error_lines(raw_log, connected_at)
+        raise RunFailed(f"connecting {provider} answered {status}: {str(body)[:200]}"
+                        + (f"; the API logged: {cause[0]}" if cause else ""))
 
     accounts, txs = wait_for_sync(base, token, provider)
     problems: list[str] = []
