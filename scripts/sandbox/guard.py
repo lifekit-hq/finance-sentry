@@ -3,8 +3,8 @@
 
 An allowlist, not a denylist: every address the API will call must be named here, so a production
 host, a look-alike host and an address left at the API's production default all fail the same way.
-Enable Banking is the exception that proves the rule's limit: its sandbox and production share one
-host and differ by the application key, which this check cannot see.
+Enable Banking is refused outright until it is wired: its sandbox and production share one host and
+differ by the application key, which this check cannot see.
 """
 import ipaddress
 import os
@@ -16,14 +16,14 @@ ALLOWED_HOSTS = {
     "Monobank__BaseUrl": set(),
     "TrueLayer__AuthBaseUrl": {"auth.truelayer-sandbox.com"},
     "TrueLayer__ApiBaseUrl": {"api.truelayer-sandbox.com"},
-    "EnableBanking__ApiBaseUrl": {"api.enablebanking.com"},
+    "EnableBanking__ApiBaseUrl": set(),
     "Binance__BaseUrl": {"testnet.binance.vision"},
     "IbkrFlex__BaseUrl": set(),
     "IbkrOAuth__BaseUrl": set(),
 }
 
-# Keys each provider's run sets. A key a provider needs but the run leaves unset would fall back to
-# the API's production default, so a missing key is refused too.
+# Keys each provider's run sets. A key left unset is refused too: most providers (Monobank, Binance,
+# IBKR, Enable Banking) default to their production host, so an unset key could reach production.
 PROVIDER_KEYS = {
     "monobank": ["Monobank__BaseUrl"],
     "truelayer": ["TrueLayer__AuthBaseUrl", "TrueLayer__ApiBaseUrl"],
@@ -45,7 +45,7 @@ def _is_local(host: str) -> bool:
 def check_address(key: str, value: str | None) -> str | None:
     """Returns why the address is refused, or None when it may be used."""
     if not value:
-        return f"{key} is not set, so the API would call its production default"
+        return f"{key} is not set, so the API may call its default, which is production for most providers"
     parts = urlsplit(value)
     if parts.scheme not in ("http", "https") or parts.hostname is None:
         return f"{key} is not an http(s) address"
@@ -58,6 +58,8 @@ def check_address(key: str, value: str | None) -> str | None:
         return f"{key} uses plain http for the non-local host {host}"
     if host in ALLOWED_HOSTS.get(key, set()):
         return None
+    if key == "EnableBanking__ApiBaseUrl":
+        return f"{key} points at {host}, its production host too; refused until a sandbox-key check exists"
     return f"{key} points at {host}, which is not a sandbox or test address"
 
 

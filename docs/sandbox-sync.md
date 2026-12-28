@@ -9,8 +9,8 @@ transaction arrives. A failing run keeps the scrubbed API log as the `sandbox-lo
 | Provider | Source of replies | Status |
 | --- | --- | --- |
 | Monobank | recorded replies (`tests/sandbox/replies/monobank/`), served by `scripts/sandbox/replay_server.py`; Monobank has no sandbox | wired |
-| TrueLayer | TrueLayer sandbox mock bank | not wired: needs the sandbox application keys |
-| Enable Banking | Enable Banking sandbox application | not wired: needs the sandbox application id and key |
+| TrueLayer | TrueLayer sandbox mock bank | not wired: needs the sandbox application keys and a scripted consent page at the mock bank |
+| Enable Banking | Enable Banking sandbox application | not wired: needs the sandbox application id and key, a scripted consent page, and a key check in the guard |
 | Binance | Spot testnet | not wired: needs testnet API keys |
 | Interactive Brokers | paper account if Flex downloads unattended, else recorded replies | not wired |
 
@@ -20,18 +20,16 @@ transaction arrives. A failing run keeps the scrubbed API log as the `sandbox-lo
 scripts/sandbox-sync.sh monobank
 ```
 
-Needs dotnet 10, Docker and Python 3. It prints `PASSED` with the counts, or `FAILED` with each
+Needs dotnet 10, Docker and Python 3. It rebuilds the API on every run, so a fix to backend code is what the sync runs. It prints `PASSED` with the counts, or `FAILED` with each
 reason and the path of the scrubbed log (`sandbox-logs/<provider>.log`). Provider keys are read from the
 environment under the API's own configuration names (`Binance__BaseUrl`, `TrueLayer__ClientId`, ...).
-`SANDBOX_DB_DSN` uses an existing Postgres (its `psql` must be on the path) instead of starting one.
 
 ## Address guard
 
 `scripts/sandbox/guard.py` runs before the API starts. It is an allowlist: every address the provider
-uses must be a loopback address or a named sandbox host, and an unset address is refused because the
-API would fall back to its production default. Enable Banking's sandbox and production share one host
-and differ by the application key, so the guard cannot tell them apart; the run must only ever be given
-the sandbox application's key.
+uses must be a loopback address or a named sandbox host, and an unset address is refused because most
+providers (Monobank, Binance, IBKR, Enable Banking) default to their production host. Enable Banking's sandbox and production share one host
+and differ by the application key, so the guard refuses Enable Banking until a sandbox-key check exists.
 
 ## Failure drill
 

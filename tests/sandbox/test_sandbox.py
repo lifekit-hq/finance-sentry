@@ -20,13 +20,14 @@ PRODUCTION = {
     "TrueLayer__ApiBaseUrl": "https://api.truelayer.com",
     "Binance__BaseUrl": "https://api.binance.com",
     "IbkrFlex__BaseUrl": "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+    "EnableBanking__ApiBaseUrl": "https://api.enablebanking.com",
 }
 
 
 class GuardTests(unittest.TestCase):
     def test_production_addresses_are_refused(self):
         for key, url in PRODUCTION.items():
-            provider = {"Monobank": "monobank", "TrueLayer": "truelayer", "Binance": "binance", "IbkrFlex": "ibkr"}[key.split("__")[0]]
+            provider = {"Monobank": "monobank", "TrueLayer": "truelayer", "Binance": "binance", "IbkrFlex": "ibkr", "EnableBanking": "enablebanking"}[key.split("__")[0]]
             env = {k: ("https://auth.truelayer-sandbox.com" if k == "TrueLayer__AuthBaseUrl" else
                        "https://api.truelayer-sandbox.com" if k == "TrueLayer__ApiBaseUrl" else "http://127.0.0.1:9")
                    for k in guard.PROVIDER_KEYS[provider]}
@@ -39,8 +40,9 @@ class GuardTests(unittest.TestCase):
                                                        "TrueLayer__ApiBaseUrl": "https://api.truelayer-sandbox.com"}))
         self.assertEqual([], guard.check("monobank", {"Monobank__BaseUrl": "http://127.0.0.1:8123"}))
 
-    def test_unset_address_is_refused_because_the_api_default_is_production(self):
+    def test_unset_address_is_refused_because_most_api_defaults_are_production(self):
         self.assertTrue(guard.check("monobank", {}))
+        self.assertTrue(guard.check("binance", {}))
 
     def test_lookalike_hosts_are_refused(self):
         for url in ("https://testnet.binance.vision.evil.example", "https://api.binance.com@testnet.binance.vision",
@@ -70,6 +72,16 @@ class ScrubTests(unittest.TestCase):
     def test_ordinary_log_text_is_kept(self):
         line = '{"@l":"Error","@m":"Monobank API error (503) for account 3f2b1c9e-0000-4000-8000-000000000001"}'
         self.assertEqual(line, scrub.scrub(line))
+
+    def test_request_urls_and_migration_ids_are_kept(self):
+        # Intent: a failing call and a failing migration stay named in the kept log (review finding scrub-blob-erases-calls).
+        url = "Sending HTTP request GET http://127.0.0.1:40615/personal/statement/sandboxAccountBlack01/1766000000/1768000000"
+        migration = "Applying migration 20261220162059_M009_SyncDaysWithAVeryLongDescriptiveMigrationName"
+        self.assertEqual(url, scrub.scrub(url))
+        self.assertEqual(migration, scrub.scrub(migration))
+
+    def test_a_bare_key_blob_is_removed(self):
+        self.assertNotIn("Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MEFCQ0RFRkdISUpLTE1O", scrub.scrub("key Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MEFCQ0RFRkdISUpLTE1O end"))
 
 
 class ReplayTests(unittest.TestCase):

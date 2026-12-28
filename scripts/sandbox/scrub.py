@@ -16,7 +16,9 @@ PATTERNS = [
     (re.compile(r"(?i)(x-token|x-mbx-apikey|api[-_]?key|secret|token|password|passwd|authorization)(\\?[\"']?\s*[:=]\s*\\?[\"']?)[^\s\"'&,;}]{4,}"), r"\1\2[value]"),
     (re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b"), "[iban]"),
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
-    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}={0,2}"), "[blob]"),
+    # A key-like run: mixed case and a digit, delimited so URL path segments and migration ids stay.
+    (re.compile(r"(?<![A-Za-z0-9/_.:-])(?=[A-Za-z0-9+/]*\d)(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[A-Z])"
+                r"[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9/_.:-])"), "[blob]"),
 ]
 
 

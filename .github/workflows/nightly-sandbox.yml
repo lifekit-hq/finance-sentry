@@ -54,10 +54,9 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Build the API
-        run: |
-          dotnet restore backend/src/FinanceSentry.API --locked-mode
-          dotnet build backend/src/FinanceSentry.API -c Release --no-restore
+      # The sync command builds the API itself; the locked restore keeps that build on the lockfiles.
+      - name: Restore the API
+        run: dotnet restore backend/src/FinanceSentry.API --locked-mode
 
       - name: Sync ${{ matrix.provider }} against its sandbox
         env:

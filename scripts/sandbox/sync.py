@@ -4,7 +4,7 @@
 The same program runs in the nightly workflow and on a fix task's machine:
     scripts/sandbox-sync.sh <provider>
 
-It starts a throwaway Postgres (unless SANDBOX_DB_DSN names one), the API, and, for a provider with
+It starts a throwaway Postgres the API, and, for a provider with
 no sandbox, the recorded-reply server; signs in as the API's seeded smoke account with a token it
 signs itself; connects the provider; waits for the connect's first sync; then fails when the sync
 errored, the API logged at Error or Fatal, or no account or no transaction arrived. The API log is
@@ -25,6 +25,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import uuid
 from pathlib import Path
 
@@ -68,14 +69,21 @@ def http(method: str, url: str, token: str | None = None, body: dict | None = No
         req.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            raw = resp.read()
-            return resp.status, (json.loads(raw) if raw else None)
+            return resp.status, _decode(resp.read())
     except urllib.error.HTTPError as e:
-        raw = e.read()
-        try:
-            return e.code, json.loads(raw)
-        except ValueError:
-            return e.code, raw.decode(errors="replace")[:300]
+        return e.code, _decode(e.read())
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        raise RunFailed(f"{method} {urlsplit(url).path} did not answer: {type(e).__name__}: {e}") from e
+
+
+def _decode(raw: bytes):
+    """JSON when the body is JSON, else its first 300 characters: an API error page must not end the run."""
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw.decode(errors="replace")[:300]
 
 
 def error_lines(log_path: Path, since: str = "") -> list[str]:
@@ -104,8 +112,6 @@ class Stack:
         self.containers: list[str] = []
 
     def start_db(self) -> str:
-        if os.environ.get("SANDBOX_DB_DSN"):
-            return os.environ["SANDBOX_DB_DSN"]
         port, password = free_port(), secrets.token_hex(8)
         name = f"sandbox-pg-{uuid.uuid4().hex[:8]}"
         subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "-p", f"127.0.0.1:{port}:5432",
@@ -121,12 +127,8 @@ class Stack:
         self.db_exec = ["docker", "exec", "-i", name, "psql", "-U", "sandbox", "-d", "sandbox", "-tA"]
         return f"Host=127.0.0.1;Port={port};Database=sandbox;Username=sandbox;Password={password}"
 
-    def psql(self, dsn: str, sql: str) -> str:
-        cmd = getattr(self, "db_exec", None)
-        if cmd is None:
-            kv = dict(p.split("=", 1) for p in dsn.split(";") if "=" in p)
-            cmd = ["psql", f"postgresql://{kv['Username']}:{kv['Password']}@{kv['Host']}:{kv['Port']}/{kv['Database']}", "-tA"]
-        return subprocess.run(cmd, input=sql, capture_output=True, text=True, check=True).stdout.strip()
+    def psql(self, sql: str) -> str:
+        return subprocess.run(self.db_exec, input=sql, capture_output=True, text=True, check=True).stdout.strip()
 
     def spawn(self, argv: list[str], env: dict, log: Path | None = None, capture_stdout: bool = False,
               cwd: Path = ROOT) -> subprocess.Popen:
@@ -211,7 +213,7 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
     env = dict(os.environ)
     env.update({
         "ASPNETCORE_URLS": f"http://127.0.0.1:{port}",
-        "ASPNETCORE_ENVIRONMENT": os.environ.get("SANDBOX_API_ENV", "Production"),
+        "ASPNETCORE_ENVIRONMENT": "Production",
         "ConnectionStrings__Default": dsn,
         "Jwt__Secret": jwt_secret,
         "Encryption__Keys__1": base64.b64encode(secrets.token_bytes(32)).decode(),
@@ -220,24 +222,26 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
         **penv,
     })
     api_dll = ROOT / "backend/src/FinanceSentry.API/bin/Release/net10.0/FinanceSentry.API.dll"
-    if not api_dll.exists():
-        subprocess.run(["dotnet", "build", "backend/src/FinanceSentry.API", "-c", "Release", "-v", "q"],
-                       cwd=ROOT, check=True)
+    # Incremental: a fix task that edited backend code must never rerun a stale build.
+    subprocess.run(["dotnet", "build", "backend/src/FinanceSentry.API", "-c", "Release", "-v", "q"],
+                   cwd=ROOT, check=True)
     # The content root is the project folder: appsettings.json is read from there.
-    stack.spawn(["dotnet", str(api_dll)], env, log=raw_log, cwd=api_dll.parents[3])
+    api = stack.spawn(["dotnet", str(api_dll)], env, log=raw_log, cwd=api_dll.parents[3])
     base = API.format(port=port)
     deadline = time.time() + 300
     while time.time() < deadline:
+        if api.poll() is not None:
+            raise RunFailed(f"the API exited with code {api.returncode} before it became ready")
         try:
             if http("GET", f"{base}/health/ready")[0] == 200:
                 break
-        except Exception:
+        except RunFailed:
             pass
         time.sleep(2)
     else:
         raise RunFailed("the API did not become ready in 300 s")
 
-    user_id = stack.psql(dsn, f"select \"Id\" from auth.\"AspNetUsers\" where \"Email\" = '{SMOKE_EMAIL}';")
+    user_id = stack.psql(f"select \"Id\" from auth.\"AspNetUsers\" where \"Email\" = '{SMOKE_EMAIL}';")
     if not user_id:
         raise RunFailed("the API did not seed its smoke account")
     token = mint_token(jwt_secret, user_id)
