@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Runs one provider's sync end to end against its sandbox (or recorded replies) and judges it.
+
+The same program runs in the nightly workflow and on a fix task's machine:
+    scripts/sandbox-sync.sh <provider>
+
+It starts a throwaway Postgres (unless SANDBOX_DB_DSN names one), the API, and, for a provider with
+no sandbox, the recorded-reply server; signs in as the API's seeded smoke account with a token it
+signs itself; connects the provider; waits for the connect's first sync; then fails when the sync
+errored, the API logged at Error or Fatal, or no account or no transaction arrived. The API log is
+scrubbed and kept in SANDBOX_LOG_DIR (default: ./sandbox-logs).
+"""
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guard  # noqa: E402
+import scrub  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+SMOKE_EMAIL = "sandbox-nightly@example.test"
+API = "http://127.0.0.1:{port}/api/v1"
+REPLAY_TOKEN = "sandbox-replay-token-0001"
+SYNC_WAIT_SECONDS = 240
+
+
+class RunFailed(Exception):
+    pass
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def mint_token(secret: str, user_id: str) -> str:
+    """HS256 access token for the API's `app` audience, the shape AccessTokenValidationParameters accepts."""
+    head = b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    body = b64url(json.dumps({"sub": user_id, "aud": "app", "exp": int(time.time()) + 3600}).encode())
+    sig = hmac.new(secret.encode(), f"{head}.{body}".encode(), hashlib.sha256).digest()
+    return f"{head}.{body}.{b64url(sig)}"
+
+
+def http(method: str, url: str, token: str | None = None, body: dict | None = None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw)
+        except ValueError:
+            return e.code, raw.decode(errors="replace")[:300]
+
+
+def error_lines(log_path: Path) -> list[str]:
+    """Rendered messages of the API's Error and Fatal events (compact JSON log, one object a line)."""
+    found = []
+    for line in log_path.read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("@l") in ("Error", "Fatal"):
+            found.append(f'{event.get("@l")}: {event.get("@m", event.get("@mt", ""))}'[:400])
+    return found
+
+
+class Stack:
+    """The processes of one run; everything stops and is removed when it closes."""
+
+    def __init__(self, workdir: Path):
+        self.workdir = workdir
+        self.procs: list[subprocess.Popen] = []
+        self.containers: list[str] = []
+
+    def start_db(self) -> str:
+        if os.environ.get("SANDBOX_DB_DSN"):
+            return os.environ["SANDBOX_DB_DSN"]
+        port, password = free_port(), secrets.token_hex(8)
+        name = f"sandbox-pg-{uuid.uuid4().hex[:8]}"
+        subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "-p", f"127.0.0.1:{port}:5432",
+                        "-e", "POSTGRES_USER=sandbox", "-e", f"POSTGRES_PASSWORD={password}",
+                        "-e", "POSTGRES_DB=sandbox", "postgres:16-alpine"], check=True, capture_output=True)
+        self.containers.append(name)
+        for _ in range(60):
+            if subprocess.run(["docker", "exec", name, "pg_isready", "-U", "sandbox"], capture_output=True).returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise RunFailed("the throwaway Postgres did not become ready")
+        self.db_exec = ["docker", "exec", "-i", name, "psql", "-U", "sandbox", "-d", "sandbox", "-tA"]
+        return f"Host=127.0.0.1;Port={port};Database=sandbox;Username=sandbox;Password={password}"
+
+    def psql(self, dsn: str, sql: str) -> str:
+        cmd = getattr(self, "db_exec", None)
+        if cmd is None:
+            kv = dict(p.split("=", 1) for p in dsn.split(";") if "=" in p)
+            cmd = ["psql", f"postgresql://{kv['Username']}:{kv['Password']}@{kv['Host']}:{kv['Port']}/{kv['Database']}", "-tA"]
+        return subprocess.run(cmd, input=sql, capture_output=True, text=True, check=True).stdout.strip()
+
+    def spawn(self, argv: list[str], env: dict, log: Path | None = None, capture_stdout: bool = False) -> subprocess.Popen:
+        out = subprocess.PIPE if capture_stdout else (open(log, "w") if log else subprocess.DEVNULL)
+        p = subprocess.Popen(argv, env=env, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                             text=capture_stdout)
+        self.procs.append(p)
+        return p
+
+    def close(self):
+        for p in reversed(self.procs):
+            if p.poll() is None:
+                try:
+                    os.killpg(p.pid, 15)
+                    p.wait(timeout=20)
+                except Exception:
+                    os.killpg(p.pid, 9)
+        for c in self.containers:
+            subprocess.run(["docker", "rm", "-f", c], capture_output=True)
+
+
+def provider_env(provider: str, stack: Stack) -> dict[str, str]:
+    """Provider configuration for the API process; starts the replay server for a provider with no sandbox."""
+    if provider != "monobank":
+        raise RunFailed(f"provider {provider} is not wired into the sandbox run yet")
+    if os.environ.get("Monobank__BaseUrl"):
+        return {"Monobank__BaseUrl": os.environ["Monobank__BaseUrl"]}
+    p = stack.spawn([sys.executable, str(ROOT / "scripts/sandbox/replay_server.py"), "monobank",
+                     "--token", REPLAY_TOKEN], dict(os.environ), capture_stdout=True)
+    line = p.stdout.readline().strip()
+    if not line.isdigit():
+        raise RunFailed("the replay server did not start")
+    return {"Monobank__BaseUrl": f"http://127.0.0.1:{line}"}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("provider")
+    args = ap.parse_args()
+    log_dir = Path(os.environ.get("SANDBOX_LOG_DIR", "sandbox-logs")).resolve()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="sandbox-run-"))
+    raw_log = work / "api.log"
+    stack = Stack(work)
+    problems: list[str] = []
+    summary = ""
+    try:
+        summary = run(args.provider, stack, raw_log)
+    except RunFailed as e:
+        problems.extend(e.args[0] if isinstance(e.args[0], list) else [str(e)])
+    except subprocess.CalledProcessError as e:
+        problems.append(f"a setup command failed: {e.cmd[0]} exited {e.returncode}")
+    finally:
+        stack.close()
+        keep = log_dir / f"{args.provider}.log"
+        if raw_log.exists():
+            names = [n for n in os.environ.get("SCRUB_ENV", "").split(",") if n]
+            keep.write_text(scrub.scrub(raw_log.read_text(errors="replace"),
+                                        [os.environ[n] for n in names if os.environ.get(n)]))
+        shutil.rmtree(work, ignore_errors=True)
+    if problems:
+        print(f"FAILED {args.provider} sandbox sync:", file=sys.stderr)
+        for p in problems:
+            print(f"  - {scrub.scrub(p)}", file=sys.stderr)
+        print(f"  scrubbed API log: {log_dir / (args.provider + '.log')}", file=sys.stderr)
+        return 1
+    print(f"PASSED {args.provider} sandbox sync: {summary}")
+    return 0
+
+
+def run(provider: str, stack: Stack, raw_log: Path) -> str:
+    if provider not in guard.PROVIDER_KEYS:
+        raise RunFailed(f"unknown provider {provider}")
+    dsn = stack.start_db()
+    penv = provider_env(provider, stack)
+    refusal = guard.check(provider, penv)
+    if refusal:
+        raise RunFailed("refused to start: " + "; ".join(refusal))
+
+    port = free_port()
+    jwt_secret = secrets.token_hex(32)
+    env = dict(os.environ)
+    env.update({
+        "ASPNETCORE_URLS": f"http://127.0.0.1:{port}",
+        "ASPNETCORE_ENVIRONMENT": os.environ.get("SANDBOX_API_ENV", "Production"),
+        "ConnectionStrings__Default": dsn,
+        "Jwt__Secret": jwt_secret,
+        "Encryption__Keys__1": base64.b64encode(secrets.token_bytes(32)).decode(),
+        "Encryption__CurrentKeyVersion": "1",
+        "Auth__SmokeAccount__Email": SMOKE_EMAIL,
+        **penv,
+    })
+    stack.spawn(["dotnet", "run", "--project", "backend/src/FinanceSentry.API", "-c", "Release",
+                 "--no-launch-profile"], env, log=raw_log)
+    base = API.format(port=port)
+    deadline = time.time() + 300
+    while time.time() < deadline:
+        try:
+            if http("GET", f"{base}/health/ready")[0] == 200:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    else:
+        raise RunFailed("the API did not become ready in 300 s")
+
+    user_id = stack.psql(dsn, f"select \"Id\" from auth.\"AspNetUsers\" where \"Email\" = '{SMOKE_EMAIL}';")
+    if not user_id:
+        raise RunFailed("the API did not seed its smoke account")
+    token = mint_token(jwt_secret, user_id)
+
+    status, body = http("POST", f"{base}/accounts/monobank/connect", token, {"Token": REPLAY_TOKEN})
+    if status != 201:
+        raise RunFailed(f"connecting {provider} answered {status}: {str(body)[:300]}")
+
+    accounts, txs = wait_for_sync(base, token)
+    problems: list[str] = []
+    errors = error_lines(raw_log)
+    if errors:
+        problems.append(f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
+    for a in accounts:
+        if a.get("syncStatus") != "active":
+            problems.append(f"account sync status is {a.get('syncStatus')!r}, not 'active'")
+    if not accounts:
+        problems.append("the sync brought no accounts")
+    if txs == 0:
+        problems.append("the sync brought no transactions")
+    if problems:
+        raise RunFailed(problems)
+    return f"{len(accounts)} accounts, {txs} transactions, 0 Error events"
+
+
+def wait_for_sync(base: str, token: str) -> tuple[list[dict], int]:
+    deadline = time.time() + SYNC_WAIT_SECONDS
+    accounts: list[dict] = []
+    txs = 0
+    while time.time() < deadline:
+        status, body = http("GET", f"{base}/accounts", token)
+        accounts = (body.get("accounts") or []) if status == 200 and isinstance(body, dict) else []
+        if accounts and all(a.get("syncStatus") not in ("pending", "syncing") for a in accounts):
+            status, tb = http("GET", f"{base}/accounts/transactions?limit=1", token)
+            txs = (tb or {}).get("totalCount", 0) if status == 200 and isinstance(tb, dict) else 0
+            if txs or all(a.get("syncStatus") in ("active", "failed", "reauth_required") for a in accounts):
+                break
+        time.sleep(3)
+    return accounts, txs
+
+
+if __name__ == "__main__":
+    sys.exit(main())
