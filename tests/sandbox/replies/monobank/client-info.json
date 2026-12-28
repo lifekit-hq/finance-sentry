@@ -1,0 +1,22 @@
+{
+  "clientId": "sandboxClient01",
+  "name": "Sandbox Replay Client",
+  "webHookUrl": "",
+  "permissions": "psfj",
+  "accounts": [
+    {
+      "id": "sandboxAccountBlack01",
+      "sendId": "sandbox01",
+      "balance": 1250075,
+      "creditLimit": 0,
+      "type": "black",
+      "currencyCode": 980,
+      "cashbackType": "UAH",
+      "maskedPan": [
+        "537541******0001"
+      ],
+      "iban": "UA000000000000000000000000001"
+    }
+  ],
+  "jars": []
+}
