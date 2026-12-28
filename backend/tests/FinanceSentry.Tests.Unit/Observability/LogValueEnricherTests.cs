@@ -84,11 +84,11 @@ public class LogValueEnricherTests
         var configuration = new LoggerConfiguration();
         SerilogConfiguration.Configure(
             new HostBuilderContext(new Dictionary<object, object>()) { Configuration = new ConfigurationBuilder().Build() },
-            configuration);
+            configuration,
+            [new FormattingSink(new RenderedCompactJsonFormatter(), output)],
+            _ => null);
 
-        using (var serilog = configuration
-                   .WriteTo.Sink(new FormattingSink(new RenderedCompactJsonFormatter(), output))
-                   .CreateLogger())
+        using (var serilog = configuration.CreateLogger())
         using (var factory = new SerilogLoggerFactory(serilog))
         {
             write(factory.CreateLogger("FinanceSentry.Modules.Research.Application.Services.ThesisEventRecorder"));
