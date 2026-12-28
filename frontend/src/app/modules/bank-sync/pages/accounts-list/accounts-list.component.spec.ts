@@ -580,6 +580,19 @@ describe('AccountsListComponent reconnect and disconnect', () => {
     expect(dialog.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({title}));
   });
 
+  // FIS-117: the expired-Flex-token alert links to ?reconnect=ibkr-flex, which matched no target and opened nothing.
+  it('reconnect() on the IBKR Flex feed opens the IBKR form, where the Flex token is entered', () => {
+    const {cmp, connectStore, dialog} = setupActions('ibkr-flex');
+
+    cmp.reconnect({provider: 'ibkr-flex'});
+
+    expect(connectStore.selectPickedProvider).toHaveBeenCalledWith('ibkr');
+    expect(dialog.open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({title: 'Update IBKR Flex token'})
+    );
+  });
+
   it('offers no reconnect for a provider that re-authorises outside the connect flow', () => {
     const {cmp, dialog} = setupActions('ibkr');
 
@@ -688,6 +701,27 @@ describe('AccountsListComponent connection-health labels', () => {
     const row = element.querySelector('[data-testid="attention-row"]');
     expect(row?.textContent).toContain('AIB needs reconnecting');
     expect(row?.querySelector('cmn-button')?.textContent).toContain('Reconnect');
+  });
+
+  it('names a side feed that needs a new token on its own line, beside a synced institution', () => {
+    const element = setup({
+      provider: 'ibkr',
+      category: 'brokerage',
+      syncStatus: 'synced',
+      sideFeeds: [
+        {
+          provider: 'ibkr-flex',
+          name: 'IBKR Flex statement (trades and dividends)',
+          syncStatus: 'reconnect_needed',
+        },
+      ],
+    });
+
+    const line = element.querySelector('[data-testid="side-feed-line"]');
+    expect(line?.textContent).toContain('IBKR Flex statement (trades and dividends)');
+    expect(line?.textContent).toContain('needs a new token');
+    expect(line?.querySelector('cmn-button')?.textContent).toContain('Update token');
+    expect(element.querySelector('[data-testid="attention-row"]')).toBeNull();
   });
 
   it.each(['retrying', 'dormant'] as const)(

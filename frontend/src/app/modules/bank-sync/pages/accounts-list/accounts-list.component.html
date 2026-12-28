@@ -159,6 +159,22 @@
               </cmn-menu>
             </div>
 
+            @for (feed of inst.sideFeeds ?? []; track feed.provider) {
+              <div
+                class="flex items-center gap-cmn-3 border-b border-border-default bg-surface-bg px-cmn-4 py-cmn-2"
+                data-testid="side-feed-line"
+              >
+                <span class="h-2 w-2 shrink-0 rounded-full bg-status-error"></span>
+                <p class="min-w-0 flex-1 text-cmn-sm text-text-primary">
+                  {{ feed.name }}: {{ sideFeedProblem(feed) }}
+                </p>
+                @if (feed.provider in reconnectTargets) {
+                  <cmn-button (clicked)="reconnect(feed)" variant="primary" size="sm">
+                    Update token
+                  </cmn-button>
+                }
+              </div>
+            }
             <ul class="bg-surface-bg">
               <ng-container
                 *ngTemplateOutlet="

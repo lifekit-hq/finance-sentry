@@ -3,9 +3,10 @@ namespace FinanceSentry.Modules.Wealth.Application.Services;
 using FinanceSentry.Core.Interfaces;
 
 /// <summary>
-/// Spots a brokerage feed whose quotes have stopped moving: a liquid symbol whose per-share price on a weekday is
-/// the same as at its latest capture on an earlier weekday cannot be a live quote (a price that stays put across two
-/// trading days is a feed replaying its last answer). Weekends are never judged - the market is shut, so an unchanged
+/// Spots a brokerage feed whose quotes have stopped moving: a liquid symbol whose per-share price on a trading day is
+/// the same as at its latest capture on an earlier trading day cannot be a live quote (a price that stays put across
+/// two sessions is a feed replaying its last answer). Weekends and market holidays are never judged and their captures
+/// are never the one compared with - the market is shut, so such a capture only repeats the last close and an unchanged
 /// price is the truth.
 /// <para>
 /// A symbol is not judged when it is not an exchange quote at all (idle cash, REIT units and bonds priced off a
@@ -13,8 +14,7 @@ using FinanceSentry.Core.Interfaces;
 /// days, at least <see cref="IlliquidShare"/> of its weekday-to-weekday moves were unchanged (over at least
 /// <see cref="MinHistoryMoves"/> moves), a thinly traded ETF that sits on one price for days is normal for it. A
 /// symbol with less history than that is treated as liquid, so a new holding can raise a flag on a coincidence; the
-/// cost of a false flag is a stale marker on the day, never a changed figure. The day after a market holiday also
-/// reads as unchanged for every symbol, for the same reason.
+/// cost of a false flag is a stale marker on the day, never a changed figure.
 /// </para>
 /// </summary>
 public static class FrozenQuoteDetector
@@ -32,11 +32,11 @@ public static class FrozenQuoteDetector
     public static bool HasFrozenLiquidQuote(
         IReadOnlyList<BrokerageHoldingSummary> holdings, IReadOnlyList<DailySymbolPrice> history, DateOnly today)
     {
-        if (!IsWeekday(today))
+        if (!UsMarketCalendar.IsTradingDay(today))
             return false;
 
         var pricesBySymbol = history
-            .Where(p => IsWeekday(p.Date) && p.Date < today && p.PricePerShare > 0m)
+            .Where(p => UsMarketCalendar.IsTradingDay(p.Date) && p.Date < today && p.PricePerShare > 0m)
             .GroupBy(p => p.Symbol, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderBy(p => p.Date).Select(p => p.PricePerShare).ToList(), StringComparer.OrdinalIgnoreCase);
 
@@ -78,7 +78,4 @@ public static class FrozenQuoteDetector
 
     private static bool SamePrice(decimal a, decimal b)
         => Math.Abs(a - b) <= Math.Max(a, b) * SamePriceTolerance;
-
-    private static bool IsWeekday(DateOnly date)
-        => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
 }

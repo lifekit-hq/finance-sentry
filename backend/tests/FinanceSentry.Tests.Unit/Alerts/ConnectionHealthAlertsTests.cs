@@ -33,6 +33,18 @@ public class ConnectionHealthAlertsTests
             && a.HealthState == "ActionRequired"), default), Times.Once);
     }
 
+    // FIS-117: IBKR refused the Flex token (1012); the alert named "ibkr-flex" and its link opened nothing.
+    [Fact]
+    public async Task An_expired_Flex_token_alert_names_the_feed_in_words_says_the_token_expired_and_links_to_the_Flex_form()
+    {
+        await _service.EscalateSyncFailureAlertAsync(_userId, "ibkr-flex", null, null, "1012");
+
+        _repo.Verify(r => r.AddAsync(It.Is<Alert>(a =>
+            a.Title == "Sync failed for IBKR Flex statement (trades and dividends)"
+            && a.Message.Contains("token has expired")
+            && a.AppPath == "/accounts/list?reconnect=ibkr-flex"), default), Times.Once);
+    }
+
     [Theory]
     [InlineData(SyncFailureClass.Outage)]
     [InlineData(SyncFailureClass.Unknown)]

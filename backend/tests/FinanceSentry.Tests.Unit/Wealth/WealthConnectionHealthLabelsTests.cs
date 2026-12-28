@@ -208,8 +208,8 @@ public class WealthConnectionHealthLabelsTests
 
         var summary = await SummaryAsync(
             [],
-            [Connection("ibkr", ConnectionHealthState.Degraded), Connection("ibkr-flex", ConnectionHealthState.Failing)],
-            HealthOptions.With("ibkr", "ibkr-flex"),
+            [Connection("ibkr", ConnectionHealthState.Degraded), Connection("ibkr", ConnectionHealthState.Failing)],
+            HealthOptions.With("ibkr"),
             brokerage: holdings);
 
         Institution(summary, "ibkr").SyncStatus.Should().Be("retrying");
@@ -279,18 +279,61 @@ public class WealthConnectionHealthLabelsTests
         Institution(summary, "ibkr").SyncStatus.Should().Be(label);
     }
 
+    // FIS-117, from FIS-118's reproduction: the live feed synced 9 minutes ago while the Flex token was refused (1012).
     [Fact]
-    public async Task IBKR_Flex_counts_toward_the_IBKR_institution_only_while_it_is_listed_itself()
+    public async Task A_side_feed_needing_action_does_not_label_the_institution_its_live_feed_keeps_fresh()
+    {
+        BrokerageHoldingSummary[] holdings = [new("AAPL", "STK", 1m, 100m, DateTime.UtcNow.AddMinutes(-9), "ibkr")];
+        ConnectionHealthEntry[] health =
+            [Connection("ibkr", ConnectionHealthState.Healthy), Connection("ibkr-flex", ConnectionHealthState.ActionRequired)];
+
+        var summary = await SummaryAsync([], health, HealthOptions.With("ibkr", "ibkr-flex"), brokerage: holdings);
+
+        Institution(summary, "ibkr").SyncStatus.Should().Be("synced");
+        summary.Headline!.Reasons.Should().NotContain(r => r.Code == HeadlineReasonCode.StaleSource);
+    }
+
+    [Fact]
+    public async Task A_side_feed_needing_action_is_shown_as_its_own_named_line()
     {
         BrokerageHoldingSummary[] holdings = [new("AAPL", "STK", 1m, 100m, DateTime.UtcNow, "ibkr")];
         ConnectionHealthEntry[] health =
-            [Connection("ibkr", ConnectionHealthState.Healthy), Connection("ibkr-flex", ConnectionHealthState.Failing)];
+            [Connection("ibkr", ConnectionHealthState.Healthy), Connection("ibkr-flex", ConnectionHealthState.ActionRequired)];
 
-        var shadowFlex = await SummaryAsync([], health, HealthOptions.With("ibkr"), brokerage: holdings);
-        var listedFlex = await SummaryAsync([], health, HealthOptions.With("ibkr", "ibkr-flex"), brokerage: holdings);
+        var summary = await SummaryAsync([], health, HealthOptions.With("ibkr", "ibkr-flex"), brokerage: holdings);
 
-        Institution(shadowFlex, "ibkr").SyncStatus.Should().Be("synced");
-        Institution(listedFlex, "ibkr").SyncStatus.Should().Be("retrying");
+        Institution(summary, "ibkr").SideFeeds.Should().ContainSingle().Which.Should().Be(
+            new SideFeedDto("ibkr-flex", "IBKR Flex statement (trades and dividends)", "reconnect_needed"));
+    }
+
+    [Fact]
+    public async Task A_healthy_side_feed_has_no_line_and_a_shadow_one_is_not_read()
+    {
+        BrokerageHoldingSummary[] holdings = [new("AAPL", "STK", 1m, 100m, DateTime.UtcNow, "ibkr")];
+        ConnectionHealthEntry[] health =
+            [Connection("ibkr", ConnectionHealthState.Healthy), Connection("ibkr-flex", ConnectionHealthState.ActionRequired)];
+
+        var healthy = await SummaryAsync(
+            [], [Connection("ibkr", ConnectionHealthState.Healthy), Connection("ibkr-flex", ConnectionHealthState.Healthy)],
+            HealthOptions.With("ibkr", "ibkr-flex"), brokerage: holdings);
+        var shadow = await SummaryAsync([], health, HealthOptions.With("ibkr"), brokerage: holdings);
+
+        Institution(healthy, "ibkr").SideFeeds.Should().BeNull();
+        Institution(shadow, "ibkr").SideFeeds.Should().BeNull();
+        Institution(shadow, "ibkr").SyncStatus.Should().Be("synced");
+    }
+
+    [Fact]
+    public async Task A_Flex_only_institution_still_shows_the_Flex_health_because_it_has_nothing_else()
+    {
+        BrokerageHoldingSummary[] holdings = [new("AAPL", "STK", 1m, 100m, DateTime.UtcNow, "ibkr")];
+
+        var summary = await SummaryAsync(
+            [], [Connection("ibkr-flex", ConnectionHealthState.ActionRequired)],
+            HealthOptions.With("ibkr", "ibkr-flex"), brokerage: holdings);
+
+        Institution(summary, "ibkr").SyncStatus.Should().Be("reconnect_needed");
+        Institution(summary, "ibkr").SideFeeds.Should().BeNull();
     }
 
     [Fact]

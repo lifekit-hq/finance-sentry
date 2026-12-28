@@ -107,10 +107,13 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
     private static AlertDraft SyncFailureDraft(
         string provider, Guid? accountId, string? accountName, string? errorCode, SyncFailureClass failureClass)
     {
-        var label = accountName ?? provider;
+        var feed = ConnectionHealthSurface.FeedName(provider);
+        var label = accountName ?? feed;
         var detail = errorCode is null ? string.Empty : $" (error: {errorCode})";
         var advice = failureClass switch
         {
+            SyncFailureClass.Credential when IsTokenExpired(provider, errorCode) =>
+                "Its token has expired. Create a new token in IBKR and enter it on the Accounts page.",
             SyncFailureClass.Credential => "Please reconnect or check your credentials.",
             SyncFailureClass.Outage => "The provider is not responding. We are retrying automatically and will clear this once it recovers.",
             _ => "We are retrying automatically. If this keeps happening, check the connection in settings.",
@@ -119,8 +122,12 @@ public class AlertGeneratorService(IAlertRepository alerts, IPolicyAckReader pol
         return new AlertDraft(
             AlertType.SyncFailure, AlertSeverity.Error, SyncFailureReferenceId(provider, accountId), accountName,
             $"Sync failed for {label}",
-            $"We couldn't sync your {provider} account{detail}. {advice}");
+            $"We couldn't sync your {feed} account{detail}. {advice}");
     }
+
+    // IBKR answers 1012 "Token has expired" to a Flex request: the one credential failure whose cause it names.
+    private static bool IsTokenExpired(string provider, string? errorCode)
+        => provider.Equals("ibkr-flex", StringComparison.OrdinalIgnoreCase) && errorCode == "1012";
 
     public Task ResolveSyncFailureAlertAsync(
         Guid userId, string provider, Guid? accountId, CancellationToken ct = default)

@@ -173,4 +173,51 @@ public class FrozenQuoteDetectorTests
 
         FrozenQuoteDetector.HasFrozenLiquidQuote([Holding("AAA", 12.5m)], history, Monday).Should().BeTrue();
     }
+
+    // FIS-117, from FIS-118: KYIV (12.49) and MHPC (4.8201) read the same at the Fri 25 Dec 2026 capture (a US market
+    // holiday) and the Mon 28 Dec pre-open capture, and the net-worth snapshot marked the brokerage sleeve stale.
+    // The Thu 24 Dec prices are not the production ones (not read from it); only that they differ from the holiday's matters.
+    [Fact]
+    public void AHolidayCaptureIsNoSession_TheDayAfterIsComparedWithTheLastTradingDay()
+    {
+        var holiday = new DateOnly(2026, 12, 25);
+        var monday = new DateOnly(2026, 12, 28);
+        var history = new[]
+        {
+            Price("KYIV", new DateOnly(2026, 12, 24), 12.31m), Price("KYIV", holiday, 12.49m),
+            Price("MHPC", new DateOnly(2026, 12, 24), 4.79m), Price("MHPC", holiday, 4.8201m),
+        };
+
+        FrozenQuoteDetector.HasFrozenLiquidQuote([Holding("KYIV", 12.49m), Holding("MHPC", 4.8201m)], history, monday)
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void ANoTradingDayIsNeverJudged_AMarketHolidayEvenOnAWeekday()
+    {
+        var history = new[] { Price("KYIV", new DateOnly(2026, 12, 24), 12.49m) };
+
+        FrozenQuoteDetector.HasFrozenLiquidQuote([Holding("KYIV", 12.49m)], history, new DateOnly(2026, 12, 25)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AFeedThatRepeatsItsPriceAcrossARealSession_IsStillFrozenAfterAHoliday()
+    {
+        // Thu 24 Dec and Mon 28 Dec: the Friday 25th holiday sits between, and Dec 24's session did trade.
+        var history = new[] { Price("KYIV", new DateOnly(2026, 12, 24), 12.49m), Price("KYIV", new DateOnly(2026, 12, 25), 12.49m) };
+
+        FrozenQuoteDetector.HasFrozenLiquidQuote([Holding("KYIV", 12.49m)], history, new DateOnly(2026, 12, 28)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(2026, 12, 25, true)]  // Christmas, a Friday
+    [InlineData(2026, 12, 24, false)]
+    [InlineData(2026, 4, 3, true)]    // Good Friday 2026
+    [InlineData(2027, 12, 24, true)]  // Christmas falls on a Saturday: observed on the Friday
+    [InlineData(2027, 12, 31, false)] // New Year's Day 2028 is a Saturday and closes nothing
+    [InlineData(2026, 11, 26, true)]  // Thanksgiving
+    [InlineData(2026, 7, 3, true)]    // Independence Day on a Saturday: observed on the Friday
+    [InlineData(2026, 12, 26, false)] // a Saturday is no trading day, but it is no holiday either
+    public void TheCalendarKnowsTheNyseHolidays(int year, int month, int day, bool holiday)
+        => UsMarketCalendar.IsHoliday(new DateOnly(year, month, day)).Should().Be(holiday);
 }
