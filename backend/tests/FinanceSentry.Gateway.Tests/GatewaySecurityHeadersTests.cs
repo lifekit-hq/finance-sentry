@@ -47,46 +47,28 @@ public sealed class GatewaySecurityHeadersTests(GatewayEndpointContractTests.Gat
         Assert.All(imageHosts, host => Assert.Contains(host, connectHosts));
     }
 
-    // The browser reporter sends to the tracker's own origin, which only the deploy knows: its DSN adds that origin to
-    // connect-src, and without a DSN the policy is the configured one.
+    // The browser reporter sends to the tracker's own origin, which only the deploy knows: an https DSN adds that
+    // origin to connect-src; without a DSN, or with a plain-http one, the policy is the configured one.
     [Fact]
-    public void Policy_AllowsTheBrowserReportersTrackerOrigin()
-    {
-        var settings = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build()
-            .AsEnumerable().Append(new("Gateway:ErrorReporterDsn", "https://0123456789abcdef0123456789abcdef@tracker.example:18898/4"));
-        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-
-        var connect = RemoteSourcesWithSelf(GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"], "connect-src");
-
-        Assert.Contains("https://tracker.example:18898", connect);
-        Assert.DoesNotContain(connect, source => source.Contains('@') || source.Contains("0123456789abcdef"));
-    }
-
-    [Fact]
-    public void Policy_IsUnchangedWithoutABrowserReporterDsn()
-    {
-        var config = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build();
-
-        var policy = GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"];
-        var connect = RemoteSourcesWithSelf(policy, "connect-src");
-
-        Assert.Equal(config["Gateway:SecurityHeaders:Content-Security-Policy"], policy);
-        Assert.DoesNotContain("tracker.example:18898", string.Join(' ', connect));
-        Assert.Equal("'self'", connect[0]);
-    }
-
-    // Only an https DSN names a page-reachable origin; a plain-http one leaves the policy as configured.
-    [Fact]
-    public void Policy_IgnoresAnHttpBrowserReporterDsn()
+    public void Policy_AddsTheBrowserReportersHttpsTrackerOriginAndNothingElse()
     {
         var configured = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build();
-        var settings = configured.AsEnumerable().Append(new("Gateway:ErrorReporterDsn", "http://0123456789abcdef0123456789abcdef@tracker.example:18898/4"));
-        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var configuredPolicy = configured["Gateway:SecurityHeaders:Content-Security-Policy"];
 
-        Assert.Equal(
-            GatewaySecurityHeaders.FromConfig(configured)["Content-Security-Policy"],
-            GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"]);
+        var https = WithDsn(configured, "https://0123456789abcdef0123456789abcdef@tracker.example:18898/4");
+        var connect = RemoteSourcesWithSelf(GatewaySecurityHeaders.FromConfig(https)["Content-Security-Policy"], "connect-src");
+        Assert.Contains("https://tracker.example:18898", connect);
+        Assert.DoesNotContain(connect, source => source.Contains('@') || source.Contains("0123456789abcdef"));
+
+        Assert.Equal(configuredPolicy, GatewaySecurityHeaders.FromConfig(configured)["Content-Security-Policy"]);
+        var http = WithDsn(configured, "http://0123456789abcdef0123456789abcdef@tracker.example:18898/4");
+        Assert.Equal(configuredPolicy, GatewaySecurityHeaders.FromConfig(http)["Content-Security-Policy"]);
     }
+
+    private static IConfiguration WithDsn(IConfiguration configured, string dsn)
+        => new ConfigurationBuilder()
+            .AddInMemoryCollection(configured.AsEnumerable().Append(new("Gateway:ErrorReporterDsn", dsn)))
+            .Build();
 
     private static string[] RemoteSourcesWithSelf(string csp, string directive)
         => csp.Split(';', StringSplitOptions.TrimEntries)
