@@ -8,6 +8,8 @@ using Sentry;
 /// provider response bodies. Pattern-based, so it errs on the side of removing: a long number, a decimal
 /// with a fraction or a JSON body is replaced whether or not it was money. It runs as the SDK's BeforeSend
 /// and BeforeBreadcrumb, so every event and breadcrumb passes it whatever raised it.
+/// Internal ids (a user, connection or account GUID) are kept: they name a row in this product's own database,
+/// say nothing about the person or their money, and are what ties a report to the connection that failed.
 /// </summary>
 public static partial class ErrorScrubber
 {
@@ -26,7 +28,9 @@ public static partial class ErrorScrubber
 
     // Provider bodies reach a message as a JSON object or array, or as text after a marker such as "body:".
     // Both go to the end of the string: a body is the last thing a message carries.
-    [GeneratedRegex(@"(?:\{|\[)\s*""[\s\S]*$|(?:response body|responsebody|body|content|payload|response)\s*[:=]\s*\S[\s\S]*$", RegexOptions.IgnoreCase)]
+    // Serilog renders a string value in quotes and escapes the quotes inside it, so a body that arrives as a
+    // property ({Error} given an exception's message) reads {\"error\":...}: backslashes may precede the quote.
+    [GeneratedRegex(@"(?:\{|\[)\s*\\*""[\s\S]*$|(?:response body|responsebody|body|content|payload|response)\s*[:=]\s*\S[\s\S]*$", RegexOptions.IgnoreCase)]
     private static partial Regex Body();
 
     [GeneratedRegex(@"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b")]

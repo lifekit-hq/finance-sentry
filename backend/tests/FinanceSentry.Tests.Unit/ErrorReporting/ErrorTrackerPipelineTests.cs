@@ -1,15 +1,19 @@
 namespace FinanceSentry.Tests.Unit.ErrorReporting;
 
 using System.Text.Json;
+using FinanceSentry.API.Errors;
 using FinanceSentry.Infrastructure.ErrorReporting;
+using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FluentAssertions;
 using Sentry;
 using Sentry.Extensibility;
 using Sentry.Protocol.Envelopes;
 using FinanceSentry.Infrastructure.Observability;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
 using Xunit;
@@ -17,11 +21,13 @@ using Xunit;
 /// <summary>
 /// The ask: unhandled exceptions plus Serilog events at Error and above reach the tracker, Information events
 /// travel as breadcrumbs, the release is the deployed commit, the environment is production, and nothing carries an
-/// amount or an account number. The real SDK and Serilog sink run against a transport that keeps what would be sent.
+/// amount, an account number or a provider's response body. The real SDK and Serilog sink run against a transport that
+/// keeps what would be sent.
 /// </summary>
 public sealed class ErrorTrackerPipelineTests : IDisposable
 {
     private const string Commit = "7a4324ea0e5d4c0b9ad1f9d1d0b3a1e6c2f8b9d4";
+    private static readonly Guid ConnectionId = Guid.Parse("0f6c7f1e-52c1-4a1c-9d3e-5a1c7bb0a0aa");
     private readonly RecordingTransport _transport = new();
     private readonly IDisposable _sdk;
     private readonly Serilog.Core.Logger _logger;
@@ -89,6 +95,75 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         var root = _transport.Events().Single().RootElement;
         root.GetProperty("exception").GetProperty("values")[0].GetProperty("value").GetString()
             .Should().Be("TrueLayer 500: [removed]");
+    }
+
+    // Every log line that writes a provider's response body as a property, with a body that provider answers.
+    // Serilog quotes the property and escapes the quotes inside it, which is how a body reached the tracker.
+    public static TheoryData<LogEventLevel, string, object[], string> BodyCarryingLines => new()
+    {
+        // AccountDiscoveryService and FinalizeTrueLayerConnectCommand; the body TrueLayer answered for a bank with no cards.
+        {
+            LogEventLevel.Information,
+            "TrueLayer /cards unavailable for connection {ConnectionId}: {Error}",
+            [ConnectionId, "TrueLayer API error (501) on /data/v1/cards: {\"error_description\":\"Feature not supported by the provider\",\"error\":\"endpoint_not_supported\",\"error_details\":{}}"],
+            "TrueLayer /cards unavailable for connection 0f6c7f1e-52c1-4a1c-9d3e-5a1c7bb0a0aa: \"TrueLayer API error (501) on /data/v1/cards: [removed]"
+        },
+        // AnthropicLlmClient; the Messages API's error body.
+        {
+            LogEventLevel.Warning,
+            "Anthropic Messages API returned {Status}: {Body}",
+            [529, "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"],
+            "Anthropic Messages API returned 529: \"[removed]"
+        },
+        // OpenClawAgentConversationService's two lines; OpenClaw's error object.
+        {
+            LogEventLevel.Warning,
+            "OpenClaw API returned {Status}: {Body}",
+            [502, "{\"error\":{\"message\":\"internal error\",\"type\":\"api_error\"}}"],
+            "OpenClaw API returned 502: \"[removed]"
+        },
+        {
+            LogEventLevel.Warning,
+            "OpenClaw stream reported an error: {Error}",
+            ["{\"message\":\"internal error\",\"type\":\"api_error\"}"],
+            "OpenClaw stream reported an error: \"[removed]"
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(BodyCarryingLines))]
+    public async Task A_provider_body_logged_as_a_property_is_removed_from_its_breadcrumb(
+        LogEventLevel level, string template, object[] values, string expected)
+    {
+        _logger.Write(level, template, values);
+        _logger.Error("Sync failed for connection {ConnectionId}", ConnectionId);
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        var root = _transport.Events().Should().ContainSingle().Subject.RootElement;
+        root.GetProperty("breadcrumbs").EnumerateArray().Select(crumb => crumb.GetProperty("message").GetString())
+            .Should().ContainSingle().Which.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task The_api_exception_handler_sends_no_provider_body_in_its_event_or_breadcrumb()
+    {
+        using var loggerFactory = LoggerFactory.Create(logging => logging.AddSerilog(_logger));
+        var handler = new ApiExceptionHandler(loggerFactory.CreateLogger<ApiExceptionHandler>());
+
+        // A 4xx answer is logged at Warning (a breadcrumb), a 5xx one at Error (the event).
+        await handler.TryHandleAsync(
+            new DefaultHttpContext(),
+            new MonobankException("MONOBANK_HTTP_ERROR", "Monobank API error (400): {\"errorDescription\":\"Unknown account\"}", 400),
+            CancellationToken.None);
+        await handler.TryHandleAsync(
+            new DefaultHttpContext(),
+            new MonobankException("MONOBANK_SERVER_ERROR", "Monobank API error (500): {\"errorDescription\":\"Unknown error\"}", 500),
+            CancellationToken.None);
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        var json = _transport.Events().Should().ContainSingle().Subject;
+        json.RootElement.GetProperty("breadcrumbs").GetArrayLength().Should().Be(1);
+        json.RootElement.GetRawText().Should().NotContain("errorDescription").And.NotContain("Unknown account").And.NotContain("Unknown error");
     }
 
     [Fact]
