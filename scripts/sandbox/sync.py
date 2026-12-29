@@ -108,8 +108,7 @@ def _events(log_path: Path, since: str):
 def error_lines(log_path: Path, since: str = "") -> list[str]:
     """Rendered messages of the API's Error and Fatal events from `since` on.
 
-    Counting starts at the connect call: on a fresh database the API's startup logs its migration-history
-    probe at Error before the first table exists, which is not a sync fault.
+    Counting starts at the connect call, so the judgement covers the sync and not the API's startup.
     """
     return [f'{e.get("@l")}: {e.get("@m", e.get("@mt", ""))}'[:400]
             for e in _events(log_path, since) if e.get("@l") in ("Error", "Fatal")]

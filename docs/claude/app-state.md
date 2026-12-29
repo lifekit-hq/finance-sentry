@@ -371,6 +371,9 @@ A ticker, a currency code, a date range or any other value that came from a pers
 
 A logged ticker or symbol goes through `LogValue.Escape` at its call site even when it came from the database. A new log line is usually copied from a neighbouring one, so one raw neighbour spreads, and a request path that reaches an existing raw line later turns it into a CodeQL alert.
 
+#### An expected failure a library logs at Error
+Every sink of the shared Serilog setup sits behind `ExpectedLevelSink` (Infrastructure/Observability), which writes an event a rule names at a lower level and never raises one. The rules: EF's failed read of a migrations history table that does not exist yet (`MigrationHistoryRead`, every host), and in the API, while it starts (`StartupReadiness`: until the first ready answer, at most a minute after the host started), the `hangfire` check's Unhealthy result and the readiness 503 request line (`StartupLogLevels`). A fresh-database boot logs nothing at Error (`FreshDatabaseStartupLogTests`); after startup the same readiness lines are Error again.
+
 
 ### Test-harness gotchas
 

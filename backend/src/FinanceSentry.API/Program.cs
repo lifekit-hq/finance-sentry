@@ -1,4 +1,5 @@
 using Serilog;
+using Serilog.Core;
 using FinanceSentry.API.Adapters;
 using FinanceSentry.API.Authentication;
 using FinanceSentry.API.Commands;
@@ -26,7 +27,12 @@ using DashboardObservability = FinanceSentry.Infrastructure.Observability.Hangfi
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog(SerilogConfiguration.Configure);
+builder.Services.AddSingleton<StartupReadiness>();
+builder.Host.UseSerilog((context, services, configuration) => SerilogConfiguration.Configure(
+    context,
+    configuration,
+    services.GetServices<ILogEventSink>(),
+    StartupLogLevels.ExpectedLevel(services.GetRequiredService<StartupReadiness>())));
 
 // Edge gateway (025, FR-006): honor X-Forwarded-* set by the reverse proxy so the real client IP
 // and scheme reach Serilog request logs — instead of the gateway's bridge address. Only the hops named
@@ -104,7 +110,7 @@ builder.Services.AddHealthChecks()
         tags: ["ready"])
     .AddHangfire(
         options => options.MinimumAvailableServers = 1,
-        name: "hangfire",
+        name: StartupReadiness.HangfireCheck,
         tags: ["ready"])
     .AddCheck<StartupMigrationsHealthCheck>(
         StartupMigrationsHealthCheck.Name,
@@ -125,6 +131,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+var startup = app.Services.GetRequiredService<StartupReadiness>();
+app.Lifetime.ApplicationStarted.Register(startup.HostStarted);
 
 // The static Serilog logger exists from here; last-chance hook so a crash is flushed to the log file.
 FatalErrorHook.Register();
@@ -184,7 +193,13 @@ if (args.Length > 0 && RetentionCommand.Handles(args[0]))
 
 // Must run before request logging so logs capture the real client IP (025, FR-006).
 app.UseForwardedHeaders();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = StartupLogLevels.RequestLevel(startup, options.GetLevel);
+    // The static logger belongs to the last host built in this process; this host's own logger
+    // sends request lines to its own sinks.
+    options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+});
 app.UseCors("Frontend");
 app.UseExceptionHandler();
 app.UseAuthentication();
@@ -220,10 +235,14 @@ app.MapHangfireDashboardWithAuthorizationPolicy(AuthPolicies.RequireOwner, "/han
 app.MapObservabilityMetricsEndpoint().AllowAnonymous();
 
 // Readiness (SC-003): overall + per-dependency status.
-app.MapHealthChecks("/api/v1/health/ready", new HealthCheckOptions
+app.MapHealthChecks(StartupReadiness.Path, new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("ready"),
-    ResponseWriter = ReadinessResponseWriter.WriteAsync,
+    ResponseWriter = (context, report) =>
+    {
+        startup.Answered(report.Status);
+        return ReadinessResponseWriter.WriteAsync(context, report);
+    },
 }).AllowAnonymous();
 
 // Record per-job outcome + duration metrics as jobs reach terminal states (FR-002).

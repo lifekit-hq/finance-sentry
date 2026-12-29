@@ -2,6 +2,8 @@ namespace FinanceSentry.Infrastructure.Observability;
 
 using Microsoft.Extensions.Hosting;
 using Serilog;
+using Serilog.Configuration;
+using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
 
@@ -14,26 +16,39 @@ using Serilog.Formatting.Compact;
 /// Suppresses the EF Core <c>Database.Command</c> SQL flood that made grep-based triage slow (FR-011,
 /// override-able via config), enriches every event with a bounded <c>module</c> + <c>app</c>, and escapes
 /// line breaks and other control characters in every property value (<see cref="LogValueEnricher"/>).
+/// An event that is expected although its source logs it at Error is written at a lower level
+/// (<see cref="ExpectedLevelSink"/>): EF's failed read of a migrations history table that does not exist yet
+/// (<see cref="MigrationHistoryRead"/>), and whichever events the host names.
 /// </summary>
 public static class SerilogConfiguration
 {
     private const string AppName = "finance-sentry";
 
-    /// <summary>Matches the <c>UseSerilog</c> host callback signature; tags events <c>app=finance-sentry</c>.</summary>
-    public static void Configure(HostBuilderContext context, LoggerConfiguration loggerConfiguration)
-        => Configure(context, loggerConfiguration, AppName);
+    /// <summary>
+    /// The api's setup, tagged <c>app=finance-sentry</c>, for the <c>UseSerilog</c> callback that receives the
+    /// host's services. <paramref name="expectedLevel"/> names the api's own expected events, and every sink in
+    /// <paramref name="hostSinks"/> (a test host's capture) receives what the console does.
+    /// </summary>
+    public static void Configure(
+        HostBuilderContext context,
+        LoggerConfiguration loggerConfiguration,
+        IEnumerable<ILogEventSink> hostSinks,
+        Func<LogEvent, LogEventLevel?> expectedLevel)
+        => Configure(context, loggerConfiguration, AppName, hostSinks, expectedLevel);
 
     /// <summary>
     /// The same setup for another host of this product (the MCP server), tagged with its own
     /// <c>app</c> so the shared log stream tells the processes apart.
     /// </summary>
     public static Action<HostBuilderContext, LoggerConfiguration> For(string appName)
-        => (context, loggerConfiguration) => Configure(context, loggerConfiguration, appName);
+        => (context, loggerConfiguration) => Configure(context, loggerConfiguration, appName, [], _ => null);
 
     private static void Configure(
         HostBuilderContext context,
         LoggerConfiguration loggerConfiguration,
-        string appName)
+        string appName,
+        IEnumerable<ILogEventSink> hostSinks,
+        Func<LogEvent, LogEventLevel?> hostExpectedLevel)
     {
         var configuration = context.Configuration;
 
@@ -49,6 +64,14 @@ public static class SerilogConfiguration
             // Last: root enrichers run after the request scope's and a contextual logger's properties
             // are attached, so this one sees every property the line will render.
             .Enrich.With<LogValueEnricher>()
-            .WriteTo.Console(new RenderedCompactJsonFormatter());
+            .WriteTo.Sink(LoggerSinkConfiguration.Wrap(
+                sink => new ExpectedLevelSink(
+                    sink, logEvent => MigrationHistoryRead.ExpectedLevel(logEvent) ?? hostExpectedLevel(logEvent)),
+                writeTo =>
+                {
+                    writeTo.Console(new RenderedCompactJsonFormatter());
+                    foreach (var sink in hostSinks)
+                        writeTo.Sink(sink);
+                }));
     }
 }
