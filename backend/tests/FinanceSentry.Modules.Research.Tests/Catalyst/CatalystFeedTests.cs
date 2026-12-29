@@ -262,4 +262,18 @@ public sealed class CatalystFeedTests
         await read.Should().ThrowAsync<CatalystFeedException>().WithMessage("*HTTP 400*");
         http.Requested.Should().ContainSingle();
     }
+
+    // A 501 is the one 5xx that is permanent: a provider answers it for a feature it does not offer, and asking again only
+    // repeats it. Source: the error tracker's report of TrueLayer's 501 for /cards, retried as if transient.
+    [Fact]
+    public async Task GdeltClient_DoesNotRetryAnEndpointItDoesNotSupport()
+    {
+        var http = new ScriptedHttp(_ => (HttpStatusCode.NotImplemented, "Not Implemented"));
+        var client = Gdelt(http, new AutoAdvanceClock(DateTimeOffset.UnixEpoch));
+
+        var read = () => client.GetDailyVolumeAsync("HBM memory", 14);
+
+        await read.Should().ThrowAsync<CatalystFeedException>().WithMessage("*HTTP 501*");
+        http.Requested.Should().ContainSingle();
+    }
 }

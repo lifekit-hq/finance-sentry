@@ -85,7 +85,7 @@ public sealed class CatalystOptions
     /// </summary>
     public int GdeltMinIntervalSeconds { get; set; } = 10;
 
-    /// <summary>Tries per phrase when GDELT throttles (429) or fails (5xx); 1 turns the retry off.</summary>
+    /// <summary>Tries per phrase when GDELT throttles (429) or fails (5xx other than 501); 1 turns the retry off.</summary>
     public int GdeltMaxAttempts { get; set; } = 4;
 
     /// <summary>Seconds waited after the first throttled try (doubling each time) unless GDELT sends Retry-After.</summary>

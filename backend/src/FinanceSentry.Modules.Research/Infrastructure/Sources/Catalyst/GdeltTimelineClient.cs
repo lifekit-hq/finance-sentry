@@ -3,6 +3,7 @@ namespace FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using FinanceSentry.Infrastructure.Http;
 using FinanceSentry.Modules.Research.Application.Services.Catalyst;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -12,10 +13,11 @@ using Microsoft.Extensions.Options;
 /// GDELT DOC 2.0 <c>timelinevolraw</c>: raw article counts per day for a quoted phrase over the last N days (English-language
 /// sources only). GDELT answers plain text, not JSON, when it throttles (HTTP 429, "limit requests to one every 5 seconds") or
 /// rejects a query, and sometimes an empty body: every one of those raises <see cref="CatalystFeedException"/> instead of reading
-/// as "no articles", so a throttled run records a failure, never a zero. A throttle (429) or a server error (5xx) is first retried
-/// after a growing wait (<see cref="CatalystOptions.GdeltMaxAttempts"/>, <see cref="CatalystOptions.GdeltRetryDelaySeconds"/>,
-/// honouring Retry-After): GDELT throttles this host's egress well above its documented one-per-five-seconds, and one throttled
-/// phrase used to fail the whole daily refresh.
+/// as "no articles", so a throttled run records a failure, never a zero. A throttle (429) or a server error (5xx other than 501,
+/// which <see cref="TransientHttpStatus"/> reads as permanent) is first retried after a growing wait
+/// (<see cref="CatalystOptions.GdeltMaxAttempts"/>, <see cref="CatalystOptions.GdeltRetryDelaySeconds"/>, honouring
+/// Retry-After): GDELT throttles this host's egress well above its documented one-per-five-seconds, and one throttled phrase
+/// used to fail the whole daily refresh.
 /// </summary>
 public sealed class GdeltTimelineClient(
     IHttpClientFactory httpFactory,
@@ -80,7 +82,8 @@ public sealed class GdeltTimelineClient(
         }
     }
 
-    private static bool IsTransient(HttpStatusCode status) => status == HttpStatusCode.TooManyRequests || (int)status >= 500;
+    private static bool IsTransient(HttpStatusCode status) =>
+        status == HttpStatusCode.TooManyRequests || ((int)status >= 500 && TransientHttpStatus.IsTransient(status));
 
     /// <summary>The daily counts of a <c>timelinevolraw</c> body. Public so the shape is pinned by tests.</summary>
     public static IReadOnlyList<GdeltDay> Parse(string body, string phrase)

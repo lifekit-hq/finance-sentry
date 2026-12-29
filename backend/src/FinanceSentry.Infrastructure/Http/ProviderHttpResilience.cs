@@ -9,7 +9,8 @@ using Polly;
 /// handler (<c>Microsoft.Extensions.Http.Resilience</c>) with limits that are no looser than the bare client
 /// had. The registration's own <c>client.Timeout</c> stays the outer cap and is passed here as
 /// <c>timeout</c>, so the per-attempt budget and the worst-case call duration are what they were before; a
-/// retry only happens when an attempt fails fast (5xx, 408, 429, connection error) with budget to spare - a
+/// retry only happens when an attempt fails fast with a transient answer (<see cref="TransientHttpStatus"/>: 5xx
+/// other than 501, 408, 429, connection error) with budget to spare - a
 /// <c>Retry-After</c> longer than half the timeout is not waited for, so the 429 is returned to the caller as
 /// it was before instead of the call being cancelled by <see cref="HttpClient.Timeout"/> mid-wait.
 /// </summary>
@@ -49,6 +50,7 @@ public static class ProviderHttpResilience
             options.TotalRequestTimeout.Timeout = timeout + TotalTimeoutMargin;
             // The breaker rejects a sampling window shorter than twice the attempt timeout.
             options.CircuitBreaker.SamplingDuration = Max(options.CircuitBreaker.SamplingDuration, timeout * 2);
+            options.CircuitBreaker.ShouldHandle = args => ValueTask.FromResult(TransientHttpStatus.IsTransient(args.Outcome));
 
             options.Retry.ShouldRetryAfterHeader = true;
             if (maxRetries == 0)
@@ -59,7 +61,7 @@ public static class ProviderHttpResilience
 
             var longestRetryAfter = timeout / 2;
             options.Retry.ShouldHandle = args => ValueTask.FromResult(
-                HttpClientResiliencePredicates.IsTransient(args.Outcome)
+                TransientHttpStatus.IsTransient(args.Outcome)
                 && !AsksForLongerThan(args.Outcome.Result, longestRetryAfter));
             options.Retry.DisableForUnsafeHttpMethods();
             options.Retry.MaxRetryAttempts = maxRetries;
