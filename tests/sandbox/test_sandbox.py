@@ -3,6 +3,8 @@
 Intent: LIS-295 part fs-sandbox, "refuse to start the run with a production address" and "a failing run
 keeps a scrubbed log". Run: python3 -m unittest discover -s tests/sandbox
 """
+import hashlib
+import hmac
 import json
 import re
 import subprocess
@@ -253,6 +255,79 @@ class IbkrReplayTests(unittest.TestCase):
         self.assertIn("<Status>Success</Status>", ack)
         self.assertIn("<ErrorCode>1019</ErrorCode>", first)
         self.assertTrue(second.lstrip().startswith("<?xml") and "<FlexQueryResponse" in second)
+
+
+def binance_code(body: str):
+    """The code of a Binance error reply, or None for any other answer."""
+    answer = json.loads(body)
+    return answer.get("code") if isinstance(answer, dict) else None
+
+
+class BinanceReplayTests(unittest.TestCase):
+    """Intent: the captain chose to replay recorded Spot testnet replies on GitHub's hosted runners, which the
+    testnet refuses; the replay must refuse what the testnet refuses and never send the API to the testnet."""
+
+    KEY, SECRET = "replay-key-1", "replay-secret-1"
+    DIR = ROOT / "tests" / "sandbox" / "replies" / "binance"
+
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), replay_server.make_binance_handler(
+            self.KEY, self.DIR, self.SECRET))
+        self.server.RequestHandlerClass.log_message = lambda *a: None
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def signed(self, path, params="", key=KEY, secret=SECRET, timestamp=None, method="GET"):
+        """A read signed the way Binance's docs sign one: HMAC-SHA256 of the query, hex."""
+        stamp = timestamp if timestamp is not None else int(datetime.now(timezone.utc).timestamp() * 1000)
+        query = f"{params}&recvWindow=5000&timestamp={stamp}".lstrip("&")
+        query += "&signature=" + hmac.new(secret.encode(), query.encode(), hashlib.sha256).hexdigest()
+        return self.fetch(f"{path}?{query}", {"X-MBX-APIKEY": key}, method)
+
+    def fetch(self, path, headers=None, method="GET"):
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        req = urllib.request.Request(self.base + path, headers=headers or {}, method=method)
+        try:
+            with urllib.request.build_opener(Stay).open(req, timeout=10) as r:
+                return r.status, r.headers, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read().decode()
+
+    def test_signed_reads_get_the_recorded_replies(self):
+        trades = json.loads((self.DIR / "my-trades.json").read_text())
+        symbol = sorted(trades)[0]
+        status, _, account = self.signed("/api/v3/account")
+        self.assertEqual(200, status)
+        self.assertEqual(json.loads((self.DIR / "account.json").read_text()), json.loads(account))
+        status, _, rows = self.signed("/api/v3/myTrades", f"symbol={symbol}&limit=1000")
+        self.assertEqual((200, trades[symbol]), (status, json.loads(rows)))
+        status, _, refused = self.signed("/api/v3/myTrades", "symbol=NOSUCHPAIRUSDT&limit=1000")
+        self.assertEqual((400, -1121), (status, binance_code(refused)))
+
+    def test_a_wrong_key_signature_or_timestamp_gets_binances_refusal(self):
+        cases = {
+            "wrong key": (self.signed("/api/v3/account", key="other-key"), 401, -2015),
+            "wrong signature": (self.signed("/api/v3/account", secret="other-secret"), 400, -1022),
+            "stale timestamp": (self.signed("/api/v3/account", timestamp=1_700_000_000_000), 400, -1021),
+        }
+        for name, ((status, _, body), want_status, want_code) in cases.items():
+            self.assertEqual((want_status, want_code), (status, binance_code(body)), name)
+
+    def test_sapi_paths_are_refused_and_a_redirect_stays_on_the_replay(self):
+        status, _, _ = self.signed("/sapi/v1/capital/deposit/hisrec")
+        self.assertEqual(404, status)
+        status, headers, _ = self.signed("/sapi/v1/asset/get-funding-asset", method="POST")
+        self.assertEqual((302, "/"), (status, headers["Location"]))
+        status, _, home = self.fetch("/")
+        self.assertEqual(200, status)
+        with self.assertRaises(ValueError):
+            json.loads(home)
 
 
 if __name__ == "__main__":
