@@ -2,16 +2,14 @@ import {HttpErrorResponse} from '@angular/common/http';
 import {TestBed} from '@angular/core/testing';
 import {ErrorMessageService} from '@lifekit-hq/core';
 import {ToastService} from '@lifekit-hq/ui';
-import {captureException} from '@sentry/angular';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {HttpErrorHandler} from './http-error.handler';
-
-vi.mock('@sentry/angular', {spy: true});
+import {CAPTURE_EXCEPTION, HttpErrorHandler} from './http-error.handler';
 
 // A fault in the page is reported to the error tracker; a failed HTTP call is the api's to report.
 describe('HttpErrorHandler', () => {
   const toast = {error: vi.fn()};
+  const captureException = vi.fn();
   let handler: HttpErrorHandler;
 
   beforeEach(() => {
@@ -20,6 +18,7 @@ describe('HttpErrorHandler', () => {
       providers: [
         HttpErrorHandler,
         {provide: ToastService, useValue: toast},
+        {provide: CAPTURE_EXCEPTION, useValue: captureException},
         {provide: ErrorMessageService, useValue: {resolve: () => undefined}},
       ],
     });
