@@ -114,6 +114,10 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
 
         var root = _transport.Events().Should().ContainSingle().Subject.RootElement;
         root.GetProperty("logentry").GetProperty("formatted").GetString().Should().Be("Unexpected failure for \"[removed]\"");
+        // The lowered event is not reported on its own but travels with the real one as a breadcrumb.
+        root.GetProperty("breadcrumbs").EnumerateArray().Select(crumb => crumb.GetProperty("message").GetString())
+            .Should().ContainSingle(message => message!.StartsWith("Expected failure for", StringComparison.Ordinal))
+            .Which.Should().NotContain("AIBK");
     }
 
     public void Dispose()

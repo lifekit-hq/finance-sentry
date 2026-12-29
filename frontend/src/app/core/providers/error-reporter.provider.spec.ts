@@ -1,6 +1,6 @@
-import {EnvironmentInjector} from '@angular/core';
+import {ApplicationInitStatus} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {loadErrorReporterConfig, provideDeferredErrorReporter} from './error-reporter.provider';
 
@@ -42,15 +42,59 @@ describe('loadErrorReporterConfig', () => {
   });
 });
 
-// The app must not wait on the tracker's config: a fetch that never answers leaves bootstrap unblocked.
 describe('provideDeferredErrorReporter', () => {
-  it('lets the app start while the config fetch is still pending', () => {
-    const fetcher = vi.fn(() => new Promise<Response>(() => undefined));
-    vi.stubGlobal('fetch', fetcher);
-    TestBed.configureTestingModule({providers: [provideDeferredErrorReporter()]});
+  const written = {
+    dsn: 'https://0123456789abcdef0123456789abcdef@tracker.example:18898/4',
+    environment: 'production',
+  };
 
-    expect(() => TestBed.inject(EnvironmentInjector)).not.toThrow();
-    expect(fetcher).toHaveBeenCalledWith('/error-reporter.json', expect.anything());
+  const init = vi.fn();
+  const RELEASE = '51927935b78ead941949c73478eb941dd7f0d059';
+
+  afterEach(() => {
     vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('starts the SDK with the DSN, the environment and the build release once the config arrives', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(written)))
+    );
+    TestBed.configureTestingModule({providers: [provideDeferredErrorReporter(init, RELEASE)]});
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+
+    await vi.waitFor(() => expect(init).toHaveBeenCalledTimes(1));
+    expect(init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dsn: written.dsn,
+        environment: 'production',
+        release: RELEASE,
+        tracesSampleRate: 0,
+      })
+    );
+  });
+
+  it('does not start the SDK when the container wrote no DSN', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({})))
+    );
+    TestBed.configureTestingModule({providers: [provideDeferredErrorReporter(init, RELEASE)]});
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('does not hold the app start while the config fetch is pending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    TestBed.configureTestingModule({providers: [provideDeferredErrorReporter(init, RELEASE)]});
+
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).resolves.toBeUndefined();
+    expect(init).not.toHaveBeenCalled();
   });
 });

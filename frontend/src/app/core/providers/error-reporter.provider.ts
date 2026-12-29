@@ -1,11 +1,6 @@
-import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  type EnvironmentProviders,
-  inject,
-  provideEnvironmentInitializer,
-} from '@angular/core';
-import {type ErrorReporterConfig, provideErrorReporter} from '@lifekit-hq/core/monitoring';
+import {type EnvironmentProviders, provideAppInitializer} from '@angular/core';
+import {type ErrorReporterConfig, scrubData, scrubEvent} from '@lifekit-hq/core/monitoring';
+import {init} from '@sentry/angular';
 
 import {BUILD_RELEASE} from '../build-info';
 
@@ -34,21 +29,46 @@ export async function loadErrorReporterConfig(
   }
 }
 
-/** The release is the build's own commit, never the runtime file's: a cached old bundle must not report as the new one. */
-export function provideAppErrorReporter(config: ErrorReporterConfig | null): EnvironmentProviders {
-  return provideErrorReporter(config && {...config, release: BUILD_RELEASE || undefined});
+function startErrorReporter(
+  config: ErrorReporterConfig,
+  start: typeof init,
+  release: string
+): void {
+  start({
+    dsn: config.dsn ?? undefined,
+    release: release || undefined,
+    environment: config.environment,
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    },
+    tracesSampleRate: 0,
+    integrations: defaults => defaults.filter(integration => integration.name !== 'BrowserSession'),
+    beforeSend: scrubEvent,
+    beforeBreadcrumb: crumb =>
+      crumb.category === 'ui.input'
+        ? null
+        : {...crumb, ...(crumb.data ? {data: scrubData(crumb.data)} : {})},
+  });
 }
 
 /**
- * Starts the reporter beside the app, never in front of it: the config is fetched while the app boots, and the
- * reporter's providers then run in a child injector, which starts the SDK. An error before that is not reported.
+ * Starts the reporter beside the app, never in front of it: the initializer returns at once and the SDK starts when
+ * the config arrives, so an error before that is not reported. The options are @lifekit-hq/core's
+ * `provideErrorReporter` ones (errors only, no user, headers, bodies or query strings), with its scrubbers. The
+ * release is the build's own commit, never the runtime file's: a cached old bundle must not report as the new one.
  */
-export function provideDeferredErrorReporter(): EnvironmentProviders {
-  return provideEnvironmentInitializer(() => {
-    const parent = inject(EnvironmentInjector);
+export function provideDeferredErrorReporter(
+  start: typeof init = init,
+  release: string = BUILD_RELEASE
+): EnvironmentProviders {
+  return provideAppInitializer(() => {
     void loadErrorReporterConfig().then(config => {
-      if (config) {
-        createEnvironmentInjector([provideAppErrorReporter(config)], parent);
+      if (config?.dsn) {
+        startErrorReporter(config, start, release);
       }
     });
   });

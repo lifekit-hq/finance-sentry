@@ -7,7 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {HttpErrorHandler} from './http-error.handler';
 
-vi.mock('@sentry/angular', () => ({captureException: vi.fn()}));
+vi.mock('@sentry/angular', {spy: true});
 
 // A fault in the page is reported to the error tracker; a failed HTTP call is the api's to report.
 describe('HttpErrorHandler', () => {
