@@ -7,7 +7,7 @@ The stack repository (lifekit-stack) uses the same store for its two files; its
 
 ## Where each value lives
 
-- The 29 non-empty names this repository does not share with the stack are kept under the place
+- The 28 non-empty names this repository does not share with the stack are kept under the place
   `finance-sentry` (`GOCARDLESS_SECRET_ID` and `GOCARDLESS_SECRET_KEY` are empty in the file, so
   nothing is kept for them) (`infinitary-secrets-axi list` shows each reference). Three of them are
   unread leftovers that can be dropped from the file: `GRAFANA_ADMIN_PASSWORD` and

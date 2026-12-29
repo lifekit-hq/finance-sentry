@@ -6,7 +6,6 @@ using FinanceSentry.Mcp;
 using FinanceSentry.Mcp.Tools;
 using FinanceSentry.Modules.Alerts;
 using FinanceSentry.Modules.Alerts.Domain.Ports;
-using FinanceSentry.Modules.Alerts.Infrastructure.GitHub;
 using FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain.Exceptions;
@@ -21,22 +20,20 @@ using Moq;
 using Xunit;
 
 /// <summary>
-/// #1630, for the MCP host: its SEC ticker map is its own, held in its memory, so a map only it fails to load is filed by
-/// the MCP host itself, through the same scan and filer as the API's. The host is built from its own registration
+/// #1630, for the MCP host: its SEC ticker map is its own, held in its memory, so a map only it fails to load is reported by
+/// the MCP host itself, through the same scan and tracker port as the API's. The host is built from its own registration
 /// (<see cref="McpHttpHost.AddServices"/>); its map is read through the get_recent_filings tool against a SEC that does not
-/// answer, the scan runs on the host's own timer, and the issue goes to an in-memory GitHub.
+/// answer, the scan runs on the host's own timer, and the report goes to an in-memory tracker.
 /// </summary>
 public sealed class McpDataSourceIssueTests : IAsyncDisposable
 {
-    private const string OpenIssue = "POST /repos/example/app/issues";
-
     // The API scans every 15 minutes (DataSourceIssueJob.Schedule, */15), and this host scans on the same period.
     private static readonly TimeSpan ScanPeriod = TimeSpan.FromMinutes(15);
 
     private static readonly EdgarTickerMapOptions MapOptions = new() { RetryDelays = [] };
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero));
-    private readonly FakeGitHubIssues _github = new();
+    private readonly RecordingTracker _tracker = new();
     private readonly IHttpClientFactory _secDown;
     private readonly SecEdgarService _mcpSec;
     private readonly ServiceProvider _mcp;
@@ -70,9 +67,6 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
             ["ConnectionStrings:Default"] = "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1",
             ["Deduplication:MasterKeyBase64"] = "MDEyMzQ1Njc4OUFCQ0RFRg==",
             ["Jwt:Secret"] = "test-jwt-secret-key-for-mcp-data-source-tests-minimum-32-chars",
-            ["SyncFailureIssues:Token"] = "test-token",
-            ["SyncFailureIssues:Repository"] = "example/app",
-            ["SyncFailureIssues:ApiBaseUrl"] = "https://api.github.test/",
         })
         .Build();
 
@@ -87,8 +81,8 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
         services.AddSingleton<TimeProvider>(_time);
         services.RemoveAll<SecEdgarService>();
         services.AddSingleton(_mcpSec);
-        services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>()
-            .ConfigurePrimaryHttpMessageHandler(() => _github);
+        services.RemoveAll<ISyncFailureIssueTracker>();
+        services.AddSingleton<ISyncFailureIssueTracker>(_tracker);
         return services;
     }
 
@@ -119,8 +113,8 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(_time);
         services.AddAlertsModule(Config());
-        services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>()
-            .ConfigurePrimaryHttpMessageHandler(() => _github);
+        services.RemoveAll<ISyncFailureIssueTracker>();
+        services.AddSingleton<ISyncFailureIssueTracker>(_tracker);
         services.AddSingleton<IDataSourceHealthReader>(apiMap);
         await using var api = services.BuildServiceProvider();
         await using var scope = api.CreateAsyncScope();
@@ -128,54 +122,36 @@ public sealed class McpDataSourceIssueTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task TwoFailedRefreshesOfTheMcpHostsMap_OpenTheMcpHostsOwnIssue_WithinFifteenMinutes()
+    public async Task TwoFailedRefreshesOfTheMcpHostsMap_ReportTheMcpHostsOwnIssue_WithinFifteenMinutes()
     {
         await _scanner.StartAsync(CancellationToken.None);
         await FailTheMcpHostsMapTwice();
 
         _time.Advance(ScanPeriod);
-        await _github.WaitForAsync(OpenIssue);
+        await _tracker.WaitForEventsAsync(1);
 
-        var issue = _github.Issues.Should().ContainSingle().Subject;
+        var issue = _tracker.Issues.Should().ContainSingle().Subject;
         issue.Title.Should().Be("Data source failing: sec-edgar in finance-sentry-mcp");
-        issue.Labels.Should().Equal("sync-failure");
-        issue.Body.Should()
-            .Contain("- Source: `sec-edgar`")
-            .And.Contain("- Process: `finance-sentry-mcp`")
-            .And.Contain("- State: unavailable: nothing usable is served")
-            .And.Contain("- Failed refreshes in a row: 2");
+        var evt = issue.Occurrences.Should().ContainSingle().Subject;
+        evt.Fingerprint.Should().Be("data-source-failure:sec-edgar@finance-sentry-mcp");
+        evt.Tags.Should().Contain("process", "finance-sentry-mcp").And.Contain("health_state", "unavailable");
+        evt.Facts.Should().Contain("failed_refreshes_in_a_row", "2");
     }
 
     [Fact]
-    public async Task WhileTheApisIssueForTheSameSourceIsOpen_TheMcpHostOpensItsOwn()
+    public async Task WhileTheApisIssueForTheSameSourceExists_TheMcpHostReportsItsOwn()
     {
         await TheApiFilesItsOwnMap();
-        _github.Issues.Should().ContainSingle().Which.Title.Should().Be("Data source failing: sec-edgar");
+        _tracker.Issues.Should().ContainSingle().Which.Title.Should().Be("Data source failing: sec-edgar");
 
         await _scanner.StartAsync(CancellationToken.None);
         await FailTheMcpHostsMapTwice();
         _time.Advance(ScanPeriod);
-        await _github.WaitForAsync(OpenIssue);
+        await _tracker.WaitForEventsAsync(2);
 
-        _github.Issues.Select(i => i.Title).Should()
+        _tracker.Issues.Select(i => i.Title).Should()
             .Equal("Data source failing: sec-edgar", "Data source failing: sec-edgar in finance-sentry-mcp");
-        _github.Issues[0].Comments.Should().BeEmpty("the API's issue is the API's map, not this host's");
-    }
-
-    [Fact]
-    public async Task ARefusingGitHub_FailsOneScan_AndTheNextScanFiles()
-    {
-        await _scanner.StartAsync(CancellationToken.None);
-        await FailTheMcpHostsMapTwice();
-        _github.Refusing = true;
-
-        _time.Advance(ScanPeriod);
-        await _github.WaitForAsync("GET /user");
-        _github.Refusing = false;
-        _time.Advance(ScanPeriod);
-        await _github.WaitForAsync(OpenIssue);
-
-        _github.Issues.Should().ContainSingle();
+        _tracker.Issues[0].Occurrences.Should().ContainSingle("the API's issue is the API's map, not this host's");
     }
 
     private sealed class Sec(Func<HttpResponseMessage> respond) : HttpMessageHandler

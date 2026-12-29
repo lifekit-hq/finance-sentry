@@ -1,15 +1,15 @@
 namespace FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 
 using FinanceSentry.Modules.Alerts.Application.DataSourceFailures;
-using FinanceSentry.Modules.Alerts.Application.SyncFailures;
+using FinanceSentry.Modules.Alerts.Domain.Ports;
 using Hangfire;
-using Microsoft.Extensions.Options;
 
 /// <summary>
-/// Reads every data source's health on a schedule and files the failing ones. A stale source stays stale until a refresh
-/// succeeds, so the next run is the retry when GitHub refuses. Serialized: two runs at once could both find no open issue.
+/// Reads every data source's health on a schedule and reports the failing ones to the tracker. A stale source stays stale
+/// until a refresh succeeds, so the next run reports a moment the last one missed. Serialized: the service remembers the
+/// moments it reported, and two runs at once could both report one.
 /// </summary>
-public sealed class DataSourceIssueJob(DataSourceIssueService service, IOptionsMonitor<SyncFailureIssueOptions> options)
+public sealed class DataSourceIssueJob(DataSourceIssueService service, ISyncFailureIssueTracker tracker)
 {
     public const string Id = "data-source-issues";
 
@@ -17,6 +17,10 @@ public sealed class DataSourceIssueJob(DataSourceIssueService service, IOptionsM
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
-    public Task ExecuteAsync(CancellationToken ct) =>
-        options.CurrentValue.Enabled ? service.FileAsync(ct) : Task.CompletedTask;
+    public Task ExecuteAsync(CancellationToken ct)
+    {
+        if (tracker.IsEnabled)
+            service.Report();
+        return Task.CompletedTask;
+    }
 }
