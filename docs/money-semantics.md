@@ -604,6 +604,12 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   the first day ever / today) reads the same Spending bucket of that breakdown, so its
   base-currency outflow and top category exclude transfers and investment routing like the
   tiles, for any account or date range.
+  The Transactions pane's category list (no row chosen, from 1280px) reads the Breakdown's
+  own rows (`GET /dashboard/flow-breakdown` for the ledger's `from`/`to`, else the current
+  month), keeps the `spending` bucket (narrowed to the ledger's account when one is chosen),
+  and sums `amountUsd` per category (`UNCATEGORIZED` for none), largest first, with each
+  share of that total. Its categories add up to the Breakdown page's Spending figure for the
+  same window and account, in USD.
 - **Bucketing**: calendar UTC month on `PostedDate ?? TransactionDate`. The trailing
   bucket is month-to-date and is returned deliberately: it feeds the dashboard's
   range-total tiles. Callers must keep it out of month-over-month comparisons

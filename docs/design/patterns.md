@@ -40,8 +40,8 @@ disagree, this section wins.
   second line. No dots between facts; a gap instead.
 - **Detail.** Tapping a row never leaves the page. A phone raises a bottom sheet (up to 86% high,
   grabber, close button, Esc). A PC opens a pane beside a 420px list from 1280px up (arrow keys move
-  the selection; with no row chosen the pane shows the month's spending and a link to its
-  breakdown by category), and a narrower window uses the drawer.
+  the selection; with no row chosen the pane lists the period's spending by category and links to
+  the breakdown), and a narrower window uses the drawer.
   This is lifekit-common's list-and-pane page (`cmn-page kind="split"`).
 - **State.** The lead says when the figures were updated. A persistent problem is one inline banner
   with one action, never a toast; a toast offers Undo after a dismiss. An empty state carries a
@@ -512,8 +512,8 @@ this change.
   Home hero and Accounts card, not one block per page; Transactions leads with a summary line. The
   row shape is the library's list row, not a 36px mark with a second amount line, and Accounts rows
   still expand in place instead of opening a sheet or pane. The More page lists the pages without a
-  fact per row, and Home's PC rail and S&P 500 placement are unchanged. The Transactions pane shows
-  the month's total and top category with a link to the breakdown, not the category totals.
+  fact per row, and Home's PC rail and S&P 500 placement are unchanged. The Transactions pane lists
+  the period's spending by category with a link to the breakdown.
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
   its own `MoneyUtils.format` and `money` pipe over a fixed `en-US` locale, not `LOCALE_ID`. It is
   symbol first for USD, EUR, GBP and UAH only (`$18,981.48`, `-€1,200.00`) and prefixes the ISO

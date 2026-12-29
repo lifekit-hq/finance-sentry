@@ -1,5 +1,5 @@
 import {provideHttpClient} from '@angular/common/http';
-import {provideHttpClientTesting} from '@angular/common/http/testing';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {type Signal, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
@@ -89,7 +89,8 @@ function setup(
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
   const chip = (id: string) => root.querySelector(`[data-testid="${id}"]`) as HTMLElement;
-  return {chip, navigate, root, store, fixture, drawerOpen};
+  const http = TestBed.inject(HttpTestingController);
+  return {chip, navigate, root, store, fixture, drawerOpen, http};
 }
 
 type DismissibleChipElement = HTMLElement & {label: string};
@@ -421,6 +422,52 @@ describe('TransactionLedgerComponent pane breakdown link', () => {
     const {fixture} = setup(null);
 
     expect(fixture.componentInstance.breakdownParams()).toEqual({});
+  });
+});
+
+// FIS-116 concept: the PC pane lists the period's spending by category from the Breakdown's own rows.
+describe('TransactionLedgerComponent pane categories', () => {
+  const item = (category: string | null, amountUsd: number, bucket = 'spending') => ({
+    transactionId: `${category}-${amountUsd}`,
+    accountId: 'acc-1',
+    category,
+    direction: 'out',
+    bucket,
+    amountUsd,
+  });
+
+  it('reads the ledger window from the breakdown endpoint and lists spending by category', () => {
+    const {http, fixture} = setup(null, {from: '2026-10-01', to: '2026-10-31'});
+    const req = http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown'));
+    expect(req.request.params.get('from')).toBe('2026-10-01');
+    expect(req.request.params.get('to')).toBe('2026-10-31');
+    req.flush({
+      month: '2026-10',
+      items: [item('GROCERIES', 150), item('TRANSPORT', 50), item('SALARY', 900, 'income')],
+    });
+
+    // The pane itself renders only from 1280px, so the figures are read off the component.
+    expect(
+      fixture.componentInstance.categorySpend()?.map(c => [c.category, c.totalUsd, c.sharePct])
+    ).toEqual([
+      ['GROCERIES', 150, 75],
+      ['TRANSPORT', 50, 25],
+    ]);
+  });
+
+  it('reads the current month when the ledger names no window', () => {
+    const {http} = setup(null);
+    const req = http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown'));
+
+    expect(req.request.params.has('month')).toBe(true);
+    expect(req.request.params.has('from')).toBe(false);
+  });
+
+  it('shows no list when the breakdown cannot be read', () => {
+    const {http, fixture} = setup(null);
+    http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown')).error(new ProgressEvent('x'));
+
+    expect(fixture.componentInstance.categorySpend()).toBeNull();
   });
 });
 

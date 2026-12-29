@@ -1,3 +1,4 @@
+import {DecimalPipe} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
 import {Router, RouterLink} from '@angular/router';
 import {
   AlertComponent,
@@ -25,6 +27,7 @@ import {
   PageScrollComponent,
   SkeletonComponent,
 } from '@lifekit-hq/ui';
+import {catchError, map, of, switchMap} from 'rxjs';
 
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
@@ -49,8 +52,11 @@ import {
 } from '../../models/transaction/transaction-filter.model';
 import {TransactionAmountPipe} from '../../pipes/transaction-amount.pipe';
 import {TransactionAmountClassPipe} from '../../pipes/transaction-amount-class.pipe';
+import {BankSyncService} from '../../services/bank-sync.service';
 import {TransactionLedgerStore} from '../../store/transaction-ledger/transaction-ledger.store';
+import {FlowBreakdownUtils} from '../../utils/flow-breakdown.utils';
 import {LedgerPeriodUtils} from '../../utils/ledger-period.utils';
+import {MonthKeyUtils} from '../../utils/month-key.utils';
 import {TransactionGroupUtils} from '../../utils/transaction-group.utils';
 import {
   LEDGER_ALL_TIME_OUTFLOW_PHRASE,
@@ -81,6 +87,7 @@ const SKELETON_ROWS_PER_SECTION = 4;
     ListSectionComponent,
     MerchantCategoryPipe,
     MoneyPipe,
+    DecimalPipe,
     SkeletonComponent,
     TransactionAmountClassPipe,
     TransactionAmountPipe,
@@ -96,6 +103,7 @@ const SKELETON_ROWS_PER_SECTION = 4;
 export class TransactionLedgerComponent {
   private readonly categoryStore = inject(CategoryStore);
   private readonly router = inject(Router);
+  private readonly bankSync = inject(BankSyncService);
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(TransactionLedgerStore);
@@ -103,12 +111,12 @@ export class TransactionLedgerComponent {
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
   public readonly breakdownRoute = AppRoute.FlowBreakdown;
-  /** The breakdown of the window the pane names; `months` is the closed months its transfer pairing reads, as the dashboard's link sends. */
-  public readonly breakdownParams = computed(() => {
+  /** The window the pane names (null: no dates, so this month); `months` is the closed months the breakdown's transfer pairing reads, as the dashboard's link sends. */
+  public readonly breakdownWindow = computed(() => {
     const from = this.store.from();
     const to = this.store.to();
     if (!from || !to) {
-      return {};
+      return null;
     }
     const now = new Date();
     const start = new Date(from);
@@ -117,6 +125,28 @@ export class TransactionLedgerComponent {
       now.getUTCMonth() -
       start.getUTCMonth();
     return {from, to, months: Math.max(months, 1)};
+  });
+  public readonly breakdownParams = computed(() => this.breakdownWindow() ?? {});
+  /** The Breakdown's own rows for the window the pane names, so the pane's categories are the Breakdown's figures. */
+  public readonly breakdownItems = toSignal(
+    toObservable(this.breakdownWindow).pipe(
+      switchMap(window =>
+        (window
+          ? this.bankSync.getFlowBreakdownRange(window.from, window.to, window.months)
+          : this.bankSync.getFlowBreakdown(MonthKeyUtils.currentUtc())
+        ).pipe(
+          map(breakdown => breakdown.items),
+          catchError(() => of(null))
+        )
+      )
+    ),
+    {initialValue: null}
+  );
+  public readonly categorySpend = computed(() => {
+    const items = this.breakdownItems();
+    return items === null
+      ? null
+      : FlowBreakdownUtils.spendingByCategory(items, this.store.accountId());
   });
   public readonly skeletonSections = Array.from({length: SKELETON_SECTIONS});
   public readonly skeletonRowsPerSection = SKELETON_ROWS_PER_SECTION;
