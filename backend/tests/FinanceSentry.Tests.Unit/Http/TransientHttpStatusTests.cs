@@ -12,11 +12,15 @@ public class TransientHttpStatusTests
     private const int FirstStatus = 100;
     private const int LastStatus = 599;
 
+    // The platform's predicate holds for every status but 501, which IsTransient_PermanentStatuses owns.
     [Fact]
-    public void IsTransient_AgreesWithThePlatformPredicateForEveryStatus()
+    public void IsTransient_AgreesWithThePlatformPredicateForEveryOtherStatus()
     {
         for (var code = FirstStatus; code <= LastStatus; code++)
         {
+            if (code == (int)HttpStatusCode.NotImplemented)
+                continue;
+
             using var response = new HttpResponseMessage((HttpStatusCode)code);
             var platform = HttpClientResiliencePredicates.IsTransient(Outcome.FromResult(response));
 
@@ -41,6 +45,7 @@ public class TransientHttpStatusTests
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.UnprocessableEntity)]
+    [InlineData(HttpStatusCode.NotImplemented)] // A provider's "endpoint not supported": TrueLayer's /cards for a bank without cards.
     public void IsTransient_PermanentStatuses(HttpStatusCode status) =>
         TransientHttpStatus.IsTransient(status).Should().BeFalse();
 }
