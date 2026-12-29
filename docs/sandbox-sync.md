@@ -13,7 +13,7 @@ the `sandbox-log-<provider>` artifact.
 | Monobank | recorded replies (`tests/sandbox/replies/monobank/`); Monobank has no sandbox | accounts and transactions | none | yes |
 | Interactive Brokers | recorded Flex replies (`tests/sandbox/replies/ibkr/`): IBKR paper accounts get no Flex Web Service token | holdings and trades | none | yes |
 | TrueLayer | the sandbox Mock Bank (`uk-cs-mock`, test user `john` / `doe`), reached through its consent page in a headless browser | accounts and transactions | `SANDBOX_TRUELAYER_CLIENT_ID`, `SANDBOX_TRUELAYER_CLIENT_SECRET` | not yet: the sandbox application and its secrets do not exist yet |
-| Enable Banking | the Mock ASPSP of a SANDBOX application, whose accounts and transactions are entered in the Enable Banking control panel; consent page in a headless browser | accounts and transactions | `SANDBOX_ENABLEBANKING_APPLICATION_ID`, `SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM` | not yet: the sandbox application and its secrets do not exist yet |
+| Enable Banking | the S-Pankki sandbox bank (Finland) of a SANDBOX application, signed in as the test user its `GET /aspsps` lists, through the consent page in a headless browser | its card account and transactions: Finance Sentry reads only the card from an Enable Banking consent | `SANDBOX_ENABLEBANKING_APPLICATION_ID`, `SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM` | yes |
 | Binance | Spot testnet (`testnet.binance.vision`), whose accounts start with test balances | holdings | `SANDBOX_BINANCE_API_KEY`, `SANDBOX_BINANCE_API_SECRET` | not yet: the testnet key and its secrets do not exist yet |
 
 A provider marked "not yet" has its connect, consent and judgement written in `scripts/sandbox/sync.py` but has
@@ -30,7 +30,12 @@ Warning, which does not fail a run; the first testnet run is what confirms it.
 The TrueLayer and Enable Banking sandbox applications register
 `http://localhost:5001/api/v1/accounts/<provider>/callback` as their redirect address. Nothing listens
 there: the consent script (`scripts/sandbox/consent/`, a pinned Playwright) reads the code and state off
-the browser's request and the run finishes the connect through the API.
+the browser's request and the run finishes the connect through the API. The script opens the pages in
+English (the banks otherwise answer in their own language) and ticks every account a consent page offers.
+
+Enable Banking's own Mock ASPSP is not used: its consent page signs in to the Enable Banking control panel
+as the person who owns the application, which an unattended run cannot do. The S-Pankki sandbox serves its
+own test accounts with recent booked transactions, so nothing needs entering by hand.
 
 ## Reproduce one provider locally
 

@@ -232,8 +232,10 @@ def enablebanking_env(stack: Stack) -> dict[str, str]:
     return {
         **_required("EnableBanking__ApplicationId", "EnableBanking__PrivateKeyPem"),
         "EnableBanking__ApiBaseUrl": os.environ.get("EnableBanking__ApiBaseUrl") or "https://api.enablebanking.com",
-        # The sandbox's own bank: its accounts and transactions are the ones entered in the control panel.
-        "EnableBanking__AspspName": "Mock ASPSP",
+        # A sandbox bank whose published test user (GET /aspsps, sandbox.users) the consent walker signs in as.
+        # Not the Mock ASPSP: its consent page signs in to the Enable Banking control panel, which no unattended
+        # run can do.
+        "EnableBanking__AspspName": "S-Pankki",
         "EnableBanking__AspspCountry": "FI",
         "PublicApiBaseUrl": CALLBACK_BASE,
     }
