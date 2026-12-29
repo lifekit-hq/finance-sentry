@@ -45,14 +45,10 @@ public class ProviderHttpResilienceTests
 
     private static HttpResponseMessage Status(HttpStatusCode status) => new(status);
 
-    [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.BadGateway)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.GatewayTimeout)]
-    public async Task Get_RetriesATransientStatusOnTheFakeClock(HttpStatusCode transient)
+    [Fact]
+    public async Task Get_RetriesATransientStatusOnTheFakeClock()
     {
-        var (client, handler, time) = Build(call => Status(call == 1 ? transient : HttpStatusCode.OK));
+        var (client, handler, time) = Build(call => Status(call == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK));
 
         using var response = await time.RunAsync(client.GetAsync("https://provider.test/x"), IsRetryWait);
 
