@@ -215,9 +215,9 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       await expect(rows.nth(1).getByTestId('institution-total')).toHaveText('$6,800.00');
       await expect(rows.nth(2)).toContainText('1 asset');
       await expect(page.getByTestId('avatar-status')).toHaveCount(3);
-      // Only the broken bank spells its state out; healthy rows rely on the dot alone.
+      // The broken bank spells its state out; a healthy row says when it last synced.
       await expect(rows.nth(0)).toContainText('Reconnect needed');
-      await expect(rows.nth(1)).not.toContainText('Synced');
+      await expect(rows.nth(1)).toContainText('Synced');
 
       const overflow = await page
         .locator('cmn-page-scroll')
