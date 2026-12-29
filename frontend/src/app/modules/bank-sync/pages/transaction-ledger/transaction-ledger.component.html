@@ -140,7 +140,7 @@
   @if (detailOpen() && selected(); as tx) {
     <fns-transaction-detail [tx]="tx" (navigated)="detailOpen.set(false)" cmnPageDetail />
   }
-  <!-- A PC with no row chosen keeps the month's spending in the pane, so it is never an empty third of the window. -->
+  <!-- A PC with no row chosen keeps the period's spending in the pane, so it is never an empty third of the window. -->
   <div class="flex flex-col gap-cmn-3" cmnPageDetailEmpty data-testid="ledger-pane-empty">
     @if (store.outflow(); as outflow) {
       <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
