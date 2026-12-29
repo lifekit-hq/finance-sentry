@@ -163,22 +163,30 @@ class ScrubTests(unittest.TestCase):
 
 
 class ErrorJudgementTests(unittest.TestCase):
-    """Intent: the run fails when the API logs at Error after the connect call, and only then."""
+    """Intent: a startup fault that leaves the API up fails the run, so Error and Fatal events count from the
+    API's start and not from the connect call; lower levels never count. The events are a fresh start's as the
+    API logs them (messages cut), with the seed failure a drill run of this sync logged: startup caught it and
+    went on."""
 
+    CONNECTED_AT = "2026-12-28T23:32:40"
     LOG = "\n".join([
-        '{"@t":"2026-12-28T09:01:02.7480000Z","@m":"Failed executing DbCommand SELECT MigrationId FROM __EFMigrationsHistory","@l":"Error"}',
-        '{"@t":"2026-12-28T09:03:49.5870000Z","@m":"Sending HTTP request GET /personal/client-info"}',
-        '{"@t":"2026-12-28T09:04:00.9960000Z","@m":"An exception occurred while saving changes","@l":"Error"}',
-        '{"@t":"2026-12-28T09:04:01.0000000Z","@m":"Unhandled crash","@l":"Fatal"}',
+        '{"@t":"2026-12-28T23:31:11.4080112Z","@m":"Failed executing DbCommand (\\"131\\"ms) SELECT \\"MigrationId\\", \\"ProductVersion\\" FROM public.\\"__EFMigrationsHistory\\"","@i":"627a98df","EventId":{"Id":20102,"Name":"Microsoft.EntityFrameworkCore.Database.Command.CommandError"},"SourceContext":"Microsoft.EntityFrameworkCore.Database.Command","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:31:45.5205334Z","@m":"The property \'\\"InvestmentThesis\\".\\"InvalidationTriggers\\"\' is a collection or enumeration type with a value converter but with no value comparer.","@i":"990d0533","@l":"Warning","SourceContext":"Microsoft.EntityFrameworkCore.Model.Validation","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:32:17.6420000Z","@m":"Merchant brand seeding failed. Startup will continue.","@i":"fb70854e","@l":"Error","@x":"Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.\\n ---> Npgsql.PostgresException (0x80004005): 23514: new row for relation \\"merchant_brands\\" violates check constraint \\"sandbox_drill_fault\\"","SourceContext":"FinanceSentry.API","module":"API","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:32:32.1222474Z","@m":"HTTP \\"GET\\" \\"/api/v1/health/ready\\" responded 503 in 612.6358 ms","@i":"62d0885c","StatusCode":503,"SourceContext":"Serilog.AspNetCore.RequestLoggingMiddleware","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:32:40.2110000Z","@m":"HTTP \\"POST\\" \\"/api/v1/accounts/monobank/connect\\" responded 201 in 412.0001 ms","@i":"62d0885c","StatusCode":201,"SourceContext":"Serilog.AspNetCore.RequestLoggingMiddleware","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:32:41.9960000Z","@m":"Monobank API error (503) for account 3f2b1c9e-0000-4000-8000-000000000001","@l":"Error","SourceContext":"FinanceSentry.Modules.BankSync","module":"app","app":"finance-sentry"}',
+        '{"@t":"2026-12-28T23:32:42.0000000Z","@m":"Unhandled exception; process terminating","@l":"Fatal","module":"app","app":"finance-sentry"}',
         'not json at all',
     ])
 
-    def test_only_error_and_fatal_events_from_connect_on_count(self):
+    def test_error_and_fatal_events_count_from_the_api_start_and_lower_levels_do_not(self):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "api.log"
             log.write_text(self.LOG)
-            found = sync.error_lines(log, "2026-12-28T09:03:49")
-        self.assertEqual(["Error: An exception occurred while saving changes", "Fatal: Unhandled crash"], found)
+            found = sync.judge_log(log, self.CONNECTED_AT, [])
+        self.assertEqual(["the API logged 3 Error or Fatal event(s); first: "
+                          "Error: Merchant brand seeding failed. Startup will continue."], found)
 
 
 class JobFailureTests(unittest.TestCase):
