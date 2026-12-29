@@ -12,12 +12,9 @@ the `sandbox-log-<provider>` artifact.
 | --- | --- | --- | --- | --- |
 | Monobank | recorded replies (`tests/sandbox/replies/monobank/`); Monobank has no sandbox | accounts and transactions | none | yes |
 | Interactive Brokers | recorded Flex replies (`tests/sandbox/replies/ibkr/`): IBKR paper accounts get no Flex Web Service token | holdings and trades | none | yes |
-| TrueLayer | the sandbox Mock Bank (`uk-cs-mock`, test user `john` / `doe`), reached through its consent page in a headless browser | accounts and transactions | `SANDBOX_TRUELAYER_CLIENT_ID`, `SANDBOX_TRUELAYER_CLIENT_SECRET` | not yet: the sandbox application and its secrets do not exist yet |
+| TrueLayer | the sandbox Mock Bank (test user `john` / `doe`), picked from the API's own provider list (id `mock`) and reached through its consent page in a headless browser | accounts and transactions | `SANDBOX_TRUELAYER_CLIENT_ID`, `SANDBOX_TRUELAYER_CLIENT_SECRET` | yes |
 | Enable Banking | the S-Pankki sandbox bank (Finland) of a SANDBOX application, signed in as the test user its `GET /aspsps` lists, through the consent page in a headless browser | its card account and transactions: Finance Sentry reads only the card from an Enable Banking consent | `SANDBOX_ENABLEBANKING_APPLICATION_ID`, `SANDBOX_ENABLEBANKING_PRIVATE_KEY_PEM` | yes |
 | Binance | recorded Spot testnet replies (`tests/sandbox/replies/binance/`): the testnet refuses GitHub's hosted runners as a restricted location | holdings | none | yes |
-
-A provider marked "not yet" has its connect, consent and judgement written in `scripts/sandbox/sync.py` but has
-not run against its sandbox; it joins the workflow's matrix once its keys are repository secrets.
 
 The replay providers run through `scripts/sandbox/replay_server.py`, which dates every recorded entry
 relative to the day of the run. The IBKR replay answers the first poll of each statement with

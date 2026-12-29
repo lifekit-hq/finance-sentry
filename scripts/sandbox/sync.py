@@ -298,7 +298,14 @@ def connect_binance(s: Session) -> None:
 
 
 def connect_truelayer(s: Session) -> None:
-    begun = s.call("POST", "/accounts/truelayer/connect", {"ProviderId": "uk-cs-mock", "ProviderName": "Mock Bank"},
+    # The Mock Bank is picked from the API's own provider list, as a person picks a bank. Its id there is "mock":
+    # the auth link's provider_id takes that id, and the "uk-cs-mock" form ends the auth dialog in an error.
+    providers = s.call("GET", "/accounts/truelayer/providers?country=uk", None, 200, "listing the truelayer providers")
+    mock = next((p for p in providers if p.get("displayName") == "Mock"), None)
+    if mock is None:
+        raise RunFailed(f"the truelayer provider list has no Mock bank: {[p.get('displayName') for p in providers]}")
+    begun = s.call("POST", "/accounts/truelayer/connect",
+                   {"ProviderId": mock["providerId"], "ProviderName": mock["displayName"]},
                    200, "starting the truelayer connect")
     back = consent(s, begun["link"])
     s.call("POST", "/accounts/truelayer/finalize", {"State": back["state"], "Code": back["code"]}, 200,
