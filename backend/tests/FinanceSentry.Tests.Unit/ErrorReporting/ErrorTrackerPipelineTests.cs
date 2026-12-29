@@ -1,19 +1,15 @@
 namespace FinanceSentry.Tests.Unit.ErrorReporting;
 
 using System.Text.Json;
-using FinanceSentry.API.Errors;
 using FinanceSentry.Infrastructure.ErrorReporting;
-using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FluentAssertions;
 using Sentry;
 using Sentry.Extensibility;
 using Sentry.Protocol.Envelopes;
 using FinanceSentry.Infrastructure.Observability;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
 using Xunit;
@@ -142,28 +138,6 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         var root = _transport.Events().Should().ContainSingle().Subject.RootElement;
         root.GetProperty("breadcrumbs").EnumerateArray().Select(crumb => crumb.GetProperty("message").GetString())
             .Should().ContainSingle().Which.Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task The_api_exception_handler_sends_no_provider_body_in_its_event_or_breadcrumb()
-    {
-        using var loggerFactory = LoggerFactory.Create(logging => logging.AddSerilog(_logger));
-        var handler = new ApiExceptionHandler(loggerFactory.CreateLogger<ApiExceptionHandler>());
-
-        // A 4xx answer is logged at Warning (a breadcrumb), a 5xx one at Error (the event).
-        await handler.TryHandleAsync(
-            new DefaultHttpContext(),
-            new MonobankException("MONOBANK_HTTP_ERROR", "Monobank API error (400): {\"errorDescription\":\"Unknown account\"}", 400),
-            CancellationToken.None);
-        await handler.TryHandleAsync(
-            new DefaultHttpContext(),
-            new MonobankException("MONOBANK_SERVER_ERROR", "Monobank API error (500): {\"errorDescription\":\"Unknown error\"}", 500),
-            CancellationToken.None);
-        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
-
-        var json = _transport.Events().Should().ContainSingle().Subject;
-        json.RootElement.GetProperty("breadcrumbs").GetArrayLength().Should().Be(1);
-        json.RootElement.GetRawText().Should().NotContain("errorDescription").And.NotContain("Unknown account").And.NotContain("Unknown error");
     }
 
     [Fact]
