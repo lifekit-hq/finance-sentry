@@ -349,6 +349,8 @@ public class FlowBreakdownServiceTests
 
         summary.TopCategory.Should().Be("TRAVEL");
         summary.OutflowUsd.Should().Be(415m);
+        summary.Categories.Should().Equal(
+            new CategorySpendUsd("TRAVEL", 400m), new CategorySpendUsd("GROCERIES", 15m));
     }
 
     [Fact]

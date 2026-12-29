@@ -290,7 +290,12 @@ describe('transactionLedgerEffects', () => {
 
   describe('watchSpendingScope', () => {
     const MAY = {from: '2026-05-01', to: '2026-05-31'};
-    const SUMMARY: SpendingSummary = {outflow: 1000, currency: 'EUR', topCategory: 'GROCERIES'};
+    const SUMMARY: SpendingSummary = {
+      outflow: 1000,
+      currency: 'EUR',
+      topCategory: 'GROCERIES',
+      categories: [{category: 'GROCERIES', amount: 1000}],
+    };
 
     function run(
       scope: ReturnType<typeof signal<OutflowScope>>,

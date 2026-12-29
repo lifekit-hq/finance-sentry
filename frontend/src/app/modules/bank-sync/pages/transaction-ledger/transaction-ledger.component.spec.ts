@@ -1,5 +1,5 @@
 import {provideHttpClient} from '@angular/common/http';
-import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {type Signal, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
@@ -15,6 +15,7 @@ import {Subject} from 'rxjs';
 
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {TransactionLedgerStore} from '../../store/transaction-ledger/transaction-ledger.store';
+import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
 import {LedgerPeriodUtils} from '../../utils/ledger-period.utils';
 import {TransactionLedgerComponent} from './transaction-ledger.component';
 
@@ -43,6 +44,7 @@ function setup(
     accounts: signal([]),
     outflow: signal<{amount: number; currency: string} | null>(null),
     topCategory: signal(null),
+    categorySpend: signal<unknown[] | null>(null),
     errorMessage: signal(''),
     load: vi.fn(),
     retry: vi.fn(),
@@ -89,8 +91,7 @@ function setup(
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
   const chip = (id: string) => root.querySelector(`[data-testid="${id}"]`) as HTMLElement;
-  const http = TestBed.inject(HttpTestingController);
-  return {chip, navigate, root, store, fixture, drawerOpen, http};
+  return {chip, navigate, root, store, fixture, drawerOpen};
 }
 
 type DismissibleChipElement = HTMLElement & {label: string};
@@ -418,56 +419,21 @@ describe('TransactionLedgerComponent pane breakdown link', () => {
     expect(params['months']).toBeGreaterThanOrEqual(1);
   });
 
-  it('sends no window when the ledger names none', () => {
+  it('sends the whole history up to today for an open start, as the dashboard link does', () => {
     const {fixture} = setup(null);
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
 
-    expect(fixture.componentInstance.breakdownParams()).toEqual({});
-  });
-});
-
-// FIS-116 concept: the PC pane lists the period's spending by category from the Breakdown's own rows.
-describe('TransactionLedgerComponent pane categories', () => {
-  const item = (category: string | null, amountUsd: number, bucket = 'spending') => ({
-    transactionId: `${category}-${amountUsd}`,
-    accountId: 'acc-1',
-    category,
-    direction: 'out',
-    bucket,
-    amountUsd,
+    expect(params['from']).toBeUndefined();
+    expect(params['to']).toBe(new Date().toISOString().slice(0, 10));
+    expect(params['months']).toBe(DashboardRangeUtils.months('all'));
   });
 
-  it('reads the ledger window from the breakdown endpoint and lists spending by category', () => {
-    const {http, fixture} = setup(null, {from: '2026-10-01', to: '2026-10-31'});
-    const req = http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown'));
-    expect(req.request.params.get('from')).toBe('2026-10-01');
-    expect(req.request.params.get('to')).toBe('2026-10-31');
-    req.flush({
-      month: '2026-10',
-      items: [item('GROCERIES', 150), item('TRANSPORT', 50), item('SALARY', 900, 'income')],
-    });
+  it('ends an open end today', () => {
+    const {fixture} = setup(null, {from: '2026-10-01'});
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
 
-    // The pane itself renders only from 1280px, so the figures are read off the component.
-    expect(
-      fixture.componentInstance.categorySpend()?.map(c => [c.category, c.totalUsd, c.sharePct])
-    ).toEqual([
-      ['GROCERIES', 150, 75],
-      ['TRANSPORT', 50, 25],
-    ]);
-  });
-
-  it('reads the current month when the ledger names no window', () => {
-    const {http} = setup(null);
-    const req = http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown'));
-
-    expect(req.request.params.has('month')).toBe(true);
-    expect(req.request.params.has('from')).toBe(false);
-  });
-
-  it('shows no list when the breakdown cannot be read', () => {
-    const {http, fixture} = setup(null);
-    http.expectOne(r => r.url.endsWith('/dashboard/flow-breakdown')).error(new ProgressEvent('x'));
-
-    expect(fixture.componentInstance.categorySpend()).toBeNull();
+    expect(params['from']).toBe('2026-10-01');
+    expect(params['to']).toBe(new Date().toISOString().slice(0, 10));
   });
 });
 

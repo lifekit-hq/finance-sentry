@@ -148,13 +148,14 @@
         {{ outflow.amount | money: outflow.currency }}
       </p>
     }
-    @if (categorySpend(); as categories) {
+    @if (store.categorySpend(); as categories) {
       <ul class="flex flex-col gap-cmn-2" data-testid="ledger-pane-categories">
         @for (c of categories; track c.category) {
           <li class="flex items-baseline justify-between gap-cmn-3 text-cmn-sm">
             <span class="text-text-primary">{{ c.category | merchantCategory }}</span>
-            <span class="tabular-nums text-text-secondary">
-              {{ c.totalUsd | money: 'USD' }} · {{ c.sharePct | number: '1.0-0' }}%
+            <span class="flex gap-cmn-3 tabular-nums text-text-secondary">
+              <span>{{ c.amount | money: c.currency }}</span>
+              <span>{{ c.sharePct | number: '1.0-0' }}%</span>
             </span>
           </li>
         }

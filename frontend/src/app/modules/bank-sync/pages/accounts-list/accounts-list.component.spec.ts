@@ -203,9 +203,10 @@ describe('AccountsListComponent net worth breakdown', () => {
       'Banking is below zero',
       '-$93.23',
     ]);
-    expect(
-      el.querySelector('[data-testid="allocation-bar"]')?.getAttribute('aria-label')
-    ).not.toContain('Banking');
+    expect(fixture.componentInstance.allocationSegments().map(s => s.label)).toEqual([
+      'Brokerage',
+      'Cash',
+    ]);
   });
 });
 

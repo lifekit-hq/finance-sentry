@@ -331,7 +331,12 @@ async function mockApisWithLedger(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({outflow: 2900, currency: 'USD', topCategory: 'FOOD_AND_DRINK'}),
+      body: JSON.stringify({
+        outflow: 2900,
+        currency: 'USD',
+        topCategory: 'FOOD_AND_DRINK',
+        categories: [{category: 'FOOD_AND_DRINK', amount: 2900}],
+      }),
     })
   );
   await page.route(`${API}/net-worth/history**`, route =>

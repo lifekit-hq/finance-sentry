@@ -6,4 +6,11 @@ export interface SpendingSummary {
   currency: string;
   /** Canonical category key; null when nothing was spent. */
   topCategory: Nullable<string>;
+  /** Every category's spend over the same scope, in `currency`, largest first. */
+  categories: SpendingCategory[];
+}
+
+export interface SpendingCategory {
+  category: string;
+  amount: number;
 }

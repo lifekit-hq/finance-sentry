@@ -11,6 +11,8 @@ import {
 import {OutflowUtils} from '../../utils/outflow.utils';
 import {type OutflowScope, type ScopedSpending} from './transaction-ledger.state';
 
+const PCT_MAX = 100;
+
 interface StateSignals {
   transactions: Signal<GlobalTransactionDto[]>;
   totalCount: Signal<number>;
@@ -69,6 +71,20 @@ export function transactionLedgerComputed(store: StateSignals) {
     outflow: computed(() => {
       const spending = scopedSpending();
       return spending ? {amount: spending.outflow, currency: spending.currency} : null;
+    }),
+    /** Each category's amount and share of that outflow, largest first; null while it is not known. */
+    categorySpend: computed(() => {
+      const spending = scopedSpending();
+      if (!spending) {
+        return null;
+      }
+      const total = spending.categories.reduce((sum, c) => sum + c.amount, 0);
+      return spending.categories.map(c => ({
+        category: c.category,
+        amount: c.amount,
+        currency: spending.currency,
+        sharePct: total === 0 ? 0 : (c.amount / total) * PCT_MAX,
+      }));
     }),
     /** The category that took most of that same outflow; the search and category filters do not narrow it. */
     topCategory: computed(() => {
