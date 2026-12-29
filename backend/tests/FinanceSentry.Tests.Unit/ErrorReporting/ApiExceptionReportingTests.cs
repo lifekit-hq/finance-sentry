@@ -7,7 +7,6 @@ using FinanceSentry.Infrastructure.Observability;
 using FinanceSentry.Modules.Auth.Domain.Exceptions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +19,7 @@ using Xunit;
 /// The ask: the api reports to the tracker only the exceptions <see cref="ApiExceptionHandler"/> answers with a 5xx,
 /// the ones it logs at Error. A domain exception it answers with a 4xx is not reported, such as the 401 for the
 /// signed-out <c>GET /api/v1/auth/me</c> that each deploy's smoke and each signed-out visit makes, which the tracker
-/// showed with the mechanism <c>IExceptionHandlerFeature</c>. The request goes through a host with the api's own
+/// showed with the mechanism <c>IExceptionHandlerFeature</c>. The requests go through a host with the api's own
 /// tracker, log and error-handling setup, and the SDK sends to a transport that keeps what would be sent.
 /// </summary>
 public sealed class ApiExceptionReportingTests
@@ -31,27 +30,17 @@ public sealed class ApiExceptionReportingTests
     private readonly RecordingTransport _transport = new();
 
     [Fact]
-    public async Task A_domain_exception_answered_with_a_401_is_not_reported()
+    public async Task Of_a_401_and_a_500_only_the_500_is_reported_once_as_the_handlers_error_log()
     {
-        // As AuthController.Me throws it when the request carries no session cookie.
-        await using var api = await StartApiAsync(MePath, _ => throw new InvalidRefreshTokenException("No session found."));
+        await using var api = await StartApiAsync();
 
-        var (status, body) = await GetAsync(api, MePath);
+        var (meStatus, meBody) = await GetAsync(api, MePath);
+        var (syncStatus, syncBody) = await GetAsync(api, SyncPath);
 
-        status.Should().Be(HttpStatusCode.Unauthorized);
-        body.Should().Contain("INVALID_REFRESH_TOKEN");
-        _transport.Events().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task An_exception_answered_with_a_500_is_one_event_from_the_handlers_error_log()
-    {
-        await using var api = await StartApiAsync(SyncPath, _ => throw new InvalidOperationException("Sync cursor moved backwards"));
-
-        var (status, body) = await GetAsync(api, SyncPath);
-
-        status.Should().Be(HttpStatusCode.InternalServerError);
-        body.Should().Contain("INTERNAL_ERROR");
+        meStatus.Should().Be(HttpStatusCode.Unauthorized);
+        meBody.Should().Contain("INVALID_REFRESH_TOKEN");
+        syncStatus.Should().Be(HttpStatusCode.InternalServerError);
+        syncBody.Should().Contain("INTERNAL_ERROR");
         var root = _transport.Events().Should().ContainSingle().Subject.RootElement;
         root.GetProperty("level").GetString().Should().Be("error");
         root.GetProperty("logentry").GetProperty("message").GetString().Should().Be("Unhandled exception [{ErrorCode}]: {Message}");
@@ -59,7 +48,7 @@ public sealed class ApiExceptionReportingTests
             .Should().Be("System.InvalidOperationException");
     }
 
-    private async Task<WebApplication> StartApiAsync(string path, RequestDelegate endpoint)
+    private async Task<WebApplication> StartApiAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -75,7 +64,9 @@ public sealed class ApiExceptionReportingTests
         var app = builder.Build();
         ErrorTracker.Start(app.Services);
         app.UseExceptionHandler();
-        app.MapGet(path, endpoint);
+        // As AuthController.Me throws it when the request carries no session cookie.
+        app.MapGet(MePath, _ => throw new InvalidRefreshTokenException("No session found."));
+        app.MapGet(SyncPath, _ => throw new InvalidOperationException("Sync cursor moved backwards"));
         await app.StartAsync();
         return app;
     }
