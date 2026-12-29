@@ -67,7 +67,8 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
             .Should().Be("System.InvalidOperationException");
         root.GetProperty("breadcrumbs").GetArrayLength().Should().Be(2);
         var text = json.RootElement.GetRawText();
-        text.Should().NotContain("1234").And.NotContain("1,234").And.NotContain("AIBK").And.NotContain("9311");
+        // Needles only a leak can produce: the SDK's own contexts, ids and timestamps hold short digit runs by chance.
+        text.Should().NotContain("1234.56").And.NotContain("1,234").And.NotContain("AIBK").And.NotContain("93115212345678").And.NotContain("9311 5212");
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         var json = _transport.Events().Should().ContainSingle().Subject;
         json.RootElement.GetProperty("release").GetString().Should().Be(Commit);
         json.RootElement.GetProperty("level").GetString().Should().Be("error");
-        json.RootElement.GetRawText().Should().NotContain("1234").And.NotContain("AIBK");
+        json.RootElement.GetRawText().Should().NotContain("1234.56").And.NotContain("AIBK").And.NotContain("93115212345678");
     }
 
     public void Dispose()
