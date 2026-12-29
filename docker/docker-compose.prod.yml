@@ -276,10 +276,9 @@ services:
     tmpfs:
       - /tmp                # nginx-unprivileged keeps its pid file and client/proxy temp dirs here
     environment:
-      # Error reporter: the browser's DSN (the tracker's tailnet ingest) and the deployed commit. Written to
-      # /tmp/error-reporter.json at start; blank DSN = the browser reports nothing.
+      # Error reporter: the browser's DSN (the tracker's tailnet ingest), written to /tmp/error-reporter.json at
+      # start; blank DSN = the browser reports nothing.
       ERRORS_DSN: ${FRONTEND_ERRORS_DSN:-}
-      ERRORS_RELEASE: ${IMAGE_TAG:-}
     labels:
       lifekit.contract: "v1"
       lifekit.contract.port: "4200"

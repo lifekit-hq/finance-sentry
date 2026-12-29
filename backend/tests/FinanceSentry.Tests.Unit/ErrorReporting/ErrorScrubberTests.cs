@@ -87,6 +87,8 @@ public class ErrorScrubberTests
         evt.SetExtra("ResponseBody", "{\"balance\":12.5}");
         evt.SetTag("provider", "truelayer");
         evt.Request = new SentryRequest { Url = "https://finance.example/api/v1/accounts?iban=IE29AIBK93115212345678", QueryString = "iban=IE29AIBK93115212345678", Data = "{\"amount\":5}" };
+        evt.Request.Headers["Authorization"] = "Bearer abc";
+        evt.Request.Env["REMOTE_ADDR"] = "203.0.113.7";
 
         var scrubbed = ErrorScrubber.Scrub(evt);
 
@@ -101,6 +103,8 @@ public class ErrorScrubberTests
         scrubbed.Request!.Url.Should().Be("https://finance.example/api/v1/accounts");
         scrubbed.Request.QueryString.Should().BeNull();
         scrubbed.Request.Data.Should().BeNull();
+        scrubbed.Request.Headers.Should().BeEmpty();
+        scrubbed.Request.Env.Should().BeEmpty();
     }
 
     [Fact]

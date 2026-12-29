@@ -13,7 +13,7 @@ using Serilog.Formatting.Compact;
 /// platform contract's "JSON logs with a trace id on stdout" (guardrail 1, spec 048): the box log
 /// agent reads stdout and ships it to Loki, so the rendered message (<c>@m</c>) plus the W3C trace and
 /// span ids Serilog 4 captures from <see cref="System.Diagnostics.Activity.Current"/> (<c>@tr</c>/<c>@sp</c>)
-/// is what every downstream reader sees. The api writes no log sink of its own (no Loki, no file).
+/// is what every downstream reader sees. The api writes no Loki or file sink; its only other sink is the error tracker's, which sees an event after the expected-level lowering (<see cref="ErrorTracker"/>).
 /// Suppresses the EF Core <c>Database.Command</c> SQL flood that made grep-based triage slow (FR-011,
 /// override-able via config), enriches every event with a bounded <c>module</c> + <c>app</c>, and escapes
 /// line breaks and other control characters in every property value (<see cref="LogValueEnricher"/>).

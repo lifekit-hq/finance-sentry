@@ -105,6 +105,9 @@ public static partial class ErrorScrubber
             request.QueryString = null;
             request.Data = null;
             request.Cookies = null;
+            // Headers carry credentials; the environment block carries the caller's address.
+            request.Headers.Clear();
+            request.Env.Clear();
             request.Url = request.Url is { } url ? Scrub(StripQuery(url)) : null;
         }
 

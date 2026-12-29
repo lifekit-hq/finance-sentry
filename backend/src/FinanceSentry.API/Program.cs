@@ -133,6 +133,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+ErrorTracker.Start(app.Services);
 
 var startup = app.Services.GetRequiredService<StartupReadiness>();
 app.Lifetime.ApplicationStarted.Register(startup.HostStarted);

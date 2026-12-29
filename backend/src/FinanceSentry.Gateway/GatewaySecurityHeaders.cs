@@ -5,7 +5,7 @@ namespace FinanceSentry.Gateway;
 /// its own endpoints, proxied ones and rejections alike. The set is declarative in
 /// <c>Gateway:SecurityHeaders</c> (header name → value) and is kept in step by hand with the frontend container's
 /// <c>docker/nginx.security-headers.conf</c>; the gateway's value replaces any copy the upstream sent, so
-/// a response never carries two policies. HSTS is not set here: the gateway serves plain HTTP and TLS ends in front of it.
+/// a response never carries two policies. The one difference is the browser reporter's tracker origin, appended to <c>connect-src</c> from <c>Gateway:ErrorReporterDsn</c>. HSTS is not set here: the gateway serves plain HTTP and TLS ends in front of it.
 /// </summary>
 public static class GatewaySecurityHeaders
 {

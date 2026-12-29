@@ -20,6 +20,11 @@ COPY CHANGELOG.md /CHANGELOG.md
 RUN --mount=type=secret,id=npm_token \
     NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm ci --no-audit --no-fund
 
+# The release the browser reporter tags its events with is the commit this image is built from, so a cached older
+# bundle never reports under a newer commit. Declared after `npm ci` to keep that layer cached.
+ARG RELEASE=""
+RUN printf "export const BUILD_RELEASE = '%s';\n" "$RELEASE" > src/app/core/build-info.ts
+
 # Produce production bundle (dist/finance-sentry/browser/).
 RUN npm run build:prod
 

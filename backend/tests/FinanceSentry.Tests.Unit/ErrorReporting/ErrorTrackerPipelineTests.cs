@@ -6,7 +6,11 @@ using FluentAssertions;
 using Sentry;
 using Sentry.Extensibility;
 using Sentry.Protocol.Envelopes;
+using FinanceSentry.Infrastructure.Observability;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Serilog;
+using Serilog.Events;
 using Xunit;
 
 /// <summary>
@@ -26,7 +30,9 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         _sdk = SentrySdk.Init(options =>
         {
             options.Dsn = "http://0123456789abcdef0123456789abcdef@bugsink.invalid:8000/1";
+            // As the deploy sets them (docker-compose.prod.yml).
             options.Release = Commit;
+            options.Environment = "production";
             ErrorTracker.Apply(options, "finance-sentry-api");
             options.Transport = _transport;
             options.AutoSessionTracking = false;
@@ -81,6 +87,33 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         var root = _transport.Events().Single().RootElement;
         root.GetProperty("exception").GetProperty("values")[0].GetProperty("value").GetString()
             .Should().Be("TrueLayer 500: [removed]");
+    }
+
+    [Fact]
+    public void The_sdks_http_handler_and_failed_request_capture_are_off()
+    {
+        var options = new SentryOptions();
+        ErrorTracker.Apply(options, "finance-sentry-api");
+
+        options.DisableSentryHttpMessageHandler.Should().BeTrue();
+        options.CaptureFailedRequests.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Through_the_apis_log_setup_a_lowered_event_stays_a_breadcrumb_and_a_real_error_is_reported()
+    {
+        var context = new HostBuilderContext(new Dictionary<object, object>()) { Configuration = new ConfigurationBuilder().Build() };
+        var logger = new LoggerConfiguration();
+        SerilogConfiguration.Configure(
+            context, logger, [], logEvent => logEvent.MessageTemplate.Text.StartsWith("Expected", StringComparison.Ordinal) ? LogEventLevel.Warning : null);
+        using var apiLogger = logger.CreateLogger();
+
+        apiLogger.Error("Expected failure for {Account}", "IE29AIBK93115212345678");
+        apiLogger.Error("Unexpected failure for {Account}", "IE29AIBK93115212345678");
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        var root = _transport.Events().Should().ContainSingle().Subject.RootElement;
+        root.GetProperty("logentry").GetProperty("formatted").GetString().Should().Be("Unexpected failure for \"[removed]\"");
     }
 
     public void Dispose()
