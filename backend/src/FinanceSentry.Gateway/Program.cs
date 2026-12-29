@@ -6,6 +6,7 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using FinanceSentry.Infrastructure.ErrorReporting;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
@@ -29,7 +30,10 @@ builder.Host.UseSerilog((context, services, loggerConfiguration) => loggerConfig
     .Filter.ByExcluding(GatewayLogging.IsSuccessfulHealthProbe)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("app", GatewayServiceName)
-    .WriteTo.Console(new RenderedCompactJsonFormatter()));
+    .WriteTo.Console(new RenderedCompactJsonFormatter())
+    .WriteTo.Sentry(ErrorTracker.ApplySink));
+
+builder.WebHost.AddErrorReporting(GatewayServiceName);
 
 // -----------------------------------------------------------------------------------------------
 // Edge gateway (feature 025) — YARP reverse proxy for frontend + API behind the box edge (Traefik).

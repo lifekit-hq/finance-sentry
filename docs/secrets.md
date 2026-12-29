@@ -14,6 +14,12 @@ The stack repository (lifekit-stack) uses the same store for its two files; its
   `GRAFANA_ROOT_URL` (lifekit-stack owns Grafana now) and `MCP_TOKEN` (no compose file or code
   here has read it since the static MCP token gave way to OAuth). No tracked file reads
   `DOCKER_GID` either.
+- Four error tracker DSNs (`API_ERRORS_DSN`, `MCP_ERRORS_DSN`, `GATEWAY_ERRORS_DSN`, `FRONTEND_ERRORS_DSN`),
+  one per tracker project, are kept under the place `finance-sentry` (references
+  `finance-sentry-<service>-errors-dsn`). A DSN only authorizes sending events to its project. The first
+  three go to the services over the container network; the frontend's is the tracker's tailnet ingest, read by
+  the browser (public to the pages that load it by nature). On exposure, recreate the project with
+  lifekit-stack's `scripts/errors/add-project.sh`, keep the new DSN and publish it as above. Blank = off.
 - Four values are held by both repositories. They are kept once, under the stack's reference, and
   written to both files:
 

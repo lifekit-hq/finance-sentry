@@ -187,6 +187,16 @@ The fleet's own service identity is the Logto machine-to-machine application `fl
 - **What it cannot do:** nothing outside the table. The scheme is never the default, so every other endpoint (money, accounts, connections, ownership, Research) still sees only the user scheme and answers a fleet token `401`; no scope exists for those writes.
 - **Revoke:** `bash scripts/identity/fleet-agent.sh revoke` (lifekit-stack) takes the app's role away: Logto keeps issuing it tokens, but with no scope, and this API refuses those with `401`. A token already issued lives out its hour. After a leak run `rotate` first (the old secret stops at once), and `revoke --delete` to stop all tokens. To refuse the fleet on this side alone, set `AUTH_FLEET_AGENT_ENABLED=false` in `docker/.env.sops` and let the next deploy recreate the `api` container; nothing is restarted by hand.
 
+## 14. Error Tracker Reports
+
+The api, the MCP host, the gateway and the browser report errors to the shared tracker (lifekit-stack's Bugsink, `docs/runbook.md` "Error tracker and its door" there). Each service is its own tracker project: `finance-sentry-api`, `finance-sentry-mcp`, `finance-sentry-gateway` and `finance-sentry-web`.
+
+- **What is sent.** Unhandled exceptions, and Serilog events at Error and above (after `ExpectedLevelSink` has lowered the expected ones, so a line that is logged below Error is not reported). Information events travel as breadcrumbs. `SendDefaultPii` is off and nothing is traced. The release is the deployed commit (`IMAGE_TAG`) and the environment `production`. The services set no release or environment of their own: `Sentry__Release` and `Sentry__Environment` come from `docker/docker-compose.prod.yml`.
+- **What is removed first.** `ErrorScrubber` (`backend/src/FinanceSentry.Infrastructure/ErrorReporting/`) runs as the SDK's `BeforeSend` and `BeforeBreadcrumb`: amounts, account and card numbers, IBANs, tokens and provider response bodies are replaced by `[removed]` in messages, exception values, extra data, tags and breadcrumbs, and the request's query string and body are dropped. It is pattern-based and errs toward removing, so a long number or a decimal is removed whether or not it was money. A new kind of value that a log line carries is a new pattern there, with a test.
+- **The browser.** `@lifekit-hq/core`'s reporter, started in `main.ts` from `/error-reporter.json`, which the frontend container writes at start from `FRONTEND_ERRORS_DSN` (`docker/error-reporter-entrypoint.sh`). The DSN is the tracker's tailnet ingest, so a browser outside the tailnet reports nothing. The gateway adds the DSN's origin to the policy's `connect-src` (`Gateway:ErrorReporterDsn`).
+- **Turning it off.** A blank DSN turns a service's reporting off: `API_ERRORS_DSN`, `MCP_ERRORS_DSN`, `GATEWAY_ERRORS_DSN` and `FRONTEND_ERRORS_DSN` in `docker/.env.sops`. They are credentials that only authorize sending to their project. If one leaks, recreate the project in the tracker (lifekit-stack's `scripts/errors/add-project.sh`) and publish the new value.
+- **Checking a service reports.** Each project's issue list in the tracker shows the events with the deployed commit as their release; an Error-level log line in a service is one issue, never one per occurrence.
+
 ## Contact
 
 - On-call channel: `#finance-sentry-oncall`

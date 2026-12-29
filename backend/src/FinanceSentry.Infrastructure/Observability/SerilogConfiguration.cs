@@ -1,6 +1,7 @@
 namespace FinanceSentry.Infrastructure.Observability;
 
 using Microsoft.Extensions.Hosting;
+using FinanceSentry.Infrastructure.ErrorReporting;
 using Serilog;
 using Serilog.Configuration;
 using Serilog.Core;
@@ -70,6 +71,8 @@ public static class SerilogConfiguration
                 writeTo =>
                 {
                     writeTo.Console(new RenderedCompactJsonFormatter());
+                    // Inside the wrap, so an event written below Error here is not reported either.
+                    writeTo.Sentry(ErrorTracker.ApplySink);
                     foreach (var sink in hostSinks)
                         writeTo.Sink(sink);
                 }));

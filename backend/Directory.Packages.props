@@ -56,6 +56,9 @@
     <!-- Off-host backups (feature 024): Cloudflare R2 via the S3-compatible API -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.0" />
 
+    <!-- Error tracker (Sentry-compatible SDK) -->
+    <PackageVersion Include="Sentry.AspNetCore" Version="7.1.1" />
+    <PackageVersion Include="Sentry.Serilog" Version="7.1.1" />
     <!-- Serilog -->
     <PackageVersion Include="Serilog" Version="4.4.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />

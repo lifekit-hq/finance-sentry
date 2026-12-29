@@ -1,0 +1,117 @@
+namespace FinanceSentry.Tests.Unit.ErrorReporting;
+
+using System.Text.Json;
+using FinanceSentry.Infrastructure.ErrorReporting;
+using FluentAssertions;
+using Sentry;
+using Sentry.Extensibility;
+using Sentry.Protocol.Envelopes;
+using Serilog;
+using Xunit;
+
+/// <summary>
+/// The ask: unhandled exceptions plus Serilog events at Error and above reach the tracker, Information events
+/// travel as breadcrumbs, the release is the deployed commit, the environment is production, and nothing carries an
+/// amount or an account number. The real SDK and Serilog sink run against a transport that keeps what would be sent.
+/// </summary>
+public sealed class ErrorTrackerPipelineTests : IDisposable
+{
+    private const string Commit = "7a4324ea0e5d4c0b9ad1f9d1d0b3a1e6c2f8b9d4";
+    private readonly RecordingTransport _transport = new();
+    private readonly IDisposable _sdk;
+    private readonly Serilog.Core.Logger _logger;
+
+    public ErrorTrackerPipelineTests()
+    {
+        _sdk = SentrySdk.Init(options =>
+        {
+            options.Dsn = "http://0123456789abcdef0123456789abcdef@bugsink.invalid:8000/1";
+            options.Release = Commit;
+            ErrorTracker.Apply(options, "finance-sentry-api");
+            options.Transport = _transport;
+            options.AutoSessionTracking = false;
+        });
+        _logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.Sentry(ErrorTracker.ApplySink)
+            .CreateLogger();
+    }
+
+    [Fact]
+    public async Task An_error_with_an_exception_is_one_scrubbed_event_with_the_release_and_the_earlier_information_as_breadcrumb()
+    {
+        _logger.Information("Sync started for account {AccountId}", Guid.Parse("0f6c7f1e-52c1-4a1c-9d3e-5a1c7bb0a0aa"));
+        _logger.Information("Fetched balance {Balance} for {Iban}", 1234.56m, "IE29AIBK93115212345678");
+
+        _logger.Error(
+            new InvalidOperationException("Provider returned balance 1,234.56 for IE29 AIBK 9311 5212 3456 78"),
+            "Sync failed for {Iban} with {Balance}", "IE29AIBK93115212345678", 1234.56m);
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        var json = _transport.Events().Should().ContainSingle().Subject;
+        var root = json.RootElement;
+        root.GetProperty("release").GetString().Should().Be(Commit);
+        root.GetProperty("environment").GetString().Should().Be("production");
+        root.GetProperty("level").GetString().Should().Be("error");
+        // No address, name or email of the sender: at most the SDK's anonymous installation id.
+        if (root.TryGetProperty("user", out var user))
+            user.EnumerateObject().Select(property => property.Name).Should().BeSubsetOf(["id"]);
+        root.GetProperty("exception").GetProperty("values")[0].GetProperty("type").GetString()
+            .Should().Be("System.InvalidOperationException");
+        root.GetProperty("breadcrumbs").GetArrayLength().Should().Be(2);
+        var text = json.RootElement.GetRawText();
+        text.Should().NotContain("1234").And.NotContain("1,234").And.NotContain("AIBK").And.NotContain("9311");
+    }
+
+    [Fact]
+    public async Task A_warning_is_not_reported()
+    {
+        _logger.Warning("Sync retrying for account {AccountId}", Guid.NewGuid());
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        _transport.Events().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_captured_exception_is_scrubbed_before_it_is_sent()
+    {
+        SentrySdk.CaptureException(new HttpRequestException("TrueLayer 500: {\"account_number\":\"31152123\"}"));
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(5));
+
+        var root = _transport.Events().Single().RootElement;
+        root.GetProperty("exception").GetProperty("values")[0].GetProperty("value").GetString()
+            .Should().Be("TrueLayer 500: [removed]");
+    }
+
+    public void Dispose()
+    {
+        _logger.Dispose();
+        _sdk.Dispose();
+    }
+
+    private sealed class RecordingTransport : ITransport
+    {
+        private readonly List<string> _envelopes = [];
+
+        // An envelope is newline-delimited JSON; the event is the line that carries its platform.
+        public IReadOnlyList<JsonDocument> Events()
+        {
+            lock (_envelopes)
+            {
+                return _envelopes
+                    .SelectMany(envelope => envelope.Split('\n'))
+                    .Where(line => line.StartsWith("{\"", StringComparison.Ordinal) && line.Contains("\"platform\"", StringComparison.Ordinal))
+                    .Select(line => JsonDocument.Parse(line))
+                    .ToList();
+            }
+        }
+
+        public async Task SendEnvelopeAsync(Envelope envelope, CancellationToken cancellationToken = default)
+        {
+            using var stream = new MemoryStream();
+            await envelope.SerializeAsync(stream, null, cancellationToken);
+            lock (_envelopes)
+                _envelopes.Add(System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        }
+    }
+}

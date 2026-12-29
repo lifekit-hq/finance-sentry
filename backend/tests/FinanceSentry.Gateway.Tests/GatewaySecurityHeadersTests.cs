@@ -47,6 +47,39 @@ public sealed class GatewaySecurityHeadersTests(GatewayEndpointContractTests.Gat
         Assert.All(imageHosts, host => Assert.Contains(host, connectHosts));
     }
 
+    // The browser reporter sends to the tracker's own origin, which only the deploy knows: its DSN adds that origin to
+    // connect-src, and without a DSN the policy is the configured one.
+    [Fact]
+    public void Policy_AllowsTheBrowserReportersTrackerOrigin()
+    {
+        var settings = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build()
+            .AsEnumerable().Append(new("Gateway:ErrorReporterDsn", "https://0123456789abcdef0123456789abcdef@tracker.example:18898/4"));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+        var connect = RemoteSourcesWithSelf(GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"], "connect-src");
+
+        Assert.Contains("https://tracker.example:18898", connect);
+        Assert.DoesNotContain(connect, source => source.Contains('@') || source.Contains("0123456789abcdef"));
+    }
+
+    [Fact]
+    public void Policy_IsUnchangedWithoutABrowserReporterDsn()
+    {
+        var config = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build();
+
+        var connect = RemoteSourcesWithSelf(GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"], "connect-src");
+
+        Assert.DoesNotContain("tracker.example:18898", string.Join(' ', connect));
+        Assert.Equal("'self'", connect[0]);
+    }
+
+    private static string[] RemoteSourcesWithSelf(string csp, string directive)
+        => csp.Split(';', StringSplitOptions.TrimEntries)
+            .Select(part => part.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Single(parts => parts[0] == directive)
+            .Skip(1)
+            .ToArray();
+
     private static string[] RemoteSources(string csp, string directive)
         => csp.Split(';', StringSplitOptions.TrimEntries)
             .Select(part => part.Split(' ', StringSplitOptions.RemoveEmptyEntries))

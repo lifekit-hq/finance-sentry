@@ -12,8 +12,16 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="Sentry.AspNetCore" />
+    <PackageReference Include="Sentry.Serilog" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Serilog.Formatting.Compact" />
+  </ItemGroup>
+
+  <!-- The error reporting setup is shared with the api and the MCP host. The gateway's image restores this project alone,
+       so the files are compiled in rather than referenced as a project. -->
+  <ItemGroup>
+    <Compile Include="..\FinanceSentry.Infrastructure\ErrorReporting\*.cs" Link="ErrorReporting\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
