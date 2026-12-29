@@ -8,11 +8,12 @@ import { chromium } from 'playwright';
 
 const [provider, link, redirect, screenshot] = process.argv.slice(2);
 
-// The sandbox banks' published test users: TrueLayer's Mock Bank takes john / doe; Enable Banking's
-// Mock ASPSP asks for no credentials.
+// The sandbox banks' published test users: TrueLayer's Mock Bank takes john / doe; Enable Banking's S-Pankki
+// sandbox takes the user its GET /aspsps lists under sandbox.users. (Enable Banking's Mock ASPSP cannot run
+// unattended: its consent page signs in to the Enable Banking control panel as the account that owns the data.)
 const USERS = {
   truelayer: { username: 'john', password: 'doe' },
-  enablebanking: null,
+  enablebanking: { username: 'customera', password: '12345678' },
 };
 
 // Buttons that move a consent forward, tried in this order; a page's other buttons (Cancel, Back) stay untouched.
@@ -29,14 +30,17 @@ if (!(provider in USERS) || !link || !redirect || !screenshot) {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
+// English pages: the forward-button names below are English, and the banks otherwise answer in their own language.
+const page = await browser.newPage({ locale: 'en-GB' });
 let returned = null;
+// A bank that returns through an HTTP redirect (Enable Banking's auth_redirect hop) reaches the address as a
+// redirect, which page.route never sees: the request event does, and the refused page load after it is harmless.
+page.on('request', (request) => {
+  if (!returned && request.url().startsWith(redirect)) returned = new URL(request.url());
+});
 await page.route(
   (url) => url.href.startsWith(redirect),
-  (route) => {
-    returned = new URL(route.request().url());
-    return route.fulfill({ status: 200, contentType: 'text/plain', body: 'consent finished' });
-  },
+  (route) => route.fulfill({ status: 200, contentType: 'text/plain', body: 'consent finished' }),
 );
 
 async function fillCredentials(user) {
@@ -53,6 +57,16 @@ async function fillCredentials(user) {
     filled = true;
   }
   return filled;
+}
+
+// A bank's consent page asks which accounts to share and keeps its forward button disabled until one is
+// picked: every account offered is picked.
+async function tickBoxes() {
+  const boxes = page.locator('input[type="checkbox"]:visible');
+  for (let i = 0; i < (await boxes.count()); i++) {
+    const box = boxes.nth(i);
+    if ((await box.isEnabled()) && !(await box.isChecked())) await box.check({ force: true });
+  }
 }
 
 async function pressForward() {
@@ -79,6 +93,7 @@ try {
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
     if (returned) break;
     await fillCredentials(USERS[provider]);
+    await tickBoxes();
     const { pressed, names } = await pressForward();
     if (!pressed) {
       stuck = `no forward button on ${new URL(page.url()).host}${new URL(page.url()).pathname}; buttons: ${JSON.stringify(names)}`;

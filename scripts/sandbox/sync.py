@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SMOKE_EMAIL = "sandbox-nightly@example.test"
 API = "http://127.0.0.1:{port}/api/v1"
 REPLAY_TOKEN = "sandbox-replay-token-0001"
+REPLAY_SECRET = "sandbox-replay-secret-0001"
 SYNC_WAIT_SECONDS = 240
 # PublicApiBaseUrl: the bank returns the browser to <this>/api/v1/accounts/<provider>/callback, the address
 # registered on each sandbox application. Nothing listens there; the consent script reads the code off it.
@@ -171,8 +172,11 @@ class Stack:
 
     def spawn(self, argv: list[str], env: dict, log: Path | None = None, capture_stdout: bool = False,
               cwd: Path = ROOT) -> subprocess.Popen:
-        out = subprocess.PIPE if capture_stdout else (open(log, "w") if log else subprocess.DEVNULL)
-        p = subprocess.Popen(argv, env=env, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+        sink = open(log, "w") if log else subprocess.DEVNULL
+        # A captured stdout is read once (the replay server's port), so the process's log goes to the sink: a
+        # pipe nobody drains blocks the process once it fills.
+        out, err = (subprocess.PIPE, sink) if capture_stdout else (sink, subprocess.STDOUT)
+        p = subprocess.Popen(argv, env=env, cwd=cwd, stdout=out, stderr=err, start_new_session=True,
                              text=capture_stdout)
         self.procs.append(p)
         return p
@@ -190,8 +194,10 @@ class Stack:
 
 
 def _replay(stack: Stack, provider: str) -> str:
+    signing = ["--secret", REPLAY_SECRET] if provider == "binance" else []
+    log = Path(os.environ.get("SANDBOX_LOG_DIR", "sandbox-logs")).resolve() / f"{provider}-replay.log"
     p = stack.spawn([sys.executable, str(ROOT / "scripts/sandbox/replay_server.py"), provider,
-                     "--token", REPLAY_TOKEN], dict(os.environ), capture_stdout=True)
+                     "--token", REPLAY_TOKEN, *signing], dict(os.environ), log=log, capture_stdout=True)
     line = p.stdout.readline().strip()
     if not line.isdigit():
         raise RunFailed("the replay server did not start")
@@ -215,8 +221,7 @@ def ibkr_env(stack: Stack) -> dict[str, str]:
 
 
 def binance_env(stack: Stack) -> dict[str, str]:
-    _required("SANDBOX_BINANCE_API_KEY", "SANDBOX_BINANCE_API_SECRET")
-    return {"Binance__BaseUrl": os.environ.get("Binance__BaseUrl") or "https://testnet.binance.vision"}
+    return {"Binance__BaseUrl": os.environ.get("Binance__BaseUrl") or _replay(stack, "binance")}
 
 
 def truelayer_env(stack: Stack) -> dict[str, str]:
@@ -232,8 +237,10 @@ def enablebanking_env(stack: Stack) -> dict[str, str]:
     return {
         **_required("EnableBanking__ApplicationId", "EnableBanking__PrivateKeyPem"),
         "EnableBanking__ApiBaseUrl": os.environ.get("EnableBanking__ApiBaseUrl") or "https://api.enablebanking.com",
-        # The sandbox's own bank: its accounts and transactions are the ones entered in the control panel.
-        "EnableBanking__AspspName": "Mock ASPSP",
+        # A sandbox bank whose published test user (GET /aspsps, sandbox.users) the consent walker signs in as.
+        # Not the Mock ASPSP: its consent page signs in to the Enable Banking control panel, which no unattended
+        # run can do.
+        "EnableBanking__AspspName": "S-Pankki",
         "EnableBanking__AspspCountry": "FI",
         "PublicApiBaseUrl": CALLBACK_BASE,
     }
@@ -286,13 +293,19 @@ def connect_ibkr(s: Session) -> None:
 
 
 def connect_binance(s: Session) -> None:
-    s.call("POST", "/crypto/binance/connect", {"ApiKey": os.environ["SANDBOX_BINANCE_API_KEY"],
-                                               "ApiSecret": os.environ["SANDBOX_BINANCE_API_SECRET"]},
-           201, "connecting binance")
+    s.call("POST", "/crypto/binance/connect", {"ApiKey": REPLAY_TOKEN, "ApiSecret": REPLAY_SECRET}, 201,
+           "connecting binance")
 
 
 def connect_truelayer(s: Session) -> None:
-    begun = s.call("POST", "/accounts/truelayer/connect", {"ProviderId": "uk-cs-mock", "ProviderName": "Mock Bank"},
+    # The Mock Bank is picked from the API's own provider list, as a person picks a bank. Its id there is "mock":
+    # the auth link's provider_id takes that id, and the "uk-cs-mock" form ends the auth dialog in an error.
+    providers = s.call("GET", "/accounts/truelayer/providers?country=uk", None, 200, "listing the truelayer providers")
+    mock = next((p for p in providers if p.get("displayName") == "Mock"), None)
+    if mock is None:
+        raise RunFailed(f"the truelayer provider list has no Mock bank: {[p.get('displayName') for p in providers]}")
+    begun = s.call("POST", "/accounts/truelayer/connect",
+                   {"ProviderId": mock["providerId"], "ProviderName": mock["displayName"]},
                    200, "starting the truelayer connect")
     back = consent(s, begun["link"])
     s.call("POST", "/accounts/truelayer/finalize", {"State": back["state"], "Code": back["code"]}, 200,

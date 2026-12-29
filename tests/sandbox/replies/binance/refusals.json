@@ -1,0 +1,23 @@
+{
+ "unlistedSymbol": {
+  "status": 400,
+  "contentType": "application/json;charset=UTF-8",
+  "body": "{\"code\":-1121,\"msg\":\"Invalid symbol.\"}"
+ },
+ "sapiGet": {
+  "status": 404,
+  "contentType": "text/plain; charset=utf-8",
+  "body": ""
+ },
+ "sapiPost": {
+  "status": 302,
+  "contentType": "text/plain",
+  "location": "/",
+  "body": ""
+ },
+ "home": {
+  "status": 200,
+  "contentType": "text/html; charset=utf-8",
+  "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <title>Binance Spot Test Network</title>\n    <link rel=\"shortcut icon\" type=\"image/x-icon\" href=\"https://bin.bnbstatic.com/static/images/common/favicon.ico\""
+ }
+}
