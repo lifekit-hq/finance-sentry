@@ -53,6 +53,7 @@ services:
       lifekit.contract.metrics: /metrics
       lifekit.contract.ingress: internal
       lifekit.contract.service: finance-sentry-api
+      lifekit.contract.errors: Sentry__Dsn
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:5000
@@ -221,6 +222,7 @@ services:
       lifekit.contract.metrics: /metrics      # scraped as job finance-sentry-mcp (lifekit-stack prometheus.yml)
       lifekit.contract.ingress: internal
       lifekit.contract.service: finance-sentry-mcp
+      lifekit.contract.errors: Sentry__Dsn
     environment:
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${DB_NAME:-finance_sentry};Username=${DB_USER:-finance_user};Password=${DB_PASSWORD}"
       Deduplication__MasterKeyBase64: ${DEDUPLICATION_MASTER_KEY_BASE64}
@@ -287,6 +289,7 @@ services:
       lifekit.contract.metrics: /metrics      # stub_status → Prometheus via njs (nginx.metrics.js)
       lifekit.contract.ingress: internal
       lifekit.contract.service: finance-sentry-frontend
+      lifekit.contract.errors: ERRORS_DSN
     # No host port — reachable only via the gateway (025 cutover, 2026-08-12).
     depends_on:
       # Ordering only — NOT service_healthy. During a recreate the old and new api
@@ -342,6 +345,7 @@ services:
       # the checker keeps the edge item SKIP until then, and the host port goes away with Traefik).
       lifekit.contract.ingress: edge
       lifekit.contract.service: finance-sentry-gateway
+      lifekit.contract.errors: Sentry__Dsn
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       # 8080 serves the app and API, health and metrics. TLS is terminated in front (Tailscale Serve).
