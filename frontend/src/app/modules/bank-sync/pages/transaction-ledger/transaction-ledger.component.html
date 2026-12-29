@@ -138,10 +138,25 @@
   </cmn-page-scroll>
 
   @if (detailOpen() && selected(); as tx) {
-    <fns-transaction-detail [tx]="tx" cmnPageDetail />
+    <fns-transaction-detail [tx]="tx" (navigated)="detailOpen.set(false)" cmnPageDetail />
   }
-  <!-- With no row chosen the pane keeps the page's own summary, so it is never blank on a PC. -->
-  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="ledger-pane-empty">
-    Choose a transaction to read it here.
-  </p>
+  <!-- A PC with no row chosen keeps the month's spending in the pane, so it is never an empty third of the window. -->
+  <div class="flex flex-col gap-cmn-3" cmnPageDetailEmpty data-testid="ledger-pane-empty">
+    @if (store.outflow(); as outflow) {
+      <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
+      <p class="text-cmn-2xl font-semibold tabular-nums text-text-primary">
+        {{ outflow.amount | money: outflow.currency }}
+      </p>
+    }
+    @if (store.topCategory(); as top) {
+      <p class="text-cmn-sm text-text-secondary">Top category: {{ top }}</p>
+    }
+    <a
+      [routerLink]="breakdownRoute"
+      class="text-cmn-sm font-medium text-accent-default hover:underline"
+      data-testid="ledger-by-category"
+      >By category →</a
+    >
+    <p class="text-cmn-sm text-text-secondary">Choose a transaction to read it here.</p>
+  </div>
 </cmn-page>

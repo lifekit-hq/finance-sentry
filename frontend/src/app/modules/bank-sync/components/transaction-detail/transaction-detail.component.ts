@@ -22,7 +22,7 @@ import {TransactionAmountClassPipe} from '../../pipes/transaction-amount-class.p
     TransactionAmountPipe,
   ],
   template: `
-    <div class="flex flex-col gap-cmn-6 p-cmn-6">
+    <div class="flex flex-col gap-cmn-6">
       <!-- Amount hero -->
       <div class="text-center">
         <p [class]="tx() | transactionAmountClass" class="text-cmn-3xl font-bold tabular-nums">

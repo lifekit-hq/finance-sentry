@@ -2,9 +2,15 @@ import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {type Signal, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {By} from '@angular/platform-browser';
 import {provideRouter, Router} from '@angular/router';
 import {provideApiBaseUrl} from '@lifekit-hq/core';
-import {ASYNC_STATE_SHOW_DELAY_MS, CmnDrawerService, CmnPullRefreshService} from '@lifekit-hq/ui';
+import {
+  ASYNC_STATE_SHOW_DELAY_MS,
+  CmnDrawerService,
+  CmnPullRefreshService,
+  PageComponent,
+} from '@lifekit-hq/ui';
 import {Subject} from 'rxjs';
 
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
@@ -378,22 +384,26 @@ describe('TransactionLedgerComponent rows', () => {
     expect(fixture.componentInstance.detailOpen()).toBe(true);
   });
 
-  it('moves the selection one row on an arrow key and stops at the ends', () => {
+  it('moves the selection one row when the page reports an arrow key, and stops at both ends', () => {
     const {store, fixture} = setup(null);
-    const second = {...ROW, transactionId: 'tx-2'};
-    store.transactions.set([ROW, second] as never);
+    store.transactions.set([ROW, {...ROW, transactionId: 'tx-2'}] as never);
     store.isEmpty.set(false);
     fixture.detectChanges();
     const page = fixture.componentInstance;
+    const arrow = (direction: 1 | -1): void =>
+      fixture.debugElement
+        .query(By.directive(PageComponent))
+        .componentInstance.selectStep.emit(direction);
 
-    page.step(1);
+    arrow(1);
     expect(page.selected()?.transactionId).toBe(ROW.transactionId);
-    page.step(1);
-    expect(page.selected()?.transactionId).toBe('tx-2');
-    page.step(1);
-    expect(page.selected()?.transactionId).toBe('tx-2');
-    page.step(-1);
+    arrow(-1);
     expect(page.selected()?.transactionId).toBe(ROW.transactionId);
+    arrow(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    arrow(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    expect(page.detailOpen()).toBe(true);
   });
 });
 

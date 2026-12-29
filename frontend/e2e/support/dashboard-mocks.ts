@@ -27,7 +27,7 @@ const DASHBOARD = {
 // Enough snapshots for the hero chart, so the baseline shows the figure, chart and range control as one card.
 // The first two days predate the cash / invested split (drawn as the "No split" band); the last two
 // carry it, with cash as the remainder, so the baseline shows the stacked Cash / invested chart, its legend
-// and the "Where it is" rows read off the latest day.
+// and the legend's bands read off the latest day.
 const HISTORY = [
   ['2026-07-15', 41_000, 5_000, 1_000, null],
   ['2026-08-15', 42_500, 5_500, 1_200, null],

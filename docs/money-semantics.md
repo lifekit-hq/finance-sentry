@@ -1105,9 +1105,9 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   return. It is the one change figure on Home: the "Why it moved" total is this same amount (while the
   chart is scrubbed the headline reads the held day; the card keeps the range's). There is no separate
   invested-change line: the chart's bands carry the split instead, named in the chart's legend
-  (Home's "Where it is" bar: each band holding money with its value and its share of the money held -
-  the bands above zero - on the day shown; a band below zero has no segment and is listed under the
-  bar with its value), and
+  (the asset-class bar at the top of Accounts: each category holding money with its value and its
+  share of the money held - the categories above zero; a category below zero has no segment and is
+  listed under the bar with its value), and
   contributions vs growth (below) sit in the Accounts brokerage and crypto sections. The twelve-month
   projection is untouched (built from savings, not from this line; §11); it is shown on Breakdown.
 - **Scope changes hide the change percentage**: `/net-worth/history` also returns `scopeChanges`

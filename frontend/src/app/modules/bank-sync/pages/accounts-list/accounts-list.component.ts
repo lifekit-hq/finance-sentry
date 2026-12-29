@@ -97,7 +97,6 @@ import {
 
 const SKELETON_SECTIONS = 2;
 /** The category rows under the net-worth total: a few accounts' worth, as a typical book has. */
-const SKELETON_BREAKDOWN_ROWS = 3;
 /** The holdings feed values every position in USD. */
 const FEED_CURRENCY = 'USD';
 
@@ -165,7 +164,6 @@ export class AccountsListComponent implements OnInit {
   public readonly deepLinkProvider = this.route.snapshot.queryParamMap.get('provider');
   public readonly reconnectTargets = RECONNECT_TARGET;
   public readonly skeletonSections = SKELETON_SECTIONS;
-  public readonly skeletonBreakdownRows = Array.from({length: SKELETON_BREAKDOWN_ROWS});
   public readonly attentionInstitutions = computed(() =>
     this.store
       .categorySections()
@@ -187,6 +185,10 @@ export class AccountsListComponent implements OnInit {
       .netWorthBreakdown()
       .filter(row => row.value > 0)
       .map(({label, value, color}) => ({label, value, color}))
+  );
+  /** A category that owes more than it holds still counts toward net worth; the bar cannot draw it, so it is named under the bar. */
+  public readonly belowZero = computed(() =>
+    this.store.netWorthBreakdown().filter(row => row.value < 0)
   );
   public readonly pnlPositiveClass = GAIN_TEXT_CLASS;
   public readonly transactionsRoute = AppRoute.Transactions;
@@ -320,7 +322,7 @@ export class AccountsListComponent implements OnInit {
 
   /**
    * The row's second line, the same for every category: what it holds ("3 accounts", "14 positions ·
-   * $3,008 cash"), then the sync state in words only when something is wrong. A healthy row is just the dot.
+   * $3,008 cash"), then the sync state in words: what is wrong, or when a healthy row last synced.
    */
   public sublabel(institution: Institution, noun: string): string {
     const base = InstitutionNavUtils.sublabel(institution, noun, this.store.baseCurrency());

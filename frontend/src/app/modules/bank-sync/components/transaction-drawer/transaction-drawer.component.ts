@@ -8,7 +8,11 @@ import {TransactionDetailComponent} from '../transaction-detail/transaction-deta
   selector: 'fns-transaction-drawer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TransactionDetailComponent],
-  template: '<fns-transaction-detail [tx]="tx" (navigated)="drawerRef.close()" />',
+  template: `
+    <div class="p-cmn-6">
+      <fns-transaction-detail [tx]="tx" (navigated)="drawerRef.close()" />
+    </div>
+  `,
 })
 export class TransactionDrawerComponent {
   public readonly tx = inject<GlobalTransactionDto>(CMN_DRAWER_DATA);

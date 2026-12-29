@@ -18,9 +18,7 @@
         <cmn-skeleton text="xs" width="30%" />
         <cmn-skeleton class="mt-cmn-1" text="2xl" width="50%" />
         <div class="mt-cmn-5 space-y-cmn-3 border-t border-border-default pt-cmn-4">
-          @for (_ of skeletonBreakdownRows; track $index) {
-            <cmn-skeleton text="sm" width="100%" />
-          }
+          <cmn-skeleton height="3.5rem" width="100%" />
         </div>
       </cmn-card>
       <cmn-skeleton [count]="skeletonSections" shape="section" />
@@ -74,26 +72,16 @@
           />
         }
 
-        @if (store.netWorthBreakdown().length > 1) {
-          <div class="mt-cmn-5 space-y-cmn-3 border-t border-border-default pt-cmn-4">
-            @for (row of store.netWorthBreakdown(); track row.label) {
-              <div class="flex items-center gap-cmn-3">
-                <span
-                  [style.background-color]="row.color"
-                  class="h-2.5 w-2.5 shrink-0 rounded-full"
-                ></span>
-                <span class="text-cmn-sm text-text-primary">{{ row.label }}</span>
-                @if (row.percent !== null) {
-                  <span class="text-cmn-xs tabular-nums text-text-secondary"
-                    >{{ row.percent | number: '1.0-0' }}%</span
-                  >
-                }
-                <span class="ml-auto text-cmn-sm tabular-nums text-text-primary">
-                  {{ row.value | money: store.baseCurrency() }}
-                </span>
-              </div>
-            }
-          </div>
+        @for (row of belowZero(); track row.label) {
+          <p
+            class="mt-cmn-2 flex items-center justify-between gap-cmn-2 text-cmn-sm"
+            data-testid="accounts-below-zero"
+          >
+            <span class="text-text-secondary">{{ row.label }} is below zero</span>
+            <span class="font-medium tabular-nums text-text-primary">{{
+              row.value | money: store.baseCurrency()
+            }}</span>
+          </p>
         }
       </cmn-card>
     }

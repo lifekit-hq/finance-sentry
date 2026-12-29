@@ -7,7 +7,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {
   AlertComponent,
   ASYNC_STATE_MIN_DISPLAY_MS,
@@ -26,6 +26,7 @@ import {
   SkeletonComponent,
 } from '@lifekit-hq/ui';
 
+import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
 import {MerchantCategoryPipe} from '../../../../shared/pipes/merchant-category.pipe';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
@@ -66,6 +67,7 @@ const SKELETON_ROWS_PER_SECTION = 4;
   imports: [
     PageComponent,
     PageScrollComponent,
+    RouterLink,
     AlertComponent,
     AsyncStateComponent,
     ButtonComponent,
@@ -99,6 +101,7 @@ export class TransactionLedgerComponent {
   /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
+  public readonly breakdownRoute = AppRoute.FlowBreakdown;
   public readonly skeletonSections = Array.from({length: SKELETON_SECTIONS});
   public readonly skeletonRowsPerSection = SKELETON_ROWS_PER_SECTION;
   public readonly showDelay = ASYNC_STATE_SHOW_DELAY_MS;

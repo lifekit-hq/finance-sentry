@@ -114,8 +114,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'transactions',
     path: TRANSACTIONS_SCREEN.path,
-    kind: 'list',
-    note: 'The ledger of transactions with its filters.',
+    kind: 'split',
+    note: 'The ledger of transactions with its filters; the detail opens in a pane from 1280px.',
     mode: 'enforce',
     fixture: fixtureOf(TRANSACTIONS_SCREEN),
   },
