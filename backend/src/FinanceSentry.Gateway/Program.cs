@@ -127,6 +127,9 @@ builder.Services.AddOpenTelemetry()
     });
 
 var app = builder.Build();
+ErrorTracker.Start(app.Services);
+if (await ErrorTracker.TryReportTestAsync(args, app.Services, GatewayServiceName))
+    return;
 
 // Before everything else, so a request the rate limiter or the proxy ends is logged too.
 app.UseSerilogRequestLogging(options => options.GetLevel = GatewayLogging.RequestLevel);

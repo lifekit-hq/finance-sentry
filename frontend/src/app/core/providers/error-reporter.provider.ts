@@ -67,7 +67,7 @@ export function provideDeferredErrorReporter(
 ): EnvironmentProviders {
   return provideAppInitializer(() => {
     void loadErrorReporterConfig().then(config => {
-      if (config?.dsn) {
+      if (config) {
         startErrorReporter(config, start, release);
       }
     });

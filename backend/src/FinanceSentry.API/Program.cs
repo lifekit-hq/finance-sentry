@@ -134,6 +134,8 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 ErrorTracker.Start(app.Services);
+if (await ErrorTracker.TryReportTestAsync(args, app.Services, "finance-sentry-api"))
+    return;
 
 var startup = app.Services.GetRequiredService<StartupReadiness>();
 app.Lifetime.ApplicationStarted.Register(startup.HostStarted);

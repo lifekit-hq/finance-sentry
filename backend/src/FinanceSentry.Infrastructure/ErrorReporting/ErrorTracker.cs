@@ -2,6 +2,7 @@ namespace FinanceSentry.Infrastructure.ErrorReporting;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Sentry;
 using Sentry.AspNetCore;
 using Sentry.Serilog;
@@ -24,6 +25,26 @@ public static class ErrorTracker
     /// have run; resolving the hub here reports a failure in those too.
     /// </summary>
     public static void Start(IServiceProvider services) => services.GetRequiredService<IHub>();
+
+    /// <summary>The one-shot verb that sends a deliberate test error, e.g. <c>dotnet FinanceSentry.API.dll report-test</c>.</summary>
+    public const string ReportTestVerb = "report-test";
+
+    /// <summary>
+    /// Handles <see cref="ReportTestVerb"/>: starts the SDK, logs one Error carrying a fake amount and IBAN through the
+    /// host's own logging (so the real sink, scrubber and release apply) and flushes before returning true, so the
+    /// caller exits without serving. Returns false for any other arguments.
+    /// </summary>
+    public static async Task<bool> TryReportTestAsync(string[] args, IServiceProvider services, string service)
+    {
+        if (args.Length == 0 || args[0] != ReportTestVerb)
+            return false;
+
+        Start(services);
+        services.GetRequiredService<ILoggerFactory>().CreateLogger(service)
+            .LogError("Deliberate test error from {Service}: balance {Balance} for {Iban}", service, 1234.56m, "IE29AIBK93115212345678");
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(10));
+        return true;
+    }
 
     /// <summary>The options every service shares; the DSN and release are read from the <c>Sentry</c> config section.</summary>
     public static void Apply(SentryOptions options, string service)

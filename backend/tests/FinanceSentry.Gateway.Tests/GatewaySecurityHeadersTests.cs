@@ -67,10 +67,25 @@ public sealed class GatewaySecurityHeadersTests(GatewayEndpointContractTests.Gat
     {
         var config = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build();
 
-        var connect = RemoteSourcesWithSelf(GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"], "connect-src");
+        var policy = GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"];
+        var connect = RemoteSourcesWithSelf(policy, "connect-src");
 
+        Assert.Equal(config["Gateway:SecurityHeaders:Content-Security-Policy"], policy);
         Assert.DoesNotContain("tracker.example:18898", string.Join(' ', connect));
         Assert.Equal("'self'", connect[0]);
+    }
+
+    // Only an https DSN names a page-reachable origin; a plain-http one leaves the policy as configured.
+    [Fact]
+    public void Policy_IgnoresAnHttpBrowserReporterDsn()
+    {
+        var configured = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: false).Build();
+        var settings = configured.AsEnumerable().Append(new("Gateway:ErrorReporterDsn", "http://0123456789abcdef0123456789abcdef@tracker.example:18898/4"));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+        Assert.Equal(
+            GatewaySecurityHeaders.FromConfig(configured)["Content-Security-Policy"],
+            GatewaySecurityHeaders.FromConfig(config)["Content-Security-Policy"]);
     }
 
     private static string[] RemoteSourcesWithSelf(string csp, string directive)

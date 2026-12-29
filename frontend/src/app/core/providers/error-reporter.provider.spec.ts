@@ -1,5 +1,6 @@
 import {ApplicationInitStatus} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {scrubEvent} from '@lifekit-hq/core/monitoring';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {loadErrorReporterConfig, provideDeferredErrorReporter} from './error-reporter.provider';
@@ -71,6 +72,14 @@ describe('provideDeferredErrorReporter', () => {
         environment: 'production',
         release: RELEASE,
         tracesSampleRate: 0,
+        beforeSend: scrubEvent,
+        dataCollection: {
+          userInfo: false,
+          cookies: false,
+          httpHeaders: false,
+          httpBodies: [],
+          urlQueryParams: false,
+        },
       })
     );
   });

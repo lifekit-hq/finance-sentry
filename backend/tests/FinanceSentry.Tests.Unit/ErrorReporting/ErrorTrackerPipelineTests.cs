@@ -8,6 +8,7 @@ using Sentry.Extensibility;
 using Sentry.Protocol.Envelopes;
 using FinanceSentry.Infrastructure.Observability;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Events;
@@ -118,6 +119,25 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
         root.GetProperty("breadcrumbs").EnumerateArray().Select(crumb => crumb.GetProperty("message").GetString())
             .Should().ContainSingle(message => message!.StartsWith("Expected failure for", StringComparison.Ordinal))
             .Which.Should().NotContain("AIBK");
+    }
+
+    [Fact]
+    public async Task The_report_test_verb_sends_one_scrubbed_error_through_the_hosts_logging_and_other_arguments_send_nothing()
+    {
+        var services = new ServiceCollection()
+            .AddSingleton<IHub>(HubAdapter.Instance)
+            .AddLogging(logging => logging.AddSerilog(_logger))
+            .BuildServiceProvider();
+
+        (await ErrorTracker.TryReportTestAsync(["serve"], services, "finance-sentry-api")).Should().BeFalse();
+        _transport.Events().Should().BeEmpty();
+
+        (await ErrorTracker.TryReportTestAsync([ErrorTracker.ReportTestVerb], services, "finance-sentry-api")).Should().BeTrue();
+
+        var json = _transport.Events().Should().ContainSingle().Subject;
+        json.RootElement.GetProperty("release").GetString().Should().Be(Commit);
+        json.RootElement.GetProperty("level").GetString().Should().Be("error");
+        json.RootElement.GetRawText().Should().NotContain("1234").And.NotContain("AIBK");
     }
 
     public void Dispose()

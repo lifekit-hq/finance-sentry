@@ -76,6 +76,9 @@ internal static class Program
             builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
             var app = builder.Build();
+            ErrorTracker.Start(app.Services);
+            if (await ErrorTracker.TryReportTestAsync(args, app.Services, McpPlatformEndpoints.ServiceName))
+                return;
             app.UseSerilogRequestLogging();
             McpHttpHost.UsePipeline(app);
             await app.RunAsync();
