@@ -16,6 +16,19 @@
         "537541******0001"
       ],
       "iban": "UA000000000000000000000000001"
+    },
+    {
+      "id": "sandboxAccountWhite01",
+      "sendId": "sandbox02",
+      "balance": 48210,
+      "creditLimit": 0,
+      "type": "white",
+      "currencyCode": 840,
+      "cashbackType": "None",
+      "maskedPan": [
+        "444111******0002"
+      ],
+      "iban": "UA000000000000000000000000002"
     }
   ],
   "jars": []

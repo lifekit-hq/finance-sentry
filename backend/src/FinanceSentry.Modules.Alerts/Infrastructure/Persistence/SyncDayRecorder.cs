@@ -8,13 +8,19 @@ using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// Folds each evaluated sync attempt, each manual data fix and each reconnect the owner made into its subject's row for
-/// the UTC day. A singleton because the connection-health recorder is one; it opens its own scope, so its write never
-/// joins the sync's unit of work. Background syncs have no person in scope, so every read here opts out of the Owner
-/// filter and matches the row by its own owner.
+/// the UTC day. A singleton because the connection-health recorder is one, which also makes its fold gates hold for
+/// every sync in the process; it opens its own scope, so its write never joins the sync's unit of work. Background syncs
+/// have no person in scope, so every read here opts out of the Owner filter and matches the row by its own owner.
 /// </summary>
 public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecorder
 {
     private const int UniqueViolationRetries = 1;
+
+    // Subjects that share a gate only wait for each other's fold, one short read and write.
+    private const int FoldGateCount = 64;
+
+    private readonly SemaphoreSlim[] _foldGates =
+        [.. Enumerable.Range(0, FoldGateCount).Select(_ => new SemaphoreSlim(1, 1))];
 
     public async Task RecordAsync(
         ConnectionHealthSubject subject,
@@ -116,40 +122,59 @@ public sealed class SyncDayRecorder(IServiceScopeFactory scopes) : ISyncDayRecor
         bool backdated,
         CancellationToken ct)
     {
-        for (var attempt = 0; ; attempt++)
+        // Each account of a connection also folds the connection's day, and the accounts sync side by side (one Hangfire
+        // job each, two workers), so two accounts finishing together would both find no row and both insert it. The retry
+        // below folds the refused insert in, but EF Core has already logged it at Error, and the nightly sandbox sync fails
+        // on any Error log.
+        var key = HashCode.Combine(subject.UserId, subject.Provider, subject.Kind, subject.Id, day);
+        var gate = _foldGates[(uint)key % FoldGateCount];
+        await gate.WaitAsync(ct);
+        try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
-            var row = await db.SyncDays.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleOrDefaultAsync(
-                r => r.UserId == subject.UserId && r.Provider == subject.Provider && r.Kind == subject.Kind
-                    && r.SubjectId == subject.Id && r.Day == day,
-                ct);
-            if (row is null)
+            for (var attempt = 0; ; attempt++)
             {
-                row = new SyncDayRecord
+                await using var scope = scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+                var row = await db.SyncDays.IgnoreQueryFilters([OwnerQueryFilter.Name]).SingleOrDefaultAsync(
+                    r => r.UserId == subject.UserId && r.Provider == subject.Provider && r.Kind == subject.Kind
+                        && r.SubjectId == subject.Id && r.Day == day,
+                    ct);
+                if (row is null)
                 {
-                    UserId = subject.UserId, Provider = subject.Provider, Kind = subject.Kind, SubjectId = subject.Id, Day = day,
-                };
-                db.SyncDays.Add(row);
-            }
-            else if (backdated && row.Succeeded)
-            {
-                return;
-            }
+                    row = new SyncDayRecord
+                    {
+                        UserId = subject.UserId,
+                        Provider = subject.Provider,
+                        Kind = subject.Kind,
+                        SubjectId = subject.Id,
+                        Day = day,
+                    };
+                    db.SyncDays.Add(row);
+                }
+                else if (backdated && row.Succeeded)
+                {
+                    return;
+                }
 
-            row.Succeeded |= succeeded;
-            row.ConsentLapse |= consentLapse;
-            row.OwnerActionCode ??= ownerAction;
+                row.Succeeded |= succeeded;
+                row.ConsentLapse |= consentLapse;
+                row.OwnerActionCode ??= ownerAction;
 
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                return;
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                    return;
+                }
+                catch (DbUpdateException) when (attempt < UniqueViolationRetries)
+                {
+                    // The gate holds only in this process: a writer in another one created the day's row first. Fold into
+                    // it on the next pass.
+                }
             }
-            catch (DbUpdateException) when (attempt < UniqueViolationRetries)
-            {
-                // Another attempt of the same subject created the day's row first; fold into it on the next pass.
-            }
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
