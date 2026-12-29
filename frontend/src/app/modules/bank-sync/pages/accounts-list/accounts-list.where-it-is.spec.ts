@@ -10,7 +10,6 @@ describe('AccountsListComponent where the net worth is', () => {
     percent,
   });
 
-  // The asset-class split moved from Home to the top of Accounts.
   it('draws the held categories as shares of the bar, named with their amounts', () => {
     const fixture = setupFixture({}, [], {
       hasData: true,
