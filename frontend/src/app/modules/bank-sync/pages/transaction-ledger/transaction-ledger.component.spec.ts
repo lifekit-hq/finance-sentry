@@ -407,6 +407,23 @@ describe('TransactionLedgerComponent rows', () => {
   });
 });
 
+describe('TransactionLedgerComponent pane breakdown link', () => {
+  it('carries the ledger window to the breakdown, with at least one closed month of history', () => {
+    const {fixture} = setup(null, {from: '2026-10-01', to: '2026-10-31'});
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
+
+    expect(params['from']).toBe('2026-10-01');
+    expect(params['to']).toBe('2026-10-31');
+    expect(params['months']).toBeGreaterThanOrEqual(1);
+  });
+
+  it('sends no window when the ledger names none', () => {
+    const {fixture} = setup(null);
+
+    expect(fixture.componentInstance.breakdownParams()).toEqual({});
+  });
+});
+
 describe('TransactionLedgerComponent async states', () => {
   it('shows the section skeleton, once the show delay has passed, while loading', async () => {
     const {store, fixture, root} = setup(null);

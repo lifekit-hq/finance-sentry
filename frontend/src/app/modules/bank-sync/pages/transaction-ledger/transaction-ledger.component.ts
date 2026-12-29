@@ -60,6 +60,7 @@ import {
 } from './transaction-ledger.constants';
 
 const SKELETON_SECTIONS = 2;
+const MONTHS_PER_YEAR = 12;
 const SKELETON_ROWS_PER_SECTION = 4;
 
 @Component({
@@ -102,6 +103,21 @@ export class TransactionLedgerComponent {
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
   public readonly breakdownRoute = AppRoute.FlowBreakdown;
+  /** The breakdown of the window the pane names; `months` is the closed months its transfer pairing reads, as the dashboard's link sends. */
+  public readonly breakdownParams = computed(() => {
+    const from = this.store.from();
+    const to = this.store.to();
+    if (!from || !to) {
+      return {};
+    }
+    const now = new Date();
+    const start = new Date(from);
+    const months =
+      (now.getUTCFullYear() - start.getUTCFullYear()) * MONTHS_PER_YEAR +
+      now.getUTCMonth() -
+      start.getUTCMonth();
+    return {from, to, months: Math.max(months, 1)};
+  });
   public readonly skeletonSections = Array.from({length: SKELETON_SECTIONS});
   public readonly skeletonRowsPerSection = SKELETON_ROWS_PER_SECTION;
   public readonly showDelay = ASYNC_STATE_SHOW_DELAY_MS;

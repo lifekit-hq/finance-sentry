@@ -17,8 +17,12 @@
       <cmn-card class="mb-cmn-8 block">
         <cmn-skeleton text="xs" width="30%" />
         <cmn-skeleton class="mt-cmn-1" text="2xl" width="50%" />
-        <div class="mt-cmn-5 space-y-cmn-3 border-t border-border-default pt-cmn-4">
-          <cmn-skeleton height="3.5rem" width="100%" />
+        <!-- The loaded bar and its legend: a thin bar over one line per category. -->
+        <cmn-skeleton class="mt-cmn-4 block" height="0.75rem" width="100%" />
+        <div class="mt-cmn-3 space-y-cmn-2">
+          @for (_ of skeletonLegendRows; track $index) {
+            <cmn-skeleton height="2.25rem" width="100%" />
+          }
         </div>
       </cmn-card>
       <cmn-skeleton [count]="skeletonSections" shape="section" />

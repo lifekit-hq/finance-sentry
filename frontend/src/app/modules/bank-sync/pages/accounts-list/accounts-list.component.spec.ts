@@ -166,15 +166,14 @@ describe('AccountsListComponent net worth breakdown', () => {
       breakdown: [row('Brokerage', 8000, 80), row('Banking', 2000, 20)],
     });
     const el = fixture.nativeElement as HTMLElement;
-    const legend = [...el.querySelectorAll('cmn-allocation-bar li button')];
+    const legend = [...el.querySelectorAll('cmn-allocation-bar li')].map(item =>
+      (item.textContent ?? '').replace(/\s+/g, ' ').trim()
+    );
 
     expect(el.querySelector('[data-testid="allocation-bar"]')?.getAttribute('aria-label')).toBe(
       'Where your net worth is: Brokerage 80%, Banking 20%'
     );
-    expect(legend.map(item => item.getAttribute('aria-label'))).toEqual([
-      'Brokerage, 80%, $8,000.00',
-      'Banking, 20%, $2,000.00',
-    ]);
+    expect(legend).toEqual(['Brokerage80%$8,000.00', 'Banking20%$2,000.00']);
   });
 
   it('draws no bar for a single category', () => {
