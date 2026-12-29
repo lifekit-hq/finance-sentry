@@ -44,9 +44,9 @@ public class ErrorScrubberTests
     }
 
     [Theory]
-    [InlineData("Refresh failed: access_token=ya29.a0AfH6SMBx7Qk")]
+    [InlineData("Refresh failed: access_token=" + "ya29.a0AfH6SMBx7Qk")]
     [InlineData("Call failed with Authorization: Bearer abcDEF123456")]
-    [InlineData("Rejected eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r")]
+    [InlineData("Rejected eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "dBjftJeZ4CVPmB92K27uhbUJU1p1r")]
     [InlineData("Key AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 was refused")]
     public void A_token_is_removed(string message)
     {
