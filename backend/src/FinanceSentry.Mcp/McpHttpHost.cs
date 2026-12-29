@@ -24,9 +24,9 @@ public static class McpHttpHost
         McpServiceRegistration.RegisterShared(services, configuration);
         services.AddMcpPlatformEndpoints(configuration);
 
-        // This host's SEC ticker map is its own, held in its memory, so it files its own data-source issues. Only this
-        // transport scans: stdio sessions are short-lived and several can run at once under the same name, and two processes
-        // filing one subject could each open an issue before GitHub lists the other's.
+        // This host's SEC ticker map is its own, held in its memory, so it reports its own data-source failures. Only this
+        // transport scans: stdio sessions are short-lived and several can run at once under the same name, and each would
+        // report the same moment again.
         services.AddDataSourceIssueScanner(McpPlatformEndpoints.ServiceName);
 
         // After RegisterShared, whose modules register the contexts it warms. This host runs no migrations at start-up,

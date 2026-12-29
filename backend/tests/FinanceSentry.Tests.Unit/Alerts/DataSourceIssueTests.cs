@@ -5,7 +5,6 @@ using System.Text;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.Alerts;
 using FinanceSentry.Modules.Alerts.Domain.Ports;
-using FinanceSentry.Modules.Alerts.Infrastructure.GitHub;
 using FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 using FinanceSentry.Modules.Research.Application.Services;
 using FluentAssertions;
@@ -13,15 +12,17 @@ using Hangfire;
 using Hangfire.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
 /// <summary>
-/// #1630, its stale-data-source half: a data source that keeps failing to refresh opens one issue per source, comments on
-/// the open one for each later moment, and publishes no error text. The source is the SEC ticker map, refreshed for real
-/// against a stand-in SEC; the scan is built from the Alerts module's own registration and files to an in-memory GitHub.
+/// #1630, its stale-data-source half, moved to the shared tracker: a data source that keeps failing to refresh reports one
+/// issue per source, adds an occurrence for each later moment, makes no GitHub call and sends no error text. The source is
+/// the SEC ticker map, refreshed for real against a stand-in SEC; the scan is built from the Alerts module's own registration
+/// and reports to an in-memory tracker.
 /// </summary>
 public sealed class DataSourceIssueTests : IDisposable
 {
@@ -32,10 +33,9 @@ public sealed class DataSourceIssueTests : IDisposable
     private static readonly EdgarTickerMapOptions MapOptions = new() { RetryDelays = [] };
 
     private readonly FakeTimeProvider _time = new(Dec1);
-    private readonly FakeGitHubIssues _github = new();
+    private readonly RecordingTracker _tracker = new();
     private readonly EdgarTickerMap _map;
     private Func<HttpResponseMessage> _sec = Answer;
-    private string _token = "test-token";
     private ServiceProvider? _sp;
 
     public DataSourceIssueTests()
@@ -64,13 +64,10 @@ public sealed class DataSourceIssueTests : IDisposable
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = "Host=x",
-                ["SyncFailureIssues:Token"] = _token,
-                ["SyncFailureIssues:Repository"] = "example/app",
-                ["SyncFailureIssues:ApiBaseUrl"] = "https://api.github.test/",
             })
             .Build());
-        services.AddHttpClient<ISyncFailureIssueTracker, GitHubSyncFailureIssueTracker>()
-            .ConfigurePrimaryHttpMessageHandler(() => _github);
+        services.RemoveAll<ISyncFailureIssueTracker>();
+        services.AddSingleton<ISyncFailureIssueTracker>(_tracker);
         services.AddSingleton<IDataSourceHealthReader>(_map);
         return services.BuildServiceProvider();
     }
@@ -100,7 +97,7 @@ public sealed class DataSourceIssueTests : IDisposable
     }
 
     [Fact]
-    public async Task OneFailedRefresh_OpensNoIssue()
+    public async Task OneFailedRefresh_ReportsNothing()
     {
         // The owner's rule for syncs holds for sources too: one failed request is never reported.
         await _map.GetAsync(SecEdgarService.HttpClientName, CancellationToken.None);
@@ -110,45 +107,37 @@ public sealed class DataSourceIssueTests : IDisposable
         await Scan();
 
         _map.Read().State.Should().Be(DataSourceHealthState.Stale);
-        _github.Issues.Should().BeEmpty();
+        _tracker.Events.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ASecondFailedRefresh_OpensOneIssue_WithTheStateCountAndDates()
+    public async Task ASecondFailedRefresh_ReportsOneIssue_WithTheStateAndCount()
     {
         await GoStale();
 
         await Scan();
 
-        var issue = _github.Issues.Should().ContainSingle().Subject;
+        var issue = _tracker.Issues.Should().ContainSingle().Subject;
         issue.Title.Should().Be("Data source failing: sec-edgar");
-        issue.Labels.Should().Equal("sync-failure");
-        issue.Body.Should()
-            .Contain("- Source: `sec-edgar`")
-            .And.Contain("- State: stale: an older copy is still served")
-            .And.Contain("- Failed refreshes in a row: 2")
-            .And.Contain("- Last success: 2026-12-01 03:00 UTC")
-            .And.Contain("- Last failure: 2026-12-02 04:01 UTC");
-        issue.Comments.Should().BeEmpty();
+        var evt = issue.Occurrences.Should().ContainSingle().Subject;
+        evt.Fingerprint.Should().Be("data-source-failure:sec-edgar");
+        evt.Tags.Should().Contain("source", "sec-edgar").And.Contain("health_state", "stale");
+        evt.Facts.Should().Contain("failed_refreshes_in_a_row", "2").And.Contain("last_success_known", "True");
     }
 
     [Fact]
-    public async Task LaterScansAndFailures_OfTheSameStretch_WriteNothingMore()
+    public async Task LaterScans_OfTheSameMoment_AddNothing()
     {
         await GoStale();
         await Scan();
-
-        await Refresh(Down);
         await Scan();
-        await Refresh(Down);
         await Scan();
 
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().BeEmpty();
-        _github.Sent.Should().ContainSingle();
+        _tracker.Events.Should().ContainSingle();
     }
 
     [Fact]
-    public async Task TheCopyAgingPastTheCeiling_CommentsThatTheSourceIsUnavailable()
+    public async Task TheCopyAgingPastTheCeiling_AddsAnOccurrenceThatTheSourceIsUnavailable()
     {
         await GoStale();
         await Scan();
@@ -156,44 +145,42 @@ public sealed class DataSourceIssueTests : IDisposable
         _time.Advance(TimeSpan.FromDays(6));
         await Scan();
 
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().ContainSingle().Which.Should()
-            .Contain("The same data source is failing.")
-            .And.Contain("- State: unavailable: nothing usable is served");
+        _tracker.Issues.Should().ContainSingle().Which.Occurrences.Should().HaveCount(2)
+            .And.Subject.Last().Tags.Should().Contain("health_state", "unavailable");
     }
 
     [Fact]
-    public async Task FailingAgainAfterARecovery_CommentsOnTheOpenIssue()
+    public async Task FailingAgainAfterARecovery_AddsAnOccurrenceToTheSameIssue()
     {
         await GoStale();
         await Scan();
         await Refresh(Answer);
         await Scan();
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().BeEmpty("a source that recovered has nothing to add");
+        _tracker.Events.Should().ContainSingle("a source that recovered has nothing to add");
 
         _time.Advance(TimeSpan.FromHours(25));
         await Refresh(Down);
         await Refresh(Down);
         await Scan();
 
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().ContainSingle()
-            .Which.Should().Contain("- Last success: 2026-12-02 04:01 UTC");
+        _tracker.Issues.Should().ContainSingle().Which.Occurrences.Should().HaveCount(2);
     }
 
     [Fact]
-    public async Task AMapThatNeverLoaded_IsFiledAsUnavailable()
+    public async Task AMapThatNeverLoaded_IsReportedAsUnavailable()
     {
         await Refresh(Down);
         await Refresh(Down);
 
         await Scan();
 
-        _github.Issues.Should().ContainSingle().Which.Body.Should()
-            .Contain("- State: unavailable: nothing usable is served")
-            .And.Contain("- Last success: none since the app started");
+        var evt = _tracker.Events.Should().ContainSingle().Subject;
+        evt.Tags.Should().Contain("health_state", "unavailable");
+        evt.Facts.Should().Contain("last_success_known", "False");
     }
 
     [Fact]
-    public async Task TheErrorText_IsKeptOutOfTheIssue()
+    public async Task TheErrorText_IsKeptOutOfTheEvent()
     {
         static HttpResponseMessage Refused() => throw new HttpRequestException("Connection refused (10.0.3.12:3128)");
         await _map.GetAsync(SecEdgarService.HttpClientName, CancellationToken.None);
@@ -204,32 +191,20 @@ public sealed class DataSourceIssueTests : IDisposable
         await Scan();
 
         _map.Read().Detail.Should().Contain("10.0.3.12:3128", "the reader's detail carries the exception message");
-        _github.Sent.Should().ContainSingle().Which.Should().NotContain("10.0.3.12");
+        var evt = _tracker.Events.Should().ContainSingle().Subject;
+        evt.Title.Should().NotContain("10.0.3.12");
+        evt.Tags.Values.Concat(evt.Facts.Values).Should().NotContain(v => v.Contains("10.0.3.12", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task WithoutAToken_NothingIsFiled()
+    public async Task WithoutATracker_NothingIsReported()
     {
-        _token = string.Empty;
+        _tracker.IsEnabled = false;
         await GoStale();
 
         await Scan();
 
-        _github.Issues.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARefusingGitHub_FailsTheRun_AndTheNextRunFiles()
-    {
-        await GoStale();
-        _github.Refusing = true;
-        await FluentActions.Invoking(Scan).Should().ThrowAsync<HttpRequestException>();
-
-        _github.Refusing = false;
-        _time.Advance(TimeSpan.FromMinutes(15));
-        await Scan();
-
-        _github.Issues.Should().ContainSingle();
+        _tracker.Events.Should().BeEmpty();
     }
 
     [Fact]

@@ -2,18 +2,18 @@ namespace FinanceSentry.Modules.Alerts.Infrastructure;
 
 using FinanceSentry.Core.Connections;
 using FinanceSentry.Modules.Alerts.Application.SyncFailures;
+using FinanceSentry.Modules.Alerts.Domain.Ports;
 using FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 /// <summary>
-/// Queues an issue when the connection-health policy first judges a sync past retrying: Failing, ActionRequired, or
+/// Queues a tracker report when the connection-health policy first judges a sync past retrying: Failing, ActionRequired, or
 /// Dormant after a week. One failed request never gets there, a refused credential included: the policy confirms a
 /// credential loss only when a later attempt is refused too. The job client is resolved only when there is something to
 /// queue, so a process without Hangfire can still record health.
 /// </summary>
-public sealed class SyncFailureReporter(IOptionsMonitor<SyncFailureIssueOptions> options, IServiceScopeFactory scopes)
+public sealed class SyncFailureReporter(ISyncFailureIssueTracker tracker, IServiceScopeFactory scopes)
     : ISyncFailureReporter
 {
     public Task ReportAsync(ConnectionHealthSubject subject, ConnectionHealthEvaluation evaluation, CancellationToken ct = default)
@@ -22,7 +22,7 @@ public sealed class SyncFailureReporter(IOptionsMonitor<SyncFailureIssueOptions>
         var pastRetries = evaluation.Outcome is ConnectionHealthOutcome.NotifyFailing
             or ConnectionHealthOutcome.NotifyActionRequired
             or ConnectionHealthOutcome.GoDormant;
-        if (!pastRetries || subject.MirrorsConnection || !options.CurrentValue.Enabled
+        if (!pastRetries || subject.MirrorsConnection || !tracker.IsEnabled
             || health is not { LastFailureClass: { } failureClass, FirstFailureAt: { } failingSince })
         {
             return Task.CompletedTask;

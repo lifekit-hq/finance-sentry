@@ -1,20 +1,24 @@
 namespace FinanceSentry.Modules.Alerts.Domain.Ports;
 
-/// <summary>An open issue the app filed earlier.</summary>
-public sealed record TrackedIssue(int Number, string Body);
+/// <summary>
+/// One failing sync or data source as the tracker holds it. Every field is the app's own constant, a count or a code
+/// that passed the long-number guard: the tracker is shared, so nothing here may carry an account number or error text.
+/// </summary>
+/// <param name="Fingerprint">The dedupe key: events with the same one are one issue in the tracker, and each later event adds to it.</param>
+/// <param name="Title">The issue's headline.</param>
+/// <param name="Tags">Searchable facts such as provider, account kind and error class.</param>
+/// <param name="Facts">Counts and states shown on the issue, such as the sync-health streak.</param>
+public sealed record TrackerEvent(
+    string Fingerprint,
+    string Title,
+    IReadOnlyDictionary<string, string> Tags,
+    IReadOnlyDictionary<string, string> Facts);
 
-/// <summary>The issue tracker a failing sync or data source is filed in. Every method throws when the tracker refuses or is unreachable.</summary>
+/// <summary>The error tracker a failing sync or data source is reported to. It sends nothing while the tracker is off.</summary>
 public interface ISyncFailureIssueTracker
 {
-    /// <summary>
-    /// The open issue the app's own account filed whose body holds <paramref name="marker"/>, or null. Issues anyone else
-    /// opened are ignored, so a stranger cannot silence a report by copying its marker.
-    /// </summary>
-    Task<TrackedIssue?> FindOpenAsync(string marker, CancellationToken ct = default);
+    /// <summary>True when events reach a tracker, false when no tracker is configured.</summary>
+    bool IsEnabled { get; }
 
-    Task OpenAsync(string title, string body, string label, CancellationToken ct = default);
-
-    Task<bool> HasCommentAsync(int number, string marker, CancellationToken ct = default);
-
-    Task CommentAsync(int number, string body, CancellationToken ct = default);
+    void Capture(TrackerEvent trackerEvent);
 }

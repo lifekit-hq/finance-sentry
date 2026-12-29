@@ -1,24 +1,16 @@
 namespace FinanceSentry.Modules.Alerts.Application.SyncFailures;
 
 using FinanceSentry.Core.Connections;
+using FinanceSentry.Modules.Alerts.Domain.Ports;
 
-/// <summary>Files one sync-failure report: one issue per subject and failure class, a comment per later moment.</summary>
-public sealed class SyncFailureIssueService(DeduplicatedIssueFiler filer, ISyncStreakReader streaks, TimeProvider time)
+/// <summary>Reports one sync failure to the tracker: one issue per account and failure class, an occurrence added for each later moment.</summary>
+public sealed class SyncFailureIssueService(ISyncFailureIssueTracker tracker, ISyncStreakReader streaks, TimeProvider time)
 {
-    public Task FileAsync(SyncFailureReport report, CancellationToken ct = default) =>
-        filer.FileAsync(
-            SyncFailureIssueText.SubjectMarker(report),
-            SyncFailureIssueText.OccurrenceMarker(report),
-            SyncFailureIssueText.Label,
-            async c =>
-            {
-                var streak = await ReadStreakAsync(report, c);
-                return new IssueText(
-                    SyncFailureIssueText.Title(report),
-                    SyncFailureIssueText.Body(report, streak),
-                    SyncFailureIssueText.Comment(report, streak));
-            },
-            ct);
+    public async Task FileAsync(SyncFailureReport report, CancellationToken ct = default)
+    {
+        var streak = await ReadStreakAsync(report, ct);
+        tracker.Capture(SyncFailureIssueText.Event(report, streak));
+    }
 
     private async Task<SyncStreak> ReadStreakAsync(SyncFailureReport report, CancellationToken ct)
     {

@@ -6,7 +6,6 @@ using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Infrastructure.Connections;
 using FinanceSentry.Modules.Alerts.Application.SyncFailures;
 using FinanceSentry.Modules.Alerts.Infrastructure;
-using FinanceSentry.Modules.Alerts.Infrastructure.GitHub;
 using FinanceSentry.Modules.Alerts.Infrastructure.Jobs;
 using FinanceSentry.Modules.Alerts.Infrastructure.Persistence;
 using FinanceSentry.Modules.BankSync.Domain;
@@ -20,24 +19,21 @@ using Hangfire.States;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
 /// <summary>
-/// A sync that fails past retrying files one issue per account and failure class, comments on the open one after that, and
-/// publishes no secret or account number (#1630). Attempts go through the real recorder and policy; the queued job runs
-/// against an in-memory GitHub.
+/// A sync that fails past retrying reports one tracker issue per account and failure class, adds an occurrence to it for each
+/// later failure, makes no GitHub call, and sends no secret or account number (#1630, moved from GitHub issues to the shared
+/// tracker). Attempts go through the real recorder and policy; the queued job runs against an in-memory tracker.
 /// </summary>
 public class SyncFailureIssueTests
 {
     private static readonly DateTimeOffset Dec1 = new(2026, 12, 1, 3, 0, 0, TimeSpan.Zero);
     private readonly Guid _user = Guid.NewGuid();
     private readonly FakeTimeProvider _time = new(Dec1);
-    private readonly FakeGitHubIssues _github = new();
-    private readonly SyncFailureFilings _filings = new();
-    private readonly SyncFailureIssueOptions _options = new() { Token = "test-token", Repository = "example/app" };
+    private readonly RecordingTracker _tracker = new();
     private readonly Queue<SyncFailureReport> _queued = new();
     private readonly ServiceProvider _sp;
     private readonly SyncFailureReporter _reporter;
@@ -56,9 +52,7 @@ public class SyncFailureIssueTests
         services.AddSingleton(Mock.Of<ICurrentUser>());
         services.AddSingleton(jobs.Object);
         _sp = services.BuildServiceProvider();
-        _reporter = new SyncFailureReporter(
-            Mock.Of<IOptionsMonitor<SyncFailureIssueOptions>>(m => m.CurrentValue == _options),
-            _sp.GetRequiredService<IServiceScopeFactory>());
+        _reporter = new SyncFailureReporter(_tracker, _sp.GetRequiredService<IServiceScopeFactory>());
         _recorder = new ConnectionHealthShadowRecorder(
             HealthOptions.Monitor(new ConnectionHealthOptions()),
             ShadowRecorders.SourceOptions(),
@@ -101,20 +95,14 @@ public class SyncFailureIssueTests
 
     private async Task File(SyncFailureReport report)
     {
-        using var http = new HttpClient(_github, disposeHandler: false) { BaseAddress = new Uri("https://api.github.test/") };
         await using var scope = _sp.CreateAsyncScope();
         var service = new SyncFailureIssueService(
-            new DeduplicatedIssueFiler(
-                new GitHubSyncFailureIssueTracker(http, Mock.Of<IOptionsMonitor<SyncFailureIssueOptions>>(m => m.CurrentValue == _options)),
-                _filings,
-                _time),
-            new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()),
-            _time);
+            _tracker, new SyncStreakReader(scope.ServiceProvider.GetRequiredService<AlertsDbContext>()), _time);
         await new SyncFailureIssueJob(service).ExecuteAsync(report, CancellationToken.None);
     }
 
     [Fact]
-    public async Task FailingPastRetries_OpensOneIssue_WithErrorKindAndStreak()
+    public async Task FailingPastRetries_ReportsOneIssue_WithErrorKindAndStreak()
     {
         var account = Guid.Parse("0b9f6a3e-1111-4222-8333-944455556666");
         await Success(account);
@@ -124,24 +112,26 @@ public class SyncFailureIssueTests
 
         await FailHourly(account, 2);
         await RunJobs();
-        _github.Issues.Should().BeEmpty("two failures are still retries");
+        _tracker.Events.Should().BeEmpty("two failures are still retries");
 
         await FailHourly(account, 4);
         await RunJobs();
 
-        var issue = _github.Issues.Should().ContainSingle().Subject;
+        var issue = _tracker.Issues.Should().ContainSingle().Subject;
         issue.Title.Should().Be("Sync failing: binance ExchangeCredential 0b9f6a3e (Transient)");
-        issue.Labels.Should().Equal("sync-failure");
-        issue.Body.Should()
-            .Contain("- Account kind: `ExchangeCredential`")
-            .And.Contain("- Error: Transient, code `HTTP_503`")
-            .And.Contain("- State: Failing after 3 failures in a row, since 2026-12-02 04:00 UTC")
-            .And.Contain("- Sync streak: 2 days now, 2 at longest, tracked since 2026-12-01");
-        issue.Comments.Should().BeEmpty();
+        var evt = issue.Occurrences.Should().ContainSingle().Subject;
+        evt.Fingerprint.Should().Be("sync-failure:binance:ExchangeCredential:0b9f6a3e-1111-4222-8333-944455556666:Transient");
+        evt.Tags.Should().Contain("provider", "binance")
+            .And.Contain("account_kind", "ExchangeCredential")
+            .And.Contain("error_class", "Transient")
+            .And.Contain("error_code", "HTTP_503");
+        evt.Facts.Should().Contain("consecutive_failures", "3")
+            .And.Contain("streak_current_days", "2")
+            .And.Contain("streak_longest_days", "2");
     }
 
     [Fact]
-    public async Task FailingAgainAfterRecovery_CommentsOnTheOpenIssue()
+    public async Task FailingAgainAfterRecovery_AddsAnOccurrenceToTheSameIssue()
     {
         var account = Guid.NewGuid();
         await FailHourly(account, 3);
@@ -151,26 +141,7 @@ public class SyncFailureIssueTests
         await FailHourly(account, 3);
         await RunJobs();
 
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().ContainSingle()
-            .Which.Should().Contain("The same sync is failing.");
-    }
-
-    [Fact]
-    public async Task ARetriedJob_WritesNothingTwice()
-    {
-        var account = Guid.NewGuid();
-        await FailHourly(account, 3);
-        var first = _queued.Dequeue();
-        await File(first);
-        await File(first);
-
-        await Success(account);
-        await FailHourly(account, 3);
-        var second = _queued.Dequeue();
-        await File(second);
-        await File(second);
-
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().ContainSingle();
+        _tracker.Issues.Should().ContainSingle().Which.Occurrences.Should().HaveCount(2);
     }
 
     [Fact]
@@ -184,37 +155,23 @@ public class SyncFailureIssueTests
         await FailHourly(Guid.NewGuid(), 3);
         await RunJobs();
 
-        _github.Issues.Should().HaveCount(3);
+        _tracker.Issues.Should().HaveCount(3);
     }
 
     [Fact]
-    public async Task ARejectedKey_OpensNoIssueOnOneRequest_OnlyOnceTheNextAttemptIsRejectedToo()
+    public async Task ARejectedKey_ReportsNothingOnOneRequest_OnlyOnceTheNextAttemptIsRejectedToo()
     {
         // The owner's ask: one failed request is never reported, a rejected key included.
         var account = Guid.NewGuid();
         await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
         await RunJobs();
-        _github.Issues.Should().BeEmpty();
+        _tracker.Events.Should().BeEmpty();
 
         _time.Advance(TimeSpan.FromHours(1));
         await Fail(account, ProviderFailure.CredentialDefinitive("-2015"));
         await RunJobs();
 
-        _github.Issues.Should().ContainSingle().Which.Title.Should().EndWith("(Credential)");
-    }
-
-    [Fact]
-    public async Task AnIssueSomeoneElseOpened_DoesNotSilenceTheReport()
-    {
-        var account = Guid.NewGuid();
-        _github.Issues.Add(new FakeGitHubIssues.FakeIssue(
-            "copied", $"<!-- sync-failure:binance:ExchangeCredential:{account:D}:Transient -->", [], "stranger"));
-
-        await FailHourly(account, 3);
-        await RunJobs();
-
-        _github.Issues.Should().HaveCount(2);
-        _github.Issues[0].Comments.Should().BeEmpty();
+        _tracker.Issues.Should().ContainSingle().Which.Title.Should().EndWith("(Credential)");
     }
 
     [Theory]
@@ -231,8 +188,9 @@ public class SyncFailureIssueTests
         _queued.Peek().Code.Should().Be("withheld", "the queued job is stored, so it must not hold the value either");
         await RunJobs();
 
-        _github.Issues.Should().ContainSingle().Which.Body.Should().Contain("code `withheld`");
-        _github.Sent.Should().ContainSingle().Which.Should().NotContain(code);
+        var evt = _tracker.Events.Should().ContainSingle().Subject;
+        evt.Tags.Should().Contain("error_code", "withheld");
+        evt.Tags.Values.Concat(evt.Facts.Values).Should().NotContain(v => v.Contains(code, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -262,77 +220,12 @@ public class SyncFailureIssueTests
     }
 
     [Fact]
-    public async Task WithoutAToken_NothingIsQueued()
+    public async Task WithoutATracker_NothingIsQueued()
     {
-        _options.Token = string.Empty;
+        _tracker.IsEnabled = false;
 
         await FailHourly(Guid.NewGuid(), 4);
 
         _queued.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARefusingTracker_FailsTheJob_SoItIsRetried()
-    {
-        await FailHourly(Guid.NewGuid(), 3);
-        var report = _queued.Dequeue();
-        _github.Refusing = true;
-
-        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<HttpRequestException>();
-
-        _github.Refusing = false;
-        await File(report);
-        _github.Issues.Should().ContainSingle();
-    }
-
-    // Found filing a real test issue: a repeat two seconds after the first opened a second issue, because GitHub's
-    // open-issues listing did not show the first yet.
-    [Fact]
-    public async Task ARepeatInsideTheListingLag_OpensNoSecondIssue_AndFindsTheIssueOnceItIsListed()
-    {
-        _github.ListingLags = true;
-        await FailHourly(Guid.NewGuid(), 3);
-        var report = _queued.Dequeue();
-        await File(report);
-
-        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<InvalidOperationException>();
-        _github.Issues.Should().ContainSingle();
-
-        _github.Settle();
-        await File(report);
-        _github.Issues.Should().ContainSingle().Which.Comments.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AnIssueNeverListedAfterTheLagWindow_IsOpenedAgain()
-    {
-        _github.ListingLags = true;
-        await FailHourly(Guid.NewGuid(), 3);
-        var report = _queued.Dequeue();
-        await File(report);
-
-        _time.Advance(SyncFailureFilings.ListingLag + TimeSpan.FromMinutes(1));
-        await File(report);
-
-        _github.Issues.Should().HaveCount(2, "an issue that is still unlisted after the window was closed or never opened");
-    }
-
-    // A refused write may still have created the issue (the answer can be lost), so the first retry must not file
-    // while the listing could be missing it; only the first retry after the window files again.
-    [Fact]
-    public async Task ARefusedWrite_IsNotFiledAgainInsideTheWindow_ButIsAfterIt()
-    {
-        await FailHourly(Guid.NewGuid(), 3);
-        var report = _queued.Dequeue();
-        _github.RefusingPosts = true;
-        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<HttpRequestException>();
-
-        _github.RefusingPosts = false;
-        await FluentActions.Invoking(() => File(report)).Should().ThrowAsync<InvalidOperationException>();
-        _github.Sent.Should().BeEmpty();
-
-        _time.Advance(SyncFailureFilings.ListingLag + TimeSpan.FromMinutes(1));
-        await File(report);
-        _github.Issues.Should().ContainSingle();
     }
 }

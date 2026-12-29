@@ -20,6 +20,7 @@ using Xunit;
 /// amount, an account number or a provider's response body. The real SDK and Serilog sink run against a transport that
 /// keeps what would be sent.
 /// </summary>
+[Collection(SentryCollection.Name)]
 public sealed class ErrorTrackerPipelineTests : IDisposable
 {
     private const string Commit = "7a4324ea0e5d4c0b9ad1f9d1d0b3a1e6c2f8b9d4";
