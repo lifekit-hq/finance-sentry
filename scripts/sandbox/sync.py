@@ -8,8 +8,8 @@ It starts a throwaway Postgres, the API, and, for a provider with
 no sandbox, the recorded-reply server; signs in as the API's seeded smoke account with a token it
 signs itself; connects the provider (through its consent page in a headless browser for a bank that
 asks one); waits for the connect's first sync; then fails when the sync errored, the API logged at
-Error or Fatal, or no account, holding or transaction arrived. The API log is scrubbed and kept in
-SANDBOX_LOG_DIR (default: ./sandbox-logs).
+Error or Fatal at any point from its start, or no account, holding or transaction arrived. The API log is
+scrubbed and kept in SANDBOX_LOG_DIR (default: ./sandbox-logs).
 """
 import argparse
 import base64
@@ -106,10 +106,7 @@ def _events(log_path: Path, since: str):
 
 
 def error_lines(log_path: Path, since: str = "") -> list[str]:
-    """Rendered messages of the API's Error and Fatal events from `since` on.
-
-    Counting starts at the connect call, so the judgement covers the sync and not the API's startup.
-    """
+    """Rendered messages of the API's Error and Fatal events from `since` on, or from its start without one."""
     return [f'{e.get("@l")}: {e.get("@m", e.get("@mt", ""))}'[:400]
             for e in _events(log_path, since) if e.get("@l") in ("Error", "Fatal")]
 
@@ -126,6 +123,23 @@ def job_failures(log_path: Path, since: str = "") -> list[str]:
             first = (e.get("@x") or e.get("@m") or "").splitlines()
             found.append((first[0] if first else "")[:400])
     return found
+
+
+def judge_log(log_path: Path, connected_at: str, sync_problems: list[str]) -> list[str]:
+    """The run's reasons to fail: the sync's own problems with what the API log adds to them.
+
+    Error and Fatal events count from the API's start: a healthy start logs none, because the API writes its
+    expected startup failures below Error, so one there is a fault that left the API up, such as a seed that
+    failed while startup went on. Job failures count from `connected_at` and only explain a sync that failed.
+    """
+    problems = list(sync_problems)
+    failed_jobs = job_failures(log_path, connected_at)
+    if problems and failed_jobs:
+        problems.append(f"the sync's background job failed {len(failed_jobs)} time(s); first: {failed_jobs[0]}")
+    errors = error_lines(log_path)
+    if errors:
+        problems.insert(0, f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
+    return problems
 
 
 class Stack:
@@ -435,12 +449,7 @@ def run(provider: str, stack: Stack, raw_log: Path) -> str:
                       since=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))
     spec.connect(session)
     problems, summary = spec.judge(session)
-    failed_jobs = job_failures(raw_log, session.since)
-    if problems and failed_jobs:
-        problems.append(f"the sync's background job failed {len(failed_jobs)} time(s); first: {failed_jobs[0]}")
-    errors = error_lines(raw_log, session.since)
-    if errors:
-        problems.insert(0, f"the API logged {len(errors)} Error or Fatal event(s); first: {errors[0]}")
+    problems = judge_log(raw_log, session.since, problems)
     if problems:
         raise RunFailed(problems)
     return f"{summary}, 0 Error events"

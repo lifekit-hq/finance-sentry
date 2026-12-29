@@ -4,7 +4,9 @@ The **Nightly sandbox sync** workflow (`.github/workflows/nightly-sandbox.yml`) 
 sync end to end on GitHub's hosted runners, never on the production host and never against a real
 account. It starts a throwaway Postgres and the API, connects the provider, lets the connect's first
 sync run, and fails when the sync errors, the API logs at Error or Fatal, or no account, holding or
-transaction arrives. A failing run keeps the scrubbed API log as the `sandbox-log-<provider>` artifact.
+transaction arrives. Error and Fatal lines count from the API's start, not from the connect call: a healthy
+start logs none, so one there is a fault that left the API up. A failing run keeps the scrubbed API log as
+the `sandbox-log-<provider>` artifact.
 
 | Provider | Source of replies | What a pass needs | Keys (repository secrets) | In the nightly |
 | --- | --- | --- | --- | --- |
