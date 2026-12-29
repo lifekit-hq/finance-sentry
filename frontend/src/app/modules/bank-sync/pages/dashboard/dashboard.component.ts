@@ -10,7 +10,6 @@ import {type ChartPointClick} from '@lifekit-hq/charts-core';
 import {type ChipRowChangeDetail, type ChipRowOption} from '@lifekit-hq/elements';
 import {
   AlertComponent,
-  AllocationBarComponent,
   AreaChartComponent,
   AsyncStateComponent,
   ButtonComponent,
@@ -28,7 +27,6 @@ import {
   LOSS_TEXT_CLASS,
 } from '../../../../shared/constants/chart-colour/chart-colour.constants';
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
-import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {TopAlertComponent} from '../../../alerts/components/top-alert/top-alert.component';
@@ -43,9 +41,6 @@ import {type HistoryRange} from '../../models/dashboard/dashboard.model';
 import {provideDashboardBridgeWindow} from '../../providers/net-worth-bridge-window.provider';
 import {DashboardStore} from '../../store/dashboard/dashboard.store';
 import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
-
-// Cents on a headline amount are noise.
-const WHOLE_DOLLARS = {maxFractionDigits: 0} as const;
 
 // Hides the skeleton's moving sheen (its ::after), leaving the still block.
 const STATIC_PLACEHOLDER_CLASS = 'after:hidden';
@@ -66,7 +61,6 @@ const HISTORY_RANGES: ChipRowOption[] = [
   imports: [
     PageComponent,
     AlertComponent,
-    AllocationBarComponent,
     AreaChartComponent,
     AsyncStateComponent,
     BookVsSpyComponent,
@@ -75,7 +69,6 @@ const HISTORY_RANGES: ChipRowOption[] = [
     HeadlineBadgeComponent,
     IconComponent,
     LineChartComponent,
-    MoneyPipe,
     NetWorthWhyMovedComponent,
     RouterLink,
     SkeletonComponent,
@@ -306,41 +299,6 @@ const HISTORY_RANGES: ChipRowOption[] = [
             [detailsParams]="breakdownParams()"
           />
 
-          <!--
-            Where the money is now (or at the scrubbed point): the chart's bands as shares of the
-            money held. A legend row opens the accounts page that lists its band, as the chart does.
-          -->
-          @if (store.isHistoryFirstLoad()) {
-            <!-- Another range's history is still on hand: its shares never sit under the new range. -->
-            <cmn-card data-testid="net-worth-allocation-skeleton">
-              <cmn-skeleton [className]="eitherPlaceholder()" height="10rem" />
-            </cmn-card>
-          } @else if (store.allocation().length > 0) {
-            <cmn-card data-testid="net-worth-allocation">
-              <h2 class="font-headline text-cmn-md font-semibold text-text-primary">Where it is</h2>
-              <cmn-allocation-bar
-                [segments]="store.allocationSegments()"
-                [currency]="store.baseCurrency()"
-                (segmentClick)="openBand($event.label)"
-                class="mt-cmn-3"
-                emptyMessage="Nothing held above zero"
-                emptySubMessage="Every part of your net worth is below zero at this point."
-                label="Where your net worth is"
-              />
-              @for (row of store.allocationBelowZero(); track row.label) {
-                <p
-                  class="mt-cmn-2 flex items-center justify-between gap-cmn-2 text-cmn-sm"
-                  data-testid="net-worth-allocation-below-zero"
-                >
-                  <span class="text-text-secondary">{{ row.label }} is below zero</span>
-                  <span class="font-medium tabular-nums text-text-primary">{{
-                    row.value | money: store.baseCurrency() : wholeDollars
-                  }}</span>
-                </p>
-              }
-            </cmn-card>
-          }
-
           <!-- G1, "am I beating the S&P 500?": the book against SPY since the start and over three months. -->
           <fns-book-vs-spy [card]="true" class="block" />
 
@@ -411,7 +369,6 @@ export class DashboardComponent {
 
   public readonly store = inject(DashboardStore);
   public readonly staticPlaceholder = STATIC_PLACEHOLDER_CLASS;
-  public readonly wholeDollars = WHOLE_DOLLARS;
   // A failed range load leaves the sized placeholder in place but still: a sweep would promise
   // figures that are not coming.
   public readonly dataPlaceholder = computed(() =>

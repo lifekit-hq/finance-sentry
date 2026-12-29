@@ -9,7 +9,6 @@ import {provideApiBaseUrl} from '@lifekit-hq/core';
 import {AreaChartComponent, CmnPullRefreshService} from '@lifekit-hq/ui';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {type HistoryRange} from '../../models/dashboard/dashboard.model';
 import {NET_WORTH_BRIDGE_WINDOW} from '../../providers/net-worth-bridge-window.provider';
 import {DashboardStore} from '../../store/dashboard/dashboard.store';
@@ -349,66 +348,6 @@ describe('DashboardComponent chart click-through', () => {
 
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
-  });
-});
-
-describe('DashboardComponent where it is', () => {
-  const allocation = signal([
-    {label: 'Banking', color: '#111111', value: 2000, route: AppRoute.AccountsList},
-    {label: 'Brokerage', color: '#222222', value: 8000, route: AppRoute.Accounts},
-  ]);
-  const allocationSegments = signal([
-    {label: 'Banking', color: '#111111', value: 2000},
-    {label: 'Brokerage', color: '#222222', value: 8000},
-  ]);
-
-  it('draws each band as its share of the bar, named with its amount in the base currency', () => {
-    const {el} = render('3m', undefined, {allocation, allocationSegments});
-    const legend = [...el.querySelectorAll('cmn-allocation-bar li button')];
-
-    expect(el.querySelector('[data-testid="allocation-bar"]')?.getAttribute('aria-label')).toBe(
-      'Where your net worth is: Banking 20%, Brokerage 80%'
-    );
-    expect(legend.map(row => row.getAttribute('aria-label'))).toEqual([
-      'Banking, 20%, €2,000.00',
-      'Brokerage, 80%, €8,000.00',
-    ]);
-  });
-
-  it('opens the accounts page that lists a band from its legend row', () => {
-    const {el} = render('3m', undefined, {allocation, allocationSegments});
-    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-    (el.querySelectorAll('cmn-allocation-bar li button')[1] as HTMLButtonElement).click();
-
-    expect(navigateByUrl).toHaveBeenCalledWith(AppRoute.Accounts);
-  });
-
-  it('names a band below zero under the bar, which only draws money held', () => {
-    const {el} = render('3m', undefined, {
-      allocation,
-      allocationSegments,
-      allocationBelowZero: signal([
-        {label: 'Cash', color: '#333333', value: -1200, route: AppRoute.AccountsList},
-      ]),
-    });
-    const row = el.querySelector('[data-testid="net-worth-allocation-below-zero"]');
-
-    expect([...(row?.children ?? [])].map(cell => cell.textContent?.trim())).toEqual([
-      'Cash is below zero',
-      '-€1,200',
-    ]);
-  });
-
-  it('draws nothing with no bands to show', () => {
-    expect(render().el.querySelector('[data-testid="net-worth-allocation"]')).toBeNull();
-  });
-
-  it('holds a placeholder, not the previous range shares, while this range history loads', () => {
-    const {el} = render('1y', undefined, {allocation, isHistoryFirstLoad: signal(true)});
-
-    expect(el.querySelector('[data-testid="net-worth-allocation-skeleton"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="net-worth-allocation"]')).toBeNull();
   });
 });
 

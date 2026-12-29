@@ -26,7 +26,6 @@ async function openDashboard(page: Page): Promise<void> {
   await mockDashboard(page);
   await page.goto('/dashboard');
   await expect(page.getByTestId('net-worth-value')).toContainText('$50,000.00');
-  await expect(page.getByTestId('net-worth-allocation')).toBeVisible();
   await expect(page.getByTestId('net-worth-why-moved-change')).toBeVisible();
   await expect(page.getByTestId('top-alert-more')).toHaveText('2 more in Alerts ›');
   await page.evaluate(() => document.fonts.ready);

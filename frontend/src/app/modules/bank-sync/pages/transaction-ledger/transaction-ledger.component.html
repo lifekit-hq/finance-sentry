@@ -1,4 +1,12 @@
-<cmn-page [reload]="store.load" [reloading]="store.isLoading()" kind="list" fill>
+<cmn-page
+  [reload]="store.load"
+  [reloading]="store.isLoading()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Transaction"
+  kind="split"
+  fill
+>
   <!-- One line is held while the figures load, so their arrival does not push the list down. -->
   <p class="mb-cmn-4 min-h-[1lh] text-cmn-sm text-text-secondary" data-testid="ledger-summary">
     @if (store.outflow(); as outflow) {
@@ -104,7 +112,8 @@
                 "
                 [dimmed]="t.isPending"
                 [action]="true"
-                (activated)="openDrawer(t)"
+                [selected]="detailOpen() && selected()?.transactionId === t.transactionId"
+                (activated)="select(t)"
                 data-testid="ledger-row"
               >
                 <cmn-institution-avatar
@@ -127,4 +136,12 @@
       </lk-infinite-list>
     </cmn-async-state>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as tx) {
+    <fns-transaction-detail [tx]="tx" cmnPageDetail />
+  }
+  <!-- With no row chosen the pane keeps the page's own summary, so it is never blank on a PC. -->
+  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="ledger-pane-empty">
+    Choose a transaction to read it here.
+  </p>
 </cmn-page>

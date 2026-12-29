@@ -64,6 +64,16 @@
           />
         </div>
 
+        @if (allocationSegments().length > 1) {
+          <cmn-allocation-bar
+            [segments]="allocationSegments()"
+            [currency]="store.baseCurrency()"
+            class="mt-cmn-4 block"
+            label="Where your net worth is"
+            data-testid="accounts-allocation"
+          />
+        }
+
         @if (store.netWorthBreakdown().length > 1) {
           <div class="mt-cmn-5 space-y-cmn-3 border-t border-border-default pt-cmn-4">
             @for (row of store.netWorthBreakdown(); track row.label) {

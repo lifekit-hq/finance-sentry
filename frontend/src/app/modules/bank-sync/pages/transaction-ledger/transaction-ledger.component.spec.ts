@@ -360,11 +360,11 @@ describe('TransactionLedgerComponent search box', () => {
 });
 
 describe('TransactionLedgerComponent rows', () => {
-  it('opens the drawer from the native button of the row', () => {
+  it('opens the detail from the native button of the row', () => {
     const {store, fixture, root} = setup(null);
     store.transactions.set([ROW] as never);
     store.isEmpty.set(false);
-    const openDrawer = vi.spyOn(fixture.componentInstance, 'openDrawer').mockReturnValue();
+    const select = vi.spyOn(fixture.componentInstance, 'select');
     fixture.detectChanges();
 
     const row = root.querySelector('[data-testid="ledger-row"]');
@@ -374,7 +374,26 @@ describe('TransactionLedgerComponent rows', () => {
     expect(open?.textContent).toContain('Coffee');
 
     open?.click();
-    expect(openDrawer).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+  });
+
+  it('moves the selection one row on an arrow key and stops at the ends', () => {
+    const {store, fixture} = setup(null);
+    const second = {...ROW, transactionId: 'tx-2'};
+    store.transactions.set([ROW, second] as never);
+    store.isEmpty.set(false);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+
+    page.step(1);
+    expect(page.selected()?.transactionId).toBe(ROW.transactionId);
+    page.step(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    page.step(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    page.step(-1);
+    expect(page.selected()?.transactionId).toBe(ROW.transactionId);
   });
 });
 

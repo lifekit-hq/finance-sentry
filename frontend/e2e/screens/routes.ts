@@ -86,13 +86,12 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
     name: 'dashboard',
     path: '/dashboard',
     kind: 'overview',
-    note: 'Net worth hero, window tiles and the where-it-is rail.',
+    note: 'Net worth hero, why it moved and the window tiles.',
     mode: 'enforce',
     fixture: {
       mocks: mockDashboard,
       ready: async page => {
         await expect(page.getByTestId('net-worth-value')).toContainText('$50,000.00');
-        await expect(page.getByTestId('net-worth-allocation')).toBeVisible();
       },
     },
   },

@@ -57,7 +57,7 @@ async function login(page: Page): Promise<void> {
   // skip it so the smoke never binds one. Otherwise Logto returns straight to the app, which lands
   // on the dashboard; the heading only exists in the app.
   const skipPasskey = page.getByRole('button', {name: /^skip$/i});
-  const dashboard = page.getByRole('heading', {name: 'Dashboard'});
+  const dashboard = page.getByRole('heading', {name: 'Home'});
   await expect(skipPasskey.or(dashboard)).toBeVisible({timeout: SIGNED_IN_TIMEOUT_MS});
   if (await skipPasskey.isVisible()) {
     await skipPasskey.click();
@@ -73,7 +73,7 @@ async function openSession(browser: Browser): Promise<Page> {
     const restored = await context.newPage();
     try {
       await restored.goto('/');
-      await expect(restored.getByRole('heading', {name: 'Dashboard'})).toBeVisible({
+      await expect(restored.getByRole('heading', {name: 'Home'})).toBeVisible({
         timeout: RESTORED_SESSION_TIMEOUT_MS,
       });
       return restored;

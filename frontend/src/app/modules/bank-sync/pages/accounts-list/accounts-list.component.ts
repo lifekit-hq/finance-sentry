@@ -13,6 +13,7 @@ import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {formatRelativeTime} from '@lifekit-hq/core/format';
 import {
   AlertComponent,
+  AllocationBarComponent,
   AsyncStateComponent,
   ButtonComponent,
   CardComponent,
@@ -103,6 +104,7 @@ const FEED_CURRENCY = 'USD';
 @Component({
   selector: 'fns-accounts-list',
   imports: [
+    AllocationBarComponent,
     AccountBalancePipe,
     AlertComponent,
     AssetLogoPipe,
@@ -178,6 +180,13 @@ export class AccountsListComponent implements OnInit {
       offline: this.connectivity.offline(),
       lastSyncedAt: this.store.lastSyncedAt(),
     })
+  );
+  /** Where the money is, as the bar draws it: held balances only, since a share cannot be negative. */
+  public readonly allocationSegments = computed(() =>
+    this.store
+      .netWorthBreakdown()
+      .filter(row => row.value > 0)
+      .map(({label, value, color}) => ({label, value, color}))
   );
   public readonly pnlPositiveClass = GAIN_TEXT_CLASS;
   public readonly transactionsRoute = AppRoute.Transactions;
@@ -315,8 +324,15 @@ export class AccountsListComponent implements OnInit {
    */
   public sublabel(institution: Institution, noun: string): string {
     const base = InstitutionNavUtils.sublabel(institution, noun, this.store.baseCurrency());
-    const note = this.syncNote(institution);
+    const note = this.syncNote(institution) ?? this.healthyNote(institution);
     return note ? `${base} · ${note}` : base;
+  }
+
+  /** A healthy row says when it last synced, so every account row answers how fresh it is. */
+  private healthyNote(institution: Institution): Nullable<string> {
+    return institution.syncStatus !== 'syncing' && institution.lastSyncTimestamp
+      ? `Synced ${formatRelativeTime(institution.lastSyncTimestamp)}`
+      : null;
   }
 
   /** What is wrong with the connection, in words; null while it is healthy or merely syncing. */

@@ -5,6 +5,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   inject,
   linkedSignal,
+  signal,
 } from '@angular/core';
 import {Router} from '@angular/router';
 import {
@@ -13,7 +14,6 @@ import {
   ASYNC_STATE_SHOW_DELAY_MS,
   AsyncStateComponent,
   ButtonComponent,
-  CmnDrawerService,
   EmptyStateComponent,
   FilterBarComponent,
   FilterBarSheetDirective,
@@ -33,7 +33,7 @@ import {ConnectivityService} from '../../../../shared/services/connectivity.serv
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.utils';
-import {TransactionDrawerComponent} from '../../components/transaction-drawer/transaction-drawer.component';
+import {TransactionDetailComponent} from '../../components/transaction-detail/transaction-detail.component';
 import {TransactionFilterSheetComponent} from '../../components/transaction-filter-sheet/transaction-filter-sheet.component';
 import {LEDGER_PERIODS} from '../../constants/ledger-period/ledger-period.constants';
 import {type LedgerPeriod} from '../../models/ledger-period/ledger-period.model';
@@ -60,7 +60,6 @@ import {
 
 const SKELETON_SECTIONS = 2;
 const SKELETON_ROWS_PER_SECTION = 4;
-const DRAWER_WIDTH = '480px';
 
 @Component({
   selector: 'fns-transaction-ledger',
@@ -82,6 +81,7 @@ const DRAWER_WIDTH = '480px';
     SkeletonComponent,
     TransactionAmountClassPipe,
     TransactionAmountPipe,
+    TransactionDetailComponent,
     TransactionFilterSheetComponent,
   ],
   templateUrl: './transaction-ledger.component.html',
@@ -92,11 +92,13 @@ const DRAWER_WIDTH = '480px';
 })
 export class TransactionLedgerComponent {
   private readonly categoryStore = inject(CategoryStore);
-  private readonly drawer = inject(CmnDrawerService);
   private readonly router = inject(Router);
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(TransactionLedgerStore);
+  /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
+  public readonly selected = signal<GlobalTransactionDto | null>(null);
+  public readonly detailOpen = signal(false);
   public readonly skeletonSections = Array.from({length: SKELETON_SECTIONS});
   public readonly skeletonRowsPerSection = SKELETON_ROWS_PER_SECTION;
   public readonly showDelay = ASYNC_STATE_SHOW_DELAY_MS;
@@ -226,12 +228,19 @@ export class TransactionLedgerComponent {
     this.store.applySearch(this.query);
   }
 
-  public openDrawer(tx: GlobalTransactionDto): void {
-    this.drawer.open(TransactionDrawerComponent, {
-      title: tx.description,
-      data: tx,
-      width: DRAWER_WIDTH,
-    });
+  public select(tx: GlobalTransactionDto): void {
+    this.selected.set(tx);
+    this.detailOpen.set(true);
+  }
+
+  /** ArrowDown and ArrowUp in the list move the selection one row, through the days in view. */
+  public step(direction: 1 | -1): void {
+    const rows = this.dayGroups().flatMap(group => group.items);
+    const current = rows.findIndex(row => row.transactionId === this.selected()?.transactionId);
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next);
+    }
   }
 
   /** An applied-filter chip was dismissed: drop that one filter. */

@@ -33,7 +33,7 @@ import {ShellChromeService} from './services/shell-chrome.service';
 import {PaletteEntitiesStore} from './store/palette-entities.store';
 
 const PALETTE_ITEMS: CommandPaletteItem[] = [
-  {id: AppRoute.Dashboard, label: 'Dashboard', icon: 'LayoutDashboard', group: 'Pages'},
+  {id: AppRoute.Dashboard, label: 'Home', icon: 'LayoutDashboard', group: 'Pages'},
   {id: AppRoute.AccountsList, label: 'Accounts', icon: 'Building2', group: 'Pages'},
   {id: AppRoute.Transactions, label: 'Transactions', icon: 'ArrowLeftRight', group: 'Pages'},
   {id: AppRoute.Budgets, label: 'Budgets', icon: 'Zap', group: 'Pages'},
@@ -73,6 +73,7 @@ const REFRESH_PALETTE_ITEM: CommandPaletteItem = {
       [tabRoutes]="tabRoutes"
       [moreRoute]="moreRoute"
       [phoneOverlay]="true"
+      [desktopTitleBar]="true"
       (navClick)="navigate($event)"
       (versionClick)="openWhatsNew()"
       (paletteAction)="handlePaletteAction($event)"
