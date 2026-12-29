@@ -95,3 +95,8 @@ f0b6f5a060959b6d09f24083179026bd5e64104e:.vscode/mcp.json:generic-api-key:7
 # The test now builds them at run time, so the merged tree holds neither.
 10b1cfbdbee707393d851c5028767b76b5e43b2e:tests/sandbox/test_sandbox.py:jwt:62
 10b1cfbdbee707393d851c5028767b76b5e43b2e:tests/sandbox/test_sandbox.py:private-key:61
+
+# Test values: the scrubber test's fake access_token and the public jwt.io sample JWT, fed to the error scrubber to prove it removes them.
+# The test now builds them from parts, so the merged tree holds neither whole.
+2d9817ceb847ae8744ce4c49bd1eaf96b0fec1f1:backend/tests/FinanceSentry.Tests.Unit/ErrorReporting/ErrorScrubberTests.cs:jwt:49
+2d9817ceb847ae8744ce4c49bd1eaf96b0fec1f1:backend/tests/FinanceSentry.Tests.Unit/ErrorReporting/ErrorScrubberTests.cs:generic-api-key:47

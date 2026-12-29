@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.ErrorReporting;
 using FinanceSentry.Infrastructure.Observability;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Mcp.Middleware;
@@ -67,6 +68,7 @@ internal static class Program
             // HTTP transport — logs go to stdout as compact JSON with a trace id, the product-wide shape
             // (platform contract, spec 048), tagged app=finance-sentry-mcp.
             builder.Host.UseSerilog(SerilogConfiguration.For(McpPlatformEndpoints.ServiceName));
+            builder.WebHost.AddErrorReporting(McpPlatformEndpoints.ServiceName);
 
             McpHttpHost.AddServices(builder.Services, builder.Configuration);
 
@@ -74,6 +76,9 @@ internal static class Program
             builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
             var app = builder.Build();
+            ErrorTracker.Start(app.Services);
+            if (await ErrorTracker.TryReportTestAsync(args, app.Services, McpPlatformEndpoints.ServiceName))
+                return;
             app.UseSerilogRequestLogging();
             McpHttpHost.UsePipeline(app);
             await app.RunAsync();

@@ -1,3 +1,4 @@
+using FinanceSentry.Infrastructure.ErrorReporting;
 using Serilog;
 using Serilog.Core;
 using FinanceSentry.API.Adapters;
@@ -33,6 +34,7 @@ builder.Host.UseSerilog((context, services, configuration) => SerilogConfigurati
     configuration,
     services.GetServices<ILogEventSink>(),
     StartupLogLevels.ExpectedLevel(services.GetRequiredService<StartupReadiness>())));
+builder.WebHost.AddErrorReporting("finance-sentry-api");
 
 // Edge gateway (025, FR-006): honor X-Forwarded-* set by the reverse proxy so the real client IP
 // and scheme reach Serilog request logs — instead of the gateway's bridge address. Only the hops named
@@ -131,6 +133,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+ErrorTracker.Start(app.Services);
+if (await ErrorTracker.TryReportTestAsync(args, app.Services, "finance-sentry-api"))
+    return;
 
 var startup = app.Services.GetRequiredService<StartupReadiness>();
 app.Lifetime.ApplicationStarted.Register(startup.HostStarted);

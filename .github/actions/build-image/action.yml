@@ -60,6 +60,7 @@ runs:
           org.opencontainers.image.revision=${{ github.sha }}
         build-args: |
           APK_REFRESH=${{ steps.apk-refresh.outputs.day }}
+          RELEASE=${{ github.sha }}
         secrets: |
           npm_token=${{ inputs.token }}
         cache-from: type=registry,ref=ghcr.io/lifekit-hq/finance-sentry-${{ inputs.service }}:buildcache

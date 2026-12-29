@@ -56,6 +56,25 @@
           "OpenTelemetry.Api": "[1.21.0, 2.0.0)"
         }
       },
+      "Sentry.AspNetCore": {
+        "type": "Direct",
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "taL4Qkwm5ooatsBi4eEEV3y2hpRB6cqpcPZVtZDzSYzqo3hRhzcqZMhyJge91+eGrE3eCuZSwIFtyAS0FosISA==",
+        "dependencies": {
+          "Sentry.Extensions.Logging": "7.1.1"
+        }
+      },
+      "Sentry.Serilog": {
+        "type": "Direct",
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "frIVY/3BJxhatvZll/xDeHlXosC+xmm24LvwyUouhDowdn4NZ7pOJ//IelP14FMKX7Hfn7D3PKwwaEIrYa144g==",
+        "dependencies": {
+          "Sentry": "7.1.1",
+          "Serilog": "2.10.0"
+        }
+      },
       "Serilog.AspNetCore": {
         "type": "Direct",
         "requested": "[10.0.0, )",
@@ -116,6 +135,19 @@
         "contentHash": "ZcBCBTGbzjj8Y+9UnZKbSjnRyKc2ub2IvvU68fFHKmyKzTS4hU+4/f0PO1GoIf7FTYLKTyw+l/EwLL/PPIDkxg==",
         "dependencies": {
           "OpenTelemetry.Api": "1.21.0"
+        }
+      },
+      "Sentry": {
+        "type": "Transitive",
+        "resolved": "7.1.1",
+        "contentHash": "UKc4iypkkqxKZ4URnBZufsQJRKpH5WsjZO2jPT1LUzK/9RoWf78f+I1/S+khd4yj1VLKG7KnhPNXHjTJI/QkUA=="
+      },
+      "Sentry.Extensions.Logging": {
+        "type": "Transitive",
+        "resolved": "7.1.1",
+        "contentHash": "tludRuJafeOyys4oYxOqqPVTTQInDW9I4CRqaszDIRPR43/fHT7oJwf9a+feiNF+9B3cTy1PwXZWLaiowdH/Tg==",
+        "dependencies": {
+          "Sentry": "7.1.1"
         }
       },
       "Serilog.Extensions.Hosting": {

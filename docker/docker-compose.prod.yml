@@ -144,6 +144,11 @@ services:
       # Trace spine (spec 023 amendment, 2026-09-13): OTLP/HTTP exporter. The collector lives in
       # lifekit-stack's compose project on the shared `lifekit-shared` network.
       Observability__Otlp__Endpoint: ${OBSERVABILITY_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Error tracker (lifekit-stack's Bugsink on `lifekit-shared`): unhandled exceptions and Error-level logs, scrubbed
+      # of amounts and account numbers before they leave. The DSN is a secret in docker/.env.sops; blank = reporting off.
+      Sentry__Dsn: ${API_ERRORS_DSN:-}
+      Sentry__Release: ${IMAGE_TAG:-}
+      Sentry__Environment: production
       # X-Forwarded-* is honoured only from the gateway's fixed address on finance-sentry-edge;
       # from any other sender the API keeps the socket address.
       ForwardedHeaders__KnownProxies__0: ${EDGE_GATEWAY_IP:?set EDGE_GATEWAY_IP to the gateway address on the edge network}
@@ -233,6 +238,11 @@ services:
       # network. Reachable from the openclaw container as http://finance-sentry-mcp:5100/.
       MCP_TRANSPORT: http
       MCP_HTTP_PORT: "5100"
+      # Error tracker (lifekit-stack's Bugsink on `lifekit-shared`): unhandled exceptions and Error-level logs, scrubbed
+      # of amounts and account numbers before they leave. The DSN is a secret in docker/.env.sops; blank = reporting off.
+      Sentry__Dsn: ${MCP_ERRORS_DSN:-}
+      Sentry__Release: ${IMAGE_TAG:-}
+      Sentry__Environment: production
     depends_on:
       postgres:
         condition: service_healthy
@@ -265,6 +275,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp                # nginx-unprivileged keeps its pid file and client/proxy temp dirs here
+    environment:
+      # Error reporter: the browser's DSN (the tracker's tailnet ingest), written to /tmp/error-reporter.json at
+      # start; blank DSN = the browser reports nothing.
+      ERRORS_DSN: ${FRONTEND_ERRORS_DSN:-}
     labels:
       lifekit.contract: "v1"
       lifekit.contract.port: "4200"
@@ -335,6 +349,12 @@ services:
       # Trace spine (spec 023 amendment, 2026-09-13): OTLP/HTTP exporter, reachable over `lifekit-shared`
       # below (same network api's OTLP traffic already crosses).
       Observability__Otlp__Endpoint: ${OBSERVABILITY_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Error tracker (lifekit-stack's Bugsink on `lifekit-shared`): unhandled exceptions and Error-level logs, scrubbed
+      # of amounts and account numbers before they leave. The DSN is a secret in docker/.env.sops; blank = reporting off.
+      Gateway__ErrorReporterDsn: ${FRONTEND_ERRORS_DSN:-}   # its origin joins the CSP's connect-src (the browser reporter)
+      Sentry__Dsn: ${GATEWAY_ERRORS_DSN:-}
+      Sentry__Release: ${IMAGE_TAG:-}
+      Sentry__Environment: production
       # Proxy to the API over finance-sentry-edge so the API sees the gateway's fixed address.
       ReverseProxy__Clusters__api__Destinations__api-1__Address: http://api-edge:5000/
       # Tailscale Serve's loopback traffic to the published port arrives from the edge bridge address;

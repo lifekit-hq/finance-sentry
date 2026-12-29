@@ -873,6 +873,22 @@
           "System.Threading.RateLimiting": "8.0.0"
         }
       },
+      "Sentry": {
+        "type": "Transitive",
+        "resolved": "7.1.1",
+        "contentHash": "UKc4iypkkqxKZ4URnBZufsQJRKpH5WsjZO2jPT1LUzK/9RoWf78f+I1/S+khd4yj1VLKG7KnhPNXHjTJI/QkUA=="
+      },
+      "Sentry.Extensions.Logging": {
+        "type": "Transitive",
+        "resolved": "7.1.1",
+        "contentHash": "tludRuJafeOyys4oYxOqqPVTTQInDW9I4CRqaszDIRPR43/fHT7oJwf9a+feiNF+9B3cTy1PwXZWLaiowdH/Tg==",
+        "dependencies": {
+          "Microsoft.Extensions.Configuration.Binder": "10.0.0",
+          "Microsoft.Extensions.Http": "10.0.0",
+          "Microsoft.Extensions.Logging.Configuration": "10.0.0",
+          "Sentry": "7.1.1"
+        }
+      },
       "Serilog.Extensions.Hosting": {
         "type": "Transitive",
         "resolved": "10.0.0",
@@ -1139,6 +1155,8 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.21.0, )",
+          "Sentry.AspNetCore": "[7.1.1, )",
+          "Sentry.Serilog": "[7.1.1, )",
           "Serilog": "[4.4.0, )",
           "Serilog.Enrichers.Context": "[4.6.5, )",
           "Serilog.Enrichers.Environment": "[3.0.1, )",
@@ -1793,6 +1811,25 @@
         "contentHash": "CpkfBbVIHR6Jn8QrGwt7RtOEDyKOHL2rs9HL+5ckzvlsvQiJ5lHD/qvB7NqJuFZIvXnACSYB7AD0ycXITPQFPg==",
         "dependencies": {
           "OpenTelemetry.Api": "[1.21.0, 2.0.0)"
+        }
+      },
+      "Sentry.AspNetCore": {
+        "type": "CentralTransitive",
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "taL4Qkwm5ooatsBi4eEEV3y2hpRB6cqpcPZVtZDzSYzqo3hRhzcqZMhyJge91+eGrE3eCuZSwIFtyAS0FosISA==",
+        "dependencies": {
+          "Sentry.Extensions.Logging": "7.1.1"
+        }
+      },
+      "Sentry.Serilog": {
+        "type": "CentralTransitive",
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "frIVY/3BJxhatvZll/xDeHlXosC+xmm24LvwyUouhDowdn4NZ7pOJ//IelP14FMKX7Hfn7D3PKwwaEIrYa144g==",
+        "dependencies": {
+          "Sentry": "7.1.1",
+          "Serilog": "2.10.0"
         }
       },
       "Serilog": {
