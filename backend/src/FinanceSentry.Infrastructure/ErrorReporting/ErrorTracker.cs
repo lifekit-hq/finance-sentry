@@ -10,7 +10,8 @@ using Serilog.Events;
 
 /// <summary>
 /// One setup of the error tracker's SDK for every service of this product (the api, the MCP server and the
-/// gateway): unhandled exceptions, Serilog events at Error and above, and Information events as breadcrumbs.
+/// gateway): unhandled exceptions, Serilog events at Error and above, and Information events as breadcrumbs. An
+/// exception an exception handler caught is reported only through that handler's log line.
 /// With no <c>Sentry:Dsn</c> the SDK stays off. <c>Sentry:Release</c> is the deployed commit and
 /// <c>Sentry:Environment</c> is production; the deploy's environment sets all three.
 /// </summary>
@@ -58,7 +59,7 @@ public static class ErrorTracker
         options.ServerName = service;
         options.DefaultTags["service"] = service;
         options.AttachStacktrace = true;
-        options.SetBeforeSend((evt, _) => ErrorScrubber.Scrub(evt));
+        options.SetBeforeSend((evt, _) => CaughtByExceptionHandler(evt) ? null : ErrorScrubber.Scrub(evt));
         options.SetBeforeBreadcrumb((crumb, _) => ErrorScrubber.Scrub(crumb));
     }
 
@@ -71,4 +72,16 @@ public static class ErrorTracker
         options.MinimumEventLevel = LogEventLevel.Error;
         options.MinimumBreadcrumbLevel = LogEventLevel.Information;
     }
+
+    // The mechanism the SDK's ASP.NET Core middleware gives an exception that an exception handler caught.
+    private const string ExceptionHandlerMechanism = "IExceptionHandlerFeature";
+
+    /// <summary>
+    /// True for the middleware's own report of an exception an exception handler caught. The middleware reports
+    /// it whatever status the handler answered, a 401 included, so the handler's log level decides instead: the
+    /// api's handler logs what it answers with a 5xx at Error with the exception, which the Serilog sink has
+    /// already reported (the SDK then drops the middleware's copy of the same exception), and a 4xx at Warning.
+    /// </summary>
+    private static bool CaughtByExceptionHandler(SentryEvent evt)
+        => evt.SentryExceptions?.Any(exception => exception.Mechanism?.Type == ExceptionHandlerMechanism) == true;
 }
