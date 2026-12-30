@@ -14,7 +14,13 @@ public interface IBankSyncLogger
 {
     void SyncStarted(string correlationId, Guid accountId);
     void SyncCompleted(string correlationId, Guid accountId, int transactionsFetched, int deduped, long durationMs);
-    void SyncFailed(string correlationId, Guid accountId, string errorCode, string safeMessage, int retryCount);
+
+    /// <summary>
+    /// Logs a failed sync at <paramref name="level"/>: Error and above reaches the error tracker, so a provider failure that
+    /// clears on its own passes <see cref="Connections.SyncFailureLogLevel"/>'s Warning.
+    /// </summary>
+    void SyncFailed(string correlationId, Guid accountId, string errorCode, string safeMessage, int retryCount, LogLevel level);
+
     void SyncRetrying(string correlationId, Guid accountId, int attempt, TimeSpan delay, string reason);
     void CredentialAccessed(string correlationId, Guid accountId);
 }
@@ -36,11 +42,7 @@ public class BankSyncLogger(ILogger<BankSyncLogger> logger) : IBankSyncLogger
             "[{CorrelationId}] Sync completed for account {AccountId}: " +
             "{TransactionsFetched} fetched, {Deduped} deduped, {DurationMs}ms");
 
-    private static readonly Action<ILogger, string, Guid, string, string, int, Exception?> _syncFailed =
-        LoggerMessage.Define<string, Guid, string, string, int>(LogLevel.Error,
-            new EventId(1003, "SyncFailed"),
-            "[{CorrelationId}] Sync failed for account {AccountId}: " +
-            "errorCode={ErrorCode}, message={SafeMessage}, attempt={RetryCount}");
+    private static readonly EventId _syncFailed = new(1003, "SyncFailed");
 
     private static readonly Action<ILogger, string, Guid, int, double, string, Exception?> _syncRetrying =
         LoggerMessage.Define<string, Guid, int, double, string>(LogLevel.Warning,
@@ -61,8 +63,11 @@ public class BankSyncLogger(ILogger<BankSyncLogger> logger) : IBankSyncLogger
         => _syncCompleted(_logger, correlationId, accountId, transactionsFetched, deduped, durationMs, null);
 
     public void SyncFailed(string correlationId, Guid accountId,
-        string errorCode, string safeMessage, int retryCount)
-        => _syncFailed(_logger, correlationId, accountId, errorCode, safeMessage, retryCount, null);
+        string errorCode, string safeMessage, int retryCount, LogLevel level)
+        => _logger.Log(level, _syncFailed,
+            "[{CorrelationId}] Sync failed for account {AccountId}: " +
+            "errorCode={ErrorCode}, message={SafeMessage}, attempt={RetryCount}",
+            correlationId, accountId, errorCode, safeMessage, retryCount);
 
     public void SyncRetrying(string correlationId, Guid accountId,
         int attempt, TimeSpan delay, string reason)
