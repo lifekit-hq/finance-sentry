@@ -118,7 +118,7 @@ public class RevolutXHttpClientTests
     }
 
     [Fact]
-    public async Task RejectedKey_IsA422CarryingTheVenueMessage_AndCountsAsASticky()
+    public async Task RejectedKey_IsA422_AndCountsAsASticky()
     {
         _handler.Respond("/api/1.0/balances", RevolutXFixtures.Unauthorized, HttpStatusCode.Unauthorized);
 
@@ -128,7 +128,6 @@ public class RevolutXHttpClientTests
         thrown.StatusCode.Should().Be(422);
         thrown.ErrorCode.Should().Be("INVALID_CREDENTIALS");
         thrown.VenueStatusCode.Should().Be(401);
-        thrown.Message.Should().Contain("whitelisted IP");
         JobFailureTransientClassifier.IsTransient(thrown).Should().BeFalse();
     }
 

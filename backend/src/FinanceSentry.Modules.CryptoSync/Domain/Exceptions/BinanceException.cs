@@ -20,4 +20,16 @@ public class BinanceException : CryptoExchangeException
     {
         BinanceErrorCode = binanceErrorCode;
     }
+
+    /// <summary>
+    /// A non-success answer, by its status and, when the body was Binance's JSON error, its code. Binance's msg is
+    /// never part of it: see <c>BinanceHttpClient</c>.
+    /// </summary>
+    public static BinanceException ApiError(int status, int? binanceErrorCode = null) =>
+        new(
+            binanceErrorCode is null
+                ? $"Binance API error: HTTP {status}."
+                : $"Binance API error: HTTP {status}, code {binanceErrorCode}.",
+            binanceErrorCode,
+            status);
 }

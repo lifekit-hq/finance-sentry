@@ -109,8 +109,3 @@ public sealed record RevolutXTransactionDetailLeg(
     [property: JsonPropertyName("currency")] string? Currency,
     [property: JsonPropertyName("fee")] string? Fee,
     [property: JsonPropertyName("fee_currency")] string? FeeCurrency);
-
-public sealed record RevolutXErrorResponse(
-    [property: JsonPropertyName("error_id")] string? ErrorId,
-    [property: JsonPropertyName("message")] string? Message,
-    [property: JsonPropertyName("timestamp")] long? Timestamp);

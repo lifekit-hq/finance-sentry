@@ -141,17 +141,12 @@ public sealed class RevolutXHttpClient(HttpClient httpClient, IOptions<RevolutXO
 
         using (response)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
-
             if (!response.IsSuccessStatusCode)
             {
-                var detail = TryReadErrorMessage(body) ?? response.ReasonPhrase ?? "request failed";
-                var status = (int)response.StatusCode;
-                throw new RevolutXException(
-                    $"Revolut X API error (HTTP {status}): {detail}",
-                    new HttpRequestException(detail, inner: null, response.StatusCode));
+                throw RevolutXException.ApiError(response.StatusCode);
             }
 
+            var body = await response.Content.ReadAsStringAsync(ct);
             try
             {
                 return JsonSerializer.Deserialize<T>(body)
@@ -161,23 +156,6 @@ public sealed class RevolutXHttpClient(HttpClient httpClient, IOptions<RevolutXO
             {
                 throw new RevolutXException($"Revolut X returned an unreadable response for {path}.", ex);
             }
-        }
-    }
-
-    private static string? TryReadErrorMessage(string body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<RevolutXErrorResponse>(body)?.Message;
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 }

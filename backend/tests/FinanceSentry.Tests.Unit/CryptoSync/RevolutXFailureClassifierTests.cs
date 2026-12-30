@@ -14,25 +14,21 @@ public class RevolutXFailureClassifierTests
     private static readonly ProviderFailureContext Context =
         new(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero), new ConnectionHealth());
 
-    // The shape RevolutXHttpClient throws for a non-success answer.
-    private static RevolutXException ApiError(HttpStatusCode status) =>
-        new($"Revolut X API error (HTTP {(int)status}): detail", new HttpRequestException("detail", inner: null, status));
-
     public static TheoryData<Exception, FailureClass, FailureStrength, string> Cases => new()
     {
         // Revolut X sends no code that says the key itself is gone: a 401/403 is only suspect.
-        { ApiError(HttpStatusCode.Unauthorized), FailureClass.Credential, FailureStrength.Suspect, "HTTP_401" },
-        { ApiError(HttpStatusCode.Forbidden), FailureClass.Credential, FailureStrength.Suspect, "HTTP_403" },
-        { new CryptoTradeHistoryException(CryptoExchangeProvider.RevolutX, ["BTC"], ApiError(HttpStatusCode.Unauthorized)), FailureClass.Credential, FailureStrength.Suspect, "HTTP_401" },
+        { RevolutXException.ApiError(HttpStatusCode.Unauthorized), FailureClass.Credential, FailureStrength.Suspect, "HTTP_401" },
+        { RevolutXException.ApiError(HttpStatusCode.Forbidden), FailureClass.Credential, FailureStrength.Suspect, "HTTP_403" },
+        { new CryptoTradeHistoryException(CryptoExchangeProvider.RevolutX, ["BTC"], RevolutXException.ApiError(HttpStatusCode.Unauthorized)), FailureClass.Credential, FailureStrength.Suspect, "HTTP_401" },
         // Throttling, 5xx, network, timeout.
-        { ApiError(HttpStatusCode.ServiceUnavailable), FailureClass.Transient, FailureStrength.Definitive, "HTTP_503" },
-        { ApiError(HttpStatusCode.TooManyRequests), FailureClass.RateLimited, FailureStrength.Definitive, "HTTP_429" },
+        { RevolutXException.ApiError(HttpStatusCode.ServiceUnavailable), FailureClass.Transient, FailureStrength.Definitive, "HTTP_503" },
+        { RevolutXException.ApiError(HttpStatusCode.TooManyRequests), FailureClass.RateLimited, FailureStrength.Definitive, "HTTP_429" },
         { new RevolutXException("Revolut X is unreachable.", new HttpRequestException("Connection refused", new SocketException())), FailureClass.Transient, FailureStrength.Definitive, nameof(RevolutXException) },
         { new RevolutXException("Revolut X did not respond in time.", new TaskCanceledException("timeout")), FailureClass.Transient, FailureStrength.Definitive, nameof(RevolutXException) },
-        { new CryptoTradeHistoryException(CryptoExchangeProvider.RevolutX, ["ETH"], ApiError(HttpStatusCode.BadGateway)), FailureClass.Transient, FailureStrength.Definitive, "HTTP_502" },
+        { new CryptoTradeHistoryException(CryptoExchangeProvider.RevolutX, ["ETH"], RevolutXException.ApiError(HttpStatusCode.BadGateway)), FailureClass.Transient, FailureStrength.Definitive, "HTTP_502" },
         // Revolut X answered, but not in a way that says whose fault it is.
-        { ApiError(HttpStatusCode.BadRequest), FailureClass.Unknown, FailureStrength.Definitive, "HTTP_400" },
-        { ApiError(HttpStatusCode.NotFound), FailureClass.Unknown, FailureStrength.Definitive, "HTTP_404" },
+        { RevolutXException.ApiError(HttpStatusCode.BadRequest), FailureClass.Unknown, FailureStrength.Definitive, "HTTP_400" },
+        { RevolutXException.ApiError(HttpStatusCode.NotFound), FailureClass.Unknown, FailureStrength.Definitive, "HTTP_404" },
         // A key pair that cannot be loaded, or a stored key we cannot decrypt: only entering it again fixes it.
         { RevolutXException.UnreadableKey("The Revolut X private key could not be read as a PEM Ed25519 key."), FailureClass.Credential, FailureStrength.Definitive, nameof(RevolutXException) },
         { new ExchangeCredentialUnreadableException(CryptoExchangeProvider.RevolutX, new System.Security.Cryptography.CryptographicException("tag mismatch")), FailureClass.Credential, FailureStrength.Definitive, nameof(ExchangeCredentialUnreadableException) },

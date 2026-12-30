@@ -183,14 +183,15 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
     {
         var binance = await ConnectAsync(CryptoExchangeProvider.Binance);
         var revolutX = await ConnectAsync(CryptoExchangeProvider.RevolutX);
+        var refused = RevolutXException.ApiError(System.Net.HttpStatusCode.Unauthorized);
         _revolutX
             .Setup(a => a.GetHoldingsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException("Revolut X API error (HTTP 401): API key can only be used from whitelisted IP"));
+            .ThrowsAsync(refused);
 
         var act = () => SyncAsync(CryptoExchangeProvider.RevolutX);
 
         await act.Should().ThrowAsync<RevolutXException>();
-        revolutX.LastSyncError.Should().Contain("whitelisted IP");
+        revolutX.LastSyncError.Should().Be(refused.Message);
         binance.LastSyncError.Should().BeNull();
     }
 
@@ -369,7 +370,7 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
         Holdings(_revolutX, new CryptoAssetBalance("BTC", 0.1m, 0m, 6_000m));
         _revolutX
             .Setup(a => a.GetFlowsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CryptoFlowWalk>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException("Revolut X API error (HTTP 403): forbidden"));
+            .ThrowsAsync(RevolutXException.ApiError(System.Net.HttpStatusCode.Forbidden));
 
         await SyncAsync(CryptoExchangeProvider.RevolutX);
 
@@ -663,7 +664,7 @@ public sealed class SyncExchangeHoldingsCommandTests : IDisposable
         Trades("BTC", null, new CryptoTradePage([Fill("t1", 0.1m, 60_000m, buy: true, 10)], "v1:1"));
         _revolutX
             .Setup(a => a.GetTradesAsync("api-key", "api-secret", "ETH", null, It.IsAny<CryptoTradeWalk>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException("Revolut X API error (HTTP 429): too many requests"));
+            .ThrowsAsync(RevolutXException.ApiError(System.Net.HttpStatusCode.TooManyRequests));
 
         var act = () => SyncAsync(CryptoExchangeProvider.RevolutX);
 

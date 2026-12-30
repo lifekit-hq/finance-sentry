@@ -243,11 +243,7 @@ public sealed class BinanceHttpClient
             // Only Binance's code is kept from the body. Its msg stays out of the message, which reaches logs, the
             // credential's last sync error and the error tracker: for -2015 it names the IP address the request came
             // from, and a plain-text or HTML body matches no scrub rule.
-            var status = (int)response.StatusCode;
-            throw new BinanceException(
-                error is null ? $"Binance API error: HTTP {status}." : $"Binance API error: HTTP {status}, code {error.Code}.",
-                error?.Code,
-                status);
+            throw BinanceException.ApiError((int)response.StatusCode, error?.Code);
         }
 
         try
