@@ -103,6 +103,11 @@
                     {{ alert.title }}
                   </p>
                   <p class="line-clamp-1 text-cmn-xs text-text-secondary">
+                    @if (alert.isResolved) {
+                      <span class="mr-cmn-2 font-medium" data-testid="alert-resolved"
+                        >Resolved</span
+                      >
+                    }
                     {{ alert.message | alertMessage }}
                   </p>
                 </div>

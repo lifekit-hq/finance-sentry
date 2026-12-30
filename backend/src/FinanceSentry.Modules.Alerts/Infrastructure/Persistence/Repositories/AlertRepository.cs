@@ -48,8 +48,11 @@ public class AlertRepository(AlertsDbContext db) : IAlertRepository
         var totalCount = await filtered.CountAsync(ct);
         var unreadCount = await baseQuery.CountAsync(a => !a.IsRead && !a.IsResolved && a.Severity != AlertSeverity.Info, ct);
 
+        // Open Error and Warning alerts (the app's Needs you group) come first, so that group is whole
+        // on the first page whatever its age; each group stays newest first.
         var items = await filtered
-            .OrderByDescending(a => a.CreatedAt)
+            .OrderByDescending(a => !a.IsResolved && a.Severity != AlertSeverity.Info)
+            .ThenByDescending(a => a.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

@@ -109,12 +109,13 @@ export class AlertsComponent {
     ].filter(section => section.items.length > 0);
   });
 
+  /** The server's count, the same figure as the Alerts badge, so the two never disagree. */
   public readonly alertsSubtitle = computed(() => {
-    const count = AlertGroupUtils.split(this.store.alerts()).needsYou.length;
+    const count = this.store.unreadCount();
     if (count > 0) {
-      return `${count} ${count === 1 ? 'needs' : 'need'} you`;
+      return `${count} unread ${count === 1 ? 'alert needs' : 'alerts need'} you`;
     }
-    return 'Nothing needs you';
+    return 'Nothing new needs you';
   });
 
   /** The search box's text; the store debounces it into the query. */
@@ -178,7 +179,7 @@ export class AlertsComponent {
   }
 
   public markAllRead(): void {
-    if (!this.store.alerts().some(a => !a.isRead)) {
+    if (this.store.unreadCount() === 0 && !this.store.alerts().some(a => !a.isRead)) {
       return;
     }
     this.store.markAllRead();
@@ -186,13 +187,15 @@ export class AlertsComponent {
   }
 
   public dismiss(item: Alert): void {
-    this.store.dismiss(item.id);
+    const undoable = this.store.dismiss(item);
     if (this.selected()?.id === item.id) {
       this.detailOpen.set(false);
     }
-    this.toast.show('Alert dismissed', 'info', {
-      action: {label: 'Undo', run: () => this.undoDismiss(item.id)},
-    });
+    this.toast.show(
+      'Alert dismissed',
+      'info',
+      undoable ? {action: {label: 'Undo', run: () => this.undoDismiss(item.id)}} : undefined
+    );
   }
 
   /** Opens the alert's detail and reads it. */

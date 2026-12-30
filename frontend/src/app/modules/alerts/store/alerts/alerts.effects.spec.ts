@@ -259,7 +259,7 @@ describe('alertsEffects dismissals', () => {
   it('hides the alert at once without telling the server', () => {
     const {store, effects} = setup();
 
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
 
     expect(store.dismissLocal).toHaveBeenCalledWith('dup');
     expect(api.dismiss).not.toHaveBeenCalled();
@@ -267,7 +267,7 @@ describe('alertsEffects dismissals', () => {
 
   it('puts the alert back where it was on Undo, with no server call', () => {
     const {store, effects} = setup();
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
 
     expect(effects.undoDismiss('dup')).toBe(true);
 
@@ -278,7 +278,7 @@ describe('alertsEffects dismissals', () => {
 
   it('cannot undo what was never dismissed or was already sent', () => {
     const {effects} = setup();
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
     effects.flushDismissals();
 
     expect(effects.undoDismiss('dup')).toBe(false);
@@ -287,8 +287,8 @@ describe('alertsEffects dismissals', () => {
 
   it('sends each open dismissal once when flushed', () => {
     const {effects} = setup();
-    effects.dismiss('dup');
-    effects.dismiss('sync');
+    effects.dismiss(ALERT);
+    effects.dismiss(OTHER);
 
     effects.flushDismissals();
     effects.flushDismissals();
@@ -299,7 +299,7 @@ describe('alertsEffects dismissals', () => {
   it('brings the alert back when the server refuses the dismissal', () => {
     api.dismiss.mockReturnValue(throwError(() => new Error('boom')));
     const {store, effects} = setup();
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
 
     effects.flushDismissals();
 
@@ -312,7 +312,7 @@ describe('alertsEffects dismissals', () => {
     );
     const {store, effects} = setup();
     effects.load({filter: 'all', search: ''});
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
     store.setData.mockClear();
 
     effects.load({filter: 'all', search: ''});
@@ -325,7 +325,7 @@ describe('alertsEffects dismissals', () => {
     store.alerts.set(
       Array.from({length: ALERTS_PAGE_SIZE}, (_, i) => ({...BASE_ALERT, id: `r${i}`}))
     );
-    effects.dismiss('r3');
+    effects.dismiss(store.alerts()[3]);
     store.alerts.update(rows => rows.filter(r => r.id !== 'r3'));
 
     effects.loadMore();
@@ -335,10 +335,56 @@ describe('alertsEffects dismissals', () => {
 
   it('tells the server first when the query changes, as the hidden rows belong to the old one', () => {
     const {effects} = setup();
-    effects.dismiss('dup');
+    effects.dismiss(ALERT);
 
     effects.load({filter: 'unread', search: ''});
 
     expect(api.dismiss).toHaveBeenCalledWith('dup');
+  });
+
+  it('keeps a flushed alert out of the reload until the server has deleted it', () => {
+    const answer = new Subject<void>();
+    api.dismiss.mockReturnValue(answer);
+    api.getAlerts.mockReturnValue(
+      of({...PAGE, items: [OTHER, ALERT], totalCount: 2, unreadCount: 2})
+    );
+    const {store, effects} = setup();
+    effects.load({filter: 'all', search: ''});
+    effects.dismiss(ALERT);
+    store.setData.mockClear();
+
+    effects.load({filter: 'unread', search: ''});
+
+    expect(store.setData).toHaveBeenCalledWith([OTHER], 1, 1);
+  });
+
+  it('sends the delete at once for an alert the list no longer holds, and offers no Undo', () => {
+    const {store, effects} = setup();
+    const gone = {...BASE_ALERT, id: 'read-away'};
+
+    expect(effects.dismiss(gone)).toBe(false);
+
+    expect(api.dismiss).toHaveBeenCalledWith('read-away');
+    expect(store.dismissLocal).not.toHaveBeenCalled();
+    expect(effects.undoDismiss('read-away')).toBe(false);
+  });
+
+  it('marks each alert read even while an earlier read is still in flight', () => {
+    const first = new Subject<void>();
+    const markRead = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(of(undefined));
+    TestBed.overrideProvider(AlertsService, {useValue: {...api, markRead}});
+    const {store, effects} = setup();
+
+    effects.markRead('dup');
+    effects.markRead('sync');
+
+    expect(markRead.mock.calls.map(call => call[0])).toEqual(['dup', 'sync']);
+    expect(store.markReadLocal).toHaveBeenCalledWith('sync');
+  });
+
+  it('offers Undo for a listed alert', () => {
+    const {effects} = setup();
+
+    expect(effects.dismiss(ALERT)).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ import {
   EMPTY,
   exhaustMap,
   filter,
+  mergeMap,
   pipe,
   Subject,
   switchMap,
@@ -26,6 +27,12 @@ import {unreadWeight} from './alerts.methods';
 import {ALERTS_PAGE_SIZE} from './alerts.state';
 
 export const ALERT_SEARCH_DEBOUNCE_MS = 300;
+
+interface Hidden {
+  alert: Alert;
+  /** Where the row sat in the list; -1 for an alert the list no longer held. */
+  index: number;
+}
 
 interface EffectsStore {
   query: Signal<AlertsQuery>;
@@ -61,31 +68,46 @@ export function alertsEffects(store: EffectsStore) {
    * meanwhile still gets these rows from the server; `shown` keeps them hidden. A new query tells
    * the server first, as the rows hidden belong to the old one.
    */
-  const pendingDismissals = new Map<string, {alert: Alert; index: number}>();
+  const pendingDismissals = new Map<string, Hidden>();
+  /** Dismissals sent and not yet answered: hidden until the delete lands, so a read cannot bring them back. */
+  const sentDismissals = new Map<string, Hidden>();
+  const hiddenRows = (): Hidden[] => [...pendingDismissals.values(), ...sentDismissals.values()];
+  const isHidden = (id: string): boolean => pendingDismissals.has(id) || sentDismissals.has(id);
   /** A server page as the screen shows it: without the hidden rows, and counts that leave them out. */
   const shown = (res: AlertsPageResponse) => {
-    const hidden = [...pendingDismissals.values()].map(p => p.alert);
+    const hidden = hiddenRows().map(h => h.alert);
     return {
-      alerts: res.items.filter(a => !pendingDismissals.has(a.id)),
+      alerts: res.items.filter(a => !isHidden(a.id)),
       totalCount: Math.max(0, res.totalCount - hidden.length),
       unreadCount: Math.max(0, res.unreadCount - hidden.reduce((n, a) => n + unreadWeight(a), 0)),
     };
   };
 
-  /** Tells the server about every dismissal still open to Undo; a refused one reappears. */
+  /** Deletes on the server; a refused delete brings a listed row back. */
+  function send(id: string, hidden: Hidden): void {
+    sentDismissals.set(id, hidden);
+    api
+      .dismiss(id)
+      .pipe(
+        tap(() => sentDismissals.delete(id)),
+        catchError(() => {
+          sentDismissals.delete(id);
+          if (hidden.index >= 0) {
+            store.restoreLocal(hidden.alert, hidden.index);
+          }
+          return EMPTY;
+        })
+      )
+      .subscribe();
+  }
+
+  /** Tells the server about every dismissal still open to Undo. */
   function flushDismissals(): void {
-    for (const [id, pending] of pendingDismissals) {
-      api
-        .dismiss(id)
-        .pipe(
-          catchError(() => {
-            store.restoreLocal(pending.alert, pending.index);
-            return EMPTY;
-          })
-        )
-        .subscribe();
-    }
+    const open = [...pendingDismissals];
     pendingDismissals.clear();
+    for (const [id, hidden] of open) {
+      send(id, hidden);
+    }
   }
 
   /** Loads the first page of a query; the rows on screen stay (dimmed) until it lands; a failure drops them only when they belong to another query. */
@@ -137,7 +159,7 @@ export function alertsEffects(store: EffectsStore) {
           api
             .getAlerts(
               store.filter(),
-              Math.floor((store.alerts().length + pendingDismissals.size) / ALERTS_PAGE_SIZE) + 1,
+              Math.floor((store.alerts().length + hiddenRows().length) / ALERTS_PAGE_SIZE) + 1,
               ALERTS_PAGE_SIZE,
               store.search().trim()
             )
@@ -176,7 +198,7 @@ export function alertsEffects(store: EffectsStore) {
     ),
     markRead: rxMethod<string>(
       pipe(
-        exhaustMap(id =>
+        mergeMap(id =>
           api.markRead(id).pipe(
             tap(() => store.markReadLocal(id)),
             catchError(() => EMPTY)
@@ -194,15 +216,20 @@ export function alertsEffects(store: EffectsStore) {
         )
       )
     ),
-    /** Hides the alert at once; Undo (`undoDismiss`) brings it back until the server is told. */
-    dismiss: (id: string): void => {
-      const index = store.alerts().findIndex(a => a.id === id);
-      const alert = store.alerts()[index];
-      if (!alert) {
-        return;
+    /**
+     * Hides the alert at once and returns true: Undo (`undoDismiss`) brings it back until the server
+     * is told. An alert the list no longer holds (read under the Unread filter) cannot be undone
+     * and is sent now; that returns false.
+     */
+    dismiss: (item: Alert): boolean => {
+      const index = store.alerts().findIndex(a => a.id === item.id);
+      if (index < 0) {
+        send(item.id, {alert: item, index: -1});
+        return false;
       }
-      pendingDismissals.set(id, {alert, index});
-      store.dismissLocal(id);
+      pendingDismissals.set(item.id, {alert: item, index});
+      store.dismissLocal(item.id);
+      return true;
     },
     /** Returns false once the dismissal has reached the server and can no longer be undone. */
     undoDismiss: (id: string): boolean => {

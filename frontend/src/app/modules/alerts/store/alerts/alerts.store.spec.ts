@@ -63,6 +63,14 @@ function open(server: ReturnType<typeof makeServer>, filter: AlertFilter) {
   return store;
 }
 
+function rowOf(store: InstanceType<typeof AlertsStore>, id: string) {
+  const row = store.alerts().find(a => a.id === id);
+  if (!row) {
+    throw new Error(`no listed row ${id}`);
+  }
+  return row;
+}
+
 function scrollToEnd(store: InstanceType<typeof AlertsStore>): void {
   for (let i = 0; i < MAX_SCROLLS && store.hasMore(); i++) {
     store.loadMore();
@@ -77,7 +85,7 @@ describe('AlertsStore continuous paging', () => {
     const store = open(server, 'all');
     expect(store.alerts()).toHaveLength(ALERTS_PAGE_SIZE);
 
-    store.dismiss('a3');
+    store.dismiss(rowOf(store, 'a3'));
     scrollToEnd(store);
 
     const ids = store.alerts().map(a => a.id);
@@ -89,7 +97,7 @@ describe('AlertsStore continuous paging', () => {
     const server = makeServer(3);
     const store = open(server, 'all');
 
-    store.dismiss('a1');
+    store.dismiss(rowOf(store, 'a1'));
     expect(store.alerts().map(a => a.id)).toEqual(['a0', 'a2']);
     expect(store.undoDismiss('a1')).toBe(true);
 
@@ -102,7 +110,7 @@ describe('AlertsStore continuous paging', () => {
     const server = makeServer(3);
     const store = open(server, 'all');
 
-    store.dismiss('a1');
+    store.dismiss(rowOf(store, 'a1'));
     store.flushDismissals();
 
     expect(server.ids('all')).toEqual(['a0', 'a2']);

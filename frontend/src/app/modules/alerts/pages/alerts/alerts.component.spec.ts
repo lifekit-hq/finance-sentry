@@ -350,20 +350,27 @@ describe('AlertsComponent async states', () => {
     ).toEqual(['For your information']);
   });
 
-  it('says how many alerts need the owner, from the rows in the Needs you group', () => {
-    const second = {...ALERT, id: 'a9', severity: 'Error' as const};
-    const {el} = render('all', 2, [ALERT, second, {...ALERT, id: 'a8', severity: 'Info' as const}]);
+  it('says how many unread alerts need the owner, the same figure as the badge', () => {
+    const {el} = render('all', 3, [ALERT]);
 
     expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
-      '2 need you'
+      '3 unread alerts need you'
     );
   });
 
-  it('says nothing needs the owner when only information alerts are listed', () => {
-    const {el} = render('all', 0, [{...ALERT, severity: 'Info' as const}]);
+  it('says it in the singular for one', () => {
+    const {el} = render('all', 1, [ALERT]);
 
     expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
-      'Nothing needs you'
+      '1 unread alert needs you'
+    );
+  });
+
+  it('says nothing new needs the owner when the badge count is zero', () => {
+    const {el} = render('all', 0, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
+      'Nothing new needs you'
     );
   });
 
@@ -376,12 +383,18 @@ describe('AlertsComponent async states', () => {
     expect(title.className).not.toContain('truncate');
   });
 
-  it('marks a resolved alert by dimming its row, not by a badge', () => {
+  it('says Resolved on the row of a resolved alert, so it does not read as open', () => {
     const {el} = render('all', 0, [{...ALERT, isResolved: true}]);
 
-    expect(el.querySelector('[data-testid="alert-row"]')?.getAttribute('data-resolved')).toBe(
-      'true'
+    expect(el.querySelector('[data-testid="alert-resolved"]')?.textContent?.trim()).toBe(
+      'Resolved'
     );
+  });
+
+  it('does not say Resolved on an open alert', () => {
+    const {el} = render('all', 1, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alert-resolved"]')).toBeNull();
   });
 });
 
@@ -420,10 +433,11 @@ describe('AlertsComponent detail and dismissing', () => {
 
   it('dismisses with a toast that offers Undo, and Undo brings the alert back', () => {
     const {store, component} = render('all', 1, [ALERT]);
+    store.dismiss.mockReturnValue(true);
 
     component.dismiss(ALERT);
 
-    expect(store.dismiss).toHaveBeenCalledWith('a1');
+    expect(store.dismiss).toHaveBeenCalledWith(ALERT);
     const [message, variant, options] = toast.show.mock.calls.at(-1) as [
       string,
       string,
@@ -436,6 +450,7 @@ describe('AlertsComponent detail and dismissing', () => {
 
   it('says so when Undo comes after the dismissal reached the server', () => {
     const {store, component} = render('all', 1, [ALERT]);
+    store.dismiss.mockReturnValue(true);
     store.undoDismiss.mockReturnValue(false);
 
     component.dismiss(ALERT);
@@ -445,6 +460,15 @@ describe('AlertsComponent detail and dismissing', () => {
       "Can't undo: that alert was already dismissed",
       'warning'
     );
+  });
+
+  it('offers no Undo for an alert the store already sent to the server', () => {
+    const {store, component} = render('all', 0, [ALERT]);
+    store.dismiss.mockReturnValue(false);
+
+    component.dismiss(ALERT);
+
+    expect(toast.show).toHaveBeenLastCalledWith('Alert dismissed', 'info', undefined);
   });
 
   it('closes the detail of the alert it dismisses', () => {
@@ -462,6 +486,30 @@ describe('AlertsComponent detail and dismissing', () => {
     component.markAllRead();
 
     expect(store.markAllRead).toHaveBeenCalledOnce();
+  });
+
+  it('marks all read when the badge counts unread alerts on pages not loaded yet', () => {
+    const {store, component} = render('all', 4, [{...ALERT, isRead: true}]);
+
+    component.markAllRead();
+
+    expect(store.markAllRead).toHaveBeenCalledOnce();
+  });
+
+  it('moves the selection one row through both groups and reads the row it lands on', () => {
+    const info = {...ALERT, id: 'a2', severity: 'Info' as const};
+    const {store, component} = render('all', 1, [ALERT, info]);
+    component.select(ALERT);
+    store.markRead.mockClear();
+
+    component.step(1);
+
+    expect(component.selected()?.id).toBe('a2');
+    expect(store.markRead).toHaveBeenCalledWith('a2');
+    component.step(1);
+    expect(component.selected()?.id).toBe('a2');
+    component.step(-1);
+    expect(component.selected()?.id).toBe('a1');
   });
 
   it('does nothing for Mark all read when every listed alert is read', () => {

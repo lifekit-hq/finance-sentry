@@ -145,7 +145,7 @@ test.describe('Alerts page', () => {
     await expect(information).toContainText('Low balance on Revolut');
     await expect(information).toContainText('AAPL reports earnings soon');
     await expect(page.locator('cmn-alert-item')).toHaveCount(0);
-    await expect(page.getByTestId('alerts-subtitle')).toHaveText('3 need you');
+    await expect(page.getByTestId('alerts-subtitle')).toHaveText('3 unread alerts need you');
   });
 
   test('lets a long title wrap to a second line instead of cutting it off', async ({page}) => {
@@ -160,12 +160,13 @@ test.describe('Alerts page', () => {
     expect(box?.height).toBeGreaterThan(lineHeight * 1.5);
   });
 
-  test('dims a resolved alert and keeps its text at full strength', async ({page}) => {
+  test('says Resolved on a resolved alert and keeps its text at full strength', async ({page}) => {
     await page.goto('/alerts');
 
     const resolved = page.locator('[data-resolved="true"]');
     await expect(resolved).toHaveCount(1);
     await expect(resolved).toContainText('Low balance on Revolut');
+    await expect(resolved.getByTestId('alert-resolved')).toHaveText('Resolved');
     await expect(resolved.getByTestId('alert-title')).toHaveCSS('opacity', '1');
   });
 
@@ -250,6 +251,21 @@ test.describe('Alerts page', () => {
 
     await expect(page.getByText('A background job failed')).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
+  });
+
+  // FIS-124: in the PC pane, ArrowDown in the list moves the detail to the next alert.
+  test('ArrowDown in the list moves the detail pane to the next alert', async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/alerts');
+    await openAlert(page, 'Possible duplicate charge');
+    const detail = page.getByTestId('alert-detail');
+    await expect(detail.getByTestId('alert-detail-title')).toHaveText('Possible duplicate charge');
+
+    await page.keyboard.press('ArrowDown');
+
+    await expect(detail.getByTestId('alert-detail-title')).not.toHaveText(
+      'Possible duplicate charge'
+    );
   });
 
   test('Mark all read in the page actions reads every alert', async ({page}) => {

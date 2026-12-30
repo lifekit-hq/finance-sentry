@@ -156,6 +156,20 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPagedAsync_lists_open_error_and_warning_alerts_first_then_the_rest_newest_first()
+    {
+        var info = Add(AlertType.EarningsAhead, 1, severity: AlertSeverity.Info);
+        var resolved = Add(AlertType.SyncFailure, 2, isResolved: true, severity: AlertSeverity.Error);
+        var oldWarning = Add(AlertType.BudgetBreach, 300, severity: AlertSeverity.Warning);
+        var newError = Add(AlertType.LowBalance, 200, severity: AlertSeverity.Error);
+        await _db.SaveChangesAsync();
+
+        var (items, _, _) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10);
+
+        items.Select(a => a.Id).Should().Equal(newError.Id, oldWarning.Id, info.Id, resolved.Id);
+    }
+
+    [Fact]
     public async Task GetPagedAsync_unread_count_leg_excludes_resolved_alerts()
     {
         Add(AlertType.LowBalance, 10, isRead: false, isResolved: false);
