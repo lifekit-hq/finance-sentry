@@ -3,9 +3,12 @@ import {type Alert, type AlertFilter} from '@shared/models/alert/alert.model';
 
 import {type AlertsState} from './alerts.state';
 
-/** The unread badge counts only open, unread alerts — a resolved or already-read row weighs nothing. */
-function unreadWeight(alert: Alert | undefined): number {
-  return alert && !alert.isRead && !alert.isResolved ? 1 : 0;
+/**
+ * The unread badge counts only open, unread alerts that need the owner (Error or Warning): a
+ * resolved, already-read or informational row weighs nothing, as on the server.
+ */
+export function unreadWeight(alert: Alert | undefined): number {
+  return alert && !alert.isRead && !alert.isResolved && alert.severity !== 'Info' ? 1 : 0;
 }
 
 export function alertsMethods(store: WritableStateSource<AlertsState>) {
@@ -60,6 +63,21 @@ export function alertsMethods(store: WritableStateSource<AlertsState>) {
           ? {alerts: [], totalCount: 0, unreadCount: 0, exhausted: false}
           : {alerts: s.alerts.map(a => ({...a, isRead: true})), unreadCount: 0}
       );
+    },
+    /** Puts a dismissed alert back where it was (Undo, or a dismissal the server refused). */
+    restoreLocal(dismissed: Alert, index: number): void {
+      patchState(store, (s: AlertsState) => {
+        if (s.alerts.some(a => a.id === dismissed.id)) {
+          return {};
+        }
+        const alerts = [...s.alerts];
+        alerts.splice(Math.min(index, alerts.length), 0, dismissed);
+        return {
+          alerts,
+          totalCount: s.totalCount + 1,
+          unreadCount: s.unreadCount + unreadWeight(dismissed),
+        };
+      });
     },
     dismissLocal(id: string): void {
       patchState(store, (s: AlertsState) => {

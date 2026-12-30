@@ -46,10 +46,13 @@ public class AlertRepository(AlertsDbContext db) : IAlertRepository
         }
 
         var totalCount = await filtered.CountAsync(ct);
-        var unreadCount = await baseQuery.CountAsync(a => !a.IsRead && !a.IsResolved, ct);
+        var unreadCount = await baseQuery.CountAsync(a => !a.IsRead && !a.IsResolved && a.Severity != AlertSeverity.Info, ct);
 
+        // Open Error and Warning alerts (the app's Needs you group) come first, so no page holds
+        // one of them behind a For your information alert; each group stays newest first.
         var items = await filtered
-            .OrderByDescending(a => a.CreatedAt)
+            .OrderByDescending(a => !a.IsResolved && a.Severity != AlertSeverity.Info)
+            .ThenByDescending(a => a.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -61,6 +64,7 @@ public class AlertRepository(AlertsDbContext db) : IAlertRepository
     {
         return _db.Alerts.AsNoTracking()
             .CountAsync(a => a.UserId == userId && !a.IsDismissed && !a.IsRead && !a.IsResolved
+                     && a.Severity != AlertSeverity.Info
                      && !AlertType.DigestOnly.Contains(a.Type), ct);
     }
 

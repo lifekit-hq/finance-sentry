@@ -16,7 +16,7 @@ interface EffectsStore {
 export function topAlertEffects(store: EffectsStore) {
   const api = inject(AlertsService);
   return {
-    /** The newest unread, unresolved alert and how many the Alerts badge counts. */
+    /** The first unread, unresolved alert (needs-you first, then newest) and how many the Alerts badge counts. */
     load: rxMethod<void>(
       pipe(
         tap(() => store.setLoading()),

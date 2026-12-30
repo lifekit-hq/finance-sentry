@@ -24,11 +24,11 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
 
     private Alert Add(
         string type, int minutesAgo, bool dismissed = false, Guid? user = null,
-        bool isRead = false, bool isResolved = false)
+        bool isRead = false, bool isResolved = false, string severity = AlertSeverity.Warning)
     {
         var a = new Alert
         {
-            UserId = user ?? User, Type = type, Severity = AlertSeverity.Info, Title = type, Message = "m",
+            UserId = user ?? User, Type = type, Severity = severity, Title = type, Message = "m",
             IsDismissed = dismissed, IsRead = isRead, IsResolved = isResolved,
             CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo),
         };
@@ -138,6 +138,35 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
         var count = await _repo.GetUnreadCountAsync(User);
 
         count.Should().Be(1);
+    }
+
+    // Alerts restyle: the Alerts badge counts only the alerts that need the owner (Error and Warning).
+    [Fact]
+    public async Task Unread_count_leaves_out_informational_alerts_in_both_reads()
+    {
+        Add(AlertType.LowBalance, 10, severity: AlertSeverity.Error);
+        Add(AlertType.BudgetBreach, 9, severity: AlertSeverity.Warning);
+        Add(AlertType.AccountRetired, 8, severity: AlertSeverity.Info);
+        await _db.SaveChangesAsync();
+
+        var (_, _, pagedUnread) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10);
+
+        pagedUnread.Should().Be(2);
+        (await _repo.GetUnreadCountAsync(User)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_lists_open_error_and_warning_alerts_first_then_the_rest_newest_first()
+    {
+        var info = Add(AlertType.AccountRetired, 1, severity: AlertSeverity.Info);
+        var resolved = Add(AlertType.SyncFailure, 2, isResolved: true, severity: AlertSeverity.Error);
+        var oldWarning = Add(AlertType.BudgetBreach, 300, severity: AlertSeverity.Warning);
+        var newError = Add(AlertType.LowBalance, 200, severity: AlertSeverity.Error);
+        await _db.SaveChangesAsync();
+
+        var (items, _, _) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10);
+
+        items.Select(a => a.Id).Should().Equal(newError.Id, oldWarning.Id, info.Id, resolved.Id);
     }
 
     [Fact]

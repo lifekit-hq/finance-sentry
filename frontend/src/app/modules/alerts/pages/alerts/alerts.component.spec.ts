@@ -6,6 +6,7 @@ import {
   CmnDrawerService,
   type FilterBarSheetContext,
   type Nullable,
+  ToastService,
 } from '@lifekit-hq/ui';
 import {type Alert, type AlertFilter} from '@shared/models/alert/alert.model';
 import {Subject} from 'rxjs';
@@ -14,12 +15,16 @@ import {describe, expect, it, vi} from 'vitest';
 import {type AlertFilterSheetComponent} from '../../components/alert-filter-sheet/alert-filter-sheet.component';
 import {AlertsStore} from '../../store/alerts/alerts.store';
 import {AlertsComponent} from './alerts.component';
-import {RESOLVED_ALERT_ROW_CLASS} from './alerts.constants';
 
 const UNREAD_COUNT = 3;
 const TOTAL_COUNT = 45;
 
-const drawerOpen = vi.fn(() => ({beforeClose$: new Subject<void>(), close: vi.fn()}));
+const toast = {show: vi.fn()};
+const drawerOpen = vi.fn(() => ({
+  beforeClose$: new Subject<void>(),
+  afterClosed: () => new Subject<void>(),
+  close: vi.fn(),
+}));
 
 type DismissibleChipElement = HTMLElement & {label: string};
 
@@ -48,12 +53,15 @@ function render(
     markRead: vi.fn(),
     markAllRead: vi.fn(),
     dismiss: vi.fn(),
+    undoDismiss: vi.fn(() => true),
+    flushDismissals: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       {provide: AlertsStore, useValue: store},
       {provide: CmnDrawerService, useValue: {open: drawerOpen}},
+      {provide: ToastService, useValue: toast},
     ],
   });
   const fixture = TestBed.createComponent(AlertsComponent);
@@ -304,27 +312,233 @@ describe('AlertsComponent async states', () => {
     expect(el.querySelector('.animate-cmn-fade-in [data-testid="alert-row"]')).not.toBeNull();
   });
 
-  it('groups the rows under a labelled day section', () => {
-    const older = {...ALERT, id: 'a0', createdAt: '2026-09-20T10:00:00Z'};
-    const {el} = render('all', 1, [ALERT, older]);
+  it('groups open Error and Warning alerts under Needs you and the rest under For your information', () => {
+    const info = {
+      ...ALERT,
+      id: 'a0',
+      title: 'AAPL reports earnings soon',
+      severity: 'Info' as const,
+    };
+    const resolved = {
+      ...ALERT,
+      id: 'a2',
+      title: 'Old sync error',
+      severity: 'Error' as const,
+      isResolved: true,
+    };
+    const {el} = render('all', 1, [ALERT, info, resolved]);
     const sections = Array.from(el.querySelectorAll('cmn-list-section section'));
 
-    expect(sections).toHaveLength(2);
     expect(sections.map(s => s.querySelector('h2')?.textContent?.trim())).toEqual([
-      'Tue 22 Sept',
-      'Sun 20 Sept',
+      'Needs you',
+      'For your information',
     ]);
-    expect(sections[0].querySelectorAll('[data-testid="alert-row"]')).toHaveLength(1);
+    expect(
+      sections.map(s =>
+        Array.from(s.querySelectorAll('[data-testid="alert-title"]')).map(t =>
+          t.textContent?.trim()
+        )
+      )
+    ).toEqual([['Budget exceeded'], ['AAPL reports earnings soon', 'Old sync error']]);
   });
 
-  it('mutes a resolved alert by recolour, fading only its icon, never the whole row', () => {
-    const resolved = {...ALERT, id: 'a2', isResolved: true};
-    const {el} = render('all', 2, [ALERT, resolved]);
-    const [open, done] = Array.from(el.querySelectorAll('[data-testid="alert-row"]'));
+  it('draws no heading for a group with no rows', () => {
+    const {el} = render('all', 0, [{...ALERT, severity: 'Info' as const}]);
 
-    expect(done.getAttribute('data-resolved')).toBe('true');
-    expect(done.className).toContain(RESOLVED_ALERT_ROW_CLASS);
-    expect(done.classList.contains('opacity-60')).toBe(false);
-    expect(open.className).not.toContain(RESOLVED_ALERT_ROW_CLASS);
+    expect(
+      Array.from(el.querySelectorAll('cmn-list-section h2')).map(h => h.textContent?.trim())
+    ).toEqual(['For your information']);
+  });
+
+  it('says how many unread alerts need the owner, the same figure as the badge', () => {
+    const {el} = render('all', 3, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
+      '3 unread alerts need you'
+    );
+  });
+
+  it('says it in the singular for one', () => {
+    const {el} = render('all', 1, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
+      '1 unread alert needs you'
+    );
+  });
+
+  it('says nothing new needs the owner when the badge count is zero', () => {
+    const {el} = render('all', 0, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
+      'Nothing new needs you'
+    );
+  });
+
+  it('lets a long title wrap instead of cutting it off', () => {
+    const long = 'Your Revolut connection stopped syncing three days ago and needs a new consent';
+    const {el} = render('all', 1, [{...ALERT, title: long}]);
+    const title = el.querySelector('[data-testid="alert-title"]') as HTMLElement;
+
+    expect(title.textContent?.trim()).toBe(long);
+    expect(title.className).not.toContain('truncate');
+  });
+
+  it('says Resolved on the row of a resolved alert, so it does not read as open', () => {
+    const {el} = render('all', 0, [{...ALERT, isResolved: true}]);
+
+    expect(el.querySelector('[data-testid="alert-resolved"]')?.textContent?.trim()).toBe(
+      'Resolved'
+    );
+  });
+
+  it('does not say Resolved on an open alert', () => {
+    const {el} = render('all', 1, [ALERT]);
+
+    expect(el.querySelector('[data-testid="alert-resolved"]')).toBeNull();
+  });
+});
+
+describe('AlertsComponent detail and dismissing', () => {
+  const ALERT = {
+    id: 'a1',
+    title: 'Budget exceeded',
+    message: 'You went over',
+    severity: 'Warning' as const,
+    type: 'BudgetBreach',
+    isRead: false,
+    isResolved: false,
+    createdAt: '2026-09-22T10:00:00Z',
+  } as unknown as Alert;
+
+  beforeEach(() => toast.show.mockClear());
+
+  it('opens the alert in the detail and marks it read', () => {
+    const {store, component, fixture} = render('all', 1, [ALERT]);
+
+    component.select(ALERT);
+    fixture.detectChanges();
+
+    expect(component.detailOpen()).toBe(true);
+    expect(component.selected()?.id).toBe('a1');
+    expect(store.markRead).toHaveBeenCalledWith('a1');
+  });
+
+  it('does not mark an alert read again when it is already read', () => {
+    const {store, component} = render('all', 0, [{...ALERT, isRead: true}]);
+
+    component.select({...ALERT, isRead: true});
+
+    expect(store.markRead).not.toHaveBeenCalled();
+  });
+
+  it('dismisses with a toast that offers Undo, and Undo brings the alert back', () => {
+    const {store, component} = render('all', 1, [ALERT]);
+    store.dismiss.mockReturnValue(true);
+
+    component.dismiss(ALERT);
+
+    expect(store.dismiss).toHaveBeenCalledWith(ALERT);
+    const [message, variant, options] = toast.show.mock.calls.at(-1) as [
+      string,
+      string,
+      {action: {label: string; run: () => void}},
+    ];
+    expect([message, variant, options.action.label]).toEqual(['Alert dismissed', 'info', 'Undo']);
+    options.action.run();
+    expect(store.undoDismiss).toHaveBeenCalledWith('a1');
+  });
+
+  it('says so when Undo comes after the dismissal reached the server', () => {
+    const {store, component} = render('all', 1, [ALERT]);
+    store.dismiss.mockReturnValue(true);
+    store.undoDismiss.mockReturnValue(false);
+
+    component.dismiss(ALERT);
+    (toast.show.mock.calls.at(-1)?.[2] as {action: {run: () => void}}).action.run();
+
+    expect(toast.show).toHaveBeenLastCalledWith(
+      "Can't undo: that alert was already dismissed",
+      'warning'
+    );
+  });
+
+  it('offers no Undo for an alert the store already sent to the server', () => {
+    const {store, component} = render('all', 0, [ALERT]);
+    store.dismiss.mockReturnValue(false);
+
+    component.dismiss(ALERT);
+
+    expect(toast.show).toHaveBeenLastCalledWith('Alert dismissed', 'info', undefined);
+  });
+
+  it('closes the detail of the alert it dismisses', () => {
+    const {component} = render('all', 1, [ALERT]);
+    component.select(ALERT);
+
+    component.dismiss(ALERT);
+
+    expect(component.detailOpen()).toBe(false);
+  });
+
+  it('marks all read even when only an informational alert is unread', () => {
+    const {store, component} = render('all', 0, [{...ALERT, severity: 'Info' as const}]);
+
+    component.markAllRead();
+
+    expect(store.markAllRead).toHaveBeenCalledOnce();
+  });
+
+  it('marks all read when the badge counts unread alerts on pages not loaded yet', () => {
+    const {store, component} = render('all', 4, [{...ALERT, isRead: true}]);
+
+    component.markAllRead();
+
+    expect(store.markAllRead).toHaveBeenCalledOnce();
+  });
+
+  it('moves the selection one row through both groups and reads the row it lands on', () => {
+    const info = {...ALERT, id: 'a2', severity: 'Info' as const};
+    const {store, component} = render('all', 1, [ALERT, info]);
+    component.select(ALERT);
+    store.markRead.mockClear();
+
+    component.step(1);
+
+    expect(component.selected()?.id).toBe('a2');
+    expect(store.markRead).toHaveBeenCalledWith('a2');
+    component.step(1);
+    expect(component.selected()?.id).toBe('a2');
+    component.step(-1);
+    expect(component.selected()?.id).toBe('a1');
+  });
+
+  it('does nothing for Mark all read when every listed alert is read', () => {
+    const {store, component} = render('all', 0, [{...ALERT, isRead: true}]);
+
+    component.markAllRead();
+
+    expect(store.markAllRead).not.toHaveBeenCalled();
+  });
+
+  it('tells the server about open dismissals when the app is hidden, not before', () => {
+    const {store} = render('all', 1, [ALERT]);
+    const state = vi.spyOn(document, 'visibilityState', 'get');
+
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store.flushDismissals).not.toHaveBeenCalled();
+
+    state.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store.flushDismissals).toHaveBeenCalledOnce();
+    state.mockRestore();
+  });
+
+  it('tells the server about open dismissals when the page closes', () => {
+    const {store, fixture} = render('all', 1, [ALERT]);
+
+    fixture.destroy();
+
+    expect(store.flushDismissals).toHaveBeenCalledOnce();
   });
 });

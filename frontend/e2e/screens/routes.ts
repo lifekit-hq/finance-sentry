@@ -146,8 +146,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'alerts',
     path: ALERTS_SCREEN.path,
-    kind: 'list',
-    note: 'The alert feed.',
+    kind: 'split',
+    note: 'The alert feed in two groups; the detail opens in a pane from 1280px.',
     mode: 'enforce',
     fixture: fixtureOf(ALERTS_SCREEN),
   },

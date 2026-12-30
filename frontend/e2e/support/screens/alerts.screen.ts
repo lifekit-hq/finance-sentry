@@ -49,6 +49,15 @@ const ALERTS = {
       false
     ),
     firedAlert(
+      'a-5',
+      'ConsentExpiring',
+      'Warning',
+      'Your Revolut consent expires in five days and the bank will stop sharing new transactions',
+      'Renew the consent to keep Revolut syncing.',
+      '2026-09-13T07:00:00Z',
+      false
+    ),
+    firedAlert(
       'a-3',
       'PriceHike',
       'Info',
@@ -67,8 +76,8 @@ const ALERTS = {
       true
     ),
   ],
-  totalCount: 4,
-  unreadCount: 2,
+  totalCount: 5,
+  unreadCount: 3,
   page: 1,
   pageSize: 20,
   totalPages: 1,
@@ -79,7 +88,7 @@ export const ALERTS_SCREEN: VisualScreen = {
   title: 'Alerts',
   path: '/alerts',
   mocks: async page => {
-    await mockGet(page, 'alerts/unread-count', {count: 2});
+    await mockGet(page, 'alerts/unread-count', {count: 3});
     await mockGet(page, 'alerts?**', ALERTS);
   },
   ready: async page => {
