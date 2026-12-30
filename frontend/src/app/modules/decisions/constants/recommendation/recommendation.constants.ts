@@ -79,21 +79,12 @@ export const ORDER_COPIED_MESSAGE = 'Order text copied.';
 export const DECISION_SKELETON_PENDING_ROWS = 2;
 /** Decided rows the loading placeholder draws. */
 export const DECISION_SKELETON_DECIDED_ROWS = 2;
-/** Bar widths of a placeholder decided row's outcome and excess lines. */
-export const DECISION_SKELETON_OUTCOME_LINES = ['80%', '45%'] as const;
 
 export const DECISIONS_EMPTY_COPY = {
   message: 'No proposals yet',
   subMessage:
     'Ledger stays silent until a broken thesis, a breached rule, a band or a fired event calls for a move.',
   icon: 'Inbox',
-} as const;
-
-/** Shown when a decision link names a proposal that no longer exists (expired out of the 30-day window). */
-export const DECISION_DETAIL_MISSING_COPY = {
-  message: 'Proposal not found',
-  subMessage: 'It may have closed more than 30 days ago. The queue lists what is still open.',
-  icon: 'SearchX',
 } as const;
 
 /** The dossier's note once its proposal is decided; the card's place says what was recorded. */

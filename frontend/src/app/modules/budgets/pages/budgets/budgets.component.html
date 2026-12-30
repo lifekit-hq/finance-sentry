@@ -1,4 +1,10 @@
-<cmn-page kind="overview" fill>
+<cmn-page
+  [kind]="kind()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Estimate"
+  fill
+>
   <p class="text-cmn-sm text-text-secondary">
     What a month usually costs, learned from your own history
   </p>
@@ -24,7 +30,7 @@
       emptyIcon="PiggyBank"
       retryable
     >
-      <!-- Line boxes match the cards' text line heights, so the cards land where these sit -->
+      <!-- Line boxes match the lead card's text line heights, so it lands where these sit -->
       <div skeleton class="space-y-cmn-5" data-testid="budgets-skeleton">
         <cmn-card>
           <div class="flex items-center h-[0.9375rem]">
@@ -35,22 +41,13 @@
           </div>
           <cmn-skeleton class="mt-cmn-3 block" height="0.625rem" />
         </cmn-card>
-        <div class="grid grid-cols-1 gap-cmn-4 sm:grid-cols-2 lg:grid-cols-3">
-          @for (_ of skeletonCards; track $index) {
-            <cmn-card>
-              <div class="mb-cmn-3 flex h-8 items-center justify-between gap-cmn-2">
-                <cmn-skeleton class="flex-1" width="45%" height="0.875rem" />
-                <cmn-skeleton width="2rem" height="2rem" />
-              </div>
-              <div class="flex items-center h-[1.5rem]">
-                <cmn-skeleton class="w-full" width="40%" height="1rem" />
-              </div>
-              <cmn-skeleton class="mt-cmn-3 block" height="0.375rem" />
-              <div class="mt-cmn-1 flex items-center h-[0.9375rem]">
-                <cmn-skeleton class="w-full" width="30%" height="0.75rem" />
-              </div>
-            </cmn-card>
-          }
+        <div class="flex flex-col gap-cmn-3">
+          <div class="flex items-center h-[0.9375rem]">
+            <cmn-skeleton class="w-full" width="6rem" height="0.75rem" />
+          </div>
+          <cmn-card padding="none" class="block">
+            <cmn-skeleton [count]="skeletonRows" shape="row" />
+          </cmn-card>
         </div>
       </div>
 
@@ -117,109 +114,45 @@
         </div>
       </cmn-card>
 
-      <!-- One card per line: the estimate and where it comes from -->
-      <div class="grid grid-cols-1 gap-cmn-4 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- One row per line: what is left of its estimate, and where the estimate comes from -->
+      <cmn-list-section heading="By category" data-testid="budgets-lines">
         @for (b of store.items(); track b.category) {
-          @let estimate = b.estimate;
-          @let pct = estimate === null ? 0 : barPct(b.spent, estimate);
-          @let nearOver = !b.isOverBudget && estimate !== null && pct >= nearLimitPct;
-          @let leftAmount = b.isOverBudget ? b.spent - (estimate ?? 0) : b.remaining;
-
-          <cmn-card>
-            <div class="mb-cmn-3 flex items-center justify-between gap-cmn-2">
-              <div class="flex min-w-0 items-center gap-cmn-2">
-                <div
-                  [style.background]="categoryColor(b.category)"
-                  class="h-2.5 w-2.5 shrink-0 rounded-sm"
-                ></div>
-                @if (hasTransactions(b.category)) {
-                  <a
-                    [routerLink]="transactionsRoute"
-                    [queryParams]="transactionsParams(b.category)"
-                    class="truncate font-label text-cmn-sm font-semibold text-text-primary hover:underline"
-                    data-testid="budget-category-link"
-                  >
-                    {{ b.categoryLabel }}
-                  </a>
-                } @else {
-                  <span
-                    class="truncate font-label text-cmn-sm font-semibold text-text-primary"
-                    data-testid="budget-category-label"
-                  >
-                    {{ b.categoryLabel }}
-                  </span>
-                }
+          <cmn-list-item-row
+            [label]="b.categoryLabel"
+            [action]="true"
+            [selected]="detailOpen() && selectedCategory() === b.category"
+            (activated)="select(b)"
+            data-testid="budget-row"
+          >
+            <fns-budget-mark [category]="b.category" [label]="b.categoryLabel" avatar />
+            <fns-row-text [name]="b.categoryLabel" [facts]="facts(b)" [warning]="warning(b)" body />
+            <div amount class="shrink-0 text-right">
+              <div
+                [class.text-status-error]="b.isOverBudget"
+                [class.text-text-primary]="!b.isOverBudget"
+                class="text-cmn-sm font-semibold tabular-nums"
+                data-testid="budget-row-amount"
+              >
+                {{ leadAmount(b) | money }}
               </div>
-              <div class="flex shrink-0 items-center gap-cmn-1">
-                @if (b.isOverBudget) {
-                  <cmn-tag variant="error">Over</cmn-tag>
-                } @else if (b.isOffPace) {
-                  <cmn-tag variant="warning">Off pace</cmn-tag>
-                } @else if (nearOver) {
-                  <cmn-tag variant="warning">Near limit</cmn-tag>
-                }
+              <div class="text-cmn-xs text-text-secondary" data-testid="budget-row-basis">
+                {{ leadBasis(b) }}
               </div>
             </div>
-
-            @if (estimate === null) {
-              <!-- Spend with nothing to estimate it from yet -->
-              <div class="flex flex-wrap items-baseline gap-x-cmn-2">
-                <span class="tabular-nums text-cmn-md font-bold text-text-primary">
-                  {{ b.spent | money }}
-                </span>
-                <span class="text-cmn-xs text-text-secondary">spent · no estimate yet</span>
-              </div>
-            } @else {
-              <!-- Amount left (or over) of the estimate -->
-              <div class="flex flex-wrap items-baseline gap-x-cmn-2">
-                <span
-                  [class.text-status-error]="b.isOverBudget"
-                  [class.text-text-primary]="!b.isOverBudget"
-                  class="tabular-nums text-cmn-md font-bold"
-                >
-                  {{ leftAmount | money }}
-                </span>
-                <span class="text-cmn-xs text-text-secondary">
-                  {{ b.isOverBudget ? 'over ·' : 'left of' }}
-                  {{ estimate | money }}{{ b.isOverBudget ? ' estimate' : '' }}
-                </span>
-              </div>
-            }
-
-            @if (estimate !== null) {
-              <div class="mt-cmn-3 h-1.5 overflow-hidden rounded-full bg-surface-raised">
-                <div
-                  [style.width.%]="pct"
-                  [style.background]="barColor(b.spent, estimate, b.category)"
-                  class="h-full rounded-full"
-                ></div>
-              </div>
-              <div class="mt-cmn-1 text-cmn-xs text-text-secondary">
-                {{ b.spent | money }} spent
-              </div>
-            }
-            @switch (b.source) {
-              @case ('history') {
-                <div class="mt-cmn-1 text-cmn-xs text-text-secondary" data-testid="budget-source">
-                  A typical month for you
-                </div>
-              }
-              @case ('commitment') {
-                <div class="mt-cmn-1 text-cmn-xs text-text-secondary" data-testid="budget-source">
-                  Fixed monthly charges
-                </div>
-              }
-            }
-            @if (b.isOffPace) {
-              <div class="mt-cmn-1 text-cmn-xs text-status-warning">
-                On track to finish the month at {{ pacePct(b.paceRatio) }}% of the estimate ({{
-                  b.projectedMonthEndSpend | money
-                }})
-              </div>
-            }
-          </cmn-card>
+          </cmn-list-item-row>
         }
-      </div>
+      </cmn-list-section>
     </cmn-async-state>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as line) {
+    <fns-budget-detail
+      [item]="line"
+      [transactionsParams]="transactionsParams(line.category)"
+      cmnPageDetail
+    />
+  }
+  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="budgets-pane-empty">
+    Choose a category to read its estimate here.
+  </p>
 </cmn-page>

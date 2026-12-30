@@ -7,7 +7,7 @@ import {NEVER, of, throwError} from 'rxjs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ERROR_MESSAGES_REGISTRY} from '../../../../core/errors/error-messages.registry';
-import {LEDGER_DECISION_ID_PARAM} from '../../../../shared/enums/app-route/app-route.enum';
+import {LEDGER_DECISION_QUERY_PARAM} from '../../../../shared/enums/app-route/app-route.enum';
 import {type RecommendationDto} from '../../../../shared/models/recommendation/recommendation.model';
 import {ScorecardFixtures} from '../../../../shared/models/scorecard/scorecard.fixtures';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
@@ -61,7 +61,7 @@ describe('DecisionsStore', () => {
   let sheet: {open: ReturnType<typeof vi.fn>};
   let scorecards: {read: ReturnType<typeof vi.fn>};
 
-  /** `openId` is the proposal a detail route names; the queue names none. */
+  /** `openId` is the proposal a `?decision=` link names; the bare queue names none. */
   function inject(openId: string | null = null): InstanceType<typeof DecisionsStore> {
     TestBed.configureTestingModule({
       providers: [
@@ -70,7 +70,9 @@ describe('DecisionsStore', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: convertToParamMap(openId ? {[LEDGER_DECISION_ID_PARAM]: openId} : {}),
+              queryParamMap: convertToParamMap(
+                openId ? {[LEDGER_DECISION_QUERY_PARAM]: openId} : {}
+              ),
             },
           },
         },
@@ -131,6 +133,21 @@ describe('DecisionsStore', () => {
 
     expect(scorecards.read).not.toHaveBeenCalled();
     expect(store.selected()).toBeNull();
+  });
+
+  // FIS-153: a row opens its proposal in the queue's own detail, which reads its ticker's verdict.
+  it("reads a chosen pending proposal's scorecard once, and none for a decided one", () => {
+    const pending = mkRecommendation({id: 'a', ticker: 'GRAB'});
+    const decided = mkRecommendation({id: 'd', ticker: 'NVDA', status: 'Rejected'});
+    service.list.mockReturnValue(of({pending: [pending], decided: [decided]}));
+    const store = inject();
+
+    store.choose(pending);
+    store.choose(decided);
+    store.choose(pending);
+
+    expect(scorecards.read.mock.calls.map(([symbol]) => symbol)).toEqual(['GRAB']);
+    expect(store.selected()?.id).toBe('a');
   });
 
   it('finds an open proposal that was already decided, and none for an unknown id', () => {

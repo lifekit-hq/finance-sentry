@@ -22,7 +22,7 @@ test.describe('Retired Investments tab', () => {
     });
   }
 
-  test('?provider= opens that institution accordion, scrolled into view, with P&L on its rows', async ({
+  test('?provider= opens that institution, its row scrolled into view, with P&L on its rows', async ({
     page,
   }) => {
     // Held until the skeleton shows, as on a slow load: cmn-async-state then keeps the loaded rows out of the
@@ -33,16 +33,10 @@ test.describe('Retired Investments tab', () => {
     summary.release();
 
     await expect(page).toHaveURL(/\/accounts\/list\?provider=ibkr$/);
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await expect(broker.locator('button[aria-controls]').first()).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    await expect(broker.getByTestId('position-row').first()).toBeInViewport();
-    await expect(broker.getByTestId('position-pnl').first()).toContainText('%');
-    await expect(
-      page.locator(INSTITUTION_ROW, {hasText: 'Binance'}).locator('button[aria-controls]').first()
-    ).toHaveAttribute('aria-expanded', 'false');
+    const detail = page.getByTestId('institution-detail');
+    await expect(detail.getByTestId('institution-detail-name')).toHaveText('Interactive Brokers');
+    await expect(detail.getByTestId('position-row').first()).toBeInViewport();
+    await expect(detail.getByTestId('position-pnl').first()).toContainText('%');
     if (SHOTS_DIR) {
       await page.screenshot({path: `${SHOTS_DIR}/accounts-provider-deep-link.png`});
     }
@@ -50,7 +44,7 @@ test.describe('Retired Investments tab', () => {
 
   test('the command palette no longer lists Investments', async ({page}) => {
     await page.goto('/accounts/list');
-    await expect(page.locator('cmn-disclosure-row').first()).toBeVisible();
+    await expect(page.locator(INSTITUTION_ROW).first()).toBeVisible();
     await page.keyboard.press('Control+k');
 
     const palette = page.getByRole('dialog');

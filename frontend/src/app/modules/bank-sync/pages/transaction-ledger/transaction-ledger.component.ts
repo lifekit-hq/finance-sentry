@@ -11,13 +11,16 @@ import {
 import {Router, RouterLink} from '@angular/router';
 import {
   AlertComponent,
+  AllocationBarComponent,
   ASYNC_STATE_MIN_DISPLAY_MS,
   ASYNC_STATE_SHOW_DELAY_MS,
   AsyncStateComponent,
   ButtonComponent,
+  ChipComponent,
   EmptyStateComponent,
   FilterBarComponent,
   FilterBarSheetDirective,
+  IconComponent,
   InstitutionAvatarComponent,
   ListItemRowComponent,
   ListSectionComponent,
@@ -27,19 +30,26 @@ import {
   SkeletonComponent,
 } from '@lifekit-hq/ui';
 
+import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
 import {MerchantCategoryPipe} from '../../../../shared/pipes/merchant-category.pipe';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
+import {CategoryColourUtils} from '../../../../shared/utils/category-colour.utils';
+import {ChartColorUtils} from '../../../../shared/utils/chart-color.utils';
 import {DateUtils} from '../../../../shared/utils/date.utils';
 import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.utils';
 import {TransactionDetailComponent} from '../../components/transaction-detail/transaction-detail.component';
 import {TransactionFilterSheetComponent} from '../../components/transaction-filter-sheet/transaction-filter-sheet.component';
 import {LEDGER_PERIODS} from '../../constants/ledger-period/ledger-period.constants';
-import {type LedgerPeriod} from '../../models/ledger-period/ledger-period.model';
+import {
+  type LedgerMonthChip,
+  type LedgerPeriod,
+} from '../../models/ledger-period/ledger-period.model';
 import {
   type GlobalTransactionDto,
   type TransactionType,
@@ -65,6 +75,9 @@ import {
 const SKELETON_SECTIONS = 2;
 const MONTHS_PER_YEAR = 12;
 const SKELETON_ROWS_PER_SECTION = 4;
+/** The lead's bar names the largest categories; the rest share one segment, so the lead stays short. */
+const LEAD_CATEGORIES = 3;
+const OTHER_CATEGORIES_COLOUR = 'var(--color-border-strong)';
 
 @Component({
   selector: 'fns-transaction-ledger',
@@ -73,6 +86,10 @@ const SKELETON_ROWS_PER_SECTION = 4;
     PageScrollComponent,
     RouterLink,
     AlertComponent,
+    AllocationBarComponent,
+    ChipComponent,
+    IconComponent,
+    RowTextComponent,
     AsyncStateComponent,
     ButtonComponent,
     EmptyStateComponent,
@@ -103,6 +120,10 @@ export class TransactionLedgerComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(TransactionLedgerStore);
+  /** From 1280px the pane beside the list holds the categories, so the lead leaves them to it. */
+  public readonly wide = inject(ViewportService).wide;
+  /** This month so far and the two whole months before it. */
+  public readonly monthChips = LedgerPeriodUtils.monthChips();
   /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
@@ -155,8 +176,20 @@ export class TransactionLedgerComponent {
     LedgerPeriodUtils.match(this.store.from(), this.store.to())
   );
 
+  /** The month chip whose days equal the date filter, or null. */
+  public readonly activeMonth = computed(
+    () =>
+      this.monthChips.find(
+        chip => chip.from === this.store.from() && chip.to === this.store.to()
+      ) ?? null
+  );
+
   /** Names the period the summary's outflow covers, so it never claims "this month" for another range. */
   public readonly outflowPeriodPhrase = computed(() => {
+    const month = this.activeMonth();
+    if (month) {
+      return month.phrase;
+    }
     const period = this.activePeriod();
     if (period) {
       return LEDGER_PERIOD_OUTFLOW_PHRASES[period];
@@ -204,7 +237,7 @@ export class TransactionLedgerComponent {
       });
     }
     for (const key of this.store.categories()) {
-      const label = this.categoryStore.labelMap()[key] ?? MerchantCategoryUtils.format(key);
+      const label = this.categoryLabel(key);
       filters.push({
         id: `category-${key}`,
         label: `Category: ${label}`,
@@ -223,8 +256,35 @@ export class TransactionLedgerComponent {
     return filters;
   });
 
-  /** Badge on the filter button: one per period, type, category and account in play. */
-  public readonly activeFilterCount = computed(() => this.appliedFilters().length);
+  /**
+   * The filters the chips above the list do not already show: a month chip shows its dates and the
+   * Out / In chips the type, so neither is said a second time under the search.
+   */
+  public readonly sheetFilters = computed(() =>
+    this.appliedFilters().filter(
+      f => f.id !== 'type' && !(f.id === 'date-range' && this.activeMonth())
+    )
+  );
+
+  /** Badge on the filter button: one per filter the chips do not show. */
+  public readonly activeFilterCount = computed(() => this.sheetFilters().length);
+
+  /**
+   * The lead's bar: the largest categories in their fixed colours, the rest as one segment. The
+   * amounts are the summary's own, so the segments add up to the outflow above them.
+   */
+  public readonly categorySegments = computed(() => {
+    const categories = this.store.categorySpend() ?? [];
+    const lead = categories.slice(0, LEAD_CATEGORIES).map(c => ({
+      label: this.categoryLabel(c.category),
+      value: c.amount,
+      color: ChartColorUtils.css(CategoryColourUtils.of(c.category)),
+    }));
+    const rest = categories.slice(LEAD_CATEGORIES).reduce((sum, c) => sum + c.amount, 0);
+    return rest > 0
+      ? [...lead, {label: 'Other categories', value: rest, color: OTHER_CATEGORIES_COLOUR}]
+      : lead;
+  });
 
   /** Names the account and period in play so an empty list says what it is empty of. */
   public readonly emptyTitle = computed(() => {
@@ -253,6 +313,41 @@ export class TransactionLedgerComponent {
 
   constructor() {
     this.store.applySearch(this.query);
+  }
+
+  /** A category's name as the owner's category list names it, else its key in words. */
+  private categoryLabel(key: string): string {
+    return this.categoryStore.labelMap()[key] ?? MerchantCategoryUtils.format(key);
+  }
+
+  /** An outgoing row the outflow leaves out: a move between the owner's own accounts, routing or investing. */
+  public notSpending(tx: GlobalTransactionDto): boolean {
+    return tx.transactionType === 'debit' && this.store.notSpendingIds().has(tx.transactionId);
+  }
+
+  /** The row's fact line: where it happened, its category, and what the figures make of it. */
+  public rowFacts(tx: GlobalTransactionDto): Nullable<string>[] {
+    return [
+      tx.bankName,
+      tx.merchantCategory ? this.categoryLabel(tx.merchantCategory) : null,
+      this.notSpending(tx) ? 'Not spending' : null,
+      tx.isPending ? 'Pending' : null,
+    ];
+  }
+
+  /** A chosen month chip narrows the list to its days; choosing it again shows all time. */
+  public selectMonth(chip: LedgerMonthChip): void {
+    const chosen = this.activeMonth() === chip;
+    this.applySelection({
+      ...this.activeSelection(),
+      from: chosen ? null : chip.from,
+      to: chosen ? null : chip.to,
+    });
+  }
+
+  /** Out or In narrows the list to that direction; choosing it again shows both. */
+  public toggleType(type: TransactionType): void {
+    this.selectType(this.store.transactionType() === type ? null : type);
   }
 
   public select(tx: GlobalTransactionDto): void {

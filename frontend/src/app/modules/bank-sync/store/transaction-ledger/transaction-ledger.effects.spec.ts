@@ -295,6 +295,7 @@ describe('transactionLedgerEffects', () => {
       currency: 'EUR',
       topCategory: 'GROCERIES',
       categories: [{category: 'GROCERIES', amount: 1000}],
+      notSpendingIds: [],
     };
 
     function run(

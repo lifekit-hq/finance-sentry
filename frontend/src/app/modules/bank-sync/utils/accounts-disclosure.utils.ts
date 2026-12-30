@@ -1,7 +1,5 @@
-import {type AccountCategory} from '../../../shared/models/wealth/wealth.model';
 import {
   ACCOUNTS_COLLAPSED_STORAGE_KEY,
-  ACCOUNTS_DEFAULT_OPEN,
   ACCOUNTS_OPEN_STORAGE_KEY,
 } from '../constants/accounts-disclosure/accounts-disclosure.constants';
 
@@ -10,11 +8,6 @@ export class AccountsDisclosureUtils {
   /** Stable key for an institution group; an institution id alone can repeat across providers. */
   public static key(institution: {provider: string; institutionId: string}): string {
     return `${institution.provider}:${institution.institutionId}`;
-  }
-
-  /** A group no one has toggled on this device: open for banking, closed for a broker or exchange. */
-  public static defaultOpen(category: AccountCategory): boolean {
-    return ACCOUNTS_DEFAULT_OPEN[category];
   }
 
   /**

@@ -1,12 +1,19 @@
+import {formatDate} from '@angular/common';
 import {type Nullable} from '@lifekit-hq/ui';
 
+import {APP_LOCALE} from '../../../shared/constants/date/date.constants';
 import {DateUtils} from '../../../shared/utils/date.utils';
 import {LEDGER_PERIODS} from '../constants/ledger-period/ledger-period.constants';
 import {
+  type LedgerMonthChip,
   type LedgerPeriod,
   type LedgerPeriodDates,
 } from '../models/ledger-period/ledger-period.model';
 import {DashboardRangeUtils} from './dashboard-range.utils';
+
+/** The month chips: this month and the two before it. */
+const MONTH_CHIPS = 3;
+const UTC = 'UTC';
 
 export class LedgerPeriodUtils {
   /**
@@ -36,5 +43,38 @@ export class LedgerPeriodUtils {
         return d.from === from && d.to === to;
       })?.id ?? null
     );
+  }
+
+  /**
+   * The ledger's month chips, newest first: this month so far (the same days as "This month"), then
+   * the two calendar months before it, first through last day.
+   */
+  public static monthChips(now = new Date()): LedgerMonthChip[] {
+    return Array.from({length: MONTH_CHIPS}, (_, back) => {
+      const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
+      const dates =
+        back === 0
+          ? LedgerPeriodUtils.dates('this-month', now)
+          : LedgerPeriodUtils.calendarMonth(first);
+      return {
+        ...dates,
+        label: formatDate(first, 'MMM', APP_LOCALE, UTC),
+        phrase: LedgerPeriodUtils.monthPhrase(first, back),
+      };
+    });
+  }
+
+  /** The whole calendar month a date falls in, first through last day. */
+  public static calendarMonth(day: Date): LedgerPeriodDates {
+    const first = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1));
+    const last = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0));
+    return {from: DateUtils.isoDateUtc(first), to: DateUtils.isoDateUtc(last)};
+  }
+
+  private static monthPhrase(first: Date, back: number): string {
+    if (back === 0) {
+      return 'this month';
+    }
+    return back === 1 ? 'last month' : `in ${formatDate(first, 'MMMM', APP_LOCALE, UTC)}`;
   }
 }

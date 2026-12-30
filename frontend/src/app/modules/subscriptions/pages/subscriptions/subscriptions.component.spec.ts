@@ -1,8 +1,8 @@
 import {signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
-import {ASYNC_STATE_SHOW_DELAY_MS, CmnDialogService} from '@lifekit-hq/ui';
-import {of} from 'rxjs';
+import {ASYNC_STATE_SHOW_DELAY_MS, CmnDialogService, CmnDrawerService} from '@lifekit-hq/ui';
+import {of, Subject} from 'rxjs';
 import {onTestFinished} from 'vitest';
 
 import {environment} from '../../../../../environments/environment';
@@ -151,6 +151,8 @@ describe('SubscriptionsComponent async states', () => {
       hasInsufficientHistory?: boolean;
       offline?: boolean;
       installments?: Subscription[];
+      completed?: Subscription[];
+      dismissed?: Subscription[];
       fxImpact?: FxImpact;
     } = {}
   ) {
@@ -164,20 +166,32 @@ describe('SubscriptionsComponent async states', () => {
       summary: signal(null),
       sort: signal('date'),
       activeSections: signal(
-        subscriptions.length > 0 ? [{id: 'upcoming', label: '', items: subscriptions}] : []
+        subscriptions.length > 0 ? [{id: 'later', label: 'Later', items: subscriptions}] : []
       ),
       activeSubscriptions: signal(overrides.activeSubscriptions ?? subscriptions),
       activeInstallments: signal<Subscription[]>(overrides.installments ?? []),
       sortedInstallments: signal<Subscription[]>(overrides.installments ?? []),
-      completedInstallments: signal<Subscription[]>([]),
-      dismissedSubscriptions: signal<Subscription[]>([]),
-      sortedDismissed: signal<Subscription[]>([]),
+      completedInstallments: signal<Subscription[]>(overrides.completed ?? []),
+      dismissedSubscriptions: signal<Subscription[]>(overrides.dismissed ?? []),
+      sortedDismissed: signal<Subscription[]>(overrides.dismissed ?? []),
       load: vi.fn(),
+      restore: vi.fn(),
     };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         {provide: CmnDialogService, useValue: {open: vi.fn()}},
+        // Below 1280px the page opens a row's detail in the drawer; the detail has its own spec.
+        {
+          provide: CmnDrawerService,
+          useValue: {
+            open: vi.fn(() => ({
+              beforeClose$: new Subject<void>(),
+              afterClosed: () => new Subject<void>(),
+              close: vi.fn(),
+            })),
+          },
+        },
         {provide: ConnectivityService, useValue: {offline: signal(overrides.offline ?? false)}},
         {
           provide: SubscriptionsService,
@@ -309,6 +323,123 @@ describe('SubscriptionsComponent async states', () => {
     expect(host.textContent).toContain('Netflix');
     expect(host.querySelector('[data-testid="subscriptions-skeleton"]')).toBeNull();
     expect(host.textContent).not.toContain('No active subscriptions yet');
+  });
+
+  // FIS-153 (the FIS-116 concept): a row never leaves the page; it opens its detail, the sheet below
+  // 1280px, and the actions the row's menu held move into that detail.
+  describe('row and detail', () => {
+    const SPOTIFY: Subscription = {
+      id: 's2',
+      merchantName: 'Spotify',
+      cadence: 'monthly',
+      averageAmount: 11.99,
+      lastKnownAmount: 11.99,
+      monthlyEquivalent: 11.99,
+      currency: 'EUR',
+      lastChargeDate: '2026-08-22',
+      nextExpectedDate: '2026-09-22',
+      status: 'active',
+      occurrenceCount: 9,
+      kind: 'subscription',
+      termCount: null,
+      endDate: null,
+      startDate: null,
+      remainingPayments: null,
+      isManual: false,
+      isTracked: true,
+      latestPriceChange: null,
+      category: 'entertainment',
+      iconId: null,
+    };
+    const DISMISSED: Subscription = {
+      ...SPOTIFY,
+      id: 's3',
+      merchantName: 'Audible',
+      status: 'dismissed',
+    };
+    const DONE: Subscription = {
+      ...SPOTIFY,
+      id: 'i1',
+      merchantName: 'Laptop',
+      kind: 'installment',
+      status: 'completed',
+      termCount: 12,
+      occurrenceCount: 12,
+      remainingPayments: 0,
+    };
+
+    const rowButton = (host: HTMLElement, name: string) =>
+      Array.from(host.querySelectorAll<HTMLElement>('[data-testid="subscription-row"]'))
+        .find(row => row.textContent?.includes(name))
+        ?.querySelector<HTMLButtonElement>('button');
+
+    it('opens a row in the sheet below 1280px, the whole row one button', () => {
+      const {fixture, host} = render({subscriptions: [SPOTIFY]});
+      const drawer = TestBed.inject(CmnDrawerService) as unknown as {
+        open: ReturnType<typeof vi.fn>;
+      };
+      const row = host.querySelector('[data-testid="subscription-row"]');
+
+      expect(row?.querySelectorAll('button')).toHaveLength(1);
+      rowButton(host, 'Spotify')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.selected()?.row.id).toBe('s2');
+      expect(drawer.open).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({title: 'Subscription'})
+      );
+    });
+
+    it('says the cadence and the next charge as separate facts', () => {
+      const {host} = render({subscriptions: [SPOTIFY]});
+
+      const facts = Array.from(
+        host.querySelectorAll('[data-testid="subscription-row"] [data-testid="row-facts"] span')
+      ).map(fact => fact.textContent?.trim());
+      expect(facts).toEqual(['Monthly', 'next 22 Sept']);
+    });
+
+    it('offers Restore for a dismissed row and Delete for a finished installment', () => {
+      const {fixture} = render({
+        subscriptions: [SPOTIFY],
+        dismissed: [DISMISSED],
+        completed: [DONE],
+      });
+      const cmp = fixture.componentInstance;
+      const ids = (id: string) => {
+        const listed = cmp.listed().find(item => item.row.id === id);
+        if (!listed) {
+          throw new Error(`no listed row ${id}`);
+        }
+        return cmp.actions(listed).map(item => item.id);
+      };
+
+      expect(ids('s2')).toEqual(['charges', 'dismiss']);
+      expect(ids('s3')).toEqual(['restore']);
+      expect(ids('i1')).toEqual(['delete']);
+    });
+
+    it('restores a dismissed row from its detail', () => {
+      const {fixture, store} = render({subscriptions: [SPOTIFY], dismissed: [DISMISSED]});
+
+      fixture.componentInstance.onAction('restore', DISMISSED);
+
+      expect(store.restore).toHaveBeenCalledWith('s3');
+    });
+
+    it('steps through every section with the arrow keys and stops at the last', () => {
+      const {fixture, host} = render({subscriptions: [SPOTIFY], dismissed: [DISMISSED]});
+      const cmp = fixture.componentInstance;
+
+      rowButton(host, 'Spotify')?.click();
+      cmp.step(1);
+      expect(cmp.selected()?.row.id).toBe('s3');
+      cmp.step(1);
+      expect(cmp.selected()?.row.id).toBe('s3');
+      cmp.step(-1);
+      expect(cmp.selected()?.row.id).toBe('s2');
+    });
   });
 
   describe('exchange-rate insight', () => {

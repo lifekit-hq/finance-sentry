@@ -10,7 +10,7 @@ export interface DecisionsState {
   decided: RecommendationDto[];
   /** Research scorecards of the selected proposal's ticker, by ticker; a ticker whose read failed is absent. */
   scorecards: Record<string, ScorecardDto>;
-  /** The proposal a detail page is open on; null on the queue. */
+  /** The proposal open in the detail; null when none is. */
   selectedId: Nullable<string>;
 }
 

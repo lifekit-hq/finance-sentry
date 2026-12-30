@@ -15,6 +15,7 @@ import {
   AppRoute,
   ASSET_DOSSIER_SYMBOL_PARAM,
   LEDGER_DECISION_ID_PARAM,
+  LEDGER_DECISION_QUERY_PARAM,
 } from './shared/enums/app-route/app-route.enum';
 import {Permission} from './shared/enums/permission/permission.enum';
 
@@ -166,14 +167,12 @@ export const APP_ROUTES: Routes = [
         } satisfies PageChromeData,
       },
       {
+        // A proposal opens in the queue's own detail, so a link to one lands on the queue with it open.
         path: `${AppRoute.LedgerDecision.slice(1)}/:${LEDGER_DECISION_ID_PARAM}`,
-        canMatch: [permissionGuard(Permission.AiUse)],
-        loadComponent: () =>
-          import('./modules/decisions/pages/decision-detail/decision-detail.component').then(
-            m => m.DecisionDetailComponent
-          ),
-        ...RouteTitleUtils.of('Decision'),
-        data: {parent: AppRoute.LedgerDecisions} satisfies PageChromeData,
+        redirectTo: ({params}) =>
+          inject(Router).createUrlTree([AppRoute.LedgerDecisions], {
+            queryParams: {[LEDGER_DECISION_QUERY_PARAM]: params[LEDGER_DECISION_ID_PARAM]},
+          }),
       },
       {
         path: AppRoute.Ledger.slice(1),

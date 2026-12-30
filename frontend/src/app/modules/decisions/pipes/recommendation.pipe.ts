@@ -32,6 +32,27 @@ export class RecommendationExcessPipe implements PipeTransform {
   }
 }
 
+@Pipe({name: 'recommendationExcessFigure'})
+export class RecommendationExcessFigurePipe implements PipeTransform {
+  public transform(rec: RecommendationDto): string {
+    return RecommendationUtils.excessFigure(rec);
+  }
+}
+
+@Pipe({name: 'recommendationExcessBasis'})
+export class RecommendationExcessBasisPipe implements PipeTransform {
+  public transform(rec: RecommendationDto): string {
+    return RecommendationUtils.excessBasis(rec);
+  }
+}
+
+@Pipe({name: 'recommendationFacts'})
+export class RecommendationFactsPipe implements PipeTransform {
+  public transform(rec: RecommendationDto): string[] {
+    return RecommendationUtils.rowFacts(rec);
+  }
+}
+
 @Pipe({name: 'recommendationExcessTone'})
 export class RecommendationExcessTonePipe implements PipeTransform {
   public transform(rec: RecommendationDto): Nullable<OutcomeTone> {

@@ -1,6 +1,6 @@
 import {expect, type Page, test} from '@playwright/test';
 
-import {mockAccounts} from './support/accounts-mocks';
+import {mockAccounts, openInstitution} from './support/accounts-mocks';
 import {API, mockApis} from './support/dossier-mocks';
 import {mockGet} from './support/visual-baseline';
 
@@ -141,6 +141,8 @@ test.describe('replacement note on a live card', () => {
         ...accounts,
       ],
     });
+    // The note sits on the live card's row, inside its bank's detail.
+    await openInstitution(page, 'Monzo');
   };
 
   test('shows the previous last four of an in-place reissue', async ({page}) => {

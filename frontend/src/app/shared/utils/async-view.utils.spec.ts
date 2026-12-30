@@ -58,6 +58,18 @@ describe('AsyncViewUtils.resolve', () => {
   });
 });
 
+// FIS-153: a list with nothing to choose shows no pane asking the owner to choose a row.
+describe('AsyncViewUtils.splitKind', () => {
+  it('keeps the pane while rows load and once there are rows', () => {
+    expect(AsyncViewUtils.splitKind(true, 0)).toBe('split');
+    expect(AsyncViewUtils.splitKind(false, 3)).toBe('split');
+  });
+
+  it('is a plain list once loaded with nothing to choose', () => {
+    expect(AsyncViewUtils.splitKind(false, 0)).toBe('list');
+  });
+});
+
 describe('AsyncViewUtils.lastSyncedLabel', () => {
   it('is empty without a sync time', () => {
     expect(AsyncViewUtils.lastSyncedLabel(null, NOW)).toBe('');

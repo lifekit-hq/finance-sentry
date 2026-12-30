@@ -932,7 +932,7 @@ accounts; IBKR and Flex credentials; exchange credentials), and labels it with o
 | Healthy | none (the path's own "synced" / "stale") | nothing | nothing | `ok` |
 | Degraded | none (told only once Failing) | nothing | nothing | `ok`, health `healthy` |
 | Failing | Retrying, quietly | the `SyncFailure` alert (S2/S3) | digest; escalates once open > 24 h (existing reconciler) | `error` |
-| ActionRequired | Reconnect needed (error colour, attention row) | the reconnect alert, linking `/accounts/list?reconnect=<provider>` | relayed at once in every mode, Quiet included | `error`, "Reconnection required." |
+| ActionRequired | Reconnect needed (error colour, a "Stopped" warning line on the row) | the reconnect alert, linking `/accounts/list?reconnect=<provider>` | relayed at once in every mode, Quiet included | `error`, "Reconnection required." |
 | Dormant | Dormant, quietly (neutral dot) on the account or connection | one info notice, titled "… may be closed", body "It has been failing for <period>[ while your other accounts sync fine]." | one digest line | `error` |
 
 An account shows its connection's state while the person is told about it (Failing, ActionRequired, Dormant), else its own sub-state; a group (an institution,

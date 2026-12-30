@@ -60,7 +60,7 @@ const amountOf = (page: Page, key: string) =>
   page.getByTestId(`net-worth-why-moved-${key}`).getByTestId('net-worth-why-moved-amount');
 
 test.describe('Home: why net worth moved', () => {
-  test('reads the move as you saved and markets, after the range chips', async ({page}) => {
+  test('reads the move as you saved and markets, after the range control', async ({page}) => {
     await openHome(page);
 
     const card = page.getByTestId('net-worth-why-moved');
@@ -74,9 +74,9 @@ test.describe('Home: why net worth moved', () => {
     );
     await expect(page.getByTestId('net-worth-bridge')).toHaveCount(0);
 
-    const chips = page.locator('lk-chip-row[label="History range"]');
-    const chipsBottom = (await chips.boundingBox())?.y ?? 0;
-    expect((await card.boundingBox())?.y ?? 0).toBeGreaterThan(chipsBottom);
+    const range = page.getByRole('radiogroup', {name: 'History range'});
+    const rangeTop = (await range.boundingBox())?.y ?? 0;
+    expect((await card.boundingBox())?.y ?? 0).toBeGreaterThan(rangeTop);
   });
 
   test('says why there is nothing to explain when the range holds too little history', async ({
@@ -96,8 +96,8 @@ test.describe('Home: why net worth moved', () => {
     const before = ranges.at(-1);
 
     await page
-      .getByRole('group', {name: 'History range'})
-      .getByRole('button', {name: '1Y', exact: true})
+      .getByRole('radiogroup', {name: 'History range'})
+      .getByRole('radio', {name: '1Y', exact: true})
       .click();
 
     await expect.poll(() => ranges.at(-1)).not.toBe(before);

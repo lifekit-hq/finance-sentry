@@ -84,6 +84,19 @@ describe('DateUtils.dayLabel', () => {
   });
 });
 
+// FIS-153: a subscription row says its next charge as "next 17 Sept" and a watched name when it was
+// added, in en-GB like the `date` pipe.
+describe('DateUtils.dayMonth', () => {
+  it('formats day and month in en-GB', () => {
+    expect(DateUtils.dayMonth('2026-09-17')).toBe('17 Sept');
+    expect(DateUtils.dayMonth('2026-10-01')).toBe('1 Oct');
+  });
+
+  it('adds the year on request', () => {
+    expect(DateUtils.dayMonth('2026-09-02T10:00:00Z', true)).toBe('2 Sept 2026');
+  });
+});
+
 describe('DateUtils.recentDayLabel', () => {
   const now = new Date(2026, 9, 15, 12);
 

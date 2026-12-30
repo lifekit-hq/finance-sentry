@@ -28,4 +28,3 @@ jobs:
         backend/tests/FinanceSentry.Tests.Unit/Alerts/AlertGeneratorServiceTests.cs=1174
         backend/tests/FinanceSentry.Tests.Unit/BankSync/Application/MoneyFlowStatisticsTests.cs=1108
         backend/tests/FinanceSentry.Tests.Unit/BankSync/Application/ScheduledSyncServiceTests.cs=1522
-        frontend/src/app/modules/bank-sync/pages/accounts-list/accounts-list.component.spec.ts=1069

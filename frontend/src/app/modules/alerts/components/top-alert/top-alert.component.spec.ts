@@ -25,7 +25,7 @@ const ALERT: Alert = {
   appPath: '/accounts/list',
 };
 
-function render(items: Alert[], totalCount: number) {
+function render(items: Alert[], totalCount: number, syncProblemShown = false) {
   const markRead = vi.fn();
   const response: AlertsPageResponse = {
     items,
@@ -46,6 +46,7 @@ function render(items: Alert[], totalCount: number) {
     ],
   });
   const fixture = TestBed.createComponent(TopAlertComponent);
+  fixture.componentRef.setInput('syncProblemShown', syncProblemShown);
   fixture.detectChanges();
   const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   return {el: fixture.nativeElement as HTMLElement, markRead, navigateByUrl};
@@ -69,6 +70,21 @@ describe('TopAlertComponent', () => {
     const {el} = render([ALERT], 1);
 
     expect(text(el.querySelector('[data-testid="top-alert-more"]'))).toBe('Alerts ›');
+  });
+
+  // FIS-153: Home's banner says a connection stopped; the insight under it does not say it again.
+  it('holds back a sync failure while the banner already shows it', () => {
+    const failure: Alert = {...ALERT, type: 'SyncFailure', title: 'Monzo stopped syncing'};
+
+    expect(render([failure], 1, true).el.querySelector('[data-testid="top-alert"]')).toBeNull();
+  });
+
+  it('still shows a sync failure when no banner shows it, and any other alert under one', () => {
+    const failure: Alert = {...ALERT, type: 'SyncFailure', title: 'Monzo stopped syncing'};
+
+    expect(render([failure], 1).el.querySelector('[data-testid="top-alert"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect(render([ALERT], 1, true).el.querySelector('[data-testid="top-alert"]')).not.toBeNull();
   });
 
   it('renders nothing when every alert is read', () => {

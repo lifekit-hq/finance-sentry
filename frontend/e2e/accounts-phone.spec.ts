@@ -1,6 +1,6 @@
-import {expect, type Locator, type Page, test} from '@playwright/test';
+import {expect, type Page, test} from '@playwright/test';
 
-import {INSTITUTION_ROW, mockAccounts} from './support/accounts-mocks';
+import {INSTITUTION_ROW, mockAccounts, openGrowth, openInstitution} from './support/accounts-mocks';
 import {API, mockApis} from './support/dossier-mocks';
 import {mockGet} from './support/visual-baseline';
 
@@ -169,15 +169,6 @@ function heavySummary(): typeof SUMMARY {
   };
 }
 
-// The shell's page-overflow spacer (a transparent block after the page frame) sits over the padding of
-// library rows that overflow the frame, so a tap lands on the row's label text, as a thumb does.
-/** A disclosure row's own toggle: it names its body (`aria-controls`) and states `aria-expanded`. */
-const ROW_TOGGLE = `${INSTITUTION_ROW} button[aria-controls]`;
-
-async function toggle(row: Locator, name: string): Promise<void> {
-  await row.getByText(name, {exact: true}).first().click();
-}
-
 async function openAccounts(page: Page, summary: unknown = SUMMARY): Promise<void> {
   await mockApis(page);
   await mockAccounts(page);
@@ -192,17 +183,23 @@ for (const [name, viewport] of Object.entries(PHONES)) {
   test.describe(`accounts on a phone (${name})`, () => {
     test.use({viewport, hasTouch: true, isMobile: true});
 
-    test('puts the reconnect row first, with a visible Reconnect button', async ({page}) => {
+    test('warns on the stopped bank row, and says the problem once in its sheet with Reconnect', async ({
+      page,
+    }) => {
       await openAccounts(page);
 
-      const row = page.getByTestId('attention-row');
-      await expect(row).toBeVisible();
-      await expect(row).toContainText('AIB needs reconnecting');
-      await expect(row).toContainText('Balances frozen since 3d ago');
-      await expect(row.getByRole('button', {name: 'Reconnect'})).toBeVisible();
+      const row = page.locator(INSTITUTION_ROW).nth(0);
+      await expect(row.getByTestId('row-warning')).toHaveText('Stopped 3d ago');
+      await expect(row.getByRole('button', {name: 'Reconnect', exact: true})).toHaveCount(0);
+
+      const detail = await openInstitution(page, 'AIB');
+      const problem = detail.getByTestId('institution-problem');
+      await expect(problem).toContainText('AIB stopped syncing');
+      await expect(problem.getByRole('button', {name: 'Reconnect AIB'})).toBeVisible();
+      await expect(detail.getByText('Reconnect needed')).toHaveCount(0);
     });
 
-    test('shows one disclosure row per institution, with a status dot on every avatar and no sideways scroll', async ({
+    test('shows one row per institution, with a status dot on every avatar and no sideways scroll', async ({
       page,
     }) => {
       await openAccounts(page);
@@ -215,8 +212,7 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       await expect(rows.nth(1).getByTestId('institution-total')).toHaveText('$6,800.00');
       await expect(rows.nth(2)).toContainText('1 asset');
       await expect(page.getByTestId('avatar-status')).toHaveCount(3);
-      // The broken bank spells its state out; a healthy row says when it last synced.
-      await expect(rows.nth(0)).toContainText('Reconnect needed');
+      // A healthy row says when it last synced.
       await expect(rows.nth(1)).toContainText('Synced');
 
       const overflow = await page
@@ -225,70 +221,51 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       expect(overflow).toBeLessThanOrEqual(0);
     });
 
-    test('opens the bank and keeps the broker and exchange closed on a first visit', async ({
-      page,
-    }) => {
+    test('opens a broker in a sheet with value-first positions and no link out', async ({page}) => {
       await openAccounts(page);
 
-      const groups = page.locator(ROW_TOGGLE);
-      await expect(groups.nth(0)).toHaveAttribute('aria-expanded', 'true');
-      await expect(groups.nth(1)).toHaveAttribute('aria-expanded', 'false');
-      await expect(groups.nth(2)).toHaveAttribute('aria-expanded', 'false');
-    });
+      const detail = await openInstitution(page, 'Interactive Brokers');
 
-    test('opens a broker in place with value-first positions and no link out', async ({page}) => {
-      await openAccounts(page);
-
-      const broker = page.locator(INSTITUTION_ROW).nth(1);
-      await toggle(broker, 'Interactive Brokers');
-
-      const row = broker.getByTestId('position-row').first();
+      const row = detail.getByTestId('position-row').first();
       await expect(row).toBeVisible();
       await expect(row.getByTestId('position-ticker')).toHaveText('MSFT');
       await expect(row.getByTestId('position-quantity')).toHaveText('5');
       await expect(row.getByTestId('position-value')).toHaveText('$21,000.00');
-      await expect(
-        broker.getByRole('button', {name: 'Actions for Interactive Brokers'})
-      ).toBeVisible();
-
-      await expect(broker.getByTestId('institution-investments-link')).toHaveCount(0);
+      await expect(detail.getByTestId('institution-investments-link')).toHaveCount(0);
     });
 
-    test('gives every actions menu a 44px hit target without growing the row', async ({page}) => {
+    test("gives the sheet's actions menu a 44px hit target", async ({page}) => {
       await openAccounts(page);
 
-      const menus = page.getByRole('button', {name: /^Actions for /});
-      await expect(menus).toHaveCount(3);
-      for (const menu of await menus.all()) {
-        await menu.scrollIntoViewIfNeeded();
-        // The bottom tab bar overlays the content, so the menu has to be scrolled clear of it
-        // (not merely into the viewport) before its whole 44px target can be probed.
-        await menu.evaluate(el => el.scrollIntoView({block: 'center'}));
-        const box = await menu.boundingBox();
-        const covered = await menu.evaluate((el, edge) => {
-          const r = el.getBoundingClientRect();
-          const cx = r.x + r.width / 2;
-          const cy = r.y + r.height / 2;
-          return [
-            [-edge, 0],
-            [edge, 0],
-            [0, -edge],
-            [0, edge],
-          ].every(([dx, dy]) => {
-            const hit = document.elementFromPoint(cx + (dx ?? 0), cy + (dy ?? 0));
-            return hit !== null && el.contains(hit);
-          });
-        }, HIT_TARGET_HALF_PX - 1);
-        expect(covered).toBe(true);
-        expect(box?.height).toBeLessThan(HIT_TARGET_HALF_PX * 2);
-      }
+      const detail = await openInstitution(page, 'Interactive Brokers');
+      const menu = detail.getByRole('button', {name: 'Actions for Interactive Brokers'});
+      await expect(menu).toBeVisible();
+      // The sheet slides up as it opens: probe once it has come to rest.
+      await page.waitForFunction(() =>
+        document.getAnimations().every(animation => animation.playState !== 'running')
+      );
+      const covered = await menu.evaluate((el, edge) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.x + r.width / 2;
+        const cy = r.y + r.height / 2;
+        return [
+          [-edge, 0],
+          [edge, 0],
+          [0, -edge],
+          [0, edge],
+        ].every(([dx, dy]) => {
+          const hit = document.elementFromPoint(cx + (dx ?? 0), cy + (dy ?? 0));
+          return hit !== null && el.contains(hit);
+        });
+      }, HIT_TARGET_HALF_PX - 1);
+      expect(covered).toBe(true);
     });
 
     test('keeps the section header pinned while its rows scroll under it', async ({page}) => {
       await openAccounts(page, heavySummary());
-      // The broker starts closed, and a closed list is too short to scroll past the header.
-      await toggle(page.locator(ROW_TOGGLE).nth(1), 'Interactive Brokers');
-      const header = page.locator('cmn-list-section h2').first();
+      // A row list this short cannot scroll past its header; the opened performance panel makes the section tall.
+      await openGrowth(page, 'brokerage');
+      const header = page.locator('cmn-list-section h2').nth(1);
       await expect(header).toBeVisible();
 
       const region = page.locator('cmn-page-scroll');
@@ -309,31 +286,7 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
     });
 
-    test('remembers what was opened or closed across a reload, subtotal still in the header', async ({
-      page,
-    }) => {
-      await openAccounts(page);
-      const groups = page.locator(ROW_TOGGLE);
-      await expect(groups.nth(0)).toHaveAttribute('aria-expanded', 'true');
-
-      await toggle(groups.nth(0), 'AIB');
-      await toggle(groups.nth(1), 'Interactive Brokers');
-      await expect(groups.nth(0)).toHaveAttribute('aria-expanded', 'false');
-      await expect(groups.nth(1)).toHaveAttribute('aria-expanded', 'true');
-      await expect
-        .poll(() => page.evaluate(() => localStorage.getItem('fns.accounts.institutionOpen')))
-        .toBe('{"truelayer:aib-1":false,"ibkr:ibkr-1":true}');
-      await page.reload();
-
-      await expect(groups.nth(0)).toHaveAttribute('aria-expanded', 'false');
-      await expect(groups.nth(1)).toHaveAttribute('aria-expanded', 'true');
-      await expect(groups.nth(2)).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByTestId('section-subtotal').first()).toBeVisible();
-    });
-
-    test('keeps a 23-position portfolio within two screens, closed until opened', async ({
-      page,
-    }) => {
+    test('keeps a 23-position portfolio within two screens', async ({page}) => {
       await openAccounts(page, heavySummary());
       await expect(page.locator(INSTITUTION_ROW).nth(1)).toBeVisible();
 

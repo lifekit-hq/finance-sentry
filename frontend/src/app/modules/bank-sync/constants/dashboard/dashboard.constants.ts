@@ -1,4 +1,5 @@
 import {type UrlParamCodec} from '@lifekit-hq/core';
+import {type SegmentedOption} from '@lifekit-hq/ui';
 
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {type HistoryRange} from '../../models/dashboard/dashboard.model';
@@ -11,6 +12,17 @@ export const HISTORY_RANGES: readonly HistoryRange[] = [
   'ytd',
   '1y',
   'all',
+];
+
+/** The hero's range control: seven segments, which fit one row at 390px. */
+export const HISTORY_RANGE_OPTIONS: readonly SegmentedOption[] = [
+  {label: '1W', value: '1w'},
+  {label: 'MTD', value: 'mtd'},
+  {label: '1M', value: '1m'},
+  {label: '3M', value: '3m'},
+  {label: 'YTD', value: 'ytd'},
+  {label: '1Y', value: '1y'},
+  {label: 'ALL', value: 'all'},
 ];
 
 /** Source ids of the three legacy sleeve columns on a history row. */

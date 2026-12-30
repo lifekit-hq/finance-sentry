@@ -144,6 +144,17 @@ async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
 }
 
+/** Opens a row's detail: the sheet on a phone, the pane from 1280px. Its actions live there. */
+async function openRow(page: Page, testId: string, name: string): Promise<void> {
+  // The row's own button, not a swipe action that sits under it.
+  await page
+    .getByTestId(testId)
+    .filter({hasText: name})
+    .getByRole('button')
+    .filter({hasText: name})
+    .click();
+}
+
 async function simulateInsets(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', {
@@ -285,7 +296,8 @@ test.describe('phone dialogs', () => {
 
       test('a confirm is an action sheet with a separate Cancel', async ({page}) => {
         await open(page, '/watchlist');
-        await page.getByTestId('watchlist-remove').first().click();
+        await openRow(page, 'watchlist-row', 'PLTR');
+        await page.getByTestId('watchlist-remove').getByRole('button').click();
         const dialog = page.locator('.cmn-dialog-shell');
         await expect(dialog).toBeVisible();
         await expect(page.locator('cmn-dialog-container')).toHaveAttribute(
@@ -336,15 +348,18 @@ test.describe('phone dialogs', () => {
         name: 'watchlist remove',
         path: '/watchlist',
         heading: 'Remove PLTR?',
-        trigger: page => page.getByTestId('watchlist-remove').first().click(),
+        trigger: async page => {
+          await openRow(page, 'watchlist-row', 'PLTR');
+          await page.getByTestId('watchlist-remove').getByRole('button').click();
+        },
       },
       {
         name: 'subscription dismiss',
         path: '/subscriptions',
         heading: 'Dismiss Netflix?',
         trigger: async page => {
-          await page.getByRole('button', {name: 'Subscription actions'}).first().click();
-          await page.getByRole('menuitem', {name: 'Dismiss'}).click();
+          await openRow(page, 'subscription-row', 'Netflix');
+          await page.getByTestId('subscription-action-dismiss').getByRole('button').click();
         },
       },
       {
@@ -352,8 +367,8 @@ test.describe('phone dialogs', () => {
         path: '/subscriptions',
         heading: 'Delete Phone plan?',
         trigger: async page => {
-          await page.getByRole('button', {name: 'Installment actions'}).first().click();
-          await page.getByRole('menuitem', {name: 'Delete'}).click();
+          await openRow(page, 'subscription-row', 'Phone plan');
+          await page.getByTestId('subscription-action-delete').getByRole('button').click();
         },
       },
       {

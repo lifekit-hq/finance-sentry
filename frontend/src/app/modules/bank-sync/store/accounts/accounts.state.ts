@@ -15,12 +15,10 @@ export interface AccountsState {
   /** Bumped after every successful disconnect so sibling stores (e.g. HoldingsStore) can react. */
   disconnectVersion: number;
   /**
-   * Open (true) or closed (false) by `AccountsDisclosureUtils.key`, for the groups this device toggled; a
-   * group absent here follows its category's default (`AccountsDisclosureUtils.defaultOpen`).
+   * Open (true) or closed (false) by key, for the disclosures this device toggled on Accounts: an
+   * institution's hidden rows, a sleeve's performance panel and the closed accounts.
    */
   institutionOpen: Record<string, boolean>;
-  /** Provider a `?provider=` link named: its institutions open once the summary lists them, then it clears. */
-  focusProvider: Nullable<string>;
 }
 
 export const initialAccountsState: AccountsState = {
@@ -29,5 +27,4 @@ export const initialAccountsState: AccountsState = {
   lastSyncedAt: null,
   disconnectVersion: 0,
   institutionOpen: {},
-  focusProvider: null,
 };

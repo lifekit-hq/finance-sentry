@@ -74,7 +74,11 @@ test.describe('Transaction ledger — period filter', () => {
     await applyThisMonth(page);
     await expect(page.getByTestId('ledger-row')).toHaveCount(1);
     await expect(page.getByText('Synthetic current row')).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Remove Period: This month'})).toBeVisible();
+    // This month is the first month chip, so the chip shows it and no dismissible chip repeats it.
+    await expect(
+      page.getByTestId('ledger-quick-chips').getByRole('button').first()
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', {name: /^Remove Period:/})).toHaveCount(0);
     await expect(page).toHaveURL(/from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}/);
 
     // A custom range matches no quick period; the Dates chip names the range instead.
@@ -83,7 +87,7 @@ test.describe('Transaction ledger — period filter', () => {
     await expect(page.getByRole('button', {name: /^Remove Dates:/})).toBeVisible();
 
     // Clearing the dates clears the chip and restores the full list.
-    await page.getByRole('button', {name: /^Remove (Period|Dates):/}).click();
+    await page.getByRole('button', {name: /^Remove Dates:/}).click();
     await expect(page.getByTestId('ledger-row')).toHaveCount(2);
   });
 });

@@ -78,4 +78,25 @@ describe('LedgerPeriodUtils', () => {
       expect(LedgerPeriodUtils.match(null, null, now)).toBeNull();
     });
   });
+
+  // FIS-153: the Transactions chips are this month and the two calendar months before it.
+  describe('monthChips', () => {
+    it('offers this month so far, then the two whole months before it', () => {
+      expect(LedgerPeriodUtils.monthChips(now)).toEqual([
+        {label: 'Aug', from: '2026-08-01', to: '2026-08-12', phrase: 'this month'},
+        {label: 'Jul', from: '2026-07-01', to: '2026-07-31', phrase: 'last month'},
+        {label: 'Jun', from: '2026-06-01', to: '2026-06-30', phrase: 'in June'},
+      ]);
+    });
+
+    it('reaches back across a new year', () => {
+      const chips = LedgerPeriodUtils.monthChips(new Date('2027-01-05T09:00:00.000Z'));
+
+      expect(chips.map(c => [c.from, c.to])).toEqual([
+        ['2027-01-01', '2027-01-05'],
+        ['2026-12-01', '2026-12-31'],
+        ['2026-11-01', '2026-11-30'],
+      ]);
+    });
+  });
 });

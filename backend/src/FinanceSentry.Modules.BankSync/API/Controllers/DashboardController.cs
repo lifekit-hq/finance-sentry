@@ -133,7 +133,8 @@ public class DashboardController(
             summary.TopCategory,
             summary.Categories
                 .Select(c => new SpendingCategoryResponse(c.Category, CurrencyConverter.FromUsd(c.AmountUsd, baseCurrency)))
-                .ToList()));
+                .ToList(),
+            summary.NotSpendingIds));
     }
 
     // ── GET /api/dashboard/transfers ── T410 ──────────────────────────────────

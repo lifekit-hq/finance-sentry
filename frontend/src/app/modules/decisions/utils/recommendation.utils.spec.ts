@@ -324,6 +324,68 @@ describe('RecommendationUtils.excessLine', () => {
   });
 });
 
+// FIS-153: a decided row carries the figure in its amount column and what it measures under it.
+describe('RecommendationUtils.excessFigure and excessBasis', () => {
+  it("split a scored decision into its figure and the decision's basis", () => {
+    const rec = mkRecommendation({
+      status: 'Confirmed',
+      execution: 'Executed',
+      excessReturnPct: -5.3,
+      decisionValuePct: 5.3,
+    });
+
+    expect(RecommendationUtils.excessFigure(rec)).toBe('+5.3 pts');
+    expect(RecommendationUtils.excessBasis(rec)).toBe('decision vs S&P 500');
+  });
+
+  it("read a rejected hold's figure against the name itself", () => {
+    const rec = mkRecommendation({action: 'Hold', status: 'Rejected', excessReturnPct: 2.4});
+
+    expect(RecommendationUtils.excessFigure(rec)).toBe('+2.4 pts');
+    expect(RecommendationUtils.excessBasis(rec)).toBe('name vs S&P 500');
+  });
+
+  it('are both empty until scored', () => {
+    const rec = mkRecommendation({status: 'Expired', excessReturnPct: 1});
+
+    expect(RecommendationUtils.excessFigure(rec)).toBe('');
+    expect(RecommendationUtils.excessBasis(rec)).toBe('');
+  });
+});
+
+// FIS-153: the row's one muted fact line.
+describe('RecommendationUtils.rowFacts', () => {
+  it('names a pending move and what raised it', () => {
+    expect(
+      RecommendationUtils.rowFacts(mkRecommendation({action: 'Exit', triggerKind: 'ThesisBreak'}))
+    ).toEqual(['Exit', 'Thesis break']);
+  });
+
+  it('names a decided move and what became of it, leaving the reason and the day to the detail', () => {
+    expect(
+      RecommendationUtils.rowFacts(
+        mkRecommendation({
+          action: 'Add',
+          status: 'Rejected',
+          decisionNote: 'Still a core holding.',
+          decidedAt: '2026-10-04T10:00:00Z',
+        })
+      )
+    ).toEqual(['Add', 'Rejected']);
+  });
+
+  it('says what became of a decided proposal in a word or two', () => {
+    const outcome = (overrides: Partial<RecommendationDto>) =>
+      RecommendationUtils.rowFacts(mkRecommendation(overrides))[1];
+    expect(outcome({status: 'Confirmed', execution: 'Executed'})).toBe('Placed');
+    expect(outcome({status: 'Confirmed', execution: 'Unexecuted'})).toBe('Not placed');
+    expect(outcome({status: 'Confirmed', execution: 'Pending'})).toBe('Awaiting fill');
+    expect(outcome({status: 'Confirmed', execution: 'NotApplicable'})).toBe('No order needed');
+    expect(outcome({status: 'Expired'})).toBe('Expired');
+    expect(outcome({status: 'Superseded'})).toBe('Replaced');
+  });
+});
+
 describe('RecommendationUtils.excessTone', () => {
   const scored = (overrides: Partial<RecommendationDto>) =>
     mkRecommendation({status: 'Confirmed', execution: 'Executed', ...overrides});

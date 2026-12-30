@@ -1,4 +1,10 @@
-<cmn-page kind="list" fill>
+<cmn-page
+  [kind]="kind()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Decision"
+  fill
+>
   <cmn-prose>
     Ledger proposes, you decide. Finance Sentry never trades: confirming records your decision and
     shows the order for you to place yourself at the venue it names. These are research notes,
@@ -18,130 +24,113 @@
       errorPlacement="above"
       retryable
     >
-      <!-- Shaped like the pending rows and the decided list -->
+      <!-- Shaped like the two sections of rows -->
       <div skeleton class="space-y-cmn-6" data-testid="decisions-skeleton">
-        <div class="flex flex-col gap-cmn-3">
-          <div class="flex items-center h-[0.9375rem]">
-            <cmn-skeleton class="w-full" width="6rem" height="0.75rem" />
+        @for (rows of skeletonSections; track $index) {
+          <div class="flex flex-col gap-cmn-3">
+            <div class="flex items-center h-[0.9375rem]">
+              <cmn-skeleton class="w-full" width="6rem" height="0.75rem" />
+            </div>
+            <cmn-card padding="none" class="block">
+              <cmn-skeleton [count]="rows" shape="row" />
+            </cmn-card>
           </div>
-          <cmn-card padding="none" class="block">
-            <cmn-skeleton [count]="skeletonPendingRows" shape="row" />
-          </cmn-card>
-        </div>
-        <div class="flex flex-col gap-cmn-3">
-          <div class="flex items-center h-[0.9375rem]">
-            <cmn-skeleton class="w-full" width="7rem" height="0.75rem" />
-          </div>
-          <div
-            class="divide-y divide-border-default rounded-cmn-lg border border-border-default bg-surface-card"
-          >
-            @for (_ of skeletonDecidedRows; track $index) {
-              <div class="flex flex-col gap-cmn-1 px-cmn-4 py-cmn-3">
-                <div class="flex items-center justify-between gap-cmn-2 h-[1.3125rem]">
-                  <cmn-skeleton class="flex-1" width="50%" height="0.875rem" />
-                  <cmn-skeleton width="4.5rem" height="0.75rem" />
-                </div>
-                @for (width of skeletonOutcomeLines; track $index) {
-                  <div class="flex items-center h-[1.3125rem]">
-                    <cmn-skeleton [width]="width" class="w-full" height="0.875rem" />
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        </div>
+        }
       </div>
 
-      <section class="flex flex-col gap-cmn-3" aria-labelledby="decisions-pending-heading">
-        <h2 id="decisions-pending-heading" class="text-cmn-xs font-semibold text-text-secondary">
-          Pending ({{ store.pending().length }})
-        </h2>
-        @if (store.pending().length > 0) {
-          <ul
-            class="divide-y divide-border-default rounded-cmn-lg border border-border-default bg-surface-card"
-            data-testid="decisions-pending"
-          >
-            @for (rec of store.pending(); track rec.id) {
-              <li [attr.data-testid]="'decision-row-' + rec.ticker">
-                <cmn-list-item-row
-                  [label]="rec.ticker"
-                  [sublabel]="triggerLabel[rec.triggerKind]"
-                  [action]="true"
-                  [attr.aria-label]="actionLabel[rec.action] + ' ' + rec.ticker"
-                  (activated)="open(rec)"
-                >
-                  <cmn-tag [variant]="actionVariant[rec.action]" avatar>
-                    {{ actionLabel[rec.action] }}
-                  </cmn-tag>
-                  <span amount class="shrink-0 text-cmn-sm tabular-nums text-text-primary">
-                    {{ rec | recommendationRowValue }}
-                  </span>
-                </cmn-list-item-row>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="text-cmn-sm text-text-secondary" data-testid="decisions-pending-empty">
-            Nothing is waiting on you.
-          </p>
-        }
-      </section>
+      <div class="space-y-cmn-6">
+        <cmn-list-section
+          [card]="store.pending().length > 0"
+          heading="Pending"
+          data-testid="decisions-pending"
+        >
+          @if (store.pending().length > 0) {
+            <span
+              class="text-cmn-sm font-normal text-text-secondary"
+              cmnListSectionAside
+              data-testid="decisions-pending-count"
+              >{{ store.pending().length }}</span
+            >
+          }
+          @for (rec of store.pending(); track rec.id) {
+            <cmn-list-item-row
+              [label]="rec.ticker"
+              [action]="true"
+              [selected]="detailOpen() && store.selectedId() === rec.id"
+              [attr.aria-label]="actionLabel[rec.action] + ' ' + rec.ticker"
+              [attr.data-testid]="'decision-row-' + rec.ticker"
+              (activated)="select(rec)"
+            >
+              <cmn-institution-avatar [name]="rec.ticker" size="lg" avatar />
+              <fns-row-text [name]="rec.ticker" [facts]="rec | recommendationFacts" body />
+              <span amount class="shrink-0 text-cmn-sm tabular-nums text-text-primary">
+                {{ rec | recommendationRowValue }}
+              </span>
+            </cmn-list-item-row>
+          } @empty {
+            <p class="text-cmn-sm text-text-secondary" data-testid="decisions-pending-empty">
+              Nothing is waiting on you.
+            </p>
+          }
+        </cmn-list-section>
 
-      <!-- Spaced on the section, not the host: a space-y host counts the hidden status span the
-         skeleton follows and would drop the skeleton below where the content starts -->
-      <section class="mt-cmn-6 flex flex-col gap-cmn-3" aria-labelledby="decisions-decided-heading">
-        <h2 id="decisions-decided-heading" class="text-cmn-xs font-semibold text-text-secondary">
-          Decided (30 d)
-        </h2>
-        @if (store.decided().length > 0) {
-          <ul
-            class="divide-y divide-border-default rounded-cmn-lg border border-border-default bg-surface-card"
-            data-testid="decisions-decided"
-          >
-            @for (rec of store.decided(); track rec.id) {
-              <li class="flex flex-col gap-cmn-1 px-cmn-4 py-cmn-3">
-                <div class="flex flex-wrap items-center justify-between gap-cmn-2">
-                  <div class="flex min-w-0 items-center gap-cmn-2">
-                    <cmn-tag [variant]="actionVariant[rec.action]">
-                      {{ actionLabel[rec.action] }}
-                    </cmn-tag>
-                    <a
-                      [routerLink]="[dossierRoute, rec.ticker]"
-                      class="font-semibold text-text-primary underline-offset-2 hover:underline"
-                    >
-                      {{ rec.ticker }}
-                    </a>
-                    <cmn-tag [variant]="statusVariant[rec.status]">
-                      {{ statusLabel[rec.status] }}
-                    </cmn-tag>
-                  </div>
-                  <span class="text-cmn-xs text-text-secondary">
-                    {{ rec.decidedAt ?? rec.expiresAt | date: 'mediumDate' }}
-                  </span>
-                </div>
-                <p class="break-words text-cmn-sm text-text-secondary">
-                  {{ rec | recommendationOutcome }}
-                </p>
-                @if (rec | recommendationExcess; as excess) {
-                  @let tone = rec | recommendationExcessTone;
-                  <p
+        <cmn-list-section
+          [card]="store.decided().length > 0"
+          heading="Decided"
+          data-testid="decisions-decided"
+        >
+          @if (store.decided().length > 0) {
+            <span class="text-cmn-sm font-normal text-text-secondary" cmnListSectionAside
+              >Last 30 days</span
+            >
+          }
+          @for (rec of store.decided(); track rec.id) {
+            <cmn-list-item-row
+              [label]="rec.ticker"
+              [action]="true"
+              [selected]="detailOpen() && store.selectedId() === rec.id"
+              [attr.aria-label]="actionLabel[rec.action] + ' ' + rec.ticker"
+              (activated)="select(rec)"
+              data-testid="decided-row"
+            >
+              <cmn-institution-avatar [name]="rec.ticker" size="lg" avatar />
+              <fns-row-text [name]="rec.ticker" [facts]="rec | recommendationFacts" body />
+              @if (rec | recommendationExcessFigure; as figure) {
+                @let tone = rec | recommendationExcessTone;
+                <div amount class="shrink-0 text-right" data-testid="decisions-excess">
+                  <div
                     [class]="tone ? toneClass[tone] : 'text-text-secondary'"
                     class="text-cmn-sm font-medium tabular-nums"
-                    data-testid="decisions-excess"
+                    data-testid="decisions-excess-figure"
                   >
-                    {{ excess }}
-                  </p>
-                }
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="text-cmn-sm text-text-secondary">No decisions in the last 30 days.</p>
-        }
-      </section>
+                    {{ figure }}
+                  </div>
+                  <div class="text-cmn-xs text-text-secondary">
+                    {{ rec | recommendationExcessBasis }}
+                  </div>
+                </div>
+              }
+            </cmn-list-item-row>
+          } @empty {
+            <p class="text-cmn-sm text-text-secondary">No decisions in the last 30 days.</p>
+          }
+        </cmn-list-section>
+      </div>
     </cmn-async-state>
 
     <!-- Own region: a failed thesis-change read never blanks the recommendations, and the reverse -->
     <fns-thesis-revisions-section class="mt-cmn-6" data-testid="thesis-revisions" />
   </cmn-page-scroll>
+
+  @if (detailOpen() && store.selected(); as rec) {
+    <fns-decision-detail
+      [recommendation]="rec"
+      [scorecard]="store.scorecards()[rec.ticker] ?? null"
+      (decide)="store.decide({recommendation: rec, verdict: $event})"
+      cmnPageDetail
+    />
+  }
+  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="decisions-pane-empty">
+    Choose a proposal to read it here.
+  </p>
 </cmn-page>

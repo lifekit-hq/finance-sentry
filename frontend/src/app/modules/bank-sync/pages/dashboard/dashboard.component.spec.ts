@@ -9,9 +9,11 @@ import {provideApiBaseUrl} from '@lifekit-hq/core';
 import {AreaChartComponent, CmnPullRefreshService} from '@lifekit-hq/ui';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {type HistoryRange} from '../../models/dashboard/dashboard.model';
 import {NET_WORTH_BRIDGE_WINDOW} from '../../providers/net-worth-bridge-window.provider';
 import {DashboardStore} from '../../store/dashboard/dashboard.store';
+import {SyncBannerStore} from '../../store/sync-banner/sync-banner.store';
 import {DashboardComponent} from './dashboard.component';
 
 // Frozen mid-month so the day windows straddle nothing and every bound is checkable by eye.
@@ -66,11 +68,13 @@ function fakeStore(
 function render(
   range: HistoryRange = '3m',
   data?: unknown,
-  overrides: Record<string, unknown> = {}
+  overrides: Record<string, unknown> = {},
+  wide = false
 ) {
   const store = fakeStore(range, data, overrides);
   TestBed.configureTestingModule({
     providers: [
+      {provide: ViewportService, useValue: {wide: signal(wide)}},
       provideRouter([]),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
@@ -81,6 +85,7 @@ function render(
     set: {
       providers: [
         {provide: DashboardStore, useValue: store},
+        SyncBannerStore,
         {
           provide: NET_WORTH_BRIDGE_WINDOW,
           useValue: signal({from: '2026-05-12', to: '2026-08-12'}),
@@ -105,35 +110,28 @@ describe('DashboardComponent range presets', () => {
   });
 
   it('offers the IBKR presets in order, with no 6M', () => {
-    const control = render().el.querySelector<HTMLElement & {options: {label: string}[]}>(
-      'lk-chip-row[label="History range"]'
+    const control = render().el.querySelector('[role="radiogroup"][aria-label="History range"]');
+    const labels = [...(control?.querySelectorAll('[role="radio"]') ?? [])].map(radio =>
+      radio.textContent?.trim()
     );
 
-    expect(control?.options.map(o => o.label)).toEqual([
-      '1W',
-      'MTD',
-      '1M',
-      '3M',
-      'YTD',
-      '1Y',
-      'ALL',
-    ]);
+    expect(labels).toEqual(['1W', 'MTD', '1M', '3M', 'YTD', '1Y', 'ALL']);
   });
 
   it('selects a preset through the store when the control changes', () => {
     const {el, store} = render();
-    const control = el.querySelector('lk-chip-row[label="History range"]');
+    const mtd = [
+      ...el.querySelectorAll<HTMLButtonElement>('[aria-label="History range"] [role="radio"]'),
+    ].find(radio => radio.textContent?.trim() === 'MTD');
 
-    control?.dispatchEvent(
-      new CustomEvent('lk-chip-row-change', {detail: {selected: ['mtd'], value: 'mtd'}})
-    );
+    mtd?.click();
 
     expect(store['setHistoryRange']).toHaveBeenCalledWith('mtd');
   });
 
   it('puts the chart between the figure and the range control in the hero card', () => {
     const card = render().el.querySelector('cmn-card');
-    const order = ['[data-testid="net-worth-value"]', 'cmn-area-chart', 'lk-chip-row'].map(sel =>
+    const order = ['[data-testid="net-worth-value"]', 'cmn-area-chart', 'cmn-segmented'].map(sel =>
       card?.querySelector(sel)
     );
 
@@ -152,7 +150,7 @@ describe('DashboardComponent range presets', () => {
     const order = [
       '[data-testid="net-worth-value"]',
       '[data-testid="net-worth-sparkline"]',
-      'lk-chip-row',
+      'cmn-segmented',
     ].map(sel => card?.querySelector(sel));
 
     expect(order.every(Boolean)).toBe(true);
@@ -440,6 +438,7 @@ describe('DashboardComponent async states', () => {
       set: {
         providers: [
           {provide: DashboardStore, useValue: store},
+          SyncBannerStore,
           {
             provide: NET_WORTH_BRIDGE_WINDOW,
             useValue: signal({from: '2026-05-12', to: '2026-08-12'}),
@@ -478,6 +477,7 @@ describe('DashboardComponent async states', () => {
         set: {
           providers: [
             {provide: DashboardStore, useValue: store},
+            SyncBannerStore,
             {
               provide: NET_WORTH_BRIDGE_WINDOW,
               useValue: signal({from: '2026-05-12', to: '2026-08-12'}),
@@ -516,6 +516,45 @@ describe('DashboardComponent async states', () => {
       );
       expect(el.querySelector('[data-testid="net-worth-link"]')).not.toBeNull();
     });
+  });
+});
+
+// FIS-153: from 1280px the page's rail holds the banner, the spending tiles, the S&P comparison and the
+// insight, each a direct block of the page; on a phone the banner leads the page above the hero.
+describe('DashboardComponent rail', () => {
+  const blocks = (column: Element | null): string[] =>
+    [...(column?.children ?? [])].map(
+      child => child.getAttribute('data-testid') ?? child.tagName.toLowerCase()
+    );
+  const rail = (el: HTMLElement): Element | null =>
+    el.querySelector('[data-cmn-page-column="rail"]');
+  const main = (el: HTMLElement): Element | null =>
+    el.querySelector('[data-cmn-page-column]:not([data-cmn-page-column="rail"])');
+
+  it('puts the banner, tiles, S&P and insight in the rail beside the hero from 1280px', () => {
+    const {el} = render('3m', undefined, {}, true);
+
+    expect(blocks(rail(el))).toEqual([
+      'fns-sync-banner',
+      'div',
+      'fns-book-vs-spy',
+      'fns-top-alert',
+    ]);
+    expect(rail(el)?.querySelector('[data-testid="home-spent-link"]')).not.toBeNull();
+    expect(blocks(main(el))).toEqual(['cmn-async-state']);
+  });
+
+  it('leads the page with the banner on a phone, and keeps it out of the rail', () => {
+    const {el} = render('3m', undefined, {}, false);
+
+    expect(blocks(main(el))).toEqual(['fns-sync-banner', 'cmn-async-state']);
+    expect(blocks(rail(el))).toEqual(['div', 'fns-book-vs-spy', 'fns-top-alert']);
+  });
+
+  it('leaves the rail empty while the page asks for a first account', () => {
+    const {el} = render('3m', {accountCount: 0, topCategories: []}, {}, true);
+
+    expect(blocks(rail(el))).toEqual([]);
   });
 });
 

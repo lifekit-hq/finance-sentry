@@ -1,6 +1,6 @@
 import {TestBed} from '@angular/core/testing';
 import {ActivatedRoute, Router} from '@angular/router';
-import {ASYNC_STATE_SHOW_DELAY_MS, CmnDialogService} from '@lifekit-hq/ui';
+import {ASYNC_STATE_SHOW_DELAY_MS, CmnDialogService, CmnDrawerService} from '@lifekit-hq/ui';
 import {of} from 'rxjs';
 import {onTestFinished} from 'vitest';
 
@@ -10,11 +10,7 @@ import {
   type Institution,
   type NetWorthBreakdownRow,
 } from '../../../../shared/models/wealth/wealth.model';
-import {type PositionRow} from '../../../holdings/store/holdings.computed';
-import {
-  type AccountNote,
-  type ClosedAccountRow,
-} from '../../models/account-lifecycle/account-lifecycle.model';
+import {type ClosedAccountRow} from '../../models/account-lifecycle/account-lifecycle.model';
 import {AccountsStore} from '../../store/accounts/accounts.store';
 import {ConnectStore} from '../../store/connect/connect.store';
 import {baseInstitution, setup, setupFixture} from './accounts-list.component.fixtures';
@@ -24,6 +20,15 @@ const toggleIn = (root: ParentNode | null | undefined): HTMLButtonElement | null
   root?.querySelector<HTMLButtonElement>('cmn-disclosure-row button[aria-controls]') ?? null;
 const isOpen = (root: ParentNode | null | undefined): boolean =>
   toggleIn(root)?.getAttribute('aria-expanded') === 'true';
+/** The first institution row's facts, in reading order; the warning line is read on its own. */
+const factsOf = (root: HTMLElement): string[] =>
+  Array.from(
+    root.querySelectorAll(
+      '[data-testid="institution-row"] [data-testid="row-facts"] > span:not([data-testid="row-warning"])'
+    )
+  ).map(fact => fact.textContent?.trim() ?? '');
+const rowButton = (root: HTMLElement, index: number): HTMLButtonElement | null =>
+  root.querySelectorAll('[data-testid="institution-row"]')[index]?.querySelector('button') ?? null;
 
 describe('AccountsListComponent growth sections', () => {
   it('draws one performance card under the brokerage section', () => {
@@ -82,17 +87,14 @@ describe('AccountsListComponent sync status', () => {
     element.querySelector('[data-testid="avatar-status"]');
 
   it.each([
-    ['failed', 'bg-status-error', '0 accounts · Sync failed'],
-    ['reauth_required', 'bg-status-error', '0 accounts · Reconnect needed'],
-    ['reconnect_needed', 'bg-status-error', '0 accounts · Reconnect needed'],
-    ['pending', 'bg-status-warning', '0 accounts · Not synced yet'],
-    ['dormant', 'bg-text-disabled', '0 accounts · Dormant'],
+    ['pending', 'bg-status-warning', 'Not synced yet'],
+    ['dormant', 'bg-text-disabled', 'Dormant'],
   ] as const)(
     'says a %s institution in words and marks it on the avatar',
-    (syncStatus, colour, sublabel) => {
+    (syncStatus, colour, note) => {
       const element = setup({syncStatus});
 
-      expect(element.textContent).toContain(sublabel);
+      expect(factsOf(element)).toEqual(['0 accounts', note]);
       expect(dot(element)?.className).toContain(colour);
     }
   );
@@ -103,15 +105,14 @@ describe('AccountsListComponent sync status', () => {
   ] as const)('says how long ago a %s institution last synced', (syncStatus, note) => {
     const element = setup({syncStatus, lastSyncTimestamp: new Date().toISOString()});
 
-    expect(element.textContent).toContain(`0 accounts · ${note}`);
+    expect(factsOf(element)).toEqual(['0 accounts', note]);
     expect(dot(element)?.className).toContain('bg-status-warning');
   });
 
   it('says when a healthy institution last synced, beside a green dot that names it', () => {
     const element = setup({syncStatus: 'synced', lastSyncTimestamp: new Date().toISOString()});
 
-    const sublabel = toggleIn(element)?.textContent ?? '';
-    expect(sublabel).toContain('0 accounts · Synced just now');
+    expect(factsOf(element)).toEqual(['0 accounts', 'Synced just now']);
     expect(dot(element)?.className).toContain('bg-status-success');
     expect(dot(element)?.getAttribute('aria-label')).toBe('Last synced just now');
   });
@@ -122,12 +123,8 @@ describe('AccountsListComponent sync status', () => {
       lastSyncTimestamp: new Date().toISOString(),
     });
 
-    expect(element.textContent).not.toContain('0 accounts ·');
+    expect(factsOf(element)).toEqual(['0 accounts']);
     expect(dot(element)?.getAttribute('aria-label')).toBe('Syncing…');
-  });
-
-  it('gives a broken institution the same words on the dot as in the row', () => {
-    expect(dot(setup({syncStatus: 'failed'}))?.getAttribute('aria-label')).toBe('Sync failed');
   });
 
   it('puts the status on the avatar, not beside the figure', () => {
@@ -136,6 +133,50 @@ describe('AccountsListComponent sync status', () => {
     expect(element.querySelector('[data-testid="institution-health-label"]')).toBeNull();
     expect(dot(element)?.closest('cmn-institution-avatar')).not.toBeNull();
   });
+});
+
+// FIS-153: a stopped connection says so once on its row, as a warning line; the detail says why.
+describe('AccountsListComponent stopped connection row', () => {
+  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+  const stopped = (syncStatus: 'failed' | 'reauth_required' | 'reconnect_needed') =>
+    setup({
+      name: 'AIB',
+      syncStatus,
+      lastSuccessfulSyncTimestamp: new Date(Date.now() - THREE_DAYS_MS).toISOString(),
+    });
+
+  it.each([
+    ['failed', 'Sync failed'],
+    ['reauth_required', 'Reconnect needed'],
+    ['reconnect_needed', 'Reconnect needed'],
+  ] as const)(
+    'warns when a %s connection stopped, and names it on the dot',
+    (syncStatus, label) => {
+      const element = stopped(syncStatus);
+      const dot = element.querySelector('[data-testid="avatar-status"]');
+
+      expect(element.querySelector('[data-testid="row-warning"]')?.textContent?.trim()).toBe(
+        'Stopped 3d ago'
+      );
+      expect(factsOf(element)).toEqual(['0 accounts']);
+      expect(dot?.className).toContain('bg-status-error');
+      expect(dot?.getAttribute('aria-label')).toBe(label);
+    }
+  );
+
+  it('leaves the fix to the detail: the row holds no second control', () => {
+    const row = stopped('reauth_required').querySelector('[data-testid="institution-row"]');
+
+    expect(row?.querySelectorAll('button')).toHaveLength(1);
+    expect(row?.querySelector('cmn-button, cmn-menu')).toBeNull();
+  });
+
+  it.each(['synced', 'retrying', 'dormant'] as const)(
+    'puts no warning on a %s connection',
+    syncStatus => {
+      expect(setup({syncStatus}).querySelector('[data-testid="row-warning"]')).toBeNull();
+    }
+  );
 });
 
 describe('AccountsListComponent net worth breakdown', () => {
@@ -204,280 +245,43 @@ describe('AccountsListComponent net worth quality', () => {
   });
 });
 
-describe('AccountsListComponent account row', () => {
-  it('opens the transactions page with that account preselected', () => {
-    const account: AccountBalanceItem = {
-      accountId: 'acc-1',
-      bankName: 'Test Bank',
-      accountType: 'current',
-      accountNumberLast4: '1234',
-      currency: 'EUR',
-      provider: 'truelayer',
-      category: 'banking',
-      currentBalance: 10,
-      balanceInBaseCurrency: 10,
-      syncStatus: 'synced',
-      lastSyncTimestamp: null,
-    };
-    const fixture = setupFixture({accounts: [account]});
-
-    const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      'a[data-testid="account-row"]'
-    );
-
-    expect(row?.getAttribute('href')).toBe('/transactions?account=acc-1');
-  });
-});
-
-describe('AccountsListComponent positions in a brokerage or exchange', () => {
-  function holding(
-    accountId: string,
-    symbol: string,
-    accountType: string,
-    overrides: Partial<AccountBalanceItem> = {}
-  ): AccountBalanceItem {
-    return {
+describe('AccountsListComponent brokerage row', () => {
+  it('says what it holds as facts, with its total, like a bank', () => {
+    const holding = (accountId: string, accountType: string): AccountBalanceItem => ({
       accountId,
       bankName: 'Interactive Brokers',
       accountType,
-      accountNumberLast4: symbol.slice(0, 4),
-      currency: symbol,
-      symbol: accountType === 'cash' ? null : symbol,
+      accountNumberLast4: '0000',
+      currency: 'USD',
+      symbol: accountType === 'cash' ? null : accountId,
       provider: 'ibkr',
       category: 'brokerage',
-      currentBalance: 40,
+      currentBalance: 1,
       balanceInBaseCurrency: 400,
       syncStatus: 'synced',
       lastSyncTimestamp: null,
-      ...overrides,
-    };
-  }
-
-  function brokerage(state: Parameters<typeof setupFixture>[2] = {}): HTMLElement {
-    const fixture = setupFixture(
-      {
-        provider: 'ibkr',
-        name: 'Interactive Brokers',
-        institutionId: 'ibkr-1',
-        category: 'brokerage',
-        syncStatus: 'synced',
-        totalInBaseCurrency: 800,
-        accounts: [
-          holding('a1', 'GOOGL', 'brokerage', {currentBalance: 40, balanceInBaseCurrency: 6800.5}),
-          holding('a2', 'BRK.B', 'brokerage', {currentBalance: 1}),
-          holding('a3', 'USD', 'cash', {currentBalance: 400}),
-        ],
-      },
-      [],
-      state
-    );
-    return fixture.nativeElement as HTMLElement;
-  }
-
-  it('is one disclosure row with the compact sublabel and the total, like a bank', () => {
-    const element = brokerage();
-
-    expect(element.querySelectorAll('[data-testid="institution-total"]')).toHaveLength(1);
-    expect(toggleIn(element)?.textContent).toContain('2 positions · $400.00 cash');
-    expect(element.querySelector('[data-testid="institution-total"]')?.textContent).toContain(
-      '$800.00'
-    );
-  });
-
-  it('starts closed on a first visit', () => {
-    expect(isOpen(brokerage())).toBe(false);
-  });
-
-  it('opens when this device opened it', () => {
-    expect(isOpen(brokerage({open: {'ibkr:ibkr-1': true}}))).toBe(true);
-  });
-
-  it('lists value-first position rows: ticker, size, then value', () => {
-    const element = brokerage({open: {'ibkr:ibkr-1': true}});
-
-    const rows = element.querySelectorAll('[data-testid="position-row"]');
-    expect(rows).toHaveLength(2);
-    expect(rows[0]?.querySelector('[data-testid="position-ticker"]')?.textContent).toBe('GOOGL');
-    expect(rows[0]?.querySelector('[data-testid="position-quantity"]')?.textContent).toBe(
-      '40 shares'
-    );
-    expect(rows[0]?.querySelector('[data-testid="position-value"]')?.textContent).toBe('$6,800.50');
-  });
-
-  it('keeps the cash line as a labelled Cash row, not a position', () => {
-    const element = brokerage({open: {'ibkr:ibkr-1': true}});
-
-    expect(element.querySelector('[data-testid="cash-label"]')?.textContent).toBe('Cash');
-    expect(element.querySelectorAll('[data-testid="cash-row"]')).toHaveLength(1);
-  });
-
-  it('opens the asset dossier from a position row', () => {
-    const fixture = setupFixture({
+    });
+    const element = setup({
       provider: 'ibkr',
       category: 'brokerage',
       syncStatus: 'synced',
-      accounts: [holding('a1', 'GOOGL', 'brokerage')],
+      lastSyncTimestamp: new Date().toISOString(),
+      totalInBaseCurrency: 800,
+      accounts: [
+        holding('GOOGL', 'brokerage'),
+        holding('BRK.B', 'brokerage'),
+        holding('USD', 'cash'),
+      ],
     });
-    const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      'a[data-testid="position-row"]'
+
+    expect(factsOf(element)).toEqual(['2 positions', '$400.00 cash', 'Synced just now']);
+    expect(element.querySelector('[data-testid="institution-total"]')?.textContent?.trim()).toBe(
+      '$800.00'
     );
-
-    expect(row?.getAttribute('href')).toBe('/assets/GOOGL');
-  });
-
-  it('ends the list with no link out: the accordion is the inventory', () => {
-    expect(brokerage().querySelector('[data-testid="institution-investments-link"]')).toBeNull();
-  });
-
-  describe('from the holdings feed', () => {
-    const row = (overrides: Partial<PositionRow>): PositionRow => ({
-      symbol: 'MSFT',
-      provider: 'ibkr',
-      providerLabel: 'Interactive Brokers',
-      assetClass: 'equity',
-      quantity: 3,
-      currentPrice: 400,
-      averagePrice: 355.56,
-      currentValue: 1200,
-      pnlPercent: 12.5,
-      pnlUsd: 133.33,
-      dayChangePct: -1.25,
-      dayChangeUsd: -15,
-      hiddenReason: null,
-      verdict: null,
-      verdictGap: null,
-      verdictNote: null,
-      weightPercent: 50,
-      ...overrides,
-    });
-
-    const withFeed = (positions: PositionRow[]): HTMLElement =>
-      brokerage({open: {'ibkr:ibkr-1': true}, positions: {ibkr: positions}});
-
-    it('shows P&L and the day change on a position row', () => {
-      const element = withFeed([row({})]);
-
-      const rows = element.querySelectorAll('[data-testid="position-row"]');
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.querySelector('[data-testid="position-ticker"]')?.textContent).toBe('MSFT');
-      expect(rows[0]?.querySelector('[data-testid="position-value"]')?.textContent).toBe(
-        '$1,200.00'
-      );
-      expect(rows[0]?.querySelector('[data-testid="position-pnl"]')?.textContent).toContain(
-        '12.50%'
-      );
-      expect(rows[0]?.querySelector('[data-testid="position-day-change"]')?.textContent).toContain(
-        '-1.25%'
-      );
-    });
-
-    it('shows a verdict chip on a row that has a word, inside the row that links to the dossier', () => {
-      const element = withFeed([row({verdict: 'Wait'})]);
-
-      const rowElement = element.querySelector('[data-testid="position-row"]');
-      expect(rowElement?.tagName.toLowerCase()).toBe('a');
-      expect(rowElement?.querySelector('[data-testid="verdict-chip"]')?.textContent?.trim()).toBe(
-        'WAIT'
-      );
-    });
-
-    it('says on the row what would turn its verdict BUY, when the API names a bar', () => {
-      const element = withFeed([
-        row({verdict: 'Wait', verdictNote: 'Turns BUY when structure reaches 50 (reads 39).'}),
-      ]);
-
-      expect(
-        element.querySelector('[data-testid="position-verdict-note"]')?.textContent?.trim()
-      ).toBe('Turns BUY when structure reaches 50 (reads 39).');
-    });
-
-    it('says nothing extra on a row with no bar to name', () => {
-      const element = withFeed([row({verdict: 'Buy'})]);
-
-      expect(element.querySelector('[data-testid="position-verdict-note"]')).toBeNull();
-    });
-
-    it('shows no chip on a row without a word', () => {
-      const element = withFeed([row({verdict: null})]);
-
-      expect(element.querySelector('[data-testid="verdict-chip"]')).toBeNull();
-    });
-
-    it('shows the current and average price per unit on a position row', () => {
-      const element = withFeed([row({})]);
-
-      const row0 = element.querySelector('[data-testid="position-row"]');
-      expect(row0?.querySelector('[data-testid="position-unit-price"]')?.textContent).toBe(
-        '$400.00'
-      );
-      expect(row0?.querySelector('[data-testid="position-average-price"]')?.textContent).toBe(
-        '$355.56'
-      );
-    });
-
-    it('keeps the current price and shows the placeholder when no average is known', () => {
-      const element = withFeed([row({averagePrice: null})]);
-
-      expect(element.querySelector('[data-testid="position-unit-price"]')?.textContent).toBe(
-        '$400.00'
-      );
-      expect(element.querySelector('[data-testid="position-average-price"]')?.textContent).toBe(
-        '—'
-      );
-    });
-
-    it('leaves P&L and day change out when the feed has none', () => {
-      const element = withFeed([row({pnlPercent: null, pnlUsd: null, dayChangePct: null})]);
-
-      expect(element.querySelector('[data-testid="position-pnl"]')).toBeNull();
-      expect(element.querySelector('[data-testid="position-day-change"]')).toBeNull();
-    });
-
-    it('lists cash as a Cash row and tucks hidden rows away', () => {
-      const element = withFeed([
-        row({symbol: 'USD', assetClass: 'cash'}),
-        row({symbol: 'DUST', hiddenReason: 'small'}),
-      ]);
-
-      expect(element.querySelectorAll('[data-testid="cash-row"]')).toHaveLength(1);
-      expect(
-        element.querySelectorAll('[data-testid="hidden-rows"] [data-testid="position-row"]')
-      ).toHaveLength(0);
-    });
-
-    it('keeps the summary rows when the base currency is not USD, so rows add up to the header', () => {
-      const element = brokerage({
-        open: {'ibkr:ibkr-1': true},
-        positions: {ibkr: [row({})]},
-        baseCurrency: 'EUR',
-      });
-
-      expect(element.querySelectorAll('[data-testid="position-row"]')).toHaveLength(2);
-      expect(element.querySelector('[data-testid="position-pnl"]')).toBeNull();
-    });
-
-    it('falls back to the summary rows when the feed has nothing for the provider', () => {
-      const element = brokerage({open: {'ibkr:ibkr-1': true}, positions: {binance: [row({})]}});
-
-      expect(element.querySelectorAll('[data-testid="position-row"]')).toHaveLength(2);
-    });
-  });
-
-  it('leaves the actions menu on the row', () => {
-    expect(brokerage().querySelector('cmn-disclosure-row cmn-menu')).not.toBeNull();
-  });
-
-  it('gives a bank account list no position rows or Investments link', () => {
-    const element = setup({syncStatus: 'synced'});
-
-    expect(element.querySelector('[data-testid="position-row"]')).toBeNull();
-    expect(element.querySelector('[data-testid="institution-investments-link"]')).toBeNull();
   });
 });
 
 describe('AccountsListComponent sticky sections and remembered disclosure', () => {
-  const KEY = 'truelayer:inst-1';
-
   it('renders each category as a list section with its subtotal in the header', () => {
     const element = setup({syncStatus: 'synced'});
 
@@ -485,61 +289,42 @@ describe('AccountsListComponent sticky sections and remembered disclosure', () =
     expect(heading?.textContent).toContain('Banks');
     expect(heading?.querySelector('[data-testid="section-subtotal"]')).not.toBeNull();
   });
+});
 
-  it('opens a banking group by default', () => {
-    expect(isOpen(setup({syncStatus: 'synced'}))).toBe(true);
+// FIS-153: a row opens its institution in the detail, the pane from 1280px and the sheet below it.
+describe('AccountsListComponent institution detail', () => {
+  const second: Institution = {...baseInstitution, institutionId: 'inst-2', name: 'Second Bank'};
+
+  it('opens the institution from its row, in the sheet below 1280px', () => {
+    const fixture = setupFixture({syncStatus: 'synced'});
+    const drawer = TestBed.inject(CmnDrawerService) as unknown as {open: ReturnType<typeof vi.fn>};
+
+    rowButton(fixture.nativeElement as HTMLElement, 0)?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+    expect(fixture.componentInstance.selected()?.institution.name).toBe('Test Bank');
+    expect(drawer.open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({title: 'Account'})
+    );
   });
 
-  it('opens a collapsed group closed, with its total still in the header', () => {
-    const fixture = setupFixture({syncStatus: 'synced'}, [], {open: {[KEY]: false}});
-    const element = fixture.nativeElement as HTMLElement;
+  it('steps through the rows with the arrow keys and stops at the last', () => {
+    const fixture = setupFixture({syncStatus: 'synced'}, [], {more: [second]});
+    const cmp = fixture.componentInstance;
 
-    expect(isOpen(element)).toBe(false);
-    expect(toggleIn(element)?.parentElement?.textContent).toContain('$100.00');
-  });
-
-  it('records the open state when the user toggles the group', () => {
-    const setInstitutionOpen = vi.fn();
-    const fixture = setupFixture({syncStatus: 'synced'}, [], {setInstitutionOpen});
-
-    toggleIn(fixture.nativeElement as HTMLElement)?.click();
-
-    expect(setInstitutionOpen).toHaveBeenCalledWith(KEY, false);
+    rowButton(fixture.nativeElement as HTMLElement, 0)?.click();
+    cmp.step(1);
+    expect(cmp.selected()?.institution.name).toBe('Second Bank');
+    cmp.step(1);
+    expect(cmp.selected()?.institution.name).toBe('Second Bank');
+    cmp.step(-1);
+    expect(cmp.selected()?.institution.name).toBe('Test Bank');
   });
 });
 
-describe('AccountsListComponent attention row and subtotals', () => {
-  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
-
-  it('shows a reconnect row at the top for an institution that needs reauth', () => {
-    const frozenSince = new Date(Date.now() - THREE_DAYS_MS).toISOString();
-    const element = setup({
-      name: 'AIB',
-      syncStatus: 'reauth_required',
-      lastSuccessfulSyncTimestamp: frozenSince,
-    });
-
-    const row = element.querySelector('[data-testid="attention-row"]');
-    expect(row?.textContent).toContain('AIB needs reconnecting');
-    expect(row?.textContent).toContain('Balances frozen since 3d ago');
-    expect(row?.querySelector('cmn-button')?.textContent).toContain('Reconnect');
-    expect(row?.className).toContain('sm:hidden');
-  });
-
-  it('shows no reconnect button on the attention row of a failed sync', () => {
-    const element = setup({name: 'Monzo', syncStatus: 'failed'});
-
-    const row = element.querySelector('[data-testid="attention-row"]');
-    expect(row?.textContent).toContain('Monzo sync failed');
-    expect(row?.querySelector('cmn-button')).toBeNull();
-  });
-
-  it('shows no attention row for a healthy institution', () => {
-    const element = setup({syncStatus: 'synced'});
-
-    expect(element.querySelector('[data-testid="attention-row"]')).toBeNull();
-  });
-
+describe('AccountsListComponent subtotals', () => {
   it('shows the section subtotal instead of an institution count', () => {
     const element = setup({syncStatus: 'synced'});
 
@@ -643,7 +428,7 @@ describe('AccountsListComponent async states', () => {
   it('keeps the loaded accounts on screen while a retry loads', () => {
     const el = render({isLoading: true, hasData: true});
 
-    expect(el.querySelector('cmn-disclosure-row')).not.toBeNull();
+    expect(el.querySelector('[data-testid="institution-row"]')).not.toBeNull();
   });
 
   it('shows the last data with a last-synced notice instead of an error while offline', () => {
@@ -654,7 +439,7 @@ describe('AccountsListComponent async states', () => {
       "You're offline"
     );
     expect(el.textContent).not.toContain('Failed to load accounts.');
-    expect(el.querySelector('cmn-disclosure-row')).not.toBeNull();
+    expect(el.querySelector('[data-testid="institution-row"]')).not.toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -666,55 +451,12 @@ describe('AccountsListComponent async states', () => {
   });
 });
 
-describe('AccountsListComponent connection-health labels', () => {
-  const dormantAccount: AccountBalanceItem = {
-    accountId: 'acc-eaid',
-    bankName: 'Monobank',
-    accountType: 'current',
-    accountNumberLast4: '4321',
-    currency: 'UAH',
-    provider: 'monobank',
-    category: 'banking',
-    currentBalance: 0,
-    balanceInBaseCurrency: 0,
-    syncStatus: 'dormant',
-    lastSyncTimestamp: null,
-  };
-
-  it('asks for a reconnect on the attention row and in the row, as for a reauth', () => {
-    const element = setup({name: 'AIB', syncStatus: 'reconnect_needed'});
-
-    const row = element.querySelector('[data-testid="attention-row"]');
-    expect(row?.textContent).toContain('AIB needs reconnecting');
-    expect(row?.querySelector('cmn-button')?.textContent).toContain('Reconnect');
-  });
-
-  it.each(['retrying', 'dormant'] as const)(
-    'raises no attention row for a %s institution',
-    syncStatus => {
-      expect(setup({syncStatus}).querySelector('[data-testid="attention-row"]')).toBeNull();
-    }
-  );
-
-  it('labels a Dormant account quietly in its row', () => {
-    const element = setupFixture({
-      provider: 'monobank',
-      syncStatus: 'synced',
-      accounts: [dormantAccount],
-    }).nativeElement as HTMLElement;
-
-    expect(element.querySelector('[data-testid="account-dormant-label"]')?.textContent).toContain(
-      'Dormant'
-    );
-  });
-});
-
 describe('AccountsListComponent reconnect deep link', () => {
   function openWithReconnect(provider: string) {
     const connectStore = {openModal: vi.fn(), selectPickedProvider: vi.fn()};
     const dialog = {open: vi.fn().mockReturnValue({afterClosed: () => of(true)})};
     const navigate = vi.fn().mockResolvedValue(true);
-    setupFixture({provider, syncStatus: 'reconnect_needed'}, [
+    const fixture = setupFixture({provider, syncStatus: 'reconnect_needed'}, [
       {provide: ConnectStore, useValue: connectStore},
       {provide: CmnDialogService, useValue: dialog},
       {provide: Router, useValue: {navigate}},
@@ -723,7 +465,7 @@ describe('AccountsListComponent reconnect deep link', () => {
         useValue: {snapshot: {queryParamMap: new Map([['reconnect', provider]])}},
       },
     ]);
-    return {connectStore, dialog, navigate};
+    return {connectStore, dialog, navigate, fixture};
   }
 
   it("opens the provider's existing reconnect flow from ?reconnect=", () => {
@@ -736,10 +478,12 @@ describe('AccountsListComponent reconnect deep link', () => {
     );
   });
 
-  it('lands on the list, with no new sign-in, for a provider that has no reconnect flow', () => {
-    const {dialog} = openWithReconnect('ibkr');
+  it("opens the provider's detail, with no new sign-in, when it has no reconnect flow", () => {
+    const {dialog, fixture} = openWithReconnect('ibkr');
 
     expect(dialog.open).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.selected()?.institution.provider).toBe('ibkr');
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
   });
 
   it('drops the parameter so a refresh does not reopen the flow', () => {
@@ -752,117 +496,6 @@ describe('AccountsListComponent reconnect deep link', () => {
         replaceUrl: true,
       })
     );
-  });
-});
-
-describe('AccountsListComponent hidden rows', () => {
-  function account(
-    accountId: string,
-    balance: number,
-    hiddenReason?: 'empty' | 'small'
-  ): AccountBalanceItem {
-    return {
-      accountId,
-      bankName: 'Monobank',
-      accountType: 'checking',
-      accountNumberLast4: accountId.slice(-4),
-      currency: accountId.toUpperCase(),
-      provider: 'monobank',
-      category: 'banking',
-      currentBalance: balance,
-      balanceInBaseCurrency: balance,
-      syncStatus: 'synced',
-      lastSyncTimestamp: null,
-      hiddenReason,
-    };
-  }
-
-  const cardsInstitution: Partial<Institution> = {
-    provider: 'monobank',
-    syncStatus: 'synced',
-    hiddenCount: 2,
-    hiddenTotal: 0.4,
-    accounts: [],
-    cards: [
-      {
-        cardType: 'black',
-        displayName: 'Black card',
-        totalInBaseCurrency: 100.4,
-        syncStatus: 'synced',
-        accounts: [account('uah', 100), account('eur', 0.4, 'small'), account('usd', 0, 'empty')],
-      },
-      {
-        cardType: 'white',
-        displayName: 'White card',
-        totalInBaseCurrency: 0,
-        syncStatus: 'synced',
-        hiddenReason: 'empty',
-        accounts: [account('gbp', 0, 'empty')],
-      },
-    ],
-  };
-
-  const hiddenGroup = (element: HTMLElement): HTMLElement | null =>
-    element.querySelector('[data-testid="hidden-rows"]');
-  const rowsOf = (root: ParentNode | null): string[] =>
-    Array.from(root?.querySelectorAll('[data-testid="account-row"]') ?? []).map(
-      row => row.textContent?.replace(/\s+/g, ' ').trim() ?? ''
-    );
-
-  it('ends a bank with one collapsed row counting what it tucked away', () => {
-    const element = setupFixture({...cardsInstitution, hiddenCount: 3})
-      .nativeElement as HTMLElement;
-
-    expect(toggleIn(hiddenGroup(element))?.textContent).toContain('3 hidden · $0.40');
-    expect(isOpen(hiddenGroup(element))).toBe(false);
-  });
-
-  it('lists only the visible rows and cards above it, and the hidden ones inside it', () => {
-    const element = setupFixture({...cardsInstitution, hiddenCount: 3})
-      .nativeElement as HTMLElement;
-
-    expect(element.textContent).toContain('Black card');
-    expect(element.textContent?.split('3 hidden')[0]).not.toContain('White card');
-    expect(rowsOf(element).filter(row => row.startsWith('UAH'))).toHaveLength(1);
-    const hidden = rowsOf(hiddenGroup(element));
-    expect(hidden).toHaveLength(3);
-    expect(hidden.join('|')).toContain('Black card · EUR');
-    expect(hidden.join('|')).toContain('White card · GBP');
-  });
-
-  it('shows no hidden row when nothing is hidden', () => {
-    const element = setupFixture({
-      syncStatus: 'synced',
-      accounts: [account('uah', 100)],
-    }).nativeElement as HTMLElement;
-
-    expect(hiddenGroup(element)).toBeNull();
-  });
-
-  it('opens when this device left it open, and records the toggle', () => {
-    const setInstitutionOpen = vi.fn();
-    const fixture = setupFixture({...cardsInstitution, hiddenCount: 3}, [], {
-      open: {'monobank:inst-1:hidden': true},
-      setInstitutionOpen,
-    });
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(isOpen(hiddenGroup(element))).toBe(true);
-
-    toggleIn(hiddenGroup(element))?.click();
-    expect(setInstitutionOpen).toHaveBeenCalledWith('monobank:inst-1:hidden', false);
-  });
-
-  it('groups a flat bank list and a broker the same way, by the API flag', () => {
-    const element = setupFixture({
-      syncStatus: 'synced',
-      hiddenCount: 1,
-      hiddenTotal: 0,
-      accounts: [account('uah', 100), account('eur', 0, 'empty')],
-    }).nativeElement as HTMLElement;
-
-    expect(rowsOf(hiddenGroup(element))).toHaveLength(1);
-    expect(element.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
   });
 });
 
@@ -993,68 +626,21 @@ describe('AccountsListComponent closed accounts', () => {
   });
 });
 
-describe('AccountsListComponent lifecycle notes on live rows', () => {
-  const liveAccount: AccountBalanceItem = {
-    accountId: 'acc-1',
-    bankName: 'Revolut',
-    accountType: 'credit',
-    accountNumberLast4: '1234',
-    currency: 'EUR',
-    provider: 'truelayer',
-    category: 'banking',
-    currentBalance: 10,
-    balanceInBaseCurrency: 10,
-    syncStatus: 'synced',
-    lastSyncTimestamp: null,
-  };
-
-  function noteRows(notes: Record<string, AccountNote>): HTMLElement {
-    return setupFixture({syncStatus: 'synced', accounts: [liveAccount]}, [], {notes})
-      .nativeElement as HTMLElement;
-  }
-
-  it('shows the replaced-card line and the expiry line under the row', () => {
-    const element = noteRows({
-      'acc-1': {
-        expiry: 'Card expires 01/2027',
-        replacement: 'New card •••• 1234 (replaced •••• 9312)',
-      },
-    });
-
-    expect(
-      element.querySelector('[data-testid="account-replacement-note"]')?.textContent
-    ).toContain('New card •••• 1234 (replaced •••• 9312)');
-    expect(element.querySelector('[data-testid="account-expiry-note"]')?.textContent).toContain(
-      'Card expires 01/2027'
-    );
-  });
-
-  it('shows no note line for an account without one', () => {
-    const element = noteRows({});
-
-    expect(element.querySelector('[data-testid="account-row"]')).not.toBeNull();
-    expect(element.querySelector('[data-testid="account-expiry-note"]')).toBeNull();
-    expect(element.querySelector('[data-testid="account-replacement-note"]')).toBeNull();
-  });
-});
-
 describe('AccountsListComponent ?provider= deep link', () => {
   const route = (provider: string) => ({
     provide: ActivatedRoute,
     useValue: {snapshot: {queryParamMap: new Map([['provider', provider]])}},
   });
 
-  it('asks the store to open that provider and scrolls its accordion into view', () => {
+  it("opens that provider's detail and scrolls its row into view", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    const openProvider = vi.fn();
 
-    const fixture = setupFixture({provider: 'ibkr', category: 'brokerage'}, [route('ibkr')], {
-      openProvider,
-    });
+    const fixture = setupFixture({provider: 'ibkr', category: 'brokerage'}, [route('ibkr')]);
     fixture.detectChanges();
 
-    expect(openProvider).toHaveBeenCalledWith('ibkr');
+    expect(fixture.componentInstance.selected()?.institution.provider).toBe('ibkr');
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 

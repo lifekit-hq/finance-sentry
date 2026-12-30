@@ -1,0 +1,404 @@
+<!--
+  One institution's detail, the same body in the pane beside the list from 1280px and in the sheet below
+  it: its mark, name and what it holds, the total, the problem when it stopped (said once, with its one
+  action), how it syncs, then its accounts or positions.
+-->
+<div class="flex flex-col gap-cmn-6" data-testid="institution-detail">
+  <div class="flex items-center gap-cmn-3">
+    <cmn-institution-avatar
+      [name]="institution().name"
+      [logoUrl]="institution().name | institutionLogo: institution().provider"
+      [status]="institution().syncStatus | syncStatusVariant"
+      [statusLabel]="statusLabel()"
+      size="lg"
+    />
+    <div class="min-w-0 flex-1">
+      <h2
+        class="truncate font-headline text-cmn-lg font-semibold text-text-primary"
+        data-testid="institution-detail-name"
+      >
+        {{ institution().name }}
+      </h2>
+      <p
+        class="flex flex-wrap gap-x-cmn-3 text-cmn-sm text-text-secondary"
+        data-testid="institution-detail-facts"
+      >
+        @for (fact of holds(); track $index) {
+          <span>{{ fact }}</span>
+        }
+      </p>
+    </div>
+    <cmn-menu
+      [items]="menu()"
+      [ariaLabel]="'Actions for ' + institution().name"
+      (itemSelect)="action.emit($event.id)"
+    >
+      <cmn-icon name="Ellipsis" />
+    </cmn-menu>
+  </div>
+
+  <p
+    [class.text-loss]="institution().totalInBaseCurrency < 0"
+    [class.text-text-primary]="institution().totalInBaseCurrency >= 0"
+    class="text-cmn-3xl font-bold tabular-nums"
+    data-testid="institution-detail-total"
+  >
+    {{ institution().totalInBaseCurrency | money: store.baseCurrency() }}
+  </p>
+
+  @if (stopped()) {
+    <cmn-alert
+      [title]="institution().name + ' stopped syncing'"
+      variant="warning"
+      data-testid="institution-problem"
+    >
+      <p>{{ problem() }}</p>
+      @if (reconnectable()) {
+        <cmn-button
+          (clicked)="reconnect.emit(institution())"
+          class="mt-cmn-3 inline-block"
+          variant="primary"
+          size="sm"
+          data-testid="institution-reconnect"
+          >Reconnect {{ institution().name }}</cmn-button
+        >
+      }
+    </cmn-alert>
+  }
+
+  <dl class="grid grid-cols-[auto_1fr] gap-x-cmn-4 gap-y-cmn-3 text-cmn-sm">
+    @if (!stopped()) {
+      <dt class="text-text-secondary">Sync</dt>
+      <dd class="text-text-primary" data-testid="institution-sync">{{ statusLabel() }}</dd>
+    }
+    @if (streak(); as streak) {
+      <dt class="text-text-secondary">Unattended</dt>
+      <dd class="text-text-primary" data-testid="institution-unattended">
+        {{ streakLabel(streak) }}
+      </dd>
+    }
+  </dl>
+
+  @if ((institution().sideFeeds ?? []).length > 0) {
+    <div class="flex flex-col gap-cmn-2">
+      @for (feed of institution().sideFeeds ?? []; track feed.provider) {
+        <div
+          class="flex items-center gap-cmn-3 rounded-cmn-md border border-border-default px-cmn-4 py-cmn-2"
+          data-testid="side-feed-line"
+        >
+          <span class="h-2 w-2 shrink-0 rounded-full bg-status-error"></span>
+          <p class="min-w-0 flex-1 text-cmn-sm text-text-primary">
+            {{ feed.name }}: {{ sideFeedProblem(feed) }}
+          </p>
+          @if (feed.provider in reconnectTargets) {
+            <cmn-button (clicked)="reconnect.emit(feed)" variant="primary" size="sm">
+              Update token
+            </cmn-button>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <ul
+    class="overflow-hidden rounded-cmn-lg border border-border-default bg-surface-card [&>li:first-child]:border-t-0"
+    data-testid="institution-rows"
+  >
+    <ng-container
+      *ngTemplateOutlet="
+        rows;
+        context: {$implicit: institution(), category: category(), hidden: false}
+      "
+    />
+    @if (institution().hiddenCount) {
+      <li class="border-t border-border-default" data-testid="hidden-rows">
+        <cmn-disclosure-row
+          [label]="hiddenLabel()"
+          [open]="hiddenOpen()"
+          (fnsDisclosureToggle)="store.setInstitutionOpen(hiddenKey(), $event)"
+        >
+          <ul class="bg-surface-bg opacity-70" data-testid="hidden-rows-list">
+            <ng-container
+              *ngTemplateOutlet="
+                rows;
+                context: {$implicit: institution(), category: category(), hidden: true}
+              "
+            />
+          </ul>
+        </cmn-disclosure-row>
+      </li>
+    }
+  </ul>
+</div>
+
+<ng-template #rows let-inst let-category="category" let-hidden="hidden">
+  @if (category === 'banking') {
+    @if (inst.cards && inst.cards.length > 0) {
+      @for (card of inst.cards; track card.cardType) {
+        @if (hasRows(card.accounts, hidden)) {
+          <li class="border-t border-border-default">
+            @if (!hidden) {
+              <div class="flex items-baseline justify-between gap-cmn-4 py-cmn-2 pl-cmn-4 pr-cmn-4">
+                <span class="font-medium text-cmn-sm text-text-primary">{{
+                  card.displayName
+                }}</span>
+                <span class="tabular-nums text-cmn-xs text-text-secondary">{{
+                  card.totalInBaseCurrency | money: store.baseCurrency()
+                }}</span>
+              </div>
+            }
+            @for (account of card.accounts; track account.accountId) {
+              @if (!!account.hiddenReason === hidden) {
+                <ng-container
+                  *ngTemplateOutlet="
+                    accountRow;
+                    context: {
+                      $implicit: account,
+                      title: hidden
+                        ? card.displayName + ' · ' + account.currency
+                        : account.currency,
+                    }
+                  "
+                />
+              }
+            }
+          </li>
+        }
+      }
+    } @else {
+      @for (account of inst.accounts; track account.accountId) {
+        @if (!!account.hiddenReason === hidden) {
+          <li class="border-t border-border-default">
+            <ng-container
+              *ngTemplateOutlet="
+                accountRow;
+                context: {$implicit: account, title: account.accountType}
+              "
+            />
+          </li>
+        }
+      }
+    }
+  } @else if (holdingRows(inst); as positions) {
+    @for (row of positions; track row.symbol) {
+      @if (!!row.hiddenReason === hidden) {
+        @if (row.assetClass === 'cash') {
+          <li
+            class="flex items-center justify-between gap-cmn-4 border-t border-border-default py-cmn-3 pl-cmn-4 pr-cmn-4"
+            data-testid="cash-row"
+          >
+            <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
+              <cmn-institution-avatar [name]="row.symbol" size="sm" />
+              <span class="truncate">{{ row.symbol }}</span>
+              <span
+                class="shrink-0 rounded-full border border-border-default px-cmn-2 text-cmn-xs text-text-secondary"
+                data-testid="cash-label"
+                >Cash</span
+              >
+            </span>
+            <span class="shrink-0 text-cmn-sm tabular-nums font-medium text-text-primary">{{
+              row.currentValue | money
+            }}</span>
+          </li>
+        } @else {
+          <li class="border-t border-border-default">
+            <a
+              [routerLink]="[assetDossierRoute, row.symbol]"
+              class="relative flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-4 pr-cmn-4 text-left transition-colors hover:bg-surface-raised"
+              data-testid="position-row"
+            >
+              <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
+                <cmn-institution-avatar
+                  [name]="row.symbol"
+                  [logoUrl]="row.symbol | assetLogo: row.provider"
+                  size="sm"
+                />
+                <span class="min-w-0">
+                  <span class="flex flex-wrap items-center gap-x-cmn-2">
+                    <span class="max-w-full truncate" data-testid="position-ticker">{{
+                      row.symbol
+                    }}</span>
+                    @if (row.verdict || row.verdictGap) {
+                      <fns-verdict-chip
+                        [word]="row.verdict"
+                        [gap]="row.verdictGap"
+                        data-testid="position-verdict"
+                      />
+                    }
+                  </span>
+                  <span
+                    class="block truncate text-cmn-xs text-text-secondary"
+                    data-testid="position-quantity"
+                    >{{ row.quantity | number: '1.0-8' }}</span
+                  >
+                  <span
+                    class="block truncate text-cmn-xs tabular-nums text-text-secondary"
+                    data-testid="position-unit-prices"
+                    ><span data-testid="position-unit-price">{{
+                      row.currentPrice | unitPrice
+                    }}</span>
+                    · avg
+                    <span data-testid="position-average-price">{{
+                      row.averagePrice | unitPrice
+                    }}</span></span
+                  >
+                  @if (row.verdictNote; as note) {
+                    <span
+                      class="line-clamp-2 text-cmn-xs text-text-secondary"
+                      data-testid="position-verdict-note"
+                      >{{ note }}</span
+                    >
+                  }
+                </span>
+              </span>
+              <span class="flex min-w-0 flex-col items-end leading-tight">
+                @if (row.nativeCurrency && row.nativeValue !== null) {
+                  <span
+                    class="whitespace-nowrap text-cmn-sm tabular-nums font-medium text-text-primary"
+                    data-testid="position-value"
+                    >{{ row.nativeValue | money: row.nativeCurrency }}</span
+                  >
+                  <span class="whitespace-nowrap text-cmn-xs tabular-nums text-text-secondary"
+                    >~ {{ row.currentValue | money }}</span
+                  >
+                } @else {
+                  <span
+                    class="whitespace-nowrap text-cmn-sm tabular-nums font-medium text-text-primary"
+                    data-testid="position-value"
+                    >{{ row.currentValue | money }}</span
+                  >
+                }
+                <span class="flex flex-wrap justify-end gap-x-cmn-2 text-cmn-xs tabular-nums">
+                  @if (row.pnlPercent !== null) {
+                    <span
+                      [class]="row.pnlPercent >= 0 ? pnlPositiveClass : pnlNegativeClass"
+                      class="whitespace-nowrap"
+                      data-testid="position-pnl"
+                      >{{ row.pnlUsd | money: 'USD' : {signed: true} }} ({{
+                        row.pnlPercent | number: '1.2-2'
+                      }}%)</span
+                    >
+                  }
+                  @if (row.dayChangePct !== null) {
+                    <span
+                      [class]="row.dayChangePct >= 0 ? pnlPositiveClass : pnlNegativeClass"
+                      [title]="'Today: ' + (row.dayChangeUsd | money: 'USD' : {signed: true})"
+                      class="whitespace-nowrap"
+                      data-testid="position-day-change"
+                      >{{ row.dayChangePct > 0 ? '+' : ''
+                      }}{{ row.dayChangePct | number: '1.2-2' }}% today</span
+                    >
+                  }
+                </span>
+              </span>
+            </a>
+          </li>
+        }
+      }
+    }
+  } @else {
+    @for (
+      account of inst.accounts;
+      track account.accountId + (account.symbol ?? account.accountNumberLast4)
+    ) {
+      @if (!!account.hiddenReason === hidden) {
+        @if (account.accountType === 'cash') {
+          <li
+            class="flex items-center justify-between gap-cmn-4 border-t border-border-default py-cmn-3 pl-cmn-4 pr-cmn-4"
+            data-testid="cash-row"
+          >
+            <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
+              <cmn-institution-avatar [name]="account.currency" size="sm" />
+              <span class="truncate">{{ account.currency }}</span>
+              <span
+                class="shrink-0 rounded-full border border-border-default px-cmn-2 text-cmn-xs text-text-secondary"
+                data-testid="cash-label"
+                >Cash</span
+              >
+            </span>
+            <ng-container *ngTemplateOutlet="amountCell; context: {$implicit: account}" />
+          </li>
+        } @else {
+          <li class="border-t border-border-default">
+            <a
+              [routerLink]="[assetDossierRoute, account.symbol ?? account.accountNumberLast4]"
+              class="relative flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-4 pr-cmn-4 text-left transition-colors hover:bg-surface-raised"
+              data-testid="position-row"
+            >
+              <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
+                <cmn-institution-avatar
+                  [name]="account.symbol ?? account.accountNumberLast4"
+                  [logoUrl]="
+                    account.symbol ?? account.accountNumberLast4 | assetLogo: account.provider
+                  "
+                  size="sm"
+                />
+                <span class="min-w-0">
+                  <span class="block truncate" data-testid="position-ticker">{{
+                    account.symbol ?? account.accountNumberLast4
+                  }}</span>
+                  <span
+                    class="block truncate text-cmn-xs text-text-secondary"
+                    data-testid="position-quantity"
+                    >{{ account | positionQuantity }}</span
+                  >
+                </span>
+              </span>
+              <span
+                class="shrink-0 text-cmn-sm tabular-nums font-medium text-text-primary"
+                data-testid="position-value"
+                >{{ account | positionValue: store.baseCurrency() }}</span
+              >
+            </a>
+          </li>
+        }
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #accountRow let-account let-title="title">
+  <a
+    [routerLink]="transactionsRoute"
+    [queryParams]="{account: account.accountId}"
+    class="flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-4 pr-cmn-4 text-left transition-colors hover:bg-surface-raised"
+    data-testid="account-row"
+  >
+    <div class="min-w-0">
+      <p class="text-cmn-sm text-text-primary">{{ title }}</p>
+      <p class="text-cmn-xs text-text-secondary">
+        •••• {{ account.accountNumberLast4 }}
+        @if (account.syncStatus === 'dormant') {
+          <span data-testid="account-dormant-label"
+            >· {{ account.syncStatus | syncStatusLabel }}</span
+          >
+        }
+      </p>
+      @if (store.accountNotes()[account.accountId]; as note) {
+        @if (note.replacement) {
+          <p class="text-cmn-xs text-text-secondary" data-testid="account-replacement-note">
+            {{ note.replacement }}
+          </p>
+        }
+        @if (note.expiry) {
+          <p class="text-cmn-xs text-text-secondary" data-testid="account-expiry-note">
+            {{ note.expiry }}
+          </p>
+        }
+      }
+    </div>
+    <ng-container *ngTemplateOutlet="amountCell; context: {$implicit: account}" />
+  </a>
+</ng-template>
+
+<ng-template #amountCell let-account>
+  @let bal = account | accountBalance: store.baseCurrency();
+  <div class="shrink-0 text-right tabular-nums">
+    <div [class]="bal.owed ? 'text-loss' : 'text-text-primary'" class="text-cmn-sm">
+      {{ bal.native }}
+    </div>
+    @if (bal.equivalent) {
+      <div class="text-cmn-xs text-text-secondary">{{ bal.equivalent }}</div>
+    }
+  </div>
+</ng-template>

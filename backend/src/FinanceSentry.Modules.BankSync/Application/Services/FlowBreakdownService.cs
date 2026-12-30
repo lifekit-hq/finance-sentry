@@ -70,11 +70,15 @@ public record FlowBreakdown(
 /// The outflow (USD) of one scope (an optional account over an optional day range) and the
 /// category that took the most of it. Both come from the <see cref="FlowBuckets.Spending"/>
 /// bucket, so transfers and investment routing are outside them exactly as in the dashboard.
+/// <see cref="NotSpendingIds"/> are the scope's debits that bucket left out (own-account pairs,
+/// marked transfers, self-routing and investing), so a list of the same scope can say which
+/// outgoing rows the outflow does not count.
 /// </summary>
 public record SpendingSummary(
     decimal OutflowUsd,
     string? TopCategory,
-    IReadOnlyList<CategorySpendUsd> Categories);
+    IReadOnlyList<CategorySpendUsd> Categories,
+    IReadOnlyList<Guid> NotSpendingIds);
 
 /// <summary>One category's share of a <see cref="SpendingSummary"/>, in USD.</summary>
 public record CategorySpendUsd(string Category, decimal AmountUsd);
@@ -156,6 +160,7 @@ public class FlowBreakdownService(
     private const int HistoryMonths = 120;
     private const string CreditType = "credit";
     private const string DebitType = "debit";
+    private const string OutDirection = "out";
 
     /// <inheritdoc />
     public async Task<FlowBreakdown> GetBreakdownAsync(
@@ -213,8 +218,13 @@ public class FlowBreakdownService(
             HistoryMonths,
             ct);
 
-        var spending = range.Items
-            .Where(i => i.Bucket == FlowBuckets.Spending && (accountId is null || i.AccountId == accountId))
+        var inScope = range.Items
+            .Where(i => accountId is null || i.AccountId == accountId)
+            .ToList();
+        var spending = inScope.Where(i => i.Bucket == FlowBuckets.Spending).ToList();
+        var notSpending = inScope
+            .Where(i => i.Direction == OutDirection && i.Bucket != FlowBuckets.Spending)
+            .Select(i => i.TransactionId)
             .ToList();
 
         // Largest first, so the head is the top category and the amounts add up to the outflow.
@@ -225,7 +235,7 @@ public class FlowBreakdownService(
             .ToList();
 
         return new SpendingSummary(
-            spending.Sum(i => i.AmountUsd), categories.FirstOrDefault()?.Category, categories);
+            spending.Sum(i => i.AmountUsd), categories.FirstOrDefault()?.Category, categories, notSpending);
     }
 
     private async Task<List<FlowBreakdownItem>> BuildItemsAsync(
@@ -279,7 +289,7 @@ public class FlowBreakdownService(
                     t.Description,
                     t.MerchantName,
                     t.MerchantCategory,
-                    isCredit ? "in" : "out",
+                    isCredit ? "in" : OutDirection,
                     bucket,
                     counterparty?.Name,
                     counterparty?.FlowRole,

@@ -21,7 +21,7 @@ export const DECISIONS_SCREEN: VisualScreen = {
 export const DECISION_DETAIL_SCREEN: VisualScreen = {
   name: 'decision-detail',
   title: 'Ledger decision detail',
-  path: '/ledger/decision/rec-dram',
+  path: '/ledger/decisions?decision=rec-dram',
   mocks: mockRecommendations,
   ready: async page => {
     await expect(page.getByTestId('recommendation-card-DRAM')).toBeVisible();

@@ -97,7 +97,11 @@ test.describe('Transaction ledger — filter sheet', () => {
     await expect(page).toHaveURL(/category=FOOD_AND_DRINK/);
     await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&/);
     await expect(page.getByRole('button', {name: 'Remove Period: 3M'})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Remove Type: Out'})).toBeVisible();
+    // The direction shows once, on its quick chip, not as a dismissible chip too.
+    await expect(
+      page.getByTestId('ledger-quick-chips').getByRole('button', {name: 'Out', exact: true})
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', {name: /^Remove Type:/})).toHaveCount(0);
     await expect(page.getByRole('button', {name: 'Remove Category: Food & Drink'})).toBeVisible();
 
     // Dismissing a chip widens the list; Clear removes the rest.

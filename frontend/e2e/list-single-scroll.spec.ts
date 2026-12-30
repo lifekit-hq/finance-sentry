@@ -38,27 +38,33 @@ const holding = (i: number, category: 'banking' | 'brokerage', provider: string)
   lastSyncTimestamp: TIMESTAMP,
 });
 
-// One bank with `count` accounts and one broker with `count` positions; no categories when empty.
+// `count` banks with one account each and one broker with `count` positions; no categories when empty.
+// Accounts lists institutions, so its long list is many banks; a broker's positions read in its detail.
 function wealthSummary(count: number): unknown {
-  const section = (category: 'banking' | 'brokerage', provider: string, name: string) => ({
+  const institution = (
+    category: 'banking' | 'brokerage',
+    provider: string,
+    id: string,
+    name: string,
+    accounts: number
+  ) => ({
+    institutionId: id,
+    provider,
+    name,
     category,
-    totalInBaseCurrency: count * 100,
-    institutionCount: 1,
-    institutions: [
-      {
-        institutionId: `${provider}-1`,
-        provider,
-        name,
-        category,
-        totalInBaseCurrency: count * 100,
-        syncStatus: 'synced',
-        lastSyncTimestamp: TIMESTAMP,
-        lastSuccessfulSyncTimestamp: TIMESTAMP,
-        accounts: Array.from({length: count}, (_, i) => holding(i, category, provider)),
-        cards: null,
-      },
-    ],
+    totalInBaseCurrency: accounts * 100,
+    syncStatus: 'synced',
+    lastSyncTimestamp: TIMESTAMP,
+    lastSuccessfulSyncTimestamp: TIMESTAMP,
+    accounts: Array.from({length: accounts}, (_, i) => ({
+      ...holding(i, category, provider),
+      accountId: `${id}-${i}`,
+    })),
+    cards: null,
   });
+  const banks = Array.from({length: count}, (_, i) =>
+    institution('banking', 'truelayer', `bank-${i}`, `Bank ${i}`, 1)
+  );
   return {
     totalNetWorth: count * 200,
     baseCurrency: 'USD',
@@ -67,8 +73,20 @@ function wealthSummary(count: number): unknown {
       count === 0
         ? []
         : [
-            section('banking', 'truelayer', 'Monzo'),
-            section('brokerage', 'ibkr', 'Interactive Brokers'),
+            {
+              category: 'banking',
+              totalInBaseCurrency: count * 100,
+              institutionCount: count,
+              institutions: banks,
+            },
+            {
+              category: 'brokerage',
+              totalInBaseCurrency: count * 100,
+              institutionCount: 1,
+              institutions: [
+                institution('brokerage', 'ibkr', 'ibkr-1', 'Interactive Brokers', count),
+              ],
+            },
           ],
   };
 }
@@ -315,13 +333,16 @@ async function mockApis(page: Page, count: number): Promise<void> {
   );
 }
 
-// Every element that scrolls vertically right now, `main` and the document included.
+// Every element that scrolls vertically right now, `main` and the document included. A split page's
+// pane (from 1280px) and its open record's sheet (below) scroll on their own by design, so they are left out.
 function scrollers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
     for (const el of document.querySelectorAll('*')) {
       const overflowY = getComputedStyle(el).overflowY;
-      if (/(auto|scroll)/.test(overflowY) && el.scrollHeight > el.clientHeight + 1) {
+      const isRecord =
+        el.querySelector('fns-institution-detail') !== null && !el.querySelector('cmn-page-scroll');
+      if (!isRecord && /(auto|scroll)/.test(overflowY) && el.scrollHeight > el.clientHeight + 1) {
         found.push(el.tagName.toLowerCase());
       }
     }

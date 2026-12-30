@@ -11,6 +11,6 @@ export const ACCOUNTS_SCREEN: VisualScreen = {
   mocks: mockAccounts,
   ready: async page => {
     await expect(page.getByTestId('accounts-net-worth')).toContainText('$53,700.00');
-    await expect(page.locator('cmn-disclosure-row').first()).toBeVisible();
+    await expect(page.getByTestId('institution-row').first()).toBeVisible();
   },
 };

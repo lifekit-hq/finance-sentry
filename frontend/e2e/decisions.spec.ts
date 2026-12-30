@@ -105,6 +105,7 @@ test.describe('Decisions queue', () => {
     // A row is one line: far shorter than the paragraph blocks it replaced.
     const box = await rows.first().boundingBox();
     expect(box?.height ?? Infinity).toBeLessThan(90);
+    await expect(page.getByTestId('decisions-pane-empty')).toBeVisible();
 
     const decided = page.getByTestId('decisions-decided');
     for (const rec of DECIDED) {
@@ -112,20 +113,33 @@ test.describe('Decisions queue', () => {
     }
   });
 
-  test('a row pushes its detail, where Reject and Confirm stay on screen', async ({page}) => {
+  test('a row opens its detail beside the list, where Reject and Confirm stay on screen', async ({
+    page,
+  }) => {
     await page.goto('/ledger/decisions');
     await page.getByTestId('decision-row-DRAM').getByRole('button').click();
 
-    await expect(page).toHaveURL(/\/ledger\/decision\/rec-dram$/);
-    const card = page.getByTestId('recommendation-card-DRAM');
+    await expect(page).toHaveURL(/\/ledger\/decisions$/);
+    const pane = page.locator('[data-cmn-page-pane]');
+    const card = pane.getByTestId('recommendation-card-DRAM');
     await expect(card).toContainText('Invalidated if');
-    const actions = page.getByTestId('decision-actions');
+    const actions = pane.getByTestId('decision-actions');
     await expect(actions).toBeVisible();
 
-    // Pinned: still inside the viewport after the record is scrolled to its end.
+    // Held at the foot: still inside the viewport after the record is scrolled to its end.
     await card.getByTestId('recommendation-evidence').scrollIntoViewIfNeeded();
     await expect(actions.getByTestId('recommendation-confirm')).toBeInViewport();
     await expect(actions.getByTestId('recommendation-reject')).toBeInViewport();
+  });
+
+  test('a link to one proposal lands on the queue with it open', async ({page}) => {
+    await page.goto('/ledger/decision/rec-dram');
+
+    await expect(page).toHaveURL(/\/ledger\/decisions\?decision=rec-dram$/);
+    await expect(page.getByTestId('decision-row-DRAM')).toBeVisible();
+    await expect(
+      page.locator('[data-cmn-page-pane]').getByTestId('recommendation-card-DRAM')
+    ).toBeVisible();
   });
 
   test('rejecting asks for the real reason and keeps it', async ({page}) => {

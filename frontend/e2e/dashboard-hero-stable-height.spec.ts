@@ -58,7 +58,7 @@ async function mockApis(page: Page): Promise<void> {
 }
 
 function heroCard(page: Page): Locator {
-  return page.locator('cmn-card', {has: page.locator('lk-chip-row')}).first();
+  return page.locator('cmn-card', {has: page.locator('cmn-segmented')}).first();
 }
 
 /** Every distinct rendered height of the card seen on each frame during `windowMs`. */
@@ -111,8 +111,8 @@ for (const [name, viewport] of [
         const heights = sampleHeights(card, SAMPLE_WINDOW_MS);
         const tileHeights = sampleHeights(tiles, SAMPLE_WINDOW_MS);
         await page
-          .getByRole('group', {name: 'History range'})
-          .getByRole('button', {name: range, exact: true})
+          .getByRole('radiogroup', {name: 'History range'})
+          .getByRole('radio', {name: range, exact: true})
           .click();
         expect(await heights, `range ${range}`).toEqual([baseline]);
         expect(await tileHeights, `tiles, range ${range}`).toEqual([tilesBaseline]);

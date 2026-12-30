@@ -21,6 +21,7 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
 {
     private static readonly Guid UserId = Guid.NewGuid();
     private static readonly Guid AccountId = Guid.NewGuid();
+    private static readonly Guid NotSpendingId = Guid.NewGuid();
 
     public void Dispose() => CurrencyConverter.UpdateRates(CurrencyConverter.FallbackRates);
 
@@ -29,7 +30,7 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
         var breakdown = new Mock<IFlowBreakdownService>();
         breakdown
             .Setup(b => b.GetSpendingSummaryAsync(UserId, It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SpendingSummary(1080m, "GROCERIES", [new CategorySpendUsd("GROCERIES", 756m), new CategorySpendUsd("TRAVEL", 324m)]));
+            .ReturnsAsync(new SpendingSummary(1080m, "GROCERIES", [new CategorySpendUsd("GROCERIES", 756m), new CategorySpendUsd("TRAVEL", 324m)], [NotSpendingId]));
         var reader = new Mock<IUserBaseCurrencyReader>();
         reader.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(profileCurrency!);
 
@@ -65,6 +66,7 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
         body.Categories.Should().Equal(
             new SpendingCategoryResponse("GROCERIES", 700m),
             new SpendingCategoryResponse("TRAVEL", 300m));
+        body.NotSpendingIds.Should().Equal(NotSpendingId);
         breakdown.Verify(b => b.GetSpendingSummaryAsync(UserId, AccountId, from, to, It.IsAny<CancellationToken>()), Times.Once);
     }
 

@@ -1,4 +1,10 @@
-<cmn-page kind="list" fill>
+<cmn-page
+  [kind]="kind()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Watching"
+  fill
+>
   <p class="text-cmn-sm text-text-secondary">
     Names you are watching, with the trigger that would make you act
   </p>
@@ -73,94 +79,77 @@
         }}</cmn-alert>
       }
 
-      <section class="space-y-cmn-3">
-        @if (store.items().length > 0) {
-          <span
-            class="font-label text-cmn-xs font-semibold text-text-secondary"
-            data-testid="watchlist-count"
-          >
-            Watching · {{ store.items().length }}
-          </span>
-        }
+      <!-- Skeleton and list are the host's direct children; keep-content would wrap them in one box. -->
+      <cmn-async-state
+        [status]="view().status"
+        [errorMessage]="view().errorMessage"
+        [isEmpty]="isEmpty()"
+        [emptySubMessage]="emptyCopy.subMessage"
+        [keepContent]="false"
+        [crossfade]="false"
+        (retry)="store.load()"
+        class="block"
+        errorPlacement="above"
+        retryable
+      >
+        <cmn-card skeleton padding="none" class="block" data-testid="watchlist-skeleton">
+          <cmn-skeleton [count]="skeletonRowCount" shape="row" />
+        </cmn-card>
 
-        <!-- Skeleton and list cards are the host's direct children; keep-content would wrap them in one box. -->
-        <cmn-async-state
-          [status]="view().status"
-          [errorMessage]="view().errorMessage"
-          [isEmpty]="isEmpty()"
-          [emptySubMessage]="emptyCopy.subMessage"
-          [keepContent]="false"
-          [crossfade]="false"
-          (retry)="store.load()"
-          class="block"
-          errorPlacement="above"
-          retryable
-        >
-          <cmn-card skeleton padding="none" class="block" data-testid="watchlist-skeleton">
-            <cmn-skeleton [count]="skeletonRowCount" shape="row" />
-          </cmn-card>
+        <cmn-empty-state
+          [message]="emptyCopy.message"
+          [subMessage]="emptyCopy.subMessage"
+          [icon]="emptyCopy.icon"
+          [actionLabel]="emptyCopy.actionLabel"
+          (action)="store.openForm()"
+          empty
+          iconClass="text-text-secondary"
+        />
 
-          <cmn-empty-state
-            [message]="emptyCopy.message"
-            [subMessage]="emptyCopy.subMessage"
-            [icon]="emptyCopy.icon"
-            [actionLabel]="emptyCopy.actionLabel"
-            (action)="store.openForm()"
-            empty
-            iconClass="text-text-secondary"
-          />
-
-          @if (store.rows().length > 0) {
-            <cmn-card padding="none" class="block" data-testid="watchlist-list">
-              @for (row of store.rows(); track row.id) {
-                <cmn-list-item-row
-                  [label]="row.ticker"
+        @if (store.rows().length > 0) {
+          <cmn-list-section heading="Watching" data-testid="watchlist-list">
+            <span
+              class="text-cmn-sm font-normal text-text-secondary"
+              cmnListSectionAside
+              data-testid="watchlist-count"
+              >{{ store.items().length }}</span
+            >
+            @for (row of store.rows(); track row.id) {
+              <cmn-list-item-row
+                [label]="row.ticker"
+                [dimmed]="isPending(row)"
+                [action]="true"
+                [selected]="detailOpen() && selectedId() === row.id"
+                [swipeTrailing]="canRemove(row) ? removeSwipe : null"
+                (activated)="select(row)"
+                (swipeTrailingAction)="confirmRemove(row)"
+                data-testid="watchlist-row"
+              >
+                <cmn-institution-avatar [name]="row.ticker" size="lg" avatar />
+                <fns-row-text
+                  [name]="row.ticker"
+                  [facts]="facts(row)"
                   [dimmed]="isPending(row)"
-                  [swipeTrailing]="canRemove(row) ? removeSwipe : null"
-                  (swipeTrailingAction)="confirmRemove(row)"
-                  data-testid="watchlist-row"
-                >
-                  <div body class="min-w-0 space-y-cmn-1">
-                    <div class="flex flex-wrap items-center gap-x-cmn-2 gap-y-cmn-1">
-                      <a
-                        [routerLink]="row.dossierRoute"
-                        class="text-cmn-base font-semibold text-text-primary hover:underline"
-                        data-testid="watchlist-ticker-link"
-                      >
-                        {{ row.ticker }}
-                      </a>
-                      @if (row.exchange) {
-                        <cmn-tag variant="neutral">{{ row.exchange }}</cmn-tag>
-                      }
-                      <span class="text-cmn-xs text-text-secondary">
-                        Added {{ row.addedAt | date: 'd MMM y' }}
-                      </span>
-                    </div>
-                    @if (row.note) {
-                      <p
-                        class="whitespace-pre-line break-words text-cmn-sm text-text-secondary"
-                        data-testid="watchlist-row-note"
-                      >
-                        {{ row.note }}
-                      </p>
-                    }
-                  </div>
-                  <cmn-button
-                    [disabled]="!canRemove(row)"
-                    [aria-label]="'Remove ' + row.ticker"
-                    (clicked)="confirmRemove(row)"
-                    actions
-                    variant="secondary"
-                    size="sm"
-                    icon="Trash2"
-                    data-testid="watchlist-remove"
-                  />
-                </cmn-list-item-row>
-              }
-            </cmn-card>
-          }
-        </cmn-async-state>
-      </section>
+                  body
+                />
+              </cmn-list-item-row>
+            }
+          </cmn-list-section>
+        }
+      </cmn-async-state>
     </div>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as row) {
+    <fns-watchlist-detail
+      [row]="row"
+      [facts]="facts(row)"
+      [removable]="canRemove(row)"
+      (remove)="confirmRemove(row)"
+      cmnPageDetail
+    />
+  }
+  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="watchlist-pane-empty">
+    Choose a name to read its note here.
+  </p>
 </cmn-page>

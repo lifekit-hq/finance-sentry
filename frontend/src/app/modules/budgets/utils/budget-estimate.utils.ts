@@ -1,8 +1,15 @@
 import {type Nullable} from '@lifekit-hq/ui';
 
 import {APP_LOCALE} from '../../../shared/constants/date/date.constants';
-import {COUNTERPARTY_ROLE_LINES} from '../constants/budget/budget.constants';
-import {type SkippedEstimateMonth} from '../models/budget/budget.model';
+import {CategoryColourUtils} from '../../../shared/utils/category-colour.utils';
+import {ChartColorUtils} from '../../../shared/utils/chart-color.utils';
+import {MoneyUtils} from '../../../shared/utils/money.utils';
+import {
+  BUDGET_NEAR_LIMIT_PCT,
+  BUDGET_SOURCE_FACT,
+  COUNTERPARTY_ROLE_LINES,
+} from '../constants/budget/budget.constants';
+import {type BudgetSummaryItem, type SkippedEstimateMonth} from '../models/budget/budget.model';
 
 const MONTH_KEY_PARTS = 2;
 
@@ -59,5 +66,60 @@ export class BudgetEstimateUtils {
       return spent > 0 ? max : 0;
     }
     return Math.min((spent / estimate) * max, max);
+  }
+
+  /** The line's fixed category colour, for its mark and its bar. */
+  public static categoryColour(category: string): string {
+    return ChartColorUtils.css(CategoryColourUtils.of(category));
+  }
+
+  /** The bar's colour: red over the estimate, amber near it, the category's own colour otherwise. */
+  public static barColour(spent: number, estimate: number, category: string): string {
+    if (spent > estimate) {
+      return 'var(--color-status-error)';
+    }
+    if (BudgetEstimateUtils.usedPct(spent, estimate) >= BUDGET_NEAR_LIMIT_PCT) {
+      return 'var(--color-status-warning)';
+    }
+    return BudgetEstimateUtils.categoryColour(category);
+  }
+
+  /** The line's warning, worst first: past its estimate, heading past it, or within 10% of it; null when none holds. */
+  public static warning(item: BudgetSummaryItem): Nullable<string> {
+    if (item.isOverBudget) {
+      return 'Over';
+    }
+    if (item.isOffPace) {
+      return 'Off pace';
+    }
+    const near =
+      item.estimate !== null &&
+      BudgetEstimateUtils.usedPct(item.spent, item.estimate) >= BUDGET_NEAR_LIMIT_PCT;
+    return near ? 'Near limit' : null;
+  }
+
+  /** The figure a line leads with: what is left of its estimate, how far past it, or the spend when it has none. */
+  public static leadAmount(item: BudgetSummaryItem): number {
+    if (item.estimate === null) {
+      return item.spent;
+    }
+    return item.isOverBudget ? item.spent - item.estimate : item.remaining;
+  }
+
+  /** What that figure is, the amount's muted second line: "left of $150.00", "over $150.00 estimate" or "spent". */
+  public static leadBasis(item: BudgetSummaryItem): string {
+    if (item.estimate === null) {
+      return 'spent';
+    }
+    const estimate = MoneyUtils.format(item.estimate);
+    return item.isOverBudget ? `over ${estimate} estimate` : `left of ${estimate}`;
+  }
+
+  /**
+   * A row's muted fact line: where the estimate comes from. The spend stays in the detail, since the row's amount
+   * already says what is left of the estimate, and a second fact was cut beside a warning on a 390px phone.
+   */
+  public static rowFacts(item: BudgetSummaryItem): string[] {
+    return [BUDGET_SOURCE_FACT[item.source]];
   }
 }

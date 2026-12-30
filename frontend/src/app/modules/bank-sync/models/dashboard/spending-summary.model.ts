@@ -8,6 +8,8 @@ export interface SpendingSummary {
   topCategory: Nullable<string>;
   /** Every category's spend over the same scope, in `currency`, largest first. */
   categories: SpendingCategory[];
+  /** The scope's debits the outflow leaves out (own-account transfers, routing, investing). */
+  notSpendingIds: string[];
 }
 
 export interface SpendingCategory {

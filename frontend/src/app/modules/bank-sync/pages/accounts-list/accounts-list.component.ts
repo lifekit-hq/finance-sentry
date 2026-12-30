@@ -1,16 +1,17 @@
-import {DecimalPipe, NgTemplateOutlet} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   Injector,
   OnInit,
+  signal,
+  untracked,
   ViewContainerRef,
 } from '@angular/core';
 import {toObservable} from '@angular/core/rxjs-interop';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
-import {formatRelativeTime} from '@lifekit-hq/core/format';
 import {
   AlertComponent,
   AllocationBarComponent,
@@ -22,10 +23,13 @@ import {
   EmptyStateComponent,
   IconComponent,
   InstitutionAvatarComponent,
+  ListItemRowComponent,
   ListSectionComponent,
   MenuComponent,
   type MenuItem,
   type Nullable,
+  PageComponent,
+  PageScrollComponent,
   SkeletonComponent,
   ToastService,
 } from '@lifekit-hq/ui';
@@ -33,109 +37,90 @@ import {type GrowthSleeve} from '@shared/models/brokerage-growth/brokerage-growt
 import {filter, map, pairwise, take} from 'rxjs';
 
 import {HeadlineBadgeComponent} from '../../../../shared/components/headline-badge/headline-badge.component';
-import {VerdictChipComponent} from '../../../../shared/components/verdict-chip/verdict-chip.component';
-import {
-  GAIN_TEXT_CLASS,
-  LOSS_TEXT_CLASS,
-} from '../../../../shared/constants/chart-colour/chart-colour.constants';
+import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {DisclosureToggleDirective} from '../../../../shared/directives/disclosure-toggle.directive';
 import {ScrollIntoViewDirective} from '../../../../shared/directives/scroll-into-view.directive';
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
-import {
-  type AccountBalanceItem,
-  type AccountCategory,
-  type Institution,
-  type SideFeed,
-} from '../../../../shared/models/wealth/wealth.model';
-import {AssetLogoPipe} from '../../../../shared/pipes/asset-logo.pipe';
+import {type Institution} from '../../../../shared/models/wealth/wealth.model';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
-import {SyncStatusLabelPipe} from '../../../../shared/pipes/sync-status-label.pipe';
 import {SyncStatusVariantPipe} from '../../../../shared/pipes/sync-status-variant.pipe';
-import {UnitPricePipe} from '../../../../shared/pipes/unit-price.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
-import {MoneyUtils} from '../../../../shared/utils/money.utils';
 import {BrokerageGrowthComponent} from '../../../holdings/components/brokerage-growth/brokerage-growth.component';
 import {GROWTH_SLEEVE_COPY} from '../../../holdings/constants/brokerage-growth/brokerage-growth.constants';
-import {type PositionRow} from '../../../holdings/store/holdings.computed';
 import {HoldingsStore} from '../../../holdings/store/holdings.store';
 import {ConnectModalComponent} from '../../components/connect-modal/connect-modal.component';
 import {ConnectionDetailsDialogComponent} from '../../components/connection-details-dialog/connection-details-dialog.component';
 import {DisconnectDialogComponent} from '../../components/disconnect-dialog/disconnect-dialog.component';
+import {InstitutionDetailComponent} from '../../components/institution-detail/institution-detail.component';
 import {RemoveClosedAccountDialogComponent} from '../../components/remove-closed-account-dialog/remove-closed-account-dialog.component';
 import {
   CLOSED_ACCOUNTS_KEY,
   GROWTH_KEY_PREFIX,
 } from '../../constants/accounts-disclosure/accounts-disclosure.constants';
-import {BANK_LINK_RETURN_KEYS} from '../../constants/bank-link/bank-link.constants';
-import {type ClosedAccountRow} from '../../models/account-lifecycle/account-lifecycle.model';
-import {type BankAccount} from '../../models/bank-account/bank-account.model';
-import {type ConnectionDetailsDialogData} from '../../models/connection-details/connection-details.model';
-import {AccountBalancePipe} from '../../pipes/account-balance.pipe';
-import {PositionQuantityPipe} from '../../pipes/position-quantity.pipe';
-import {PositionValuePipe} from '../../pipes/position-value.pipe';
-import {AccountsStore} from '../../store/accounts/accounts.store';
-import {ConnectStore} from '../../store/connect/connect.store';
-import {AccountsDisclosureUtils} from '../../utils/accounts-disclosure.utils';
-import {BankLinkReturnUtils} from '../../utils/bank-link-return.utils';
-import {ConnectionDetailsUtils} from '../../utils/connection-details.utils';
-import {InstitutionNavUtils} from '../../utils/institution-nav.utils';
 import {
   CLOSED_ACCOUNT_MENU,
   CLOSED_REPLACED_ACCOUNT_MENU,
-  DISCONNECT_ONLY_MENU,
   MENU_ACTION_DETAILS,
   MENU_ACTION_DISCONNECT,
   MENU_ACTION_RECONNECT,
   MENU_ACTION_REMOVE,
   MENU_ACTION_REOPEN,
-  RECONNECT_MENU,
   RECONNECT_TARGET,
-} from './accounts-list.constants';
+} from '../../constants/accounts-menu/accounts-menu.constants';
+import {BANK_LINK_RETURN_KEYS} from '../../constants/bank-link/bank-link.constants';
+import {type ClosedAccountRow} from '../../models/account-lifecycle/account-lifecycle.model';
+import {type BankAccount} from '../../models/bank-account/bank-account.model';
+import {type ConnectionDetailsDialogData} from '../../models/connection-details/connection-details.model';
+import {type ListedInstitution} from '../../models/listed-institution/listed-institution.model';
+import {AccountsStore} from '../../store/accounts/accounts.store';
+import {ConnectStore} from '../../store/connect/connect.store';
+import {SyncStreaksStore} from '../../store/sync-streaks/sync-streaks.store';
+import {AccountsDisclosureUtils} from '../../utils/accounts-disclosure.utils';
+import {BankLinkReturnUtils} from '../../utils/bank-link-return.utils';
+import {ConnectionDetailsUtils} from '../../utils/connection-details.utils';
+import {InstitutionNavUtils} from '../../utils/institution-nav.utils';
+import {SyncHealthUtils} from '../../utils/sync-health.utils';
+import {SyncStreakUtils} from '../../utils/sync-streak.utils';
 
 const SKELETON_SECTIONS = 2;
 /** The legend lines of the net-worth card's skeleton: one per category of a typical book. */
 const SKELETON_LEGEND_ROWS = 3;
-/** The holdings feed values every position in USD. */
-const FEED_CURRENCY = 'USD';
 
 @Component({
   selector: 'fns-accounts-list',
   imports: [
     AllocationBarComponent,
-    AccountBalancePipe,
     AlertComponent,
-    AssetLogoPipe,
     AsyncStateComponent,
     BrokerageGrowthComponent,
     ButtonComponent,
     CardComponent,
-    DecimalPipe,
     DisclosureRowComponent,
     DisclosureToggleDirective,
     EmptyStateComponent,
     HeadlineBadgeComponent,
     IconComponent,
     InstitutionAvatarComponent,
+    InstitutionDetailComponent,
     InstitutionLogoPipe,
+    ListItemRowComponent,
     ListSectionComponent,
     MenuComponent,
     MoneyPipe,
-    UnitPricePipe,
-    NgTemplateOutlet,
-    PositionQuantityPipe,
-    PositionValuePipe,
+    PageComponent,
+    PageScrollComponent,
     RouterLink,
+    RowTextComponent,
     ScrollIntoViewDirective,
     SkeletonComponent,
-    SyncStatusLabelPipe,
     SyncStatusVariantPipe,
-    VerdictChipComponent,
   ],
   templateUrl: './accounts-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [HoldingsStore],
+  host: {class: 'flex min-h-0 flex-1 flex-col md:h-full'},
+  providers: [HoldingsStore, SyncStreaksStore],
 })
 export class AccountsListComponent implements OnInit {
   private readonly injector = inject(Injector);
@@ -146,29 +131,36 @@ export class AccountsListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly connectivity = inject(ConnectivityService);
   private readonly toast = inject(ToastService);
+  private readonly streaks = inject(SyncStreaksStore);
+  /** A provider whose detail opens once its row has loaded: a `?provider=` link's, or a `?reconnect=` one's. */
+  private readonly pendingProvider = signal<Nullable<string>>(
+    this.route.snapshot.queryParamMap.get('provider')
+  );
 
-  /** Providers listed by exactly one institution: only those can take their positions from the holdings feed. */
-  private readonly singleInstitutionProviders = computed(() => {
-    const counts = new Map<string, number>();
-    for (const section of this.store.categorySections()) {
-      for (const institution of section.summary.institutions) {
-        counts.set(institution.provider, (counts.get(institution.provider) ?? 0) + 1);
-      }
-    }
-    return new Set([...counts].filter(([, count]) => count === 1).map(([provider]) => provider));
-  });
   public readonly store = inject(AccountsStore);
   public readonly holdings = inject(HoldingsStore);
-  /** The `?provider=` a link named: that institution's accordion opens and scrolls into view. */
+  /** The `?provider=` a link named: that institution's detail opens and its row scrolls into view. */
   public readonly deepLinkProvider = this.route.snapshot.queryParamMap.get('provider');
-  public readonly reconnectTargets = RECONNECT_TARGET;
   public readonly skeletonLegendRows = Array.from({length: SKELETON_LEGEND_ROWS});
   public readonly skeletonSections = SKELETON_SECTIONS;
-  public readonly attentionInstitutions = computed(() =>
+  /** Every institution in list order, so the arrow keys step through the sections as they read. */
+  public readonly listed = computed<ListedInstitution[]>(() =>
     this.store
       .categorySections()
-      .flatMap(section => section.summary.institutions)
-      .filter(institution => this.needsAttention(institution))
+      .flatMap(section => section.summary.institutions.map(institution => ({institution, section})))
+  );
+  /** The open institution by key, so a reload that brings a new summary keeps the same one open. */
+  public readonly selectedKey = signal<Nullable<string>>(null);
+  public readonly selected = computed(
+    () => this.listed().find(item => this.key(item.institution) === this.selectedKey()) ?? null
+  );
+  public readonly detailOpen = signal(false);
+  /** The pane while no row is chosen: how long each connection has synced without the owner. */
+  public readonly unattended = computed(() =>
+    this.listed().flatMap(({institution}) => {
+      const streak = SyncStreakUtils.forInstitution(institution, this.streaks.streaks());
+      return streak ? [{institution, label: SyncStreakUtils.label(streak)}] : [];
+    })
   );
   public readonly view = computed(() =>
     AsyncViewUtils.resolve({
@@ -190,10 +182,7 @@ export class AccountsListComponent implements OnInit {
   public readonly belowZero = computed(() =>
     this.store.netWorthBreakdown().filter(row => row.value < 0)
   );
-  public readonly pnlPositiveClass = GAIN_TEXT_CLASS;
   public readonly transactionsRoute = AppRoute.Transactions;
-  public readonly assetDossierRoute = AppRoute.AssetDossier;
-  public readonly pnlNegativeClass = LOSS_TEXT_CLASS;
   public readonly closedAccountsKey = CLOSED_ACCOUNTS_KEY;
   /** Closed unless this device opened it: the section is a record, not something to read on every visit. */
   public readonly closedOpen = computed(
@@ -202,13 +191,20 @@ export class AccountsListComponent implements OnInit {
 
   public readonly growthCopy = GROWTH_SLEEVE_COPY;
 
-  /** A sleeve's performance panel, closed unless this device opened it. */
-  public growthOpen(sleeve: GrowthSleeve): boolean {
-    return this.store.institutionOpen()[this.growthKey(sleeve)] ?? false;
-  }
-
-  public growthKey(sleeve: GrowthSleeve): string {
-    return `${GROWTH_KEY_PREFIX}${sleeve}`;
+  constructor() {
+    // A link names a provider before the list has loaded: its detail opens once its row is there.
+    effect(() => {
+      const provider = this.pendingProvider();
+      const match = provider
+        ? this.listed().find(item => item.institution.provider === provider)
+        : undefined;
+      if (match) {
+        untracked(() => {
+          this.pendingProvider.set(null);
+          this.select(match.institution);
+        });
+      }
+    });
   }
 
   public ngOnInit(): void {
@@ -217,9 +213,8 @@ export class AccountsListComponent implements OnInit {
     const connectError = params.get('connectError');
     const reconnect = params.get('reconnect');
 
-    this.store.openProvider(this.deepLinkProvider);
     // A summary reload (connect, reconnect, Retry) reloads the positions feed too, so an
-    // institution's header total and its feed-backed rows stay in step.
+    // institution's total and its feed-backed rows stay in step.
     this.holdings.loadPositions(
       toObservable(this.store.lastSyncedAt, {injector: this.injector}).pipe(
         pairwise(),
@@ -237,26 +232,70 @@ export class AccountsListComponent implements OnInit {
       this.toast.show(`Connection failed: ${connectError}`, 'error');
       this.clearConnectQueryParams();
     } else if (reconnect) {
-      // A reconnect link (a confirmed credential loss's alert) opens the provider's own reconnect flow where it has
-      // one; any other provider lands here, where its row says "Reconnect needed".
+      // A reconnect link (a confirmed credential loss's alert) opens the provider's own reconnect flow
+      // where it has one; any other provider's detail opens, which says what stopped.
       this.clearConnectQueryParams();
-      this.reconnect({provider: reconnect});
+      if (this.canReconnect({provider: reconnect})) {
+        this.reconnect({provider: reconnect});
+      } else {
+        this.pendingProvider.set(reconnect);
+      }
+    }
+  }
+
+  /** A sleeve's performance panel, closed unless this device opened it. */
+  public growthOpen(sleeve: GrowthSleeve): boolean {
+    return this.store.institutionOpen()[this.growthKey(sleeve)] ?? false;
+  }
+
+  public growthKey(sleeve: GrowthSleeve): string {
+    return `${GROWTH_KEY_PREFIX}${sleeve}`;
+  }
+
+  public key(institution: Institution): string {
+    return AccountsDisclosureUtils.key(institution);
+  }
+
+  public select(institution: Institution): void {
+    this.selectedKey.set(this.key(institution));
+    this.detailOpen.set(true);
+  }
+
+  /** ArrowDown and ArrowUp move the open institution one row, across sections, and stop at either end. */
+  public step(direction: number): void {
+    const rows = this.listed();
+    const current = rows.findIndex(item => this.key(item.institution) === this.selectedKey());
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next.institution);
     }
   }
 
   /**
-   * The holdings feed's rows for a broker or exchange, with P&L and today's move; null while the feed has
-   * nothing for it (not loaded, failed, shared by several institutions, or a base currency other than USD, which
-   * the USD feed cannot add up to), when the summary's rows stand in.
+   * The row's facts, the same for every category: what it holds ("3 accounts", "14 positions", "$3,008
+   * cash"), then the sync state in words. A stopped one leaves the sync state to its warning line.
    */
-  public holdingRows(institution: Institution): Nullable<PositionRow[]> {
-    if (
-      this.store.baseCurrency() !== FEED_CURRENCY ||
-      !this.singleInstitutionProviders().has(institution.provider)
-    ) {
-      return null;
+  public facts(institution: Institution, noun: string): Nullable<string>[] {
+    const holds = InstitutionNavUtils.facts(institution, noun, this.store.baseCurrency());
+    if (SyncHealthUtils.stopped(institution.syncStatus)) {
+      return holds;
     }
-    return this.holdings.positionsByProvider()[institution.provider] ?? null;
+    return [
+      ...holds,
+      SyncHealthUtils.note(institution) ?? SyncHealthUtils.healthyNote(institution),
+    ];
+  }
+
+  /** "Stopped 2d ago" on a stopped connection's row; its detail says why and offers Reconnect. */
+  public warning(institution: Institution): Nullable<string> {
+    return SyncHealthUtils.stopped(institution.syncStatus)
+      ? SyncHealthUtils.stoppedLine(institution)
+      : null;
+  }
+
+  /** The avatar dot's accessible name: the sync note, or when it last synced for a healthy row. */
+  public statusLabel(institution: Institution): string {
+    return SyncHealthUtils.statusLabel(institution);
   }
 
   public connectAccount(): void {
@@ -320,131 +359,8 @@ export class AccountsListComponent implements OnInit {
       });
   }
 
-  /**
-   * The row's second line, the same for every category: what it holds ("3 accounts", "14 positions ·
-   * $3,008 cash"), then the sync state in words: what is wrong, or when a healthy row last synced.
-   */
-  public sublabel(institution: Institution, noun: string): string {
-    const base = InstitutionNavUtils.sublabel(institution, noun, this.store.baseCurrency());
-    const note = this.syncNote(institution) ?? this.healthyNote(institution);
-    return note ? `${base} · ${note}` : base;
-  }
-
-  /** A healthy row says when it last synced, so every account row answers how fresh it is. */
-  private healthyNote(institution: Institution): Nullable<string> {
-    return institution.syncStatus !== 'syncing' && institution.lastSyncTimestamp
-      ? `Synced ${formatRelativeTime(institution.lastSyncTimestamp)}`
-      : null;
-  }
-
-  /** What is wrong with the connection, in words; null while it is healthy or merely syncing. */
-  public syncNote(institution: Institution): Nullable<string> {
-    if (this.needsReconnect(institution)) {
-      return 'Reconnect needed';
-    }
-    if (institution.syncStatus === 'failed') {
-      return 'Sync failed';
-    }
-    if (institution.syncStatus === 'dormant') {
-      return 'Dormant';
-    }
-    if (institution.syncStatus === 'syncing') {
-      return null;
-    }
-    if (!institution.lastSyncTimestamp) {
-      return 'Not synced yet';
-    }
-    const since = formatRelativeTime(institution.lastSyncTimestamp);
-    if (institution.syncStatus === 'retrying') {
-      return `Retrying ${since}`;
-    }
-    return institution.syncStatus === 'stale' ? `Stale ${since}` : null;
-  }
-
-  /** The avatar dot's accessible name: the sync note, or when it last synced for a healthy row. */
-  public statusLabel(institution: Institution): string {
-    if (institution.syncStatus === 'syncing') {
-      return 'Syncing…';
-    }
-    const since = institution.lastSyncTimestamp
-      ? formatRelativeTime(institution.lastSyncTimestamp)
-      : null;
-    return this.syncNote(institution) ?? `Last synced ${since ?? 'never'}`;
-  }
-
-  /** Open as the owner left it on this device, else the category's default (banks open, brokers closed). */
-  public isOpen(institution: Institution, category: AccountCategory): boolean {
-    return (
-      this.store.institutionOpen()[this.disclosureKey(institution)] ??
-      AccountsDisclosureUtils.defaultOpen(category)
-    );
-  }
-
-  public disclosureKey(institution: Institution): string {
-    return AccountsDisclosureUtils.key(institution);
-  }
-
-  public hiddenKey(institution: Institution): string {
-    return `${this.disclosureKey(institution)}:hidden`;
-  }
-
-  /** The "N hidden" row starts closed and stays as the owner left it on this device. */
-  public hiddenOpen(institution: Institution): boolean {
-    return this.store.institutionOpen()[this.hiddenKey(institution)] ?? false;
-  }
-
-  /** Both figures come from the API: the total is signed like the institution's own and already inside it. */
-  public hiddenLabel(institution: Institution): string {
-    const total = MoneyUtils.format(institution.hiddenTotal ?? 0, this.store.baseCurrency());
-    return `${institution.hiddenCount} hidden · ${total}`;
-  }
-
-  /** Whether any of a card's rows belongs to the visible (`hidden` false) or the hidden list. */
-  public hasRows(accounts: AccountBalanceItem[], hidden: boolean): boolean {
-    return accounts.some(account => !!account.hiddenReason === hidden);
-  }
-
-  public needsAttention(institution: Institution): boolean {
-    return institution.syncStatus === 'failed' || this.needsReconnect(institution);
-  }
-
-  /** Only the owner can fix it: the provider refused the credential (`reconnect_needed` comes from its health). */
-  public needsReconnect(institution: Pick<Institution, 'syncStatus'>): boolean {
-    return (
-      institution.syncStatus === 'reauth_required' || institution.syncStatus === 'reconnect_needed'
-    );
-  }
-
-  public attentionTitle(institution: Institution): string {
-    return this.needsReconnect(institution)
-      ? `${institution.name} needs reconnecting`
-      : `${institution.name} sync failed`;
-  }
-
-  public attentionDetail(institution: Institution): string {
-    const last = institution.lastSuccessfulSyncTimestamp;
-    if (!last) {
-      return 'No successful sync yet';
-    }
-    const since = formatRelativeTime(last);
-    return this.needsReconnect(institution)
-      ? `Balances frozen since ${since}`
-      : `Last synced ${since}`;
-  }
-
-  /** What is wrong with a side feed, in words: it has no sync line of its own, so its health label is all there is. */
-  public sideFeedProblem(feed: Pick<SideFeed, 'syncStatus'>): string {
-    return feed.syncStatus === 'reconnect_needed'
-      ? 'needs a new token; nothing from it is imported until then'
-      : 'sync is failing and retrying.';
-  }
-
-  public canReconnect(institution: Institution): boolean {
+  public canReconnect(institution: Pick<Institution, 'provider'>): boolean {
     return institution.provider in RECONNECT_TARGET;
-  }
-
-  public institutionMenu(institution: Institution): MenuItem[] {
-    return this.canReconnect(institution) ? RECONNECT_MENU : DISCONNECT_ONLY_MENU;
   }
 
   public onInstitutionAction(institution: Institution, action: string): void {

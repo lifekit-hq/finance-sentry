@@ -90,15 +90,18 @@
 
 <ng-template #headlineRow let-window let-sublabel="sublabel" let-id="id">
   <cmn-list-item-row [label]="'Book vs SPY'" [sublabel]="sublabel" [attr.data-testid]="id">
-    <span amount class="flex items-baseline gap-cmn-2 text-cmn-sm">
-      @if (window.headline; as headline) {
-        <fns-headline-badge [headline]="headline" label="Book return" />
-      }
-      <span [attr.data-testid]="id + '-returns'" class="tabular-nums text-text-primary">
-        {{ window.bookReturn }} vs {{ window.benchmarkReturn }}
+    <!-- The row's amount: the book against SPY, with QQQ as the muted second line. -->
+    <span amount class="flex flex-col items-end text-cmn-sm">
+      <span class="flex items-baseline gap-cmn-2">
+        @if (window.headline; as headline) {
+          <fns-headline-badge [headline]="headline" label="Book return" />
+        }
+        <span [attr.data-testid]="id + '-returns'" class="tabular-nums text-text-primary">
+          {{ window.bookReturn }} vs {{ window.benchmarkReturn }}
+        </span>
       </span>
       @if (window.qqqReturn; as qqqReturn) {
-        <span [attr.data-testid]="id + '-qqq'" class="tabular-nums text-text-secondary">
+        <span [attr.data-testid]="id + '-qqq'" class="text-cmn-xs tabular-nums text-text-secondary">
           QQQ {{ qqqReturn }}
         </span>
       }

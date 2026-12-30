@@ -28,3 +28,6 @@ export enum AppRoute {
 export const ASSET_DOSSIER_SYMBOL_PARAM = 'symbol';
 
 export const LEDGER_DECISION_ID_PARAM = 'id';
+
+/** The Decisions queue's query naming the proposal its detail opens on. */
+export const LEDGER_DECISION_QUERY_PARAM = 'decision';

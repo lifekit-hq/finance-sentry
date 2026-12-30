@@ -1,8 +1,8 @@
 import {TestBed} from '@angular/core/testing';
-import {provideRouter, Router} from '@angular/router';
+import {ActivatedRoute, convertToParamMap, provideRouter} from '@angular/router';
 import {ERROR_MESSAGES} from '@lifekit-hq/core';
-import {ASYNC_STATE_SHOW_DELAY_MS} from '@lifekit-hq/ui';
-import {EMPTY, NEVER, of} from 'rxjs';
+import {ASYNC_STATE_SHOW_DELAY_MS, CmnDrawerService} from '@lifekit-hq/ui';
+import {EMPTY, NEVER, of, Subject} from 'rxjs';
 import {beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 
 import {ERROR_MESSAGES_REGISTRY} from '../../../../core/errors/error-messages.registry';
@@ -10,7 +10,7 @@ import {
   GAIN_TEXT_CLASS,
   LOSS_TEXT_CLASS,
 } from '../../../../shared/constants/chart-colour/chart-colour.constants';
-import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
+import {LEDGER_DECISION_QUERY_PARAM} from '../../../../shared/enums/app-route/app-route.enum';
 import {
   type RecommendationDto,
   type RecommendationsResult,
@@ -69,20 +69,34 @@ describe('DecisionsComponent', () => {
   let revisionOpen: ReturnType<typeof vi.fn>;
   let thesisList: ReturnType<typeof vi.fn>;
 
-  const render = (result: RecommendationsResult) => {
+  let drawerOpen: ReturnType<typeof vi.fn>;
+
+  const providers = (linkedId: string | null = null) => [
+    provideRouter([]),
+    {
+      provide: ActivatedRoute,
+      useValue: {
+        snapshot: {
+          queryParamMap: convertToParamMap(
+            linkedId ? {[LEDGER_DECISION_QUERY_PARAM]: linkedId} : {}
+          ),
+        },
+      },
+    },
+    {provide: RecommendationService, useValue: {list}},
+    {provide: DecisionSheetService, useValue: {open}},
+    {provide: ScorecardService, useValue: {read}},
+    {provide: ThesisRevisionService, useValue: {list: revisionList}},
+    {provide: ThesisRevisionSheetService, useValue: {open: revisionOpen}},
+    {provide: ThesisService, useValue: {list: thesisList}},
+    // Below 1280px the page opens a proposal in the drawer; the detail has its own spec.
+    {provide: CmnDrawerService, useValue: {open: drawerOpen}},
+    {provide: ERROR_MESSAGES, useValue: ERROR_MESSAGES_REGISTRY},
+  ];
+
+  const render = (result: RecommendationsResult, linkedId: string | null = null) => {
     list.mockReturnValue(of(result));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        {provide: RecommendationService, useValue: {list}},
-        {provide: DecisionSheetService, useValue: {open}},
-        {provide: ScorecardService, useValue: {read}},
-        {provide: ThesisRevisionService, useValue: {list: revisionList}},
-        {provide: ThesisRevisionSheetService, useValue: {open: revisionOpen}},
-        {provide: ThesisService, useValue: {list: thesisList}},
-        {provide: ERROR_MESSAGES, useValue: ERROR_MESSAGES_REGISTRY},
-      ],
-    });
+    TestBed.configureTestingModule({providers: providers(linkedId)});
     const fixture = TestBed.createComponent(DecisionsComponent);
     fixture.detectChanges();
     return {fixture, host: fixture.nativeElement as HTMLElement};
@@ -96,6 +110,11 @@ describe('DecisionsComponent', () => {
     revisionList = vi.fn().mockReturnValue(of({pending: [], decided: []}));
     revisionOpen = vi.fn().mockReturnValue(of(undefined));
     thesisList = vi.fn().mockReturnValue(of([]));
+    drawerOpen = vi.fn(() => ({
+      beforeClose$: new Subject<void>(),
+      afterClosed: () => new Subject<void>(),
+      close: vi.fn(),
+    }));
   });
 
   it('says plainly that Finance Sentry never trades', () => {
@@ -117,18 +136,7 @@ describe('DecisionsComponent', () => {
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        {provide: RecommendationService, useValue: {list}},
-        {provide: DecisionSheetService, useValue: {open}},
-        {provide: ScorecardService, useValue: {read}},
-        {provide: ThesisRevisionService, useValue: {list: revisionList}},
-        {provide: ThesisRevisionSheetService, useValue: {open: revisionOpen}},
-        {provide: ThesisService, useValue: {list: thesisList}},
-        {provide: ERROR_MESSAGES, useValue: ERROR_MESSAGES_REGISTRY},
-      ],
-    });
+    TestBed.configureTestingModule({providers: providers()});
     const fixture = TestBed.createComponent(DecisionsComponent);
     fixture.detectChanges();
     vi.advanceTimersByTime(ASYNC_STATE_SHOW_DELAY_MS);
@@ -145,10 +153,11 @@ describe('DecisionsComponent', () => {
     const {host} = render({pending: [], decided: []});
 
     expect(host.textContent).toContain(DECISIONS_EMPTY_COPY.message);
-    expect(host.querySelector('[data-testid="decisions-pending"]')).toBeNull();
+    expect(host.querySelector('[data-testid^="decision-row-"]')).toBeNull();
   });
 
-  it('lists pending proposals oldest first as one-line rows: verb chip, ticker, value', () => {
+  // FIS-153: the concept's row, a 36px mark, the ticker, one muted fact line and the value on the right.
+  it('lists pending proposals oldest first as rows: mark, ticker, move and trigger, value', () => {
     const {host} = render({
       pending: [
         mkRecommendation({id: 'b', ticker: 'GRAB', createdAt: '2026-10-12T00:00:00Z'}),
@@ -168,23 +177,79 @@ describe('DecisionsComponent', () => {
       'decision-row-DRAM',
       'decision-row-GRAB',
     ]);
-    expect(rows[0].textContent).toContain('Exit');
-    expect(rows[0].textContent).toContain('DRAM');
+    expect(rows[0].querySelector('cmn-institution-avatar')?.getAttribute('size')).toBe('lg');
+    expect(rows[0].querySelector('[data-testid="row-name"]')?.textContent).toBe('DRAM');
+    const facts = Array.from(rows[0].querySelectorAll('[data-testid="row-facts"] span'));
+    expect(facts.map(f => f.textContent)).toEqual(['Exit', 'Risk rule breached']);
     expect(rows[0].textContent).toContain('$6,420');
     expect(rows[0].textContent).not.toContain('Invalidated if');
-    expect(host.querySelector('fns-recommendation-card')).toBeNull();
-    expect(host.querySelector('[data-testid="decisions-decided"]')).toBeNull();
+    expect(host.querySelector('[data-testid="decisions-pending-count"]')?.textContent).toBe('2');
+    expect(host.querySelector('fns-decision-detail')).toBeNull();
+    expect(host.querySelector('[data-testid="decided-row"]')).toBeNull();
     expect(host.textContent).toContain('No decisions in the last 30 days.');
   });
 
-  it("pushes the proposal's detail when its row is pressed", () => {
-    const pending = mkRecommendation({id: 'rec-9'});
-    const {host} = render({pending: [pending], decided: []});
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  describe('detail', () => {
+    const GRAB = mkRecommendation({id: 'rec-9'});
+    const NVDA = mkRecommendation({
+      id: 'rec-7',
+      ticker: 'NVDA',
+      status: 'Confirmed',
+      execution: 'Executed',
+      decidedAt: '2026-10-05T00:00:00Z',
+    });
 
-    host.querySelector<HTMLElement>('[data-testid="decision-row-GRAB"] button')?.click();
+    // FIS-153: tapping a row never leaves the page; below 1280px the detail is a bottom sheet.
+    it('opens a pressed row in the sheet, the whole row one button', () => {
+      const {fixture, host} = render({pending: [GRAB], decided: [NVDA]});
+      const row = host.querySelector('[data-testid="decision-row-GRAB"]');
 
-    expect(navigate).toHaveBeenCalledWith([AppRoute.LedgerDecision, 'rec-9']);
+      expect(row?.querySelectorAll('button')).toHaveLength(1);
+      row?.querySelector<HTMLButtonElement>('button')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.store.selected()?.id).toBe('rec-9');
+      expect(drawerOpen).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({title: 'Decision'})
+      );
+    });
+
+    it('opens a decided row too, so what was recorded is one press away', () => {
+      const {fixture, host} = render({pending: [GRAB], decided: [NVDA]});
+
+      host.querySelector<HTMLButtonElement>('[data-testid="decided-row"] button')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.store.selected()?.id).toBe('rec-7');
+      expect(fixture.componentInstance.detailOpen()).toBe(true);
+    });
+
+    it('steps with the arrow keys from the last pending row into the decided ones', () => {
+      const {fixture} = render({pending: [GRAB], decided: [NVDA]});
+      const page = fixture.componentInstance;
+
+      page.select(GRAB);
+      page.step(1);
+      expect(page.store.selected()?.id).toBe('rec-7');
+      page.step(1);
+      expect(page.store.selected()?.id).toBe('rec-7');
+      page.step(-1);
+      expect(page.store.selected()?.id).toBe('rec-9');
+    });
+
+    it('opens the proposal a link names once the queue has loaded', () => {
+      const {fixture} = render({pending: [GRAB], decided: [NVDA]}, 'rec-7');
+
+      expect(fixture.componentInstance.detailOpen()).toBe(true);
+      expect(fixture.componentInstance.store.selected()?.id).toBe('rec-7');
+    });
+
+    it('stays on the queue when a link names no proposal in it', () => {
+      const {fixture} = render({pending: [GRAB], decided: []}, 'gone');
+
+      expect(fixture.componentInstance.detailOpen()).toBe(false);
+    });
   });
 
   it("shows decided outcomes with the owner's decision valued against the S&P 500, toned by sign", () => {
@@ -252,26 +317,35 @@ describe('DecisionsComponent', () => {
     });
 
     expect(host.textContent).toContain('Nothing is waiting on you.');
-    const rows = Array.from(host.querySelectorAll('[data-testid="decisions-decided"] li'));
+    const rows = Array.from(host.querySelectorAll('[data-testid="decided-row"]'));
     expect(rows).toHaveLength(8);
-    expect(rows[0].textContent).toContain('Placed at the broker');
-    expect(rows[0].textContent).toContain('Oct 5, 2026');
-    expect(rows[1].textContent).toContain('Rejected: Still a core holding.');
-    expect(rows[4].textContent).toContain('Not placed within a week');
-    expect(rows[6].textContent).toContain('Oct 19, 2026');
-    const excess = Array.from(host.querySelectorAll('[data-testid="decisions-excess"]'));
-    expect(excess.map(e => e.textContent?.trim())).toEqual([
-      'decision +3.2 pts vs S&P 500',
-      'decision +1.5 pts vs S&P 500',
-      'decision -2.0 pts vs S&P 500',
-      'decision -4.0 pts vs S&P 500',
-      'name +0.8 pts vs S&P 500',
+    const facts = (row: Element) =>
+      Array.from(row.querySelectorAll('[data-testid="row-facts"] span')).map(f => f.textContent);
+    expect(facts(rows[0])).toEqual(['Add', 'Placed']);
+    expect(facts(rows[1])).toEqual(['Exit', 'Rejected']);
+    expect(facts(rows[4])).toEqual(['Trim', 'Not placed']);
+    expect(facts(rows[6])).toEqual(['Trim', 'Expired']);
+    const figures = Array.from(host.querySelectorAll('[data-testid="decisions-excess-figure"]'));
+    expect(figures.map(e => e.textContent?.trim())).toEqual([
+      '+3.2 pts',
+      '+1.5 pts',
+      '-2.0 pts',
+      '-4.0 pts',
+      '+0.8 pts',
     ]);
-    expect(excess[0].className).toContain(GAIN_TEXT_CLASS);
-    expect(excess[1].className).toContain(GAIN_TEXT_CLASS);
-    expect(excess[2].className).toContain(LOSS_TEXT_CLASS);
-    expect(excess[3].className).toContain(LOSS_TEXT_CLASS);
-    expect(excess[4].className).toContain('text-text-secondary');
+    const bases = Array.from(host.querySelectorAll('[data-testid="decisions-excess"]'));
+    expect(bases.map(e => e.lastElementChild?.textContent?.trim())).toEqual([
+      'decision vs S&P 500',
+      'decision vs S&P 500',
+      'decision vs S&P 500',
+      'decision vs S&P 500',
+      'name vs S&P 500',
+    ]);
+    expect(figures[0].className).toContain(GAIN_TEXT_CLASS);
+    expect(figures[1].className).toContain(GAIN_TEXT_CLASS);
+    expect(figures[2].className).toContain(LOSS_TEXT_CLASS);
+    expect(figures[3].className).toContain(LOSS_TEXT_CLASS);
+    expect(figures[4].className).toContain('text-text-secondary');
     expect(rows[4].querySelector('[data-testid="decisions-excess"]')).toBeNull();
     expect(rows[6].querySelector('[data-testid="decisions-excess"]')).toBeNull();
     expect(rows[7].querySelector('[data-testid="decisions-excess"]')).toBeNull();

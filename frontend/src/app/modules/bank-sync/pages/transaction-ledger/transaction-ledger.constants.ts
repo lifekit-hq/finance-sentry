@@ -6,7 +6,7 @@ export const LEDGER_PERIOD_EMPTY_PHRASES: Readonly<Record<LedgerPeriod, string>>
   '3m': 'the last 3 months',
 };
 
-/** Closes "<amount> out …" in the summary line: names the period the figure covers. */
+/** Closes "Spent …" above the lead's figure: names the period the figure covers. */
 export const LEDGER_PERIOD_OUTFLOW_PHRASES: Readonly<Record<LedgerPeriod, string>> = {
   'this-month': 'this month',
   'last-month': 'last month',

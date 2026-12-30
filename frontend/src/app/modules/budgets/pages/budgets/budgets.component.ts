@@ -1,46 +1,56 @@
-import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
-import {type Params, RouterLink} from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import {type Params} from '@angular/router';
 import {
   AlertComponent,
   AsyncStateComponent,
   CardComponent,
+  ListItemRowComponent,
+  ListSectionComponent,
   MonthStepperComponent,
+  type Nullable,
   PageComponent,
   PageScrollComponent,
   SkeletonComponent,
-  TagComponent,
 } from '@lifekit-hq/ui';
 
-import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
+import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
-import {CategoryColourUtils} from '../../../../shared/utils/category-colour.utils';
-import {ChartColorUtils} from '../../../../shared/utils/chart-color.utils';
 import {DateUtils} from '../../../../shared/utils/date.utils';
-import {
-  BUDGET_NEAR_LIMIT_PCT,
-  BUDGETS_LOAD_ERROR_MESSAGE,
-} from '../../constants/budget/budget.constants';
+import {BudgetDetailComponent} from '../../components/budget-detail/budget-detail.component';
+import {BudgetMarkComponent} from '../../components/budget-mark/budget-mark.component';
+import {BUDGETS_LOAD_ERROR_MESSAGE} from '../../constants/budget/budget.constants';
+import {type BudgetSummaryItem} from '../../models/budget/budget.model';
 import {BudgetsStore} from '../../store/budgets/budgets.store';
 import {BudgetEstimateUtils} from '../../utils/budget-estimate.utils';
 
-const PCT_MAX = 100;
-const SKELETON_CARDS = 3;
+const SKELETON_ROWS = 3;
 
 @Component({
   selector: 'fns-budgets',
   imports: [
-    PageComponent,
-    PageScrollComponent,
-    RouterLink,
     AlertComponent,
     AsyncStateComponent,
+    BudgetDetailComponent,
+    BudgetMarkComponent,
     CardComponent,
+    ListItemRowComponent,
+    ListSectionComponent,
     MoneyPipe,
     MonthStepperComponent,
+    PageComponent,
+    PageScrollComponent,
+    RowTextComponent,
     SkeletonComponent,
-    TagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [BudgetsStore],
@@ -50,10 +60,9 @@ export class BudgetsComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(BudgetsStore);
-  public readonly transactionsRoute = AppRoute.Transactions;
-  public readonly skeletonCards = Array.from({length: SKELETON_CARDS});
-  // The cards belong to one month, so a failed or pending month never keeps the previous
-  // month's cards on screen (`hasData: false`): it shows the skeleton or the error instead.
+  public readonly skeletonRows = SKELETON_ROWS;
+  // The rows belong to one month, so a failed or pending month never keeps the previous
+  // month's rows on screen (`hasData: false`): it shows the skeleton or the error instead.
   public readonly view = computed(() =>
     AsyncViewUtils.resolve({
       isLoading: this.store.status() === 'loading',
@@ -75,36 +84,60 @@ export class BudgetsComponent {
       : `Estimates are learned from at least ${this.store.minHistoryMonths()} months of bank history; ${this.store.historyMonthsUsed()} so far.`
   );
 
-  public readonly nearLimitPct = BUDGET_NEAR_LIMIT_PCT;
   public readonly currentMonth = new Date();
+  public readonly detailOpen = signal(false);
+  public readonly selectedCategory = signal<Nullable<string>>(null);
+  public readonly selected = computed(
+    () => this.store.items().find(item => item.category === this.selectedCategory()) ?? null
+  );
+  public readonly kind = computed(() =>
+    AsyncViewUtils.splitKind(this.view().status === 'loading', this.store.items().length)
+  );
 
-  public categoryColor(category: string): string {
-    return ChartColorUtils.css(CategoryColourUtils.of(category));
+  constructor() {
+    effect(() => {
+      if (this.detailOpen() && !this.selected()) {
+        untracked(() => this.detailOpen.set(false));
+      }
+    });
   }
 
-  public barPct(spent: number, estimate: number): number {
-    return BudgetEstimateUtils.usedPct(spent, estimate);
+  public select(item: BudgetSummaryItem): void {
+    this.selectedCategory.set(item.category);
+    this.detailOpen.set(true);
   }
 
-  public pacePct(paceRatio: number): number {
-    return Math.round(paceRatio * PCT_MAX);
-  }
-
-  public barColor(spent: number, estimate: number, category: string): string {
-    if (spent > estimate) {
-      return 'var(--color-status-error)';
+  /** ArrowDown and ArrowUp in the list move the selection one row. */
+  public step(direction: 1 | -1): void {
+    const items = this.store.items();
+    const current = items.findIndex(item => item.category === this.selectedCategory());
+    const next = items[Math.min(items.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next);
     }
-    if (this.barPct(spent, estimate) >= BUDGET_NEAR_LIMIT_PCT) {
-      return 'var(--color-status-warning)';
+  }
+
+  public facts(item: BudgetSummaryItem): string[] {
+    return BudgetEstimateUtils.rowFacts(item);
+  }
+
+  public warning(item: BudgetSummaryItem): Nullable<string> {
+    return BudgetEstimateUtils.warning(item);
+  }
+
+  public leadAmount(item: BudgetSummaryItem): number {
+    return BudgetEstimateUtils.leadAmount(item);
+  }
+
+  public leadBasis(item: BudgetSummaryItem): string {
+    return BudgetEstimateUtils.leadBasis(item);
+  }
+
+  /** The ledger filtered to the line's debits within the month; null for a line no category filter can find. */
+  public transactionsParams(category: string): Nullable<Params> {
+    if (!BudgetEstimateUtils.hasTransactionCategory(category)) {
+      return null;
     }
-    return this.categoryColor(category);
-  }
-
-  public hasTransactions(category: string): boolean {
-    return BudgetEstimateUtils.hasTransactionCategory(category);
-  }
-
-  public transactionsParams(category: string): Params {
     const year = this.store.selectedYear();
     const month = this.store.selectedMonth();
     const from = DateUtils.isoDateUtc(new Date(Date.UTC(year, month - 1, 1)));
