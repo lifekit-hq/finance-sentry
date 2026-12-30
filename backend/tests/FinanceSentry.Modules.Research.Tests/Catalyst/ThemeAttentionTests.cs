@@ -232,9 +232,18 @@ public sealed class ThemeAttentionTests
         _gdelt.Asked.Should().BeEquivalentTo("HBM memory", "DRAM prices");
     }
 
+    [Fact]
+    public void Job_IsRetriedSeveralTimes_SoAThrottledPhraseGetsFreshPasses()
+    {
+        var retry = typeof(ThemeAttentionRefreshJob).GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
+            .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
+
+        retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
+    }
+
     // Reported by the error tracker: GDELT answered HTTP 429 to every try of a phrase and the refresher logged it at Error, which
-    // the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are
-    // for, so nothing on that path reaches Error, and the attempt still fails so Hangfire retries it.
+    // the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are for, so nothing on
+    // that path reaches Error, and the attempt still fails so Hangfire retries it.
     [Fact]
     public async Task Job_WhenGdeltKeepsThrottlingAPhrase_FailsTheAttempt_WithoutLoggingAnError()
     {
@@ -262,19 +271,16 @@ public sealed class ThemeAttentionTests
         entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("ThemeAttentionRefreshJob") && e.Message.Contains("fetch-volume"));
     }
 
-    private static Hangfire.AutomaticRetryAttribute Retry => typeof(ThemeAttentionRefreshJob)
-        .GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
-        .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
-
-    [Fact]
-    public void Job_IsRetriedSeveralTimes_SoAThrottledPhraseGetsFreshPasses()
-        => Retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
-
     // The same tracker report: Hangfire logs a job's last failed attempt at Error itself, so a phrase GDELT still refused after the
     // last retry would reach the tracker through Hangfire's line. The job logs every failed attempt at the level its cause deserves.
     [Fact]
     public void Job_LeavesItsFailureLinesToItself_NotToHangfire()
-        => Retry.LogEvents.Should().BeFalse();
+    {
+        var retry = typeof(ThemeAttentionRefreshJob).GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
+            .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
+
+        retry.LogEvents.Should().BeFalse();
+    }
 
     [Fact]
     public async Task Refresh_AStoreFailure_NamesTheStoreStep()
