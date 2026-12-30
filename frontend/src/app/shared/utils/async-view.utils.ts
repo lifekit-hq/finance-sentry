@@ -1,5 +1,5 @@
 import {formatDate} from '@angular/common';
-import {type Nullable} from '@lifekit-hq/ui';
+import {type Nullable, type PageKind} from '@lifekit-hq/ui';
 
 import {APP_LOCALE} from '../constants/date/date.constants';
 import {type AsyncView, type AsyncViewInput} from '../models/async-view/async-view.model';
@@ -34,6 +34,14 @@ export class AsyncViewUtils {
       };
     }
     return {status: 'success', errorMessage: '', offlineNotice: null};
+  }
+
+  /**
+   * A split page keeps its pane only while a row could fill it: as rows load, or once there are
+   * some. Loaded or failed with none, it is a plain list, so no pane asks to choose from nothing.
+   */
+  public static splitKind(isLoading: boolean, rowCount: number): PageKind {
+    return isLoading || rowCount > 0 ? 'split' : 'list';
   }
 
   public static lastSyncedLabel(lastSyncedAt: Nullable<number>, now: Date = new Date()): string {

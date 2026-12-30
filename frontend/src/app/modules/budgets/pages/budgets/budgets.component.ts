@@ -90,6 +90,9 @@ export class BudgetsComponent {
   public readonly selected = computed(
     () => this.store.items().find(item => item.category === this.selectedCategory()) ?? null
   );
+  public readonly kind = computed(() =>
+    AsyncViewUtils.splitKind(this.view().status === 'loading', this.store.items().length)
+  );
 
   constructor() {
     effect(() => {

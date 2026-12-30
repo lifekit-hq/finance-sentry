@@ -2,7 +2,7 @@
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Watching"
-  kind="split"
+  [kind]="kind()"
   fill
 >
   <p class="text-cmn-sm text-text-secondary">

@@ -2,7 +2,7 @@
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Subscription"
-  kind="split"
+  [kind]="kind()"
   fill
 >
   <p class="text-cmn-sm text-text-secondary">Recurring charges detected from your transactions</p>

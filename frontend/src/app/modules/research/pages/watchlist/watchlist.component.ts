@@ -117,6 +117,9 @@ export class WatchlistComponent {
   public readonly selected = computed(
     () => this.store.rows().find(row => row.id === this.selectedId()) ?? null
   );
+  public readonly kind = computed(() =>
+    AsyncViewUtils.splitKind(this.view().status === 'loading', this.store.rows().length)
+  );
 
   constructor() {
     // A removed name's sheet or pane closes rather than stay open empty.

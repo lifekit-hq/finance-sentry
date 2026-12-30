@@ -2,7 +2,7 @@
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Decision"
-  kind="split"
+  [kind]="kind()"
   fill
 >
   <cmn-prose>

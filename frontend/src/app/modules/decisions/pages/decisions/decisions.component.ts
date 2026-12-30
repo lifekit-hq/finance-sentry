@@ -1,4 +1,12 @@
-import {ChangeDetectionStrategy, Component, effect, inject, signal, untracked} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AsyncStateComponent,
   CardComponent,
@@ -17,6 +25,7 @@ import {
   LOSS_TEXT_CLASS,
 } from '../../../../shared/constants/chart-colour/chart-colour.constants';
 import {type RecommendationDto} from '../../../../shared/models/recommendation/recommendation.model';
+import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DecisionDetailComponent} from '../../components/decision-detail/decision-detail.component';
 import {ThesisRevisionsSectionComponent} from '../../components/thesis-revisions-section/thesis-revisions-section.component';
 import {
@@ -82,6 +91,12 @@ export class DecisionsComponent {
     loss: LOSS_TEXT_CLASS,
   };
   public readonly detailOpen = signal(false);
+  public readonly kind = computed(() =>
+    AsyncViewUtils.splitKind(
+      this.store.view().status === 'loading',
+      this.store.pending().length + this.store.decided().length
+    )
+  );
 
   constructor() {
     this.awaitingLink = this.store.selectedId() !== null;

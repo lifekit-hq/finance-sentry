@@ -173,6 +173,9 @@ export class SubscriptionsComponent {
   public readonly selected = computed(
     () => this.listed().find(item => item.row.id === this.selectedId()) ?? null
   );
+  public readonly kind = computed(() =>
+    AsyncViewUtils.splitKind(this.view().status === 'loading', this.listed().length)
+  );
 
   constructor() {
     inject(CmnPageActionsService)
