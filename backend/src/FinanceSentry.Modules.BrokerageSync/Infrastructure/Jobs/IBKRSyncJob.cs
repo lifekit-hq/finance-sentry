@@ -84,12 +84,13 @@ public sealed class IBKRSyncJob(
             }
             catch (Exception ex)
             {
-                logger.LogError(
+                var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
+                logger.Log(
+                    SyncFailureLogLevel.Of(failure),
                     ex,
                     "Failed to sync IBKR holdings for user {UserId}",
                     credential.UserId);
 
-                var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
                 var evaluation = await connectionHealth.RecordFailureAsync(
                     HealthSubject(credential),
                     credential.Health,
