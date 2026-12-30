@@ -1,4 +1,4 @@
-import {DatePipe} from '@angular/common';
+import {DatePipe, NgTemplateOutlet} from '@angular/common';
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {ButtonComponent, CardComponent, type Nullable, TagComponent} from '@lifekit-hq/ui';
@@ -30,6 +30,7 @@ import {RecommendationSizePipe} from '../../pipes/recommendation.pipe';
     ButtonComponent,
     CardComponent,
     DatePipe,
+    NgTemplateOutlet,
     RecommendationSizePipe,
     RouterLink,
     ScorecardVerdictComponent,
@@ -45,6 +46,8 @@ export class RecommendationCardComponent {
   public readonly linkTicker = input(false);
   /** Off on the decision detail, which pins Reject and Confirm to the screen's foot instead. */
   public readonly showActions = input(true);
+  /** Off in the Decisions detail, whose pane or sheet is already the surface: no box inside a box. */
+  public readonly framed = input(true);
   /** The ticker's scorecard and verdict word; absent while it loads or when it could not be read. */
   public readonly scorecard = input<Nullable<ScorecardDto>>(null);
   public readonly decide = output<RecommendationVerdict>();

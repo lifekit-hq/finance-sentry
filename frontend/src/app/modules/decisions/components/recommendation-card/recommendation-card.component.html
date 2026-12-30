@@ -1,5 +1,15 @@
 @let rec = recommendation();
-<cmn-card [attr.data-testid]="'recommendation-card-' + rec.ticker">
+@if (framed()) {
+  <cmn-card [attr.data-testid]="'recommendation-card-' + rec.ticker">
+    <ng-container [ngTemplateOutlet]="record" />
+  </cmn-card>
+} @else {
+  <div [attr.data-testid]="'recommendation-card-' + rec.ticker">
+    <ng-container [ngTemplateOutlet]="record" />
+  </div>
+}
+
+<ng-template #record>
   <article
     [attr.aria-label]="actionLabel[rec.action] + ' ' + rec.ticker"
     class="flex flex-col gap-cmn-4"
@@ -82,4 +92,4 @@
       </footer>
     }
   </article>
-</cmn-card>
+</ng-template>

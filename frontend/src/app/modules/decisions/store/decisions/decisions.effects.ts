@@ -5,7 +5,7 @@ import {type Nullable} from '@lifekit-hq/ui';
 import {rxMethod} from '@ngrx/signals/rxjs-interop';
 import {catchError, EMPTY, exhaustMap, filter, from, mergeMap, pipe, switchMap, tap} from 'rxjs';
 
-import {LEDGER_DECISION_ID_PARAM} from '../../../../shared/enums/app-route/app-route.enum';
+import {LEDGER_DECISION_QUERY_PARAM} from '../../../../shared/enums/app-route/app-route.enum';
 import {
   type RecommendationDto,
   type RecommendationsResult,
@@ -24,6 +24,7 @@ interface EffectsStore {
   applyDecision(decided: RecommendationDto): void;
   select(id: Nullable<string>): void;
   selectedId: Signal<Nullable<string>>;
+  scorecards: Signal<Record<string, ScorecardDto>>;
   setScorecard(card: ScorecardDto): void;
 }
 
@@ -72,6 +73,13 @@ export function decisionsEffects(store: EffectsStore) {
         )
       )
     ),
+    /** Opens a proposal in the detail; a pending one reads its ticker's verdict once. */
+    choose(rec: RecommendationDto): void {
+      store.select(rec.id);
+      if (rec.status === 'Pending' && !(rec.ticker in store.scorecards())) {
+        loadScorecards([rec.ticker]);
+      }
+    },
     /** Opens the Confirm or Reject sheet; a recorded verdict moves the proposal to the decided list. */
     decide: rxMethod<{recommendation: RecommendationDto; verdict: RecommendationVerdict}>(
       pipe(
@@ -83,11 +91,11 @@ export function decisionsEffects(store: EffectsStore) {
   };
 }
 
-/** The queue opens on no proposal; a detail route names one by id. */
+/** The queue opens on no proposal; a `?decision=` link names one by id. */
 export function decisionsHooks(store: {
   load: () => void;
   select: (id: Nullable<string>) => void;
 }): void {
-  store.select(inject(ActivatedRoute).snapshot.paramMap.get(LEDGER_DECISION_ID_PARAM));
+  store.select(inject(ActivatedRoute).snapshot.queryParamMap.get(LEDGER_DECISION_QUERY_PARAM));
   store.load();
 }
