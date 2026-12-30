@@ -72,7 +72,7 @@ public sealed partial class SwallowedFailureGuardTests
     [Fact]
     public void Every_swallowing_catch_all_has_a_verdict()
     {
-        var found = SourceFiles()
+        var found = BackendSource.Files(ScannedRoots)
             .Select(f => (File: f.Relative, Count: CountSwallowingCatchAlls(File.ReadAllText(f.Full))))
             .Where(f => f.Count > 0)
             .ToDictionary(f => f.File, f => f.Count);
@@ -177,32 +177,6 @@ public sealed partial class SwallowedFailureGuardTests
         }
 
         throw new InvalidOperationException($"Unbalanced '{opener}' at {open}.");
-    }
-
-    private static IEnumerable<(string Full, string Relative)> SourceFiles()
-    {
-        var src = RepoSrc();
-        foreach (var root in ScannedRoots)
-        {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(src, root), "*.cs", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(src, file).Replace('\\', '/');
-                if (relative.Contains("/obj/") || relative.Contains("/bin/") || relative.Contains("/Migrations/"))
-                    continue;
-                yield return (file, relative);
-            }
-        }
-    }
-
-    private static string RepoSrc()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "backend", "src");
-            if (Directory.Exists(candidate)) return candidate;
-        }
-
-        throw new DirectoryNotFoundException($"backend/src not found above {AppContext.BaseDirectory}");
     }
 
     [GeneratedRegex(@"//[^\n]*")]
