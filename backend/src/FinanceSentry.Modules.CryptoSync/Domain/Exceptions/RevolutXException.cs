@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace FinanceSentry.Modules.CryptoSync.Domain.Exceptions;
 
 /// <summary>
@@ -23,6 +25,14 @@ public sealed class RevolutXException : CryptoExchangeException
     {
         VenueStatusCode = innerException is HttpRequestException { StatusCode: { } status } ? (int)status : null;
     }
+
+    /// <summary>
+    /// A non-success answer, by its status alone: Revolut X sends no error code. Its message stays out of this
+    /// exception and the inner one alike, as both reach logs, the credential's last sync error and the error tracker,
+    /// and no scrub rule can tell a venue's plain-text or HTML body apart from the rest of a message.
+    /// </summary>
+    public static RevolutXException ApiError(HttpStatusCode status) =>
+        new($"Revolut X API error: HTTP {(int)status}.", new HttpRequestException($"HTTP {(int)status}", inner: null, status));
 
     public static RevolutXException UnreadableKey(string message) => new(message) { IsUnreadableKey = true };
 }

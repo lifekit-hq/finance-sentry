@@ -59,7 +59,7 @@ public class CryptoControllerConnectContractTests(CryptoApiFactory factory) : IC
     {
         _factory.AdapterMock
             .Setup(a => a.ValidateCredentialsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new BinanceException("Invalid API key."));
+            .ThrowsAsync(BinanceException.ApiError(401, -2015));
 
         _factory.CredentialRepoMock
             .Setup(r => r.GetAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -284,7 +284,7 @@ public class CryptoControllerRevolutXContractTests(CryptoApiFactory factory) : I
             .ReturnsAsync((ExchangeCredential?)null);
         _factory.RevolutXAdapterMock
             .Setup(a => a.ValidateCredentialsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException("Revolut X API error (HTTP 401): Unauthorized"));
+            .ThrowsAsync(RevolutXException.ApiError(HttpStatusCode.Unauthorized));
 
         var response = await _client.PostAsJsonAsync("/api/v1/crypto/revolut-x/connect",
             new { ApiKey = "key", PrivateKey = "pem" });

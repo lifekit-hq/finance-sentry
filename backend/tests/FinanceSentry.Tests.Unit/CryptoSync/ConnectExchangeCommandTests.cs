@@ -122,7 +122,7 @@ public class ConnectExchangeCommandTests
         GivenNoCredential(userId, CryptoExchangeProvider.RevolutX);
         _revolutX
             .Setup(a => a.ValidateCredentialsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException("Revolut X API error (HTTP 401): Unauthorized"));
+            .ThrowsAsync(RevolutXException.ApiError(System.Net.HttpStatusCode.Unauthorized));
 
         var act = () => CreateHandler().Handle(
             new ConnectExchangeCommand(userId, CryptoExchangeProvider.RevolutX, "key", "pem"), default);

@@ -130,9 +130,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.RevolutX, MakeCredential(userId, CryptoExchangeProvider.RevolutX));
 
-        var rejected = new RevolutXException(
-            "Revolut X API error (HTTP 401): Unauthorized",
-            new HttpRequestException("Unauthorized", null, System.Net.HttpStatusCode.Unauthorized));
+        var rejected = RevolutXException.ApiError(HttpStatusCode.Unauthorized);
         _syncHandler
             .Setup(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(rejected);
@@ -152,9 +150,7 @@ public class CryptoExchangeSyncJobTests
 
         _syncHandler
             .Setup(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException(
-                "Revolut X API error (HTTP 503): down",
-                new HttpRequestException("down", null, System.Net.HttpStatusCode.ServiceUnavailable)));
+            .ThrowsAsync(RevolutXException.ApiError(HttpStatusCode.ServiceUnavailable));
 
         var thrown = await CreateRevolutXJob().Invoking(j => j.ExecuteAsync())
             .Should().ThrowAsync<AggregateException>();
@@ -180,9 +176,7 @@ public class CryptoExchangeSyncJobTests
             .ReturnsAsync(new UserAlertPreferences(false, 0m, SyncFailureAlerts: true));
         _syncHandler
             .Setup(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RevolutXException(
-                "Revolut X rejected the key.",
-                new HttpRequestException("401", inner: null, HttpStatusCode.Unauthorized)));
+            .ThrowsAsync(RevolutXException.ApiError(HttpStatusCode.Unauthorized));
 
         // A 401 is a suspicion: the refusal 30 minutes later confirms it.
         await RunShadowTicksAsync(CryptoExchangeProvider.RevolutX, 3);
@@ -246,7 +240,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500));
+        GivenSyncFails(BinanceException.ApiError(500));
 
         await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 2);
         VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
@@ -265,7 +259,7 @@ public class CryptoExchangeSyncJobTests
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
         GivenSyncFails(new CryptoTradeHistoryException(
-            CryptoExchangeProvider.Binance, ["BTC"], new BinanceException("HTTP 429", venueStatusCode: 429)));
+            CryptoExchangeProvider.Binance, ["BTC"], BinanceException.ApiError(429)));
 
         await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 1);
 
@@ -279,7 +273,7 @@ public class CryptoExchangeSyncJobTests
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
         GivenSyncFails(new CryptoTradeHistoryException(
-            CryptoExchangeProvider.Binance, ["BTC"], new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401)));
+            CryptoExchangeProvider.Binance, ["BTC"], BinanceException.ApiError(401, -2015)));
 
         await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 2);
 
@@ -320,7 +314,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401));
+        GivenSyncFails(BinanceException.ApiError(401, -2015));
 
         await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
         VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
@@ -337,7 +331,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
-        var rejected = new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401);
+        var rejected = BinanceException.ApiError(401, -2015);
         _syncHandler
             .SetupSequence(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(rejected)
@@ -375,7 +369,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Binance refused the call.", binanceErrorCode: binanceCode, venueStatusCode: status));
+        GivenSyncFails(BinanceException.ApiError(status, binanceCode));
 
         await RunShadowTicksAsync(CryptoExchangeProvider.Binance, 1);
         VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
@@ -393,11 +387,11 @@ public class CryptoExchangeSyncJobTests
         GivenAlertsOn(userId);
         _syncHandler
             .SetupSequence(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new BinanceException("HTTP 500", venueStatusCode: 500))
-            .ThrowsAsync(new BinanceException("HTTP 500", venueStatusCode: 500))
+            .ThrowsAsync(BinanceException.ApiError(500))
+            .ThrowsAsync(BinanceException.ApiError(500))
             .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow))
-            .ThrowsAsync(new BinanceException("HTTP 500", venueStatusCode: 500))
-            .ThrowsAsync(new BinanceException("HTTP 500", venueStatusCode: 500));
+            .ThrowsAsync(BinanceException.ApiError(500))
+            .ThrowsAsync(BinanceException.ApiError(500));
 
         await RunTicks(() => CreateBinanceJob().ExecuteAsync(), 5);
 
@@ -408,11 +402,11 @@ public class CryptoExchangeSyncJobTests
 
     public static TheoryData<Exception, FailureClass, FailureStrength> ShadowFailureCases => new()
     {
-        { new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401), FailureClass.Credential, FailureStrength.Definitive },
-        { new BinanceException("Unauthorized", venueStatusCode: 401), FailureClass.Credential, FailureStrength.Suspect },
-        { new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500), FailureClass.Transient, FailureStrength.Definitive },
-        { new CryptoTradeHistoryException(CryptoExchangeProvider.Binance, ["BTC"], new BinanceException("HTTP 429", venueStatusCode: 429)), FailureClass.RateLimited, FailureStrength.Definitive },
-        { new BinanceException("Binance refused the call.", binanceErrorCode: -1021, venueStatusCode: 400), FailureClass.Unknown, FailureStrength.Definitive },
+        { BinanceException.ApiError(401, -2015), FailureClass.Credential, FailureStrength.Definitive },
+        { BinanceException.ApiError(401), FailureClass.Credential, FailureStrength.Suspect },
+        { BinanceException.ApiError(500), FailureClass.Transient, FailureStrength.Definitive },
+        { new CryptoTradeHistoryException(CryptoExchangeProvider.Binance, ["BTC"], BinanceException.ApiError(429)), FailureClass.RateLimited, FailureStrength.Definitive },
+        { BinanceException.ApiError(400, -1021), FailureClass.Unknown, FailureStrength.Definitive },
         { new ExchangeCredentialUnreadableException(CryptoExchangeProvider.Binance, new System.Security.Cryptography.CryptographicException("tag")), FailureClass.Credential, FailureStrength.Definitive },
         { new InvalidOperationException("boom"), FailureClass.Unknown, FailureStrength.Definitive },
     };
@@ -461,7 +455,7 @@ public class CryptoExchangeSyncJobTests
         var credential = MakeCredential(userId);
         GivenActive(CryptoExchangeProvider.Binance, credential);
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500));
+        GivenSyncFails(BinanceException.ApiError(500));
         var shadow = ShadowRecorders.Create(_time, _options);
         BinanceSyncJob CreateJobWithShadow() => CreateBinanceJob(shadow);
 
@@ -509,8 +503,8 @@ public class CryptoExchangeSyncJobTests
         GivenActive(provider, MakeCredential(userId, provider));
         GivenAlertsOn(userId);
         GivenSyncFails(provider == CryptoExchangeProvider.Binance
-            ? new BinanceException("Binance refused the call.", binanceErrorCode: -1021, venueStatusCode: 400)
-            : new RevolutXException("Revolut X API error (HTTP 400): bad", new HttpRequestException("bad", null, HttpStatusCode.BadRequest)));
+            ? BinanceException.ApiError(400, -1021)
+            : RevolutXException.ApiError(HttpStatusCode.BadRequest));
 
         // Shadow: the legacy streak alerts a non-transient failure once the next tick fails too, and the all-failed run throws.
         await RunShadowTicksAsync(provider, 2);
@@ -529,9 +523,7 @@ public class CryptoExchangeSyncJobTests
     {
         GivenPolicyDrives(CryptoExchangeProvider.RevolutX);
         GivenActive(CryptoExchangeProvider.RevolutX, MakeCredential(Guid.NewGuid(), CryptoExchangeProvider.RevolutX));
-        GivenSyncFails(new RevolutXException(
-            "Revolut X API error (HTTP 401): Unauthorized",
-            new HttpRequestException("Unauthorized", null, HttpStatusCode.Unauthorized)));
+        GivenSyncFails(RevolutXException.ApiError(HttpStatusCode.Unauthorized));
 
         await CreateRevolutXJob().Invoking(j => j.ExecuteAsync()).Should().NotThrowAsync();
     }
@@ -544,7 +536,7 @@ public class CryptoExchangeSyncJobTests
         var credential = MakeCredential(userId);
         GivenActive(CryptoExchangeProvider.Binance, credential);
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401));
+        GivenSyncFails(BinanceException.ApiError(401, -2015));
 
         // The owner's ask: one failed request is never reported, a rejected key included.
         await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 1);
@@ -573,7 +565,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.Binance, MakeCredential(userId));
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500));
+        GivenSyncFails(BinanceException.ApiError(500));
 
         await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 8);
         VerifyAnyAlerts(userId, CryptoExchangeProvider.Binance, Times.Never());
@@ -594,8 +586,7 @@ public class CryptoExchangeSyncJobTests
         var userId = Guid.NewGuid();
         GivenActive(CryptoExchangeProvider.RevolutX, MakeCredential(userId, CryptoExchangeProvider.RevolutX));
         GivenAlertsOn(userId);
-        GivenSyncFails(new RevolutXException(
-            "Revolut X rejected the key.", new HttpRequestException("401", inner: null, HttpStatusCode.Unauthorized)));
+        GivenSyncFails(RevolutXException.ApiError(HttpStatusCode.Unauthorized));
 
         await RunPolicyTicksAsync(CryptoExchangeProvider.RevolutX, 2);
         VerifyEscalated(userId, CryptoExchangeProvider.RevolutX, Times.Never());
@@ -613,11 +604,11 @@ public class CryptoExchangeSyncJobTests
         var credential = MakeCredential(userId);
         GivenActive(CryptoExchangeProvider.Binance, credential);
         GivenAlertsOn(userId);
-        GivenSyncFails(new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500));
+        GivenSyncFails(BinanceException.ApiError(500));
         await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 9);
         VerifyAlerts(userId, CryptoExchangeProvider.Binance, SyncFailureClass.Outage, Times.Once());
 
-        GivenSyncFails(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401));
+        GivenSyncFails(BinanceException.ApiError(401, -2015));
         _time.Advance(Tick);
         await RunPolicyTicksAsync(CryptoExchangeProvider.Binance, 2);
 
@@ -672,8 +663,8 @@ public class CryptoExchangeSyncJobTests
         GivenAlertsOn(userId);
         _syncHandler
             .SetupSequence(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401))
-            .ThrowsAsync(new BinanceException("Invalid API-key", binanceErrorCode: -2015, venueStatusCode: 401))
+            .ThrowsAsync(BinanceException.ApiError(401, -2015))
+            .ThrowsAsync(BinanceException.ApiError(401, -2015))
             .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow));
 
         // Rejected twice, the key is a confirmed loss: the alert goes out, and the following ticks leave the key alone.
@@ -858,7 +849,7 @@ public class CryptoExchangeSyncJobTests
             LastFailureClass = FailureClass.Transient,
         });
         GivenActive(CryptoExchangeProvider.Binance, credential);
-        GivenSyncFails(new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500));
+        GivenSyncFails(BinanceException.ApiError(500));
 
         for (var i = 0; i < 4; i++)
         {

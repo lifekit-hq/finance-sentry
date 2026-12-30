@@ -207,7 +207,7 @@ public sealed class ConnectionHealthPostgresTests : IAsyncLifetime
         var syncHandler = new Mock<ICommandHandler<SyncExchangeHoldingsCommand, SyncExchangeHoldingsResult>>();
         syncHandler
             .Setup(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401));
+            .ThrowsAsync(BinanceException.ApiError(401, -2015));
         var alerts = new Mock<IAlertGeneratorService>();
         var preferences = new Mock<IUserAlertPreferencesReader>();
         preferences
