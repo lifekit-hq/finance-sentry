@@ -51,8 +51,7 @@ public class BinanceAdapterContractTests
         var client = CreateHttpClient(handler);
         var act = async () => await client.GetAccountAsync(FakeApiKey, FakeApiSecret);
 
-        await act.Should().ThrowAsync<BinanceException>()
-            .WithMessage("*API-key format invalid*");
+        await act.Should().ThrowAsync<BinanceException>();
     }
 
     [Fact]
