@@ -9,11 +9,13 @@ using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.IBKR.Flex;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 using FinanceSentry.Tests.Unit.Connections;
+using FinanceSentry.Tests.Unit.Logging;
 using FluentAssertions;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.States;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -250,6 +252,7 @@ public class IbkrFlexJobsTests
         public readonly FakeTimeProvider Time = new(Start);
         public readonly Mock<IBackgroundJobClient> Jobs = new();
         public readonly List<(Job Job, IState State)> Scheduled = [];
+        public readonly RecordingLogger<IbkrFlexIncrementalSyncJob> Log = new();
 
         /// <summary>Flex stays in shadow in the committed appsettings; a test opts it in.</summary>
         public readonly ConnectionHealthOptions Options = new();
@@ -293,8 +296,7 @@ public class IbkrFlexJobsTests
             return new IbkrFlexIncrementalSyncJob(
                 CredentialRepo.Object, SyncService.Object, Alerts.Object, Preferences.Object,
                 ShadowRecorders.Create(Time, Options, sources: sources), new IbkrFlexFailureClassifier(),
-                HealthOptions.Monitor(Options), ShadowRecorders.SourceOptions(sources), Jobs.Object, Time,
-                NullLogger<IbkrFlexIncrementalSyncJob>.Instance);
+                HealthOptions.Monitor(Options), ShadowRecorders.SourceOptions(sources), Jobs.Object, Time, Log);
         }
 
         public Task RunAsync() => CreateJob().ExecuteAsync();
@@ -321,6 +323,28 @@ public class IbkrFlexJobsTests
                 UserId, "ibkr-flex", null, null, It.IsAny<string?>(), It.IsAny<CancellationToken>()), times);
 
         public void VerifyNoAlertCalls() => Alerts.VerifyNoOtherCalls();
+    }
+
+    // The error tracker reports every line at Error and above; a Flex outage that lasts is reported by the policy.
+    public static TheoryData<Exception, LogLevel> FailureLogLevelCases => new()
+    {
+        { new IbkrFlexException("1009", "The server is under heavy load."), LogLevel.Warning },
+        { new IbkrFlexException("1018", "Too many requests have been made from this token."), LogLevel.Warning },
+        { new IbkrFlexException("1003", "Statement is not available."), LogLevel.Warning },
+        { new IbkrFlexException("1012", "Token has expired."), LogLevel.Error },
+        { new IbkrFlexException("1010", "Legacy Flex Queries are no longer supported."), LogLevel.Error },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailureLogLevelCases))]
+    public async Task Failure_IsLoggedBelowError_OnlyWhenItIsAFlexOutage(Exception ex, LogLevel expected)
+    {
+        var harness = new PolicyHarness().Active();
+        harness.GivenSyncFails(ex);
+
+        await harness.RunAsync();
+
+        harness.Log.LevelsOf(ex).Should().Equal(expected);
     }
 
     [Fact]

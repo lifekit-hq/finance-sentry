@@ -11,7 +11,9 @@ using FinanceSentry.Modules.CryptoSync.Infrastructure.Binance;
 using FinanceSentry.Modules.CryptoSync.Infrastructure.Jobs;
 using FinanceSentry.Modules.CryptoSync.Infrastructure.RevolutX;
 using FinanceSentry.Tests.Unit.Connections;
+using FinanceSentry.Tests.Unit.Logging;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -35,15 +37,15 @@ public class CryptoExchangeSyncJobTests
     private static readonly DateTimeOffset Start = new(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(15);
 
-    private BinanceSyncJob CreateBinanceJob(IConnectionHealthShadow? shadow = null) =>
+    private BinanceSyncJob CreateBinanceJob(IConnectionHealthShadow? shadow = null, ILogger<BinanceSyncJob>? logger = null) =>
         new(_credentialRepo.Object, _syncHandler.Object, _alerts.Object, _userPrefs.Object, _failureStreaks,
             shadow ?? _connectionHealth.Object, new BinanceFailureClassifier(), HealthOptions.Monitor(_options), _time,
-            NullLogger<BinanceSyncJob>.Instance);
+            logger ?? NullLogger<BinanceSyncJob>.Instance);
 
-    private RevolutXSyncJob CreateRevolutXJob(IConnectionHealthShadow? shadow = null) =>
+    private RevolutXSyncJob CreateRevolutXJob(IConnectionHealthShadow? shadow = null, ILogger<RevolutXSyncJob>? logger = null) =>
         new(_credentialRepo.Object, _syncHandler.Object, _alerts.Object, _userPrefs.Object, _failureStreaks,
             shadow ?? _connectionHealth.Object, new RevolutXFailureClassifier(), HealthOptions.Monitor(_options), _time,
-            NullLogger<RevolutXSyncJob>.Instance);
+            logger ?? NullLogger<RevolutXSyncJob>.Instance);
 
     private static ExchangeCredential MakeCredential(Guid userId, string provider = CryptoExchangeProvider.Binance) =>
         ExchangeCredential.Create(userId, provider, [1], [2], [3], [4], [5], [6], 1);
@@ -160,6 +162,47 @@ public class CryptoExchangeSyncJobTests
             .Should().ThrowAsync<AggregateException>();
 
         JobFailureTransientClassifier.IsTransient(thrown.Which).Should().BeTrue();
+    }
+
+    // The error tracker reports every line at Error and above; a venue outage that lasts is reported by the policy.
+    public static TheoryData<string, Exception, LogLevel> FailureLogLevelCases => new()
+    {
+        { CryptoExchangeProvider.Binance, new BinanceException("Binance API error: HTTP 500", venueStatusCode: 500), LogLevel.Warning },
+        { CryptoExchangeProvider.Binance, new BinanceException("Too many requests.", binanceErrorCode: -1003, venueStatusCode: 429), LogLevel.Warning },
+        { CryptoExchangeProvider.Binance, new BinanceException("Invalid API-key, IP, or permissions for action.", binanceErrorCode: -2015, venueStatusCode: 401), LogLevel.Error },
+        { CryptoExchangeProvider.RevolutX, new RevolutXException("Revolut X API error (HTTP 503): Service Unavailable", new HttpRequestException("Service Unavailable", null, System.Net.HttpStatusCode.ServiceUnavailable)), LogLevel.Warning },
+        { CryptoExchangeProvider.RevolutX, new RevolutXException("Revolut X returned an empty response for /balances."), LogLevel.Error },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailureLogLevelCases))]
+    public async Task Failure_IsLoggedBelowError_OnlyWhenItIsAVenueOutage(string provider, Exception ex, LogLevel expected)
+    {
+        // A second user who syncs keeps the run from failing as a whole.
+        var failingUser = Guid.NewGuid();
+        GivenActive(provider, MakeCredential(failingUser, provider), MakeCredential(Guid.NewGuid(), provider));
+        _syncHandler
+            .Setup(h => h.Handle(It.IsAny<SyncExchangeHoldingsCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SyncExchangeHoldingsResult(1, DateTime.UtcNow));
+        _syncHandler
+            .Setup(h => h.Handle(It.Is<SyncExchangeHoldingsCommand>(c => c.UserId == failingUser), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(ex);
+
+        IEnumerable<LogLevel> levels;
+        if (provider == CryptoExchangeProvider.Binance)
+        {
+            var logger = new RecordingLogger<BinanceSyncJob>();
+            await CreateBinanceJob(logger: logger).ExecuteAsync();
+            levels = logger.LevelsOf(ex);
+        }
+        else
+        {
+            var logger = new RecordingLogger<RevolutXSyncJob>();
+            await CreateRevolutXJob(logger: logger).ExecuteAsync();
+            levels = logger.LevelsOf(ex);
+        }
+
+        levels.Should().Equal(expected);
     }
 
     [Fact]
