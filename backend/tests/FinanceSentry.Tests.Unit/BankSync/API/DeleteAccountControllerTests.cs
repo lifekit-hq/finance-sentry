@@ -32,6 +32,7 @@ public class DeleteAccountControllerTests
     private readonly Mock<IRecurringJobManager> _recurringJobs = new();
     private readonly Mock<IAccountLifecycle> _lifecycle = new();
     private readonly Mock<IBackgroundJobClient> _jobs = new();
+    private readonly Mock<ICommandHandler<DisconnectInstitutionCommand, DisconnectInstitutionResult>> _disconnect = new();
 
     private BankSyncController Controller(ISyncDayRecorder? syncDays = null, TimeProvider? time = null)
     {
@@ -42,7 +43,7 @@ public class DeleteAccountControllerTests
             new Mock<IQueryHandler<ListTrueLayerProvidersQuery, IReadOnlyList<TrueLayerProviderDto>>>().Object,
             new Mock<ICommandHandler<BeginTrueLayerConnectCommand, BeginTrueLayerConnectResult>>().Object,
             new Mock<ICommandHandler<FinalizeTrueLayerConnectCommand, FinalizeTrueLayerConnectResult>>().Object,
-            new Mock<ICommandHandler<DisconnectInstitutionCommand, DisconnectInstitutionResult>>().Object,
+            _disconnect.Object,
             Options.Create(new TrueLayerOptions()),
             new Mock<ICommandHandler<BeginEnableBankingConnectCommand, BeginEnableBankingConnectResult>>().Object,
             new Mock<ICommandHandler<FinalizeEnableBankingConnectCommand, FinalizeEnableBankingConnectResult>>().Object,
@@ -78,6 +79,21 @@ public class DeleteAccountControllerTests
 
         Assert.IsType<NoContentResult>(result);
         _recurringJobs.Verify(m => m.RemoveIfExists(SyncAccountJob.IdFor(account.Id)), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_database_failure_while_removing_a_link_is_not_answered_as_a_missing_link()
+    {
+        // Tracker issue 17 (finance-sentry-api): a removal that timed out in the database answered 404 INSTITUTION_NOT_FOUND
+        // for a link that existed. The failure goes on to the API's error handler, which answers and reports it as one.
+        var timeout = new InvalidOperationException("An exception has been raised that is likely due to a transient failure.");
+        _disconnect.Setup(h => h.Handle(It.IsAny<DisconnectInstitutionCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(timeout);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Controller().DisconnectInstitution("truelayer", Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Same(timeout, thrown);
     }
 
     [Fact]

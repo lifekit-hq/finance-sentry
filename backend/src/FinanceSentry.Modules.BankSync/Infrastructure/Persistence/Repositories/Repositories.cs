@@ -167,15 +167,25 @@ public class BankAccountRepository(BankSyncDbContext context) : IBankAccountRepo
 
     public async Task<bool> HardDeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var account = await OwnedIncludingRemoved
-            .Include(ba => ba.Transactions)
-            .Include(ba => ba.SyncJobs)
-            .FirstOrDefaultAsync(ba => ba.Id == id, cancellationToken);
-        if (account == null)
+        // One DELETE; the database cascades the account's transactions and sync jobs. Loading them to remove
+        // through the change tracker joined both collections in one query, a row per transaction and sync job
+        // pair, which ran past the command timeout on an account with months of history.
+        var deleted = await OwnedIncludingRemoved
+            .Where(ba => ba.Id == id)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (deleted == 0)
             return false;
 
-        _context.BankAccounts.Remove(account);
-        await _context.SaveChangesAsync(cancellationToken);
+        // ExecuteDelete bypasses the change tracker. An instance this scope already loaded (the disconnect lists
+        // the person's accounts first) would otherwise be written by a later SaveChanges: removing its connection
+        // sets the account's foreign key to null on a row that no longer exists.
+        foreach (var entry in _context.ChangeTracker.Entries()
+                     .Where(e => (e.Entity is BankAccount a && a.Id == id)
+                                 || (e.Entity is Transaction t && t.AccountId == id)
+                                 || (e.Entity is SyncJob j && j.AccountId == id))
+                     .ToList())
+            entry.State = EntityState.Detached;
+
         return true;
     }
 
