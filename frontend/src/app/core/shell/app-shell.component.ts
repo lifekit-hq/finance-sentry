@@ -30,6 +30,7 @@ import {
   REFRESH_LABEL,
 } from './app-shell.constants';
 import {ShellChromeService} from './services/shell-chrome.service';
+import {MoreFactsStore} from './store/more-facts.store';
 import {PaletteEntitiesStore} from './store/palette-entities.store';
 
 const PALETTE_ITEMS: CommandPaletteItem[] = [
@@ -60,7 +61,7 @@ const REFRESH_PALETTE_ITEM: CommandPaletteItem = {
   selector: 'fns-app-shell',
   imports: [AppLayoutComponent, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [PaletteEntitiesStore],
+  providers: [PaletteEntitiesStore, MoreFactsStore],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <cmn-app-layout

@@ -60,7 +60,13 @@ Settings the build follows: a PC detail opens in a pane beside the list, and Hom
 worth. The sidebar lists Budgets, Subscriptions, Watchlist and Decisions under a More heading, as
 the phone's More tab does. Where it is, the split by asset class, sits at the top of Accounts, so each
 question has one home. Home's page title is Home, matching its tab. Monthly estimates, Subscriptions,
-Watchlist and Decisions take only the shared title, rows and sheets.
+Watchlist and Decisions take only the shared title, rows and sheets. On the phone's More page each
+says one fact under its name, read afresh on each visit: Monthly estimates is On track, Off pace or
+names how many lines are past their estimate; Subscriptions gives its monthly total, Watchlist how
+many names it holds, and Decisions how many proposals and thesis changes wait. A fact is left out
+when its read fails or there is nothing to say. Monthly estimates says nothing without enough
+history, and while a bank link gap hides part of the month's spend it only counts lines past their
+estimate, never On track or Off pace.
 
 Home on a PC keeps net worth and Why it moved in the main column, and puts the stopped-sync banner,
 the period's spending and income, the S&P 500 comparison and the newest unread alert in a 320px
@@ -522,8 +528,7 @@ this change.
 
 - **Concept.** The grammar at the top is met except for these. Accounts, Transactions, Subscriptions,
   Monthly estimates, Watchlist, Decisions and Alerts take the row shape and open a row's detail in a
-  pane from 1280px or a bottom sheet below. The More page lists the pages without a fact per row,
-  waiting on the library's shared fact line.
+  pane from 1280px or a bottom sheet below.
   The Transactions detail has no Change category, and its lead names neither money in nor a
   merchant's spend.
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
