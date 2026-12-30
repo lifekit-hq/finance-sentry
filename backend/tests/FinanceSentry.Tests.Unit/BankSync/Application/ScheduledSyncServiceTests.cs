@@ -15,7 +15,6 @@ using FinanceSentry.Modules.BankSync.Application.Connections;
 using FinanceSentry.Tests.Unit.Connections;
 using FinanceSentry.Tests.Unit.Logging;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
@@ -50,8 +49,7 @@ public partial class ScheduledSyncServiceTests
         FakeTimeProvider Time,
         BankAccount Account,
         TrueLayerConnection Connection,
-        MonobankCredential Credential,
-        RecordingLogger<BankSyncLogger> Log)
+        MonobankCredential Credential)
     {
         /// <summary>The id the connection-level alert is keyed on: the token or consent behind the account.</summary>
         public Guid ConnectionId => Account.Provider == "monobank" ? Credential.Id : Connection.Id;
@@ -63,7 +61,7 @@ public partial class ScheduledSyncServiceTests
         Mock<IAlertGeneratorService>? alertGen = null,
         Mock<IUserAlertPreferencesReader>? userPrefs = null,
         string provider = "truelayer",
-        bool policyDriven = false, Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null)
+        bool policyDriven = false, Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null, RecordingLogger<BankSyncLogger>? log = null)
     {
         var accountRepo = new Mock<IBankAccountRepository>();
         var txRepo = new Mock<ITransactionRepository>();
@@ -72,7 +70,6 @@ public partial class ScheduledSyncServiceTests
         var jobRepo = new Mock<ISyncJobRepository>();
         var encryption = new Mock<ICredentialEncryptionService>();
         var dedup = new Mock<ITransactionDeduplicationService>();
-        var log = new RecordingLogger<BankSyncLogger>();
 
         var providerFactory = new Mock<IBankProviderFactory>();
         var monobankCreds = new Mock<IMonobankCredentialRepository>();
@@ -146,7 +143,7 @@ public partial class ScheduledSyncServiceTests
 
         var sut = new ScheduledSyncService(
             accountRepo.Object, txRepo.Object, jobRepo.Object,
-            encryption.Object, dedup.Object, new BankSyncLogger(log),
+            encryption.Object, dedup.Object, new BankSyncLogger(log ?? new()),
             providerFactory.Object, monobankCreds.Object,
             truelayerConnections.Object, (enableBankingConnections ?? new Mock<IEnableBankingConnectionRepository>()).Object, truelayerClient.Object,
             monobankBalanceCache,
@@ -155,7 +152,7 @@ public partial class ScheduledSyncServiceTests
 
         return new Harness(sut, accountRepo, txRepo, jobRepo, encryption, dedup,
             providerFactory, truelayerConnections, monobankCreds, truelayerClient, bankProvider, eventBus,
-            trueLayerTokenRefresh, alertGen, time, account, connection, credential, log);
+            trueLayerTokenRefresh, alertGen, time, account, connection, credential);
     }
 
     private static void SetupProviderCandidates(Harness h, IReadOnlyList<TransactionCandidate> candidates)
@@ -641,9 +638,9 @@ public partial class ScheduledSyncServiceTests
     }
 
     /// <summary>A sync of a provider listed in <c>ConnectionHealth:ActiveProviders</c> (or, with <paramref name="policyDriven"/> false, in shadow) that fails with <paramref name="ex"/>.</summary>
-    private static Harness FailingWith(Exception ex, string provider = "truelayer", bool policyDriven = true)
+    private static Harness FailingWith(Exception ex, string provider = "truelayer", bool policyDriven = true, RecordingLogger<BankSyncLogger>? log = null)
     {
-        var h = BuildSut(new Mock<IAlertGeneratorService>(), SyncFailureAlertsOn(), provider, policyDriven);
+        var h = BuildSut(new Mock<IAlertGeneratorService>(), SyncFailureAlertsOn(), provider, policyDriven, log: log);
         ThrowFromProvider(h, ex);
         return h;
     }
@@ -997,27 +994,6 @@ public partial class ScheduledSyncServiceTests
         h.Account.Health.LastFailureClass.Should().Be(FailureClass.ResourceGone);
         VerifySyncFailureAlert(h, h.Account.Id, "TRUELAYER_BAD_REQUEST", SyncFailureClass.Unknown);
         VerifySyncFailureAlerts(h, Times.Once());
-    }
-
-    // The error tracker reports every line at Error and above; a bank outage that lasts is reported by the policy.
-    public static TheoryData<string, Exception, LogLevel> FailureLogLevelCases => new()
-    {
-        { "truelayer", new TrueLayerException("TRUELAYER_ERROR", "TrueLayer API error (503) on /transactions", 503), LogLevel.Warning },
-        { "truelayer", new TrueLayerException("TRUELAYER_RATE_LIMITED", "TrueLayer API error (429)", 429), LogLevel.Warning },
-        { "truelayer", new TrueLayerException("TRUELAYER_NOT_CONFIGURED", "TrueLayer credentials are not configured.", 503), LogLevel.Error },
-        { "truelayer", InvalidGrant(), LogLevel.Error },
-        { "monobank", new MonobankException("MONOBANK_HTTP_ERROR", "Monobank API error (400): {\"errorDescription\":\"Unknown account\"}", 400), LogLevel.Error },
-    };
-
-    [Theory]
-    [MemberData(nameof(FailureLogLevelCases))]
-    public async Task BankFailure_IsLoggedBelowError_OnlyWhenItClearsOnItsOwn(string provider, Exception ex, LogLevel expected)
-    {
-        var h = FailingWith(ex, provider);
-
-        await SyncAsync(h);
-
-        h.Log.LevelsOf("SyncFailed").Should().Equal(expected);
     }
 
     [Fact]
