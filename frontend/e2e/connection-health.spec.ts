@@ -1,6 +1,7 @@
 import {expect, type Page, test} from '@playwright/test';
 
 import {mockAccounts} from './support/accounts-mocks';
+import {openAlert} from './support/alerts-page';
 import {API, mockApis} from './support/dossier-mocks';
 import {mockGet} from './support/visual-baseline';
 
@@ -236,7 +237,8 @@ test.describe('connection-health alerts', () => {
   test('opens the reconnect from the alert of a confirmed credential loss', async ({page}) => {
     await openAlerts(page);
 
-    await page.getByRole('button', {name: 'Sync failed for AIB', exact: true}).click();
+    await openAlert(page, 'Sync failed for AIB');
+    await page.getByTestId('alert-detail-action').click();
 
     await expect(page.getByRole('dialog').last()).toContainText('Reconnect bank');
   });
