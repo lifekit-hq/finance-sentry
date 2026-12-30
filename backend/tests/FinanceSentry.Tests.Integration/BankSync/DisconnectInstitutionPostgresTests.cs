@@ -1,5 +1,6 @@
 namespace FinanceSentry.Tests.Integration.BankSync;
 
+using System.Data.Common;
 using FinanceSentry.Core.Interfaces;
 using FinanceSentry.Modules.BankSync.Application.Commands;
 using FinanceSentry.Modules.BankSync.Domain;
@@ -9,6 +10,7 @@ using FinanceSentry.Tests.Integration.Shared;
 using FluentAssertions;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 using Xunit;
 
@@ -16,7 +18,9 @@ using Xunit;
 /// Removing a bank link through the institution disconnect, against a real Postgres-backed
 /// <see cref="BankSyncDbContext"/> shared by the real repositories, as in the request scope. Reported as
 /// tracker issues 16 and 17 (finance-sentry-api): removing a TrueLayer link whose one account had six months
-/// of history ran past the command timeout, and the link stayed.
+/// of history ran past the command timeout, and the link stayed. That removal read a row per transaction and
+/// sync job pair. How long those rows take depends on the machine, and a fast one reads them inside any
+/// timeout, so the test counts the rows the removal reads instead of timing it.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class DisconnectInstitutionPostgresTests : IAsyncLifetime
@@ -24,10 +28,6 @@ public sealed class DisconnectInstitutionPostgresTests : IAsyncLifetime
     // The account under the link whose removal failed on production, as counted there.
     private const int TransactionCount = 457;
     private const int SyncJobCount = 4266;
-
-    // A sixth of the production default (30 s). The removal must not depend on how long the account's
-    // history is; loading that history to delete it is what ran past the production timeout.
-    private const int CommandTimeoutSeconds = 5;
 
     private readonly Guid _userId = Guid.NewGuid();
     private TestDatabase? _database;
@@ -45,10 +45,13 @@ public sealed class DisconnectInstitutionPostgresTests : IAsyncLifetime
             await _database.DisposeAsync();
     }
 
-    private BankSyncDbContext CreateContext(Guid? actingUser) =>
-        new(new DbContextOptionsBuilder<BankSyncDbContext>()
-                .UseNpgsql(_database!.ConnectionString, o => o.CommandTimeout(CommandTimeoutSeconds)).Options,
-            new FixedCurrentUser(actingUser));
+    private BankSyncDbContext CreateContext(Guid? actingUser, RowsRead? rowsRead = null)
+    {
+        var options = new DbContextOptionsBuilder<BankSyncDbContext>().UseNpgsql(_database!.ConnectionString);
+        if (rowsRead is not null)
+            options.AddInterceptors(rowsRead);
+        return new BankSyncDbContext(options.Options, new FixedCurrentUser(actingUser));
+    }
 
     private async Task<(TrueLayerConnection Connection, BankAccount Account)> SeedLinkWithHistoryAsync()
     {
@@ -82,11 +85,12 @@ public sealed class DisconnectInstitutionPostgresTests : IAsyncLifetime
     }
 
     [DockerRequiredFact]
-    public async Task Removing_a_link_whose_account_holds_months_of_history_removes_the_link_and_its_history()
+    public async Task Removing_a_link_whose_account_holds_months_of_history_removes_it_without_reading_that_history()
     {
         var (connection, account) = await SeedLinkWithHistoryAsync();
+        var rowsRead = new RowsRead();
 
-        await using (var ctx = CreateContext(_userId))
+        await using (var ctx = CreateContext(_userId, rowsRead))
         {
             var handler = new DisconnectInstitutionCommandHandler(
                 new BankAccountRepository(ctx),
@@ -102,10 +106,27 @@ public sealed class DisconnectInstitutionPostgresTests : IAsyncLifetime
             result.RemovedAccounts.Should().Be(1);
         }
 
+        rowsRead.Count.Should().BeLessThan(TransactionCount, "removing the link must not read the account's history");
+
         await using var read = CreateContext(null);
         (await read.TrueLayerConnections.IgnoreQueryFilters().AnyAsync(c => c.Id == connection.Id)).Should().BeFalse();
         (await read.BankAccounts.IgnoreQueryFilters().AnyAsync(a => a.Id == account.Id)).Should().BeFalse();
         (await read.Transactions.IgnoreQueryFilters().CountAsync(t => t.AccountId == account.Id)).Should().Be(0);
         (await read.SyncJobs.IgnoreQueryFilters().CountAsync(s => s.AccountId == account.Id)).Should().Be(0);
+    }
+
+    private sealed class RowsRead : DbCommandInterceptor
+    {
+        private long _count;
+
+        public long Count => Interlocked.Read(ref _count);
+
+        // Disposing has no async counterpart: EF raises it, with the reader's row count, for async reads too.
+        public override InterceptionResult DataReaderDisposing(
+            DbCommand command, DataReaderDisposingEventData eventData, InterceptionResult result)
+        {
+            Interlocked.Add(ref _count, eventData.ReadCount);
+            return result;
+        }
     }
 }
