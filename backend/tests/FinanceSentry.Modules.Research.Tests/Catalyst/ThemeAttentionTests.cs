@@ -229,14 +229,49 @@ public sealed class ThemeAttentionTests
         _gdelt.Asked.Should().BeEquivalentTo("HBM memory", "DRAM prices");
     }
 
+    // Error tracker issues 6 and 7 of finance-sentry-api: GDELT answered HTTP 429 to every try of a phrase and the refresher logged
+    // it at Error, which the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are
+    // for, so nothing on that path reaches Error, and the attempt still fails so Hangfire retries it.
+    [Fact]
+    public async Task Job_WhenGdeltKeepsThrottlingAPhrase_FailsTheAttempt_WithoutLoggingAnError()
+    {
+        await _h.ListAsync("theme:memory", "MU");
+        const string Timeline = """{"timeline":[{"series":"Article Count","data":[{"date":"20261112T000000Z","value":7}]}]}""";
+        var http = new ScriptedHttp(url => url.Contains("HBM", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.TooManyRequests, "Please limit requests to one every 5 seconds")
+            : (System.Net.HttpStatusCode.OK, Timeline));
+        var gdeltClock = new AutoAdvanceClock(DateTimeOffset.UnixEpoch);
+        var entries = new List<(LogLevel Level, string Message, Exception? Exception)>();
+        var gdelt = new FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst.GdeltTimelineClient(
+            http, new RequestPacer(TimeSpan.FromSeconds(10), gdeltClock), Microsoft.Extensions.Options.Options.Create(Options()), gdeltClock,
+            new RecordingLogger<FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst.GdeltTimelineClient>(entries));
+        var refresher = new ThemeAttentionRefresher(
+            _h.Reference, gdelt, new ThemeAttentionRepository(_h.Coverage.Db), Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Options.Options.Create(new ReferenceUniverseOptions()), _h.Clock,
+            new RecordingLogger<ThemeAttentionRefresher>(entries));
+        var job = new ThemeAttentionRefreshJob(refresher, new RecordingLogger<ThemeAttentionRefreshJob>(entries));
+
+        var act = () => job.ExecuteAsync();
+
+        await act.Should().ThrowAsync<ThemeAttentionRefreshException>();
+        entries.Should().NotContain(e => e.Level >= LogLevel.Error);
+        entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("HBM memory") && e.Exception is CatalystFeedException);
+        entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("ThemeAttentionRefreshJob") && e.Message.Contains("fetch-volume"));
+    }
+
+    private static Hangfire.AutomaticRetryAttribute Retry => typeof(ThemeAttentionRefreshJob)
+        .GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
+        .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
+
     [Fact]
     public void Job_IsRetriedSeveralTimes_SoAThrottledPhraseGetsFreshPasses()
-    {
-        var retry = typeof(ThemeAttentionRefreshJob).GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
-            .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
+        => Retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
 
-        retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
-    }
+    // The same tracker issues: Hangfire logs a job's last failed attempt at Error itself, so a phrase GDELT still refused after the
+    // last retry would reach the tracker through Hangfire's line. The job logs every failed attempt at the level its cause deserves.
+    [Fact]
+    public void Job_LeavesItsFailureLinesToItself_NotToHangfire()
+        => Retry.LogEvents.Should().BeFalse();
 
     [Fact]
     public async Task Refresh_AStoreFailure_NamesTheStoreStep()
@@ -264,9 +299,10 @@ public sealed class ThemeAttentionTests
         public Task<int> PruneAsync(DateOnly before, CancellationToken ct = default) => Task.FromResult(0);
     }
 
-    private sealed class RecordingLogger<T> : ILogger<T>
+    /// <summary>Records what is logged; loggers of several classes given one list record one run in order.</summary>
+    private sealed class RecordingLogger<T>(List<(LogLevel Level, string Message, Exception? Exception)>? entries = null) : ILogger<T>
     {
-        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = entries ?? [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
