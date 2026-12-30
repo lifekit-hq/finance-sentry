@@ -195,7 +195,7 @@ public class IBKRSyncJobTests
 
     [Theory]
     [MemberData(nameof(FailureLogLevelCases))]
-    public async Task Failure_IsLoggedBelowError_OnlyWhenItIsAProviderOutage(Exception ex, LogLevel expected)
+    public async Task IbkrFailure_IsLoggedBelowError_OnlyWhenItClearsOnItsOwn(Exception ex, LogLevel expected)
     {
         var logger = new RecordingLogger<IBKRSyncJob>();
         GivenOneCredential(Guid.NewGuid());

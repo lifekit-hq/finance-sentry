@@ -176,7 +176,7 @@ public class CryptoExchangeSyncJobTests
 
     [Theory]
     [MemberData(nameof(FailureLogLevelCases))]
-    public async Task Failure_IsLoggedBelowError_OnlyWhenItIsAVenueOutage(string provider, Exception ex, LogLevel expected)
+    public async Task VenueFailure_IsLoggedBelowError_OnlyWhenItClearsOnItsOwn(string provider, Exception ex, LogLevel expected)
     {
         // A second user who syncs keeps the run from failing as a whole.
         var failingUser = Guid.NewGuid();

@@ -337,7 +337,7 @@ public class IbkrFlexJobsTests
 
     [Theory]
     [MemberData(nameof(FailureLogLevelCases))]
-    public async Task Failure_IsLoggedBelowError_OnlyWhenItIsAFlexOutage(Exception ex, LogLevel expected)
+    public async Task FlexFailure_IsLoggedBelowError_OnlyWhenItClearsOnItsOwn(Exception ex, LogLevel expected)
     {
         var harness = new PolicyHarness().Active();
         harness.GivenSyncFails(ex);
