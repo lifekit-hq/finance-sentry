@@ -10,6 +10,7 @@ const NOT_A_SCREEN: readonly AppRoute[] = [
   AppRoute.Income, // redirects to the transactions ledger
   AppRoute.Investments, // redirects to accounts
   AppRoute.Ledger, // redirects to the decisions queue
+  AppRoute.LedgerDecision, // redirects to the decisions queue with the proposal open
 ];
 
 const pathOf = (route: string): string => route.split('?')[0] ?? route;
