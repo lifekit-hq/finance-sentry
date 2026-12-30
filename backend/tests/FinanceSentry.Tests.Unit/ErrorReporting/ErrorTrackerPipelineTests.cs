@@ -96,12 +96,13 @@ public sealed class ErrorTrackerPipelineTests : IDisposable
     // Serilog quotes the property and escapes the quotes inside it, which is how a body reached the tracker.
     public static TheoryData<LogEventLevel, string, object[], string> BodyCarryingLines => new()
     {
-        // AccountDiscoveryService and FinalizeTrueLayerConnectCommand; the body TrueLayer answered for a bank with no cards.
+        // AccountDiscoveryService and FinalizeTrueLayerConnectCommand log the exception's message, which TrueLayerHttpClient
+        // now keeps to the status and path: no body reaches the line, so the message comes through unchanged.
         {
             LogEventLevel.Information,
             "TrueLayer /cards unavailable for connection {ConnectionId}: {Error}",
-            [ConnectionId, "TrueLayer API error (501) on /data/v1/cards: {\"error_description\":\"Feature not supported by the provider\",\"error\":\"endpoint_not_supported\",\"error_details\":{}}"],
-            "TrueLayer /cards unavailable for connection 0f6c7f1e-52c1-4a1c-9d3e-5a1c7bb0a0aa: \"TrueLayer API error (501) on /data/v1/cards: [removed]"
+            [ConnectionId, "TrueLayer API error (501) on /data/v1/cards."],
+            "TrueLayer /cards unavailable for connection 0f6c7f1e-52c1-4a1c-9d3e-5a1c7bb0a0aa: \"TrueLayer API error (501) on /data/v1/cards.\""
         },
         // AnthropicLlmClient; the Messages API's error body.
         {

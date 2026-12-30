@@ -266,7 +266,7 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
         await using var context = CreateContext();
         var (sut, client, alerts) = BuildSut(context);
         client.Setup(c => c.RefreshAccessTokenAsync("healthy-token", It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new TrueLayerException("TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (503): unavailable", 503));
+            .ThrowsAsync(new TrueLayerException("TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (503).", 503));
 
         var created = await sut.DiscoverNewAccountsAsync();
 
