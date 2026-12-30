@@ -27,7 +27,7 @@
 1. Check Serilog/Application Insights for ERROR-level logs.
 2. Common causes:
    - DB connection pool exhausted: increase `Max Pool Size` in connection string.
-   - Provider API down: check TrueLayer / Monobank status pages. Affected syncs will fail until resolved.
+   - Provider API down: check TrueLayer / Monobank status pages. Affected syncs will fail until resolved. A request whose call to a provider could not connect at all (connection refused, name not resolved) answers `503 UPSTREAM_UNAVAILABLE`, except Enable Banking, whose client answers its own `503 ENABLEBANKING_UNAVAILABLE`.
    - Memory pressure: restart the API container (`docker compose -f docker/docker-compose.prod.yml --env-file docker/.env --env-file docker/.env.deploy restart api` — the prod compose file requires the hostname/edge values `deploy.sh` keeps in `docker/.env.deploy`; run it from the repo directory on the host). Prod containers carry `mem_limit` caps (values and 7-day-peak rationale live beside each service in `docker/docker-compose.prod.yml`); a container that keeps restarting with `OOMKilled=true` (`docker inspect <name> --format '{{.State.OOMKilled}}'`) has hit its cap — raise the cap there rather than restarting repeatedly.
 3. If DB migration pending: run `dotnet ef database update`.
 
