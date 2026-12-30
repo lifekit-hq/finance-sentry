@@ -1,11 +1,14 @@
 namespace FinanceSentry.Modules.Research.Tests.Jobs;
 
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Infrastructure.Observability.Hangfire;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain;
 using FinanceSentry.Modules.Research.Domain.Repositories;
 using FinanceSentry.Modules.Research.Infrastructure.Jobs;
 using FinanceSentry.Modules.Research.Infrastructure.Sources;
+using Hangfire;
+using Hangfire.InMemory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -15,8 +18,11 @@ using Xunit;
 /// filtering, key-less silence, and failure isolation (a Finnhub failure never fails the run,
 /// strikes the health counter, and alerts on the second consecutive failure).
 /// </summary>
+[Collection(JobStorageCollection.Name)]
 public sealed class AnalystActionsIngestionJobTrendsTests
 {
+    public AnalystActionsIngestionJobTrendsTests() => JobStorage.Current = new InMemoryStorage();
+
     [Fact]
     public async Task Capture_fetches_only_tracked_reasons_and_upserts()
     {
@@ -133,7 +139,7 @@ public sealed class AnalystActionsIngestionJobTrendsTests
             universe.Object,
             [],
             new Mock<IAnalystActionRepository>().Object,
-            new AnalystSourceHealth(),
+            new AnalystSourceHealth(new HangfireJobFailureStreakStore()),
             banking.Object,
             alerts.Object,
             valuation.Object,

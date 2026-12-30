@@ -28,6 +28,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Infrastructure.Http;
+using FinanceSentry.Infrastructure.Observability.Hangfire;
 
 public static class ResearchModule
 {
@@ -547,6 +548,7 @@ public static class ResearchModule
             services.AddSingleton<MarketBeatAnalystActionsSource>();
             services.AddSingleton<IAnalystActionsSource>(sp => sp.GetRequiredService<MarketBeatAnalystActionsSource>());
         }
+        services.TryAddSingleton<IJobFailureStreakStore, HangfireJobFailureStreakStore>();
         services.AddSingleton<IAnalystSourceHealth, AnalystSourceHealth>();
 
         // Structured monthly consensus (feature 037). Always registered — the service no-ops via

@@ -1,6 +1,7 @@
 namespace FinanceSentry.Modules.Research.Infrastructure.Sources;
 
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using AngleSharp.Dom;
@@ -30,6 +31,11 @@ public sealed partial class MarketBeatAnalystActionsSource(
     {
         var client = httpFactory.CreateClient(HttpClientName);
         using var response = await client.GetAsync(RatingsUrl, ct);
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new AnalystSourceBlockedException("MarketBeat refused the ratings page (403 Forbidden).");
+        }
+
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync(ct);
 
