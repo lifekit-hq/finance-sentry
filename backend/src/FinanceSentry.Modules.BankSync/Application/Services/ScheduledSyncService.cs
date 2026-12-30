@@ -488,7 +488,7 @@ public class ScheduledSyncService(
             await _truelayerConnections.UpdateAsync(connection, ct);
         }
         catch (Infrastructure.TrueLayer.TrueLayerException ex)
-            when (ex.StatusCode == 403 && ex.Message.Contains("access_denied", StringComparison.OrdinalIgnoreCase))
+            when (ex.StatusCode == 403 && ex.AccessDenied)
         {
             // Strong Customer Authentication wall: some banks (notably AIB) deny background
             // transaction access made with a refreshed token — only a user-present flow can pull
@@ -612,8 +612,8 @@ public class ScheduledSyncService(
     /// not in <see cref="ConnectionHealthOptions.ActiveProviders"/>.
     /// Classifies a failed sync from the typed exception (<see cref="TrueLayerException"/> /
     /// <see cref="MonobankException"/> status and code, then the shared network/timeout/5xx
-    /// classifier) rather than from message text. Only an expired/revoked TrueLayer consent is still
-    /// read from the message, because TrueLayer reports it as <c>invalid_grant</c> in the response body.
+    /// classifier) rather than from message text. An expired/revoked TrueLayer consent is read from
+    /// <see cref="TrueLayerException.ConsentLost"/>, because TrueLayer reports it in the response body.
     /// </summary>
     private static (string? Code, FailureKind Kind) Classify(Exception ex, string provider, DateTime? consentEnd = null)
     {
@@ -632,9 +632,7 @@ public class ScheduledSyncService(
                 // Expired/revoked consent is a re-consent condition, not a transient failure. Map it to
                 // the canonical reauth code so the account is flagged for reconnection and the scheduler
                 // stops retrying it every cycle.
-                if (tl.Message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase)
-                    || tl.Message.Contains("consent has expired", StringComparison.OrdinalIgnoreCase)
-                    || tl.Message.Contains("has been revoked", StringComparison.OrdinalIgnoreCase))
+                if (tl.ConsentLost)
                     return ("ITEM_LOGIN_REQUIRED", FailureKind.Reauth);
 
                 if (IsUpstreamServerError(tl))
@@ -677,7 +675,7 @@ public class ScheduledSyncService(
     private const string ConsentReadFailedCode = "SYNC_CONSENT_READ_FAILED";
 
     /// <summary>
-    /// What <c>LastSyncError</c> records: the error code, plus Monobank's status and body, so a
+    /// What <c>LastSyncError</c> records: the error code, plus Monobank's status, so a
     /// persistently failing account carries its cause.
     /// </summary>
     private static string? DescribeFailure(string? errorCode, Exception ex)

@@ -24,8 +24,6 @@ public sealed class IbkrFailureClassifier : IProviderFailureClassifier
 {
     public const string ProviderName = "ibkr";
 
-    private const string BackendDownMarker = "backend down";
-
     public string Provider => ProviderName;
 
     public ProviderFailure Classify(Exception exception, ProviderFailureContext context)
@@ -63,7 +61,6 @@ public sealed class IbkrFailureClassifier : IProviderFailureClassifier
         if (ex is BrokerAuthException { UpstreamStatusCode: { } status } && TransientHttpStatus.IsTransient(status))
             return true;
 
-        return ex is BrokerAuthException { UpstreamStatusCode: HttpStatusCode.Unauthorized } auth
-            && auth.Message.Contains(BackendDownMarker, StringComparison.OrdinalIgnoreCase);
+        return ex is BrokerAuthException { UpstreamStatusCode: HttpStatusCode.Unauthorized, UpstreamBackendDown: true };
     }
 }

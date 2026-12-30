@@ -199,9 +199,12 @@ public sealed class EnableBankingHttpClient(
             var text = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)
             {
+                // Only the body's error code is kept, as the exception's code. The body stays out of the message,
+                // which reaches logs, sync job rows and the error tracker: a plain-text or HTML body matches no
+                // scrub rule.
                 throw new EnableBankingException(
                     ErrorCodeOf(text) ?? $"ENABLEBANKING_HTTP_{(int)response.StatusCode}",
-                    $"Enable Banking answered {(int)response.StatusCode} on {method} {RouteTemplate(path)}: {Truncate(text)}",
+                    $"Enable Banking answered {(int)response.StatusCode} on {method} {RouteTemplate(path)}.",
                     (int)response.StatusCode)
                 {
                     RetryAfter = response.StatusCode == HttpStatusCode.TooManyRequests ? response.Headers.RetryAfter?.Delta : null,
@@ -264,8 +267,6 @@ public sealed class EnableBankingHttpClient(
             return null;
         }
     }
-
-    private static string Truncate(string s) => s.Length <= 200 ? s : s[..200];
 
     private static string Required(JsonElement e, string name) =>
         OptionalString(e, name) ?? throw new EnableBankingException(

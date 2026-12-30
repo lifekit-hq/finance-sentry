@@ -83,7 +83,7 @@ public class AccountDiscoveryService(
                 created += await DiscoverTrueLayerConnectionAsync(connection, accessToken, ct);
                 await connectionHealth.RecordConnectionSuccessAsync(health, ct);
             }
-            catch (TrueLayerException ex) when (IsRefreshRejected(ex))
+            catch (TrueLayerException ex) when (ex.RefreshRejected)
             {
                 // Recorded first: the expiry below saves the tracked row, which then carries the new health too.
                 var verdict = await connectionHealth.RecordConnectionFailureAsync(health, ex, ct);
@@ -105,11 +105,6 @@ public class AccountDiscoveryService(
 
         return created;
     }
-
-    // A rejected refresh means the consent is gone and only a user-present reconnect can restore it;
-    // TrueLayerFailureClassifier reads the same body as a definitive credential loss.
-    private static bool IsRefreshRejected(TrueLayerException ex)
-        => ex.Message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase);
 
     // Applies the credential-expiry policy: the connection leaves LINKED (so discovery stops retrying
     // it) and its accounts go to reauth_required, which the existing reconnect prompt keys on.

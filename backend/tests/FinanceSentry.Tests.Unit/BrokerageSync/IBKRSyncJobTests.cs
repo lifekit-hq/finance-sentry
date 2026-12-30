@@ -116,14 +116,13 @@ public class IBKRSyncJobTests
     }
 
     private static BrokerAuthException Ibkr503() =>
-        new("IBKR live-session-token request failed (503): Error 500 - Server Error", "IBKR", HttpStatusCode.ServiceUnavailable);
+        new("IBKR live-session-token request failed (503).", "IBKR", HttpStatusCode.ServiceUnavailable);
 
     private static BrokerAuthException Ibkr401() =>
         new("IBKR rejected the signed request (401).", "IBKR", HttpStatusCode.Unauthorized);
 
     private static BrokerAuthException IbkrBackendDown() =>
-        new("IBKR live-session-token request failed (401): {\"error\":\"backend down\",\"statusCode\":401}",
-            "IBKR", HttpStatusCode.Unauthorized);
+        new("IBKR live-session-token request failed (401).", "IBKR", HttpStatusCode.Unauthorized) { UpstreamBackendDown = true };
 
     // ── Every mode ───────────────────────────────────────────────────────────
 

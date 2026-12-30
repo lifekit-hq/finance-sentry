@@ -10,7 +10,7 @@ namespace FinanceSentry.Tests.Unit.BrokerageSync;
 public class IbkrOAuthSignerTests
 {
     // A real 512-bit DH parameter set (generator 2) — small enough for fast tests.
-    private const string DhParamPem = """
+    internal const string DhParamPem = """
         -----BEGIN DH PARAMETERS-----
         MEYCQQDTZI0rzokluVr08YUDnxIquTuVP2si5U72dzTZIoNCjMmta5I/kAzjvZsl
         sIfRMiH8ws2H0202+IpmImaUUXdfAgEC

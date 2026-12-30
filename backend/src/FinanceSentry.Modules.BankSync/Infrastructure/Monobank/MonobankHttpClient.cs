@@ -102,7 +102,6 @@ public class MonobankHttpClient(HttpClient http)
         using var response = await SendAsync(request, ct);
     }
 
-    private const int MaxErrorBodyLength = 500;
     private const int ServerErrorStatus = 500;
 
     /// <summary>
@@ -129,15 +128,13 @@ public class MonobankHttpClient(HttpClient http)
 
             if (!response.IsSuccessStatusCode)
             {
-                // Keep the status and Monobank's own reason: EnsureSuccessStatusCode() threw both away,
-                // which left a persistently failing account with no recorded cause.
+                // Keep the status: EnsureSuccessStatusCode() threw it away, which left a persistently failing
+                // account with no recorded cause. The body stays out of the message, which reaches the account's
+                // last error, logs and the error tracker: a plain-text or HTML body matches no scrub rule.
                 var status = (int)response.StatusCode;
-                var body = await response.Content.ReadAsStringAsync(ct);
-                if (body.Length > MaxErrorBodyLength)
-                    body = body[..MaxErrorBodyLength];
                 throw new MonobankException(
                     status >= ServerErrorStatus ? "MONOBANK_SERVER_ERROR" : "MONOBANK_HTTP_ERROR",
-                    $"Monobank API error ({status}): {body}",
+                    $"Monobank API error ({status}).",
                     status);
             }
 

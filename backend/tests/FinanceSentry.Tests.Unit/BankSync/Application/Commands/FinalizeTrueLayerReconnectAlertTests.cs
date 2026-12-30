@@ -98,7 +98,7 @@ public class FinalizeTrueLayerReconnectAlertTests
     {
         _oldHealth = ConnectionHealthPolicy.RecordFailure(
             new ConnectionHealth(), ProviderFailure.CredentialDefinitive("ITEM_LOGIN_REQUIRED"), Now.AddHours(-1), new()).Health;
-        var consentLost = new TrueLayerException("TRUELAYER_AUTH", "invalid_grant", 400);
+        var consentLost = new TrueLayerException("TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true };
         await health.RecordConnectionFailureAsync(
             new BankConnectionRef("truelayer", _old.Id, _userId, "AIB"), consentLost);
     }
