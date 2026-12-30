@@ -164,6 +164,31 @@ public sealed class AnalystActionsIngestionJob(
             logger.LogInformation(
                 "Analyst source {Source}: {Fetched} fetched, {Inserted} new", source.SourceName, records.Count, inserted);
         }
+        catch (AnalystSourceBlockedException ex)
+        {
+            var consecutive = health.RecordFailure(source.SourceName);
+
+            // A refusal reads the same every night, so its stack trace tells the error tracker nothing new: the
+            // tracker hears of a blocked stretch once, on the night its alert comes due, and the other nights warn.
+            // The source is still asked each night, which is how a lifted block is seen and the streak reset.
+            if (consecutive == AlertThreshold)
+            {
+                logger.LogError(
+                    "Analyst source {Source} is blocked ({Consecutive} consecutive): {Reason}",
+                    source.SourceName, consecutive, ex.Message);
+            }
+            else
+            {
+                logger.LogWarning(
+                    "Analyst source {Source} is blocked ({Consecutive} consecutive): {Reason}",
+                    source.SourceName, consecutive, ex.Message);
+            }
+
+            if (consecutive >= AlertThreshold)
+            {
+                await RaiseFailureAlertAsync(source.SourceName, ex.Message, ct);
+            }
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var consecutive = health.RecordFailure(source.SourceName);
