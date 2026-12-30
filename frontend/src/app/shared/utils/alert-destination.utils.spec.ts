@@ -176,3 +176,41 @@ describe('AlertDestinationUtils.dossier', () => {
     expect(AlertDestinationUtils.dossier(null)).toBeNull();
   });
 });
+
+// FIS-124: an alert's detail offers one action, worded by where it goes.
+describe('AlertDestinationUtils.actionLabel', () => {
+  it('names the ledger for a duplicate charge', () => {
+    expect(
+      AlertDestinationUtils.actionLabel(
+        makeAlert({
+          type: 'DuplicateCharge',
+          message: 'Charged 2× for 9.99 EUR at Anthropic Ireland within the detection window.',
+        })
+      )
+    ).toBe('See transactions');
+  });
+
+  it('names the ticker for an alert about an asset', () => {
+    expect(
+      AlertDestinationUtils.actionLabel(
+        makeAlert({type: 'EarningsAhead', referenceLabel: 'AAPL', appPath: null})
+      )
+    ).toBe('Open AAPL');
+  });
+
+  it('names the filing for a filing alert with a document link', () => {
+    expect(
+      AlertDestinationUtils.actionLabel(makeAlert({type: 'FilingLanded', message: FILING_URL}))
+    ).toBe('Open filing');
+  });
+
+  it('names accounts for a sync failure', () => {
+    expect(AlertDestinationUtils.actionLabel(makeAlert({type: 'SyncFailure'}))).toBe(
+      'Open accounts'
+    );
+  });
+
+  it('has no action for an alert that opens nowhere', () => {
+    expect(AlertDestinationUtils.actionLabel(makeAlert({type: 'JobFailure'}))).toBeNull();
+  });
+});

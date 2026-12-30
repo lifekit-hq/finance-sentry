@@ -46,7 +46,7 @@ public class AlertRepository(AlertsDbContext db) : IAlertRepository
         }
 
         var totalCount = await filtered.CountAsync(ct);
-        var unreadCount = await baseQuery.CountAsync(a => !a.IsRead && !a.IsResolved, ct);
+        var unreadCount = await baseQuery.CountAsync(a => !a.IsRead && !a.IsResolved && a.Severity != AlertSeverity.Info, ct);
 
         var items = await filtered
             .OrderByDescending(a => a.CreatedAt)
@@ -61,6 +61,7 @@ public class AlertRepository(AlertsDbContext db) : IAlertRepository
     {
         return _db.Alerts.AsNoTracking()
             .CountAsync(a => a.UserId == userId && !a.IsDismissed && !a.IsRead && !a.IsResolved
+                     && a.Severity != AlertSeverity.Info
                      && !AlertType.DigestOnly.Contains(a.Type), ct);
     }
 

@@ -107,6 +107,42 @@ describe('alertsMethods', () => {
     expect(state.unreadCount()).toBe(2);
   });
 
+  it('restoreLocal puts a dismissed alert back at its place and raises the badge for a needs-you alert', () => {
+    const {state, methods} = setup([makeAlert({id: 'a'}), makeAlert({id: 'c'})], 2);
+    methods.dismissLocal('a');
+
+    methods.restoreLocal(makeAlert({id: 'a'}), 0);
+
+    expect(state.alerts().map(a => a.id)).toEqual(['a', 'c']);
+    expect(state.totalCount()).toBe(2);
+    expect(state.unreadCount()).toBe(2);
+  });
+
+  it('restoreLocal does not add an alert that is already listed', () => {
+    const {state, methods} = setup([makeAlert({id: 'a'})], 1);
+
+    methods.restoreLocal(makeAlert({id: 'a'}), 0);
+
+    expect(state.alerts()).toHaveLength(1);
+    expect(state.totalCount()).toBe(1);
+  });
+
+  it('the badge weighs only unread open Error and Warning alerts', () => {
+    const {state, methods} = setup(
+      [
+        makeAlert({id: 'info', severity: 'Info'}),
+        makeAlert({id: 'warn', severity: 'Warning'}),
+        makeAlert({id: 'err', severity: 'Error'}),
+      ],
+      2
+    );
+
+    methods.dismissLocal('info');
+    expect(state.unreadCount()).toBe(2);
+    methods.dismissLocal('warn');
+    expect(state.unreadCount()).toBe(1);
+  });
+
   it('setData replaces the rows and reopens paging', () => {
     const {state, methods} = setup([makeAlert({id: 'old'})], 0, {exhausted: true});
     methods.setData([makeAlert({id: 'new'})], 9, 4);

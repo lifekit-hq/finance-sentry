@@ -49,6 +49,13 @@ disagree, this section wins.
 - **Colour.** Petrol for the one action and the selection. Green and red only for a change of value,
   always with a sign and an arrow. Asset and category colours stay fixed.
 
+Alerts take the same shape. Rows sit in two groups, Needs you (open Error and Warning alerts) and For
+your information (Info and resolved ones); severity shows only by group and the kind's icon, titles
+wrap, and a row holds one line of detail and the time. A row's detail carries the alert's one action
+and Dismiss. Dismiss hides the row at once and a toast offers Undo; the server hears of it when the
+page is left or the app is hidden. A phone swipe also dismisses. Mark all read stays in the page
+actions, and the Alerts badge counts only unread open alerts that need the owner.
+
 Settings the build follows: a PC detail opens in a pane beside the list, and Home leads with net
 worth. The sidebar lists Budgets, Subscriptions, Watchlist and Decisions under a More heading, as
 the phone's More tab does. Where it is, the split by asset class, sits at the top of Accounts, so each

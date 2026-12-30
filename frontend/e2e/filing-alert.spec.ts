@@ -1,5 +1,7 @@
 import {expect, type Page, test} from '@playwright/test';
 
+import {openAlert} from './support/alerts-page';
+
 const API = '**/api/v1';
 
 const AUTH_RESPONSE = {
@@ -91,7 +93,8 @@ test.describe('Filing alerts', () => {
     await page.goto('/alerts');
 
     const popupPromise = page.waitForEvent('popup');
-    await page.getByRole('button', {name: 'AAPL filed a 10-Q', exact: true}).click();
+    await openAlert(page, 'AAPL filed a 10-Q');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
     const popup = await popupPromise;
 
     expect(popup.url()).toBe(FILING_URL);
@@ -104,7 +107,8 @@ test.describe('Filing alerts', () => {
     let popups = 0;
     page.on('popup', () => popups++);
 
-    await page.getByRole('button', {name: 'Low balance on Revolut', exact: true}).click();
+    await openAlert(page, 'Low balance on Revolut');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
 
     await expect(page).toHaveURL(/\/accounts\/list$/);
     expect(popups).toBe(0);

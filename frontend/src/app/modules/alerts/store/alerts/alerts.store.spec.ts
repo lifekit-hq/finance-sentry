@@ -72,7 +72,7 @@ function scrollToEnd(store: InstanceType<typeof AlertsStore>): void {
 describe('AlertsStore continuous paging', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('loads every server row once after a dismiss between pages (All filter)', () => {
+  it('loads every other server row once when a row is dismissed between pages (All filter)', () => {
     const server = makeServer(2 * ALERTS_PAGE_SIZE);
     const store = open(server, 'all');
     expect(store.alerts()).toHaveLength(ALERTS_PAGE_SIZE);
@@ -81,9 +81,31 @@ describe('AlertsStore continuous paging', () => {
     scrollToEnd(store);
 
     const ids = store.alerts().map(a => a.id);
-    expect(ids).toEqual(server.ids('all'));
-    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(server.ids('all').filter(id => id !== 'a3'));
     expect(store.hasMore()).toBe(false);
+  });
+
+  it('shows the dismissed row again on Undo and sends nothing to the server', () => {
+    const server = makeServer(3);
+    const store = open(server, 'all');
+
+    store.dismiss('a1');
+    expect(store.alerts().map(a => a.id)).toEqual(['a0', 'a2']);
+    expect(store.undoDismiss('a1')).toBe(true);
+
+    expect(store.alerts().map(a => a.id)).toEqual(['a0', 'a1', 'a2']);
+    store.flushDismissals();
+    expect(server.ids('all')).toEqual(['a0', 'a1', 'a2']);
+  });
+
+  it('removes the row on the server once the dismissal is flushed', () => {
+    const server = makeServer(3);
+    const store = open(server, 'all');
+
+    store.dismiss('a1');
+    store.flushDismissals();
+
+    expect(server.ids('all')).toEqual(['a0', 'a2']);
   });
 
   it('loads every server row once after rows are marked read between pages (Unread filter)', () => {

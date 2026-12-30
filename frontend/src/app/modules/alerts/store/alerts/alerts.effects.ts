@@ -2,7 +2,11 @@ import {inject, type Signal} from '@angular/core';
 import {type AsyncStatus} from '@lifekit-hq/core';
 import {type Nullable} from '@lifekit-hq/ui';
 import {rxMethod} from '@ngrx/signals/rxjs-interop';
-import {type Alert, type AlertFilter} from '@shared/models/alert/alert.model';
+import {
+  type Alert,
+  type AlertFilter,
+  type AlertsPageResponse,
+} from '@shared/models/alert/alert.model';
 import {
   catchError,
   debounceTime,
@@ -18,6 +22,7 @@ import {
 
 import {type AlertsQuery} from '../../models/alert/alerts-query.model';
 import {AlertsService} from '../../services/alerts.service';
+import {unreadWeight} from './alerts.methods';
 import {ALERTS_PAGE_SIZE} from './alerts.state';
 
 export const ALERT_SEARCH_DEBOUNCE_MS = 300;
@@ -43,17 +48,53 @@ interface EffectsStore {
   markReadLocal: (id: string) => void;
   markAllReadLocal: () => void;
   dismissLocal: (id: string) => void;
+  restoreLocal: (alert: Alert, index: number) => void;
 }
 
 export function alertsEffects(store: EffectsStore) {
   const api = inject(AlertsService);
   const firstPageStarted$ = new Subject<void>();
   let rowsQuery: Nullable<AlertsQuery> = null;
+  /**
+   * Dismissals the owner can still undo: the row is hidden at once and the server hears of it when
+   * the page closes (`flushDismissals`), so Undo needs no server call. A page that reloads
+   * meanwhile still gets these rows from the server; `shown` keeps them hidden. A new query tells
+   * the server first, as the rows hidden belong to the old one.
+   */
+  const pendingDismissals = new Map<string, {alert: Alert; index: number}>();
+  /** A server page as the screen shows it: without the hidden rows, and counts that leave them out. */
+  const shown = (res: AlertsPageResponse) => {
+    const hidden = [...pendingDismissals.values()].map(p => p.alert);
+    return {
+      alerts: res.items.filter(a => !pendingDismissals.has(a.id)),
+      totalCount: Math.max(0, res.totalCount - hidden.length),
+      unreadCount: Math.max(0, res.unreadCount - hidden.reduce((n, a) => n + unreadWeight(a), 0)),
+    };
+  };
+
+  /** Tells the server about every dismissal still open to Undo; a refused one reappears. */
+  function flushDismissals(): void {
+    for (const [id, pending] of pendingDismissals) {
+      api
+        .dismiss(id)
+        .pipe(
+          catchError(() => {
+            store.restoreLocal(pending.alert, pending.index);
+            return EMPTY;
+          })
+        )
+        .subscribe();
+    }
+    pendingDismissals.clear();
+  }
 
   /** Loads the first page of a query; the rows on screen stay (dimmed) until it lands; a failure drops them only when they belong to another query. */
   const load = rxMethod<AlertsQuery>(
     pipe(
-      tap(() => {
+      tap(query => {
+        if (rowsQuery?.filter !== query.filter || rowsQuery.search !== query.search) {
+          flushDismissals();
+        }
         firstPageStarted$.next();
         store.setAppendIdle();
         store.setLoading();
@@ -62,7 +103,8 @@ export function alertsEffects(store: EffectsStore) {
         api.getAlerts(query.filter, 1, ALERTS_PAGE_SIZE, query.search).pipe(
           tap(res => {
             rowsQuery = query;
-            store.setData(res.items, res.totalCount, res.unreadCount);
+            const page = shown(res);
+            store.setData(page.alerts, page.totalCount, page.unreadCount);
             store.setAppendSuccess();
             store.setSuccess();
           }),
@@ -95,13 +137,14 @@ export function alertsEffects(store: EffectsStore) {
           api
             .getAlerts(
               store.filter(),
-              Math.floor(store.alerts().length / ALERTS_PAGE_SIZE) + 1,
+              Math.floor((store.alerts().length + pendingDismissals.size) / ALERTS_PAGE_SIZE) + 1,
               ALERTS_PAGE_SIZE,
               store.search().trim()
             )
             .pipe(
               tap(res => {
-                store.appendData(res.items, res.totalCount, res.unreadCount);
+                const page = shown(res);
+                store.appendData(page.alerts, page.totalCount, page.unreadCount);
                 store.setAppendSuccess();
               }),
               catchError(() => {
@@ -151,16 +194,27 @@ export function alertsEffects(store: EffectsStore) {
         )
       )
     ),
-    dismiss: rxMethod<string>(
-      pipe(
-        exhaustMap(id =>
-          api.dismiss(id).pipe(
-            tap(() => store.dismissLocal(id)),
-            catchError(() => EMPTY)
-          )
-        )
-      )
-    ),
+    /** Hides the alert at once; Undo (`undoDismiss`) brings it back until the server is told. */
+    dismiss: (id: string): void => {
+      const index = store.alerts().findIndex(a => a.id === id);
+      const alert = store.alerts()[index];
+      if (!alert) {
+        return;
+      }
+      pendingDismissals.set(id, {alert, index});
+      store.dismissLocal(id);
+    },
+    /** Returns false once the dismissal has reached the server and can no longer be undone. */
+    undoDismiss: (id: string): boolean => {
+      const pending = pendingDismissals.get(id);
+      if (!pending) {
+        return false;
+      }
+      pendingDismissals.delete(id);
+      store.restoreLocal(pending.alert, pending.index);
+      return true;
+    },
+    flushDismissals,
   };
 }
 

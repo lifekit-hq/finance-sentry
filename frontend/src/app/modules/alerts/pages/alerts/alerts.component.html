@@ -1,4 +1,12 @@
-<cmn-page [reload]="store.reload" [reloading]="store.isLoading()" kind="list" fill>
+<cmn-page
+  [reload]="store.reload"
+  [reloading]="store.isLoading()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Alert"
+  kind="split"
+  fill
+>
   <p class="text-cmn-sm text-text-secondary" data-testid="alerts-subtitle">
     {{ alertsSubtitle() }}
   </p>
@@ -61,39 +69,63 @@
         error-label="Couldn't load more alerts."
         data-testid="alerts-list"
       >
-        @for (group of dayGroups(); track group.dayKey) {
-          <cmn-list-section [heading]="group.label" data-testid="alerts-day">
-            @for (alert of group.items; track alert.id) {
-              <!-- The dismiss button's 44px ::after hit area (PHONE_HIT_AREA_CLASSES in @lifekit-hq/ui)
-                   reaches ~5px past the card, which makes cmn-page-scroll scroll sideways (lifekit-common#338). -->
-              <div
-                [class]="alert.isResolved ? resolvedRowClass : ''"
+        @for (section of sections(); track section.id) {
+          <cmn-list-section [heading]="section.heading" [attr.data-testid]="'alerts-' + section.id">
+            @for (alert of section.items; track alert.id) {
+              <cmn-list-item-row
+                [label]="alert.title"
+                [dimmed]="alert.isResolved"
+                [action]="true"
+                [selected]="detailOpen() && selected()?.id === alert.id"
+                [swipeTrailing]="dismissSwipe"
                 [attr.data-resolved]="alert.isResolved"
-                class="overflow-x-clip rounded-cmn-md"
+                (activated)="select(alert)"
+                (swipeTrailingAction)="dismiss(alert)"
                 data-testid="alert-row"
               >
-                <cmn-alert-item
-                  [title]="alert.title"
-                  [message]="alert.message | alertMessage"
-                  [severity]="severityFor(alert.severity)"
-                  [icon]="iconFor(alert.type)"
-                  [badgeLabel]="typeLabel(alert.type)"
-                  [referenceLabel]="alert.referenceLabel"
-                  [timestamp]="alert.createdAt"
-                  [isRead]="alert.isRead || alert.isResolved"
-                  [description]="alert | alertCaption"
-                  [swipeTrailing]="dismissSwipe"
-                  (opened)="openAlert(alert)"
-                  (dismissed)="dismiss(alert.id)"
-                  (swipeTrailingAction)="dismiss(alert.id)"
-                  density="flat"
-                  openable
-                />
-              </div>
+                <span
+                  [class]="
+                    section.id === 'needs-you'
+                      ? 'bg-status-warning-subtle text-status-warning'
+                      : 'bg-surface-raised text-text-secondary'
+                  "
+                  class="flex size-9 items-center justify-center rounded-full"
+                  avatar
+                >
+                  <cmn-icon [name]="iconFor(alert.type)" size="sm" />
+                </span>
+                <div class="min-w-0 flex-1 py-cmn-2" body>
+                  <p
+                    [class]="alert.isRead ? 'font-medium' : 'font-semibold'"
+                    class="text-cmn-sm text-text-primary"
+                    data-testid="alert-title"
+                  >
+                    {{ alert.title }}
+                  </p>
+                  <p class="line-clamp-1 text-cmn-xs text-text-secondary">
+                    {{ alert.message | alertMessage }}
+                  </p>
+                </div>
+                <span class="shrink-0 whitespace-nowrap text-cmn-xs text-text-secondary" amount>
+                  {{ alert.createdAt | cmnRelativeTime: '' }}
+                </span>
+              </cmn-list-item-row>
             }
           </cmn-list-section>
         }
       </lk-infinite-list>
     </cmn-async-state>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as alert) {
+    <fns-alert-detail
+      [alert]="alert"
+      (acted)="act(alert)"
+      (dismissed)="dismiss(alert)"
+      cmnPageDetail
+    />
+  }
+  <p class="text-cmn-sm text-text-secondary" cmnPageDetailEmpty data-testid="alerts-pane-empty">
+    Choose an alert to read it here.
+  </p>
 </cmn-page>

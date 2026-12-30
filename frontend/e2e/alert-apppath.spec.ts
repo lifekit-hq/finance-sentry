@@ -1,5 +1,7 @@
 import {expect, type Page, test} from '@playwright/test';
 
+import {openAlert} from './support/alerts-page';
+
 const API = '**/api/v1';
 
 const AUTH_RESPONSE = {
@@ -82,26 +84,30 @@ test.describe('Alerts open the server-resolved appPath', () => {
   });
 
   test('a LowBalance alert opens the ledger filtered to its account', async ({page}) => {
-    await page.getByRole('button', {name: 'Low balance on Revolut', exact: true}).click();
+    await openAlert(page, 'Low balance on Revolut');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
     await expect(page).toHaveURL(/\/transactions\?account=acc-1$/);
   });
 
   test('a budget breach keeps every query parameter of its path', async ({page}) => {
-    await page.getByRole('button', {name: 'Groceries over budget', exact: true}).click();
+    await openAlert(page, 'Groceries over budget');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
     await expect(page).toHaveURL(
       /\/transactions\?category=Groceries&from=2026-10-01&to=2026-10-31$/
     );
   });
 
   test('an alert without appPath falls back to its type destination', async ({page}) => {
-    await page.getByRole('button', {name: 'Netflix raised its price', exact: true}).click();
+    await openAlert(page, 'Netflix raised its price');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
     await expect(page).toHaveURL(/\/subscriptions$/);
   });
 
   test('an absolute-URL appPath is ignored and never leaves the app', async ({page}) => {
     let popups = 0;
     page.on('popup', () => popups++);
-    await page.getByRole('button', {name: 'Hostile path alert', exact: true}).click();
+    await openAlert(page, 'Hostile path alert');
+    await page.getByTestId('alert-detail-action').getByRole('button').click();
     await expect(page).toHaveURL(/\/subscriptions$/);
     expect(popups).toBe(0);
   });

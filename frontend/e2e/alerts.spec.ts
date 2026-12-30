@@ -1,5 +1,7 @@
 import {expect, type Page, type Request, test} from '@playwright/test';
 
+import {openAlert} from './support/alerts-page';
+
 const API = '**/api/v1';
 const PAGE_SIZE = 20;
 const TOTAL = 45;
@@ -49,6 +51,7 @@ const FIRST_PAGE_ITEMS = [
     id: 'open-1',
     type: 'DuplicateCharge',
     title: 'Possible duplicate charge',
+    severity: 'Warning',
     isRead: false,
     occurrenceCount: 7,
   }),
@@ -56,6 +59,7 @@ const FIRST_PAGE_ITEMS = [
     id: 'resolved-1',
     type: 'LowBalance',
     title: 'Low balance on Revolut',
+    severity: 'Error',
     isResolved: true,
     resolvedAt: '2026-10-02T09:00:00Z',
   }),
@@ -65,8 +69,13 @@ const FIRST_PAGE_ITEMS = [
     title: 'AAPL reports earnings soon',
     referenceLabel: 'AAPL',
   }),
-  alertItem({id: 'budget-1', type: 'BudgetBreach', title: 'Groceries budget exceeded'}),
-  alertItem({id: 'job-1', type: 'JobFailure', title: 'A background job failed'}),
+  alertItem({
+    id: 'budget-1',
+    type: 'BudgetBreach',
+    severity: 'Warning',
+    title: 'Groceries budget exceeded, and the month still has nine days left to run',
+  }),
+  alertItem({id: 'job-1', type: 'JobFailure', severity: 'Error', title: 'A background job failed'}),
 ];
 
 // A full first page: the list asks for the next page by the rows it holds, as the server fills a
@@ -123,65 +132,136 @@ test.describe('Alerts page', () => {
     expect(listRequests.some(r => new URL(r.url()).searchParams.get('page') === '2')).toBe(true);
   });
 
-  test('shows resolved alerts muted and the repeat count as ×N', async ({page}) => {
+  test('groups alerts into Needs you and For your information, by group and icon only', async ({
+    page,
+  }) => {
+    await page.goto('/alerts');
+
+    const needsYou = page.getByTestId('alerts-needs-you');
+    const information = page.getByTestId('alerts-information');
+    await expect(needsYou.getByTestId('alert-row')).toHaveCount(3);
+    await expect(needsYou).toContainText('Possible duplicate charge');
+    await expect(needsYou).toContainText('A background job failed');
+    await expect(information).toContainText('Low balance on Revolut');
+    await expect(information).toContainText('AAPL reports earnings soon');
+    await expect(page.locator('cmn-alert-item')).toHaveCount(0);
+    await expect(page.getByTestId('alerts-subtitle')).toHaveText('3 need you');
+  });
+
+  test('lets a long title wrap to a second line instead of cutting it off', async ({page}) => {
+    await page.goto('/alerts');
+
+    const title = page
+      .getByTestId('alert-title')
+      .filter({hasText: 'Groceries budget exceeded, and the month'});
+    await expect(title).toBeVisible();
+    const box = await title.boundingBox();
+    const lineHeight = await title.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+    expect(box?.height).toBeGreaterThan(lineHeight * 1.5);
+  });
+
+  test('dims a resolved alert and keeps its text at full strength', async ({page}) => {
     await page.goto('/alerts');
 
     const resolved = page.locator('[data-resolved="true"]');
     await expect(resolved).toHaveCount(1);
     await expect(resolved).toContainText('Low balance on Revolut');
-    await expect(resolved).toContainText('Resolved');
-    // Muted by recolour, not opacity: the text stays at full strength, only the leading icon fades.
-    await expect(resolved).not.toHaveClass(/(^|\s)opacity-/);
-    await expect(resolved.locator('cmn-alert-item div > cmn-icon')).toHaveCSS('opacity', '0.6');
-
-    const repeated = page.getByTestId('alert-row').filter({hasText: 'Possible duplicate charge'});
-    await expect(repeated).toContainText('×7');
-    await expect(repeated.locator('cmn-alert-item div > cmn-icon')).toHaveCSS('opacity', '1');
+    await expect(resolved.getByTestId('alert-title')).toHaveCSS('opacity', '1');
   });
 
-  test('routes each alert type to its own page', async ({page}) => {
+  test('opens the alert in a detail with its one action, and the action goes where it says', async ({
+    page,
+  }) => {
     await page.goto('/alerts');
-    await page.getByRole('button', {name: 'Possible duplicate charge', exact: true}).click();
+    await openAlert(page, 'Possible duplicate charge');
+
+    const detail = page.getByTestId('alert-detail');
+    await expect(detail).toContainText('Needs you');
+    await expect(detail).toContainText('×7');
+    await detail.getByRole('button', {name: 'See transactions'}).click();
     await expect(page).toHaveURL(/\/transactions$/);
+  });
 
+  test('routes an asset alert to its dossier from the detail', async ({page}) => {
     await page.goto('/alerts');
-    await page.getByRole('button', {name: 'Groceries budget exceeded', exact: true}).click();
-    await expect(page).toHaveURL(/\/budgets$/);
-
-    await page.goto('/alerts');
-    await page.getByRole('button', {name: 'AAPL reports earnings soon', exact: true}).click();
+    await openAlert(page, 'AAPL reports earnings soon');
+    await page.getByTestId('alert-detail').getByRole('button', {name: 'Open AAPL'}).click();
     await expect(page).toHaveURL(/\/assets\/AAPL$/);
   });
 
-  test('an alert with no destination stays on /alerts', async ({page}) => {
+  test('an alert with no destination offers only Dismiss', async ({page}) => {
     await page.goto('/alerts');
-    await page.getByRole('button', {name: 'A background job failed', exact: true}).click();
+    await openAlert(page, 'A background job failed');
+
+    const detail = page.getByTestId('alert-detail');
+    await expect(detail.getByRole('button', {name: 'Dismiss'})).toBeVisible();
+    await expect(detail.getByTestId('alert-detail-action')).toHaveCount(0);
     await expect(page).toHaveURL(/\/alerts$/);
   });
 
-  // lifekit-common 5.9.1 keeps one keyboard stop per alert: a row with its own Dismiss X marks the
-  // closed swipe tray inert, so the X is the button keyboard users reach.
-  test('a keyboard user dismisses an alert with its Dismiss button, and the closed swipe tray is inert', async ({
+  test('Dismiss hides the alert at once, Undo brings it back and no delete is sent', async ({
     page,
   }) => {
-    const dismissed: string[] = [];
+    const deleted: string[] = [];
     await page.route(`${API}/alerts/job-1`, route => {
-      dismissed.push(route.request().url());
+      deleted.push(route.request().url());
+      return route.fulfill({status: 204});
+    });
+    await page.goto('/alerts');
+    await openAlert(page, 'A background job failed');
+    await page.getByTestId('alert-detail').getByRole('button', {name: 'Dismiss'}).click();
+
+    await expect(page.getByText('A background job failed')).toHaveCount(0);
+    await page.getByRole('button', {name: 'Undo'}).click();
+
+    await expect(page.getByTestId('alerts-needs-you')).toContainText('A background job failed');
+    expect(deleted).toHaveLength(0);
+  });
+
+  test('a dismissal not undone is sent when the app is hidden', async ({page}) => {
+    const deleted: string[] = [];
+    await page.route(`${API}/alerts/job-1`, route => {
+      deleted.push(route.request().url());
+      return route.fulfill({status: 204});
+    });
+    await page.goto('/alerts');
+    await openAlert(page, 'A background job failed');
+    await page.getByTestId('alert-detail').getByRole('button', {name: 'Dismiss'}).click();
+    expect(deleted).toHaveLength(0);
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await expect.poll(() => deleted.length).toBe(1);
+  });
+
+  // The swipe tray is a real button, so a keyboard user dismisses without a swipe.
+  test("a keyboard user dismisses from the row's swipe tray", async ({page}) => {
+    await page.goto('/alerts');
+
+    const tray = page.getByRole('button', {
+      name: /Dismiss A background job failed/,
+      includeHidden: true,
+    });
+    await tray.focus();
+    await tray.press('Enter');
+
+    await expect(page.getByText('A background job failed')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
+  });
+
+  test('Mark all read in the page actions reads every alert', async ({page}) => {
+    const read: string[] = [];
+    await page.route(`${API}/alerts/read-all`, route => {
+      read.push(route.request().method());
       return route.fulfill({status: 204});
     });
     await page.goto('/alerts');
 
-    const row = page.locator('cmn-alert-item', {hasText: 'A background job failed'});
-    const inertTray = row
-      .locator('[inert]')
-      .getByRole('button', {name: 'Dismiss A background job failed', includeHidden: true});
-    await expect(inertTray).toHaveCount(1);
+    await page.getByRole('button', {name: 'Mark all read'}).click();
 
-    const dismiss = row.getByRole('button', {name: 'Dismiss', exact: true});
-    await dismiss.focus();
-    await dismiss.press('Enter');
-
-    await expect(page.getByText('A background job failed')).toHaveCount(0);
-    expect(dismissed).toHaveLength(1);
+    await expect.poll(() => read).toEqual(['PATCH']);
   });
 });
