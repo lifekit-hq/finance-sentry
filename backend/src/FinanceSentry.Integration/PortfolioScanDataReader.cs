@@ -33,16 +33,12 @@ public sealed class PortfolioScanDataReader(
 
     public async Task<PortfolioScanData?> ReadAsync(Guid userId, CancellationToken ct = default)
     {
-        // Read book and drift in parallel; risk limits are a cheap single-row read.
-        var bookTask = bookFigures.ReadAsync(userId, ct);
-        var driftTask = allocationDrift.GetAsync(userId, ct);
-        var rulesTask = riskLimits.GetCurrentAsync(userId, ct);
-
-        await Task.WhenAll(bookTask, driftTask, rulesTask);
-
-        var book = await bookTask;
-        var drift = await driftTask;
-        var rules = await rulesTask;
+        // Sequential, not Task.WhenAll: the drift reads the book again, and both reads sit behind the scope's
+        // DbContexts, which forbid concurrent operations on one instance. Run together, the second banking read
+        // throws, the book service marks banking stale, and the drift is computed without the bank balance.
+        var book = await bookFigures.ReadAsync(userId, ct);
+        var drift = await allocationDrift.GetAsync(userId, ct);
+        var rules = await riskLimits.GetCurrentAsync(userId, ct);
 
         if (book.TotalValueUsd <= 0)
         {
