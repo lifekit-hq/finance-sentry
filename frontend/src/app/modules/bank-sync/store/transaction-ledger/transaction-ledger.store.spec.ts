@@ -381,7 +381,7 @@ describe('TransactionLedgerStore spending insight', () => {
     notSpendingIds: [],
   };
 
-  it('reads the outflow and top category for the account and dates on screen', async () => {
+  it('reads the outflow for the account and dates on screen', async () => {
     service.getSpendingSummary.mockReturnValue(of(SUMMARY));
 
     const {store} = await open(`/transactions?account=acc-1&from=${DATE_FROM}&to=${DATE_TO}`);
@@ -392,7 +392,6 @@ describe('TransactionLedgerStore spending insight', () => {
       to: DATE_TO,
     });
     expect(store.outflow()).toEqual({amount: 1000, currency: 'EUR'});
-    expect(store.topCategory()).toBe('Food & drink');
   });
 
   // FIS-116 concept: the PC pane's categories are the summary line's own outflow, split.
@@ -419,25 +418,12 @@ describe('TransactionLedgerStore spending insight', () => {
       to: null,
     });
     expect(store.outflow()).toEqual({amount: 1000, currency: 'EUR'});
-    expect(store.topCategory()).toBe('Food & drink');
   });
 
   it('is unknown until the server has answered', async () => {
     const {store} = await open('/transactions');
 
     expect(store.outflow()).toBeNull();
-    expect(store.topCategory()).toBeNull();
-  });
-
-  it('is unknown when the server has no top category', async () => {
-    service.getSpendingSummary.mockReturnValue(
-      of({...SUMMARY, outflow: 0, topCategory: null, categories: []})
-    );
-
-    const {store} = await open('/transactions');
-
-    expect(store.outflow()).toEqual({amount: 0, currency: 'EUR'});
-    expect(store.topCategory()).toBeNull();
   });
 
   it('drops the figure of another account while the new account is read', async () => {
