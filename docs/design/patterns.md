@@ -514,14 +514,12 @@ Checked against `main` on 2026-11-06. These are the places where the app's code 
 above says, so a reader does not assume the rule is already met. Each is a follow-up, not part of
 this change.
 
-- **Concept.** The grammar at the top is met in part. Facts on a row are still joined by dots
-  (`3 accounts · Synced 2h ago`), where the row shape says a gap. Lead blocks are only the existing
-  Home hero and Accounts card, not one block per page; Transactions leads with a summary line. The
-  row shape is the library's list row, not a 36px mark with a second amount line, and Accounts rows
-  still expand in place instead of opening a sheet or pane. The More page lists the pages without a
-  fact per row, and Home's PC rail and S&P 500 placement are unchanged. The Transactions pane lists
-  the period's spending by category with a link to the breakdown. The unmet rules are filed as the
-  shared More fact line (FIS-152) and the remaining screens (FIS-153).
+- **Concept.** The grammar at the top is met except for these. Accounts, Transactions, Subscriptions,
+  Monthly estimates, Watchlist, Decisions and Alerts take the row shape and open a row's detail in a
+  pane from 1280px or a bottom sheet below. The More page lists the pages without a fact per row,
+  waiting on the library's shared fact line. Home's PC rail is the library's 320px rail, not 300px.
+  The Transactions detail has no Change category, and its lead names neither money in nor a
+  merchant's spend.
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
   its own `MoneyUtils.format` and `money` pipe over a fixed `en-US` locale, not `LOCALE_ID`. It is
   symbol first for USD, EUR, GBP and UAH only (`$18,981.48`, `-€1,200.00`) and prefixes the ISO
