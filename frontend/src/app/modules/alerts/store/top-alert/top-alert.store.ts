@@ -7,7 +7,7 @@ import {topAlertEffects, topAlertHooks} from './top-alert.effects';
 import {topAlertMethods} from './top-alert.methods';
 import {initialTopAlertState} from './top-alert.state';
 
-/** Component-scoped: Home's insight, the newest unread alert and how many more wait in Alerts. */
+/** Component-scoped: Home's insight, the newest unread alert (needs-you first) and how many more wait in Alerts. */
 export const TopAlertStore = signalStore(
   withState(initialTopAlertState),
   withAsyncStatus({defaultErrorMessage: ALERTS_LOAD_ERROR_MESSAGE}),

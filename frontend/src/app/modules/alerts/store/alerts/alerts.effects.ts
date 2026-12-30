@@ -227,7 +227,8 @@ export function alertsEffects(store: EffectsStore) {
         send(item.id, {alert: item, index: -1});
         return false;
       }
-      pendingDismissals.set(item.id, {alert: item, index});
+      // The store's own row, not the handed copy: from the detail that copy predates the read.
+      pendingDismissals.set(item.id, {alert: store.alerts()[index], index});
       store.dismissLocal(item.id);
       return true;
     },

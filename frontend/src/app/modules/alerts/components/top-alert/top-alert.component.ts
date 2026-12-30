@@ -13,7 +13,7 @@ import {TopAlertStore} from '../../store/top-alert/top-alert.store';
 import {AlertSeverityUtils} from '../../utils/alert-severity.utils';
 
 /**
- * Home's insight: the newest unread alert, opened the way the Alerts page opens it, and a link to the
+ * Home's insight: the newest unread alert that needs the owner (else the newest unread one), opened the way the Alerts page opens it, and a link to the
  * rest. Renders nothing while everything is read or when Alerts cannot be reached.
  */
 @Component({

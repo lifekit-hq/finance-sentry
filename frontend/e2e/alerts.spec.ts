@@ -263,8 +263,8 @@ test.describe('Alerts page', () => {
 
     await page.keyboard.press('ArrowDown');
 
-    await expect(detail.getByTestId('alert-detail-title')).not.toHaveText(
-      'Possible duplicate charge'
+    await expect(detail.getByTestId('alert-detail-title')).toHaveText(
+      /^\s*Groceries budget exceeded/
     );
   });
 

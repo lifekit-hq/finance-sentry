@@ -356,7 +356,7 @@ const HISTORY_RANGES: ChipRowOption[] = [
             </div>
           </div>
 
-          <!-- One insight, from Alerts: the newest unread alert, with the rest a tap away. -->
+          <!-- One insight, from Alerts: the newest unread alert that needs you, with the rest a tap away. -->
           <fns-top-alert />
         </cmn-async-state>
       </div>

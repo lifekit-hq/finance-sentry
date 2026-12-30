@@ -382,6 +382,16 @@ describe('alertsEffects dismissals', () => {
     expect(store.markReadLocal).toHaveBeenCalledWith('sync');
   });
 
+  it("puts back the store's own row on Undo, not the stale copy the detail held", () => {
+    const {store, effects} = setup();
+    store.alerts.set([OTHER, {...ALERT, isRead: true}]);
+
+    effects.dismiss({...ALERT, isRead: false});
+    effects.undoDismiss('dup');
+
+    expect(store.restoreLocal).toHaveBeenCalledWith({...ALERT, isRead: true}, 1);
+  });
+
   it('offers Undo for a listed alert', () => {
     const {effects} = setup();
 
