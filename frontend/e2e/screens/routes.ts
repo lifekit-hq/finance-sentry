@@ -122,8 +122,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'budgets',
     path: BUDGETS_SCREEN.path,
-    kind: 'overview',
-    note: 'A month summary over a responsive card grid of category estimates.',
+    kind: 'split',
+    note: "A month's summary over one row per category; a row opens its estimate in a pane from 1280px.",
     mode: 'enforce',
     fixture: fixtureOf(BUDGETS_SCREEN),
   },

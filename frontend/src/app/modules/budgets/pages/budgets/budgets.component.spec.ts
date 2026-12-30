@@ -2,7 +2,8 @@ import {signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {type AsyncStatus} from '@lifekit-hq/core';
-import {ASYNC_STATE_SHOW_DELAY_MS} from '@lifekit-hq/ui';
+import {ASYNC_STATE_SHOW_DELAY_MS, CmnDrawerService} from '@lifekit-hq/ui';
+import {Subject} from 'rxjs';
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 
 import {type BudgetSummaryItem} from '../../models/budget/budget.model';
@@ -52,17 +53,15 @@ describe('BudgetsComponent actions', () => {
     });
   });
 
+  it('links a counterparty-role line nowhere, since no category filter matches its spend', () => {
+    const {component} = setup();
+    expect(component.transactionsParams('HOUSEHOLD')).toBeNull();
+  });
+
   it('navigates the store to the stepped month', () => {
     const {component, store} = setup();
     component.onMonthChange(new Date(2026, 8, 1));
     expect(store.navigateToPeriod).toHaveBeenCalledWith({year: 2026, month: 9});
-  });
-
-  it('colours the bar red over the estimate, amber near it, category colour otherwise', () => {
-    const {component} = setup();
-    expect(component.barColor(120, 100, 'FOOD_AND_DRINK')).toContain('error');
-    expect(component.barColor(95, 100, 'FOOD_AND_DRINK')).toContain('warning');
-    expect(component.barColor(85, 100, 'FOOD_AND_DRINK')).toBe('var(--color-chart-series-2)');
   });
 });
 
@@ -102,7 +101,17 @@ function render(options: RenderOptions = {}) {
     spendIncomplete: signal(options.spendIncomplete ?? false),
     isCurrentMonth: signal(options.isCurrentMonth ?? true),
   };
-  TestBed.configureTestingModule({providers: [provideRouter([])]});
+  const drawer = {
+    open: vi.fn(() => ({
+      beforeClose$: new Subject<void>(),
+      afterClosed: () => new Subject<void>(),
+      close: vi.fn(),
+    })),
+  };
+  TestBed.configureTestingModule({
+    // Below 1280px the page opens a line's detail in the drawer; the detail has its own spec.
+    providers: [provideRouter([]), {provide: CmnDrawerService, useValue: drawer}],
+  });
   TestBed.overrideComponent(BudgetsComponent, {
     set: {providers: [{provide: BudgetsStore, useValue: store}]},
   });
@@ -110,7 +119,7 @@ function render(options: RenderOptions = {}) {
   fixture.detectChanges();
   const host = fixture.nativeElement as HTMLElement;
   const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
-  return {fixture, host, store, text};
+  return {fixture, host, store, text, drawer};
 }
 
 describe('BudgetsComponent estimate copy', () => {
@@ -118,11 +127,11 @@ describe('BudgetsComponent estimate copy', () => {
     expect(render({items: [item()]}).text).toContain('$50.00 left of $150.00');
   });
 
-  it('reads "<amount> over · <estimate> estimate" past it', () => {
+  it('reads "<amount> over <estimate> estimate" past it', () => {
     const text = render({
       items: [item({spent: 171.2, remaining: -21.2, isOverBudget: true})],
     }).text;
-    expect(text).toContain('$21.20 over · $150.00 estimate');
+    expect(text).toContain('$21.20 over $150.00 estimate');
     expect(text).not.toContain('over of');
   });
 
@@ -139,16 +148,11 @@ describe('BudgetsComponent estimate copy', () => {
     expect(render({items: [item()], isCurrentMonth: false}).text).toContain('Spent in September');
   });
 
-  it('says where an off-pace line is heading', () => {
-    const text = render({
+  it('warns of an off-pace line on its row', () => {
+    const {host} = render({
       items: [item({isOffPace: true, paceRatio: 1.71, projectedMonthEndSpend: 171})],
-    }).text;
-    expect(text).toContain('Off pace');
-    expect(text).toContain('On track to finish the month at 171% of the estimate');
-  });
-
-  it('says nothing about pace when the line is on pace', () => {
-    expect(render({items: [item()]}).text).not.toContain('On track to finish');
+    });
+    expect(host.querySelector('[data-testid="row-warning"]')?.textContent).toContain('Off pace');
   });
 
   it('says where each estimate comes from', () => {
@@ -174,7 +178,8 @@ describe('BudgetsComponent estimate copy', () => {
         }),
       ],
     }).text;
-    expect(text).toContain('$75.00 spent · no estimate yet');
+    expect(text).toContain('No estimate yet');
+    expect(text).toContain('$75.00 spent');
     expect(text).not.toContain('left of');
   });
 });
@@ -272,22 +277,43 @@ describe('BudgetsComponent async states', () => {
     expect(text).toContain('Medical');
   });
 
-  it('links each category to its debit transactions within the month', () => {
-    const {host} = render({items: [item({category: 'groceries'})]});
+  // FIS-153: tapping a row never leaves the page; below 1280px the detail is a bottom sheet.
+  it('opens a pressed row in the sheet, the whole row one button', () => {
+    const {fixture, host, drawer} = render({items: [item(), item({category: 'TRAVEL'})]});
+    const rows = host.querySelectorAll('[data-testid="budget-row"]');
 
-    expect(host.querySelector('a[data-testid="budget-category-link"]')?.getAttribute('href')).toBe(
-      '/transactions?category=groceries&type=debit&from=2026-09-01&to=2026-09-30'
+    expect(rows[1].querySelectorAll('button')).toHaveLength(1);
+    rows[1].querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selected()?.category).toBe('TRAVEL');
+    expect(drawer.open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({title: 'Estimate'})
     );
   });
 
-  it('shows a counterparty-role line as plain text, not a link to a filter that matches nothing', () => {
-    const {host} = render({
-      items: [item({category: 'HOUSEHOLD', categoryLabel: 'Household'})],
-    });
+  it('steps with the arrow keys and stops at either end', () => {
+    const {fixture} = render({items: [item(), item({category: 'TRAVEL'})]});
+    const page = fixture.componentInstance;
 
-    expect(host.querySelector('a[data-testid="budget-category-link"]')).toBeNull();
-    expect(host.querySelector('[data-testid="budget-category-label"]')?.textContent).toContain(
-      'Household'
+    page.step(1);
+    expect(page.selectedCategory()).toBe('FOOD_AND_DRINK');
+    page.step(1);
+    page.step(1);
+    expect(page.selectedCategory()).toBe('TRAVEL');
+    page.step(-1);
+    expect(page.selectedCategory()).toBe('FOOD_AND_DRINK');
+  });
+
+  it('gives each row the 36px mark on its category colour', () => {
+    const {host} = render({items: [item()]});
+
+    const mark = host.querySelector<HTMLElement>(
+      '[data-testid="budget-row"] [data-testid="budget-mark"]'
     );
+    expect(mark?.textContent?.trim()).toBe('F');
+    expect(mark?.className).toContain('size-9');
+    expect(mark?.style.background).toBe('var(--color-chart-series-2)');
   });
 });

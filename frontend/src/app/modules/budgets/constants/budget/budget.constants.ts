@@ -1,3 +1,5 @@
+import {type EstimateSource} from '../../models/budget/budget.model';
+
 /** A line within 10% of its estimate reads "Near limit". */
 export const BUDGET_NEAR_LIMIT_PCT = 90;
 /**
@@ -5,4 +7,10 @@ export const BUDGET_NEAR_LIMIT_PCT = 90;
  * ledger matches their spend, so they link nowhere.
  */
 export const COUNTERPARTY_ROLE_LINES: readonly string[] = ['HOUSEHOLD', 'FAMILY_SUPPORT'];
+/** Where a line's estimate comes from, in the owner's words. */
+export const BUDGET_SOURCE_LINE: Readonly<Record<EstimateSource, string>> = {
+  history: 'A typical month for you',
+  commitment: 'Fixed monthly charges',
+  none: 'No estimate yet',
+};
 export const BUDGETS_LOAD_ERROR_MESSAGE = 'Failed to load the monthly estimates.';
