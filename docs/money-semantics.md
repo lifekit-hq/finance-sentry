@@ -599,16 +599,22 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   or twelve months back, clamped to that month's last day — so 1M differs from MTD), YTD =
   1 January UTC (month-level: the tiles sum the `monthlyFlow` buckets from January). The
   Savings drill-down (`GET /dashboard/flow-breakdown?from=&to=`) takes the same days
-  (inclusive; `to` defaults to today) instead of a month. The Transactions ledger's summary
-  line (`GET /dashboard/spending-summary?accountId=&from=&to=`, all optional, open ends reach
+  (inclusive; `to` defaults to today) instead of a month. The Transactions ledger's lead
+  (`GET /dashboard/spending-summary?accountId=&from=&to=`, all optional, open ends reach
   the first day ever / today) reads the same Spending bucket of that breakdown, so its
   base-currency outflow and top category exclude transfers and investment routing like the
   tiles, for any account or date range.
   The same response lists `categories` (category key and amount, largest first): the spending
   rows grouped by category (`UNCATEGORIZED` for none) over that same scope, each amount
   converted to the base currency like the outflow. They add up to the outflow, and the
-  first is `topCategory`. The Transactions pane's category list shows them with each share of
-  the outflow, so it always agrees with the summary line above the list.
+  first is `topCategory`. The lead's bar (three largest, the rest as one "Other categories"
+  segment) and the PC pane's category list show them with each share of the outflow, so they
+  always agree with the figure above the list.
+  It also lists `notSpendingIds`: the scope's outgoing rows (`out` direction) that the Spending
+  bucket left out — pair-matched and category-marked transfers, routing and investing. The
+  ledger marks those rows "Not spending" with an arrows mark and a muted amount, so the list
+  says which debits the figure does not count. It is the same classification, never a second
+  rule; money that came in is never on it.
 - **Bucketing**: calendar UTC month on `PostedDate ?? TransactionDate`. The trailing
   bucket is month-to-date and is returned deliberately: it feeds the dashboard's
   range-total tiles. Callers must keep it out of month-over-month comparisons

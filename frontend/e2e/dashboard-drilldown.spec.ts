@@ -643,7 +643,8 @@ test.describe('Transaction ledger — Monthly Outflow stat', () => {
     await expect(page.getByRole('heading', {name: 'Transactions', exact: true})).toBeVisible();
     // Backend says $2,900 — the stat must match this, not the $1,900 client-side sum
     // (400 grocery + 500 pending + 1000 transfer = $1,900 from debits in page).
-    await expect(page.getByTestId('ledger-summary')).toContainText('$2,900.00 out this month');
+    await expect(page.getByTestId('ledger-lead')).toContainText('Spent this month');
+    await expect(page.getByTestId('ledger-summary')).toHaveText('$2,900.00');
   });
 
   test('Monthly Outflow does not change when the next page appends', async ({page}) => {
@@ -727,9 +728,11 @@ test.describe('Dashboard → Ledger spending consistency', () => {
     await expect(page).toHaveURL(/\/transactions.*type=debit/);
     await expect(page.getByRole('heading', {name: 'Transactions', exact: true})).toBeVisible();
 
-    // Read the monthly outflow figure from the ledger's summary line.
+    // Read the monthly outflow figure from the ledger's lead.
+    await expect(page.getByTestId('ledger-lead')).toContainText(
+      /Spent (this month|in the last 3 months|all time)/
+    );
     const outflowSummary = page.getByTestId('ledger-summary');
-    await expect(outflowSummary).toContainText(/ out (this month|in the last 3 months|all time)/);
     const ledgerAmount = extractAmount((await outflowSummary.innerText()).trim());
 
     // Transfer pair (tx-3 debit $1,000 + tx-6 credit $1,000) is in the loaded transaction

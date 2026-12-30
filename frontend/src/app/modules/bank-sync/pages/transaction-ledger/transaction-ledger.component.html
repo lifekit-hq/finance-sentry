@@ -7,22 +7,45 @@
   kind="split"
   fill
 >
-  <!-- One line is held while the figures load, so their arrival does not push the list down. -->
-  <p class="mb-cmn-4 min-h-[1lh] text-cmn-sm text-text-secondary" data-testid="ledger-summary">
-    @if (store.outflow(); as outflow) {
-      <span>{{ outflow.amount | money: outflow.currency }} out {{ outflowPeriodPhrase() }}</span>
-    }
-    @if (store.topCategory(); as top) {
-      @if (store.outflow() !== null) {
-        <span aria-hidden="true"> · </span>
+  <!--
+    The lead: what the period's spending came to and where it went. The figure keeps its line while it
+    loads, so its arrival does not push the list down. From 1280px the pane beside the list holds the
+    categories, so the lead keeps the figure and the link, and opening a row never moves the list.
+  -->
+  <section class="mb-cmn-4 flex flex-col gap-cmn-2" aria-label="Spending" data-testid="ledger-lead">
+    <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
+    <p
+      class="min-h-[1lh] text-cmn-2xl font-semibold tabular-nums text-text-primary"
+      data-testid="ledger-summary"
+    >
+      @if (store.outflow(); as outflow) {
+        {{ outflow.amount | money: outflow.currency }}
       }
-      <span>Top category: {{ top }}</span>
+    </p>
+    @if (!wide()) {
+      @if (store.outflow(); as outflow) {
+        @if (categorySegments().length > 0) {
+          <cmn-allocation-bar
+            [segments]="categorySegments()"
+            [currency]="outflow.currency"
+            label="Spending by category"
+            data-testid="ledger-lead-categories"
+          />
+        }
+      }
     }
-  </p>
+    <a
+      [routerLink]="breakdownRoute"
+      [queryParams]="breakdownParams()"
+      class="self-start text-cmn-sm font-medium text-accent-default hover:underline"
+      data-testid="ledger-by-category"
+      >By category →</a
+    >
+  </section>
 
   <cmn-filter-bar
     [activeCount]="activeFilterCount()"
-    [applied]="appliedFilters()"
+    [applied]="sheetFilters()"
     [(query)]="query"
     (remove)="removeFilter($event)"
     (clear)="clearFilters()"
@@ -31,6 +54,27 @@
     searchLabel="Search transactions"
     data-testid="ledger-filter-bar"
   >
+    <!-- One row at 390px: the three months, then the direction. -->
+    <div
+      class="flex items-center gap-cmn-2 overflow-x-auto"
+      role="group"
+      aria-label="Quick filters"
+      cmnFilterBarQuick
+      data-testid="ledger-quick-chips"
+    >
+      @for (chip of monthChips; track chip.from) {
+        <cmn-chip [selected]="activeMonth() === chip" (clicked)="selectMonth(chip)">{{
+          chip.label
+        }}</cmn-chip>
+      }
+      <span class="mx-cmn-1 w-px shrink-0 self-stretch bg-border-default" aria-hidden="true"></span>
+      <cmn-chip [selected]="store.transactionType() === 'debit'" (clicked)="toggleType('debit')"
+        >Out</cmn-chip
+      >
+      <cmn-chip [selected]="store.transactionType() === 'credit'" (clicked)="toggleType('credit')"
+        >In</cmn-chip
+      >
+    </div>
     <ng-template let-close="close" cmnFilterBarSheet>
       <fns-transaction-filter-sheet
         [initial]="activeSelection()"
@@ -105,25 +149,37 @@
             @for (t of group.items; track t.transactionId) {
               <cmn-list-item-row
                 [label]="t.description"
-                [sublabel]="
-                  t.bankName +
-                  (t.merchantCategory ? ' · ' + (t.merchantCategory | merchantCategory) : '') +
-                  (t.isPending ? ' · Pending' : '')
-                "
                 [dimmed]="t.isPending"
                 [action]="true"
                 [selected]="detailOpen() && selected()?.transactionId === t.transactionId"
                 (activated)="select(t)"
                 data-testid="ledger-row"
               >
-                <cmn-institution-avatar
-                  [name]="t.bankName"
-                  [logoUrl]="t.bankName | institutionLogo"
-                  size="sm"
-                  avatar
+                @if (notSpending(t)) {
+                  <!-- A move of the owner's own money: an arrows mark, not the bank's. -->
+                  <span
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-cmn-full bg-surface-raised text-text-secondary"
+                    avatar
+                    data-testid="ledger-row-not-spending-mark"
+                  >
+                    <cmn-icon name="ArrowLeftRight" size="sm" aria-hidden="true" />
+                  </span>
+                } @else {
+                  <cmn-institution-avatar
+                    [name]="t.bankName"
+                    [logoUrl]="t.bankName | institutionLogo"
+                    size="lg"
+                    avatar
+                  />
+                }
+                <fns-row-text
+                  [name]="t.description"
+                  [facts]="rowFacts(t)"
+                  [dimmed]="t.isPending"
+                  body
                 />
                 <span
-                  [class]="t | transactionAmountClass"
+                  [class]="notSpending(t) ? 'text-text-secondary' : (t | transactionAmountClass)"
                   class="shrink-0 whitespace-nowrap text-cmn-sm font-medium tabular-nums"
                   amount
                 >
@@ -138,16 +194,21 @@
   </cmn-page-scroll>
 
   @if (detailOpen() && selected(); as tx) {
-    <fns-transaction-detail [tx]="tx" (navigated)="detailOpen.set(false)" cmnPageDetail />
+    <fns-transaction-detail
+      [tx]="tx"
+      [notSpending]="notSpending(tx)"
+      (navigated)="detailOpen.set(false)"
+      cmnPageDetail
+    />
   }
-  <!-- A PC with no row chosen keeps the period's spending in the pane, so it is never an empty third of the window. -->
+  <!--
+    A PC with no row chosen keeps the period's spending by category in the pane, so it is never an
+    empty third of the window; the lead above the list carries the figure and the link.
+  -->
   <div class="flex flex-col gap-cmn-3" cmnPageDetailEmpty data-testid="ledger-pane-empty">
-    @if (store.outflow(); as outflow) {
-      <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
-      <p class="text-cmn-2xl font-semibold tabular-nums text-text-primary">
-        {{ outflow.amount | money: outflow.currency }}
-      </p>
-    }
+    <h2 class="font-headline text-cmn-md font-semibold text-text-primary">
+      Spent {{ outflowPeriodPhrase() }}, by category
+    </h2>
     @if (store.categorySpend(); as categories) {
       <ul class="flex flex-col gap-cmn-2" data-testid="ledger-pane-categories">
         @for (c of categories; track c.category) {
@@ -161,13 +222,6 @@
         }
       </ul>
     }
-    <a
-      [routerLink]="breakdownRoute"
-      [queryParams]="breakdownParams()"
-      class="text-cmn-sm font-medium text-accent-default hover:underline"
-      data-testid="ledger-by-category"
-      >By category →</a
-    >
     <p class="text-cmn-sm text-text-secondary">Choose a transaction to read it here.</p>
   </div>
 </cmn-page>

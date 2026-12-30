@@ -296,12 +296,16 @@ public class FlowBreakdownServiceTests
         var receivedLeg = MakeTx(otherId, 500m, "credit", InMonth, "internal move alpha");
         var markedTransfer = MakeTx(accountId, 90m, "debit", InMonth, "To a friend", "TRANSFER_OUT");
         var groceries = MakeTx(accountId, 25m, "debit", InMonth, "Groceries", "GROCERIES");
+        var salary = MakeTx(accountId, 1000m, "credit", InMonth, "Salary");
 
-        var summary = await SutFor([sentLeg, receivedLeg, markedTransfer, groceries], account, other)
+        var summary = await SutFor([sentLeg, receivedLeg, markedTransfer, groceries, salary], account, other)
             .GetSpendingSummaryAsync(UserId, accountId, null, null);
 
         summary.OutflowUsd.Should().Be(25m);
         summary.TopCategory.Should().Be("GROCERIES");
+        // FIS-153: the ledger marks the account's outgoing rows the outflow leaves out as Not spending;
+        // money that came in is never one of them.
+        summary.NotSpendingIds.Should().BeEquivalentTo([sentLeg.Id, markedTransfer.Id]);
     }
 
     [Fact]

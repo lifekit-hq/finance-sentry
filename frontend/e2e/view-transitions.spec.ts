@@ -116,7 +116,10 @@ test.describe('Router view transitions', () => {
     await applyPeriod('sheet-period-this-month');
     await expect(page).toHaveURL(/from=/);
     await applyPeriod('sheet-period-last-month');
-    await expect(page.getByRole('button', {name: 'Remove Period: Last month'})).toBeVisible();
+    await expect(page.getByTestId('ledger-quick-chips').getByRole('button').nth(1)).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(await transitions(page)).toBe(afterTabs);
   });
 

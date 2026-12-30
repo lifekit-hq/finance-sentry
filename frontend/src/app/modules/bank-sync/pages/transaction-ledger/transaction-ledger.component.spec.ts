@@ -13,6 +13,7 @@ import {
 } from '@lifekit-hq/ui';
 import {Subject} from 'rxjs';
 
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {TransactionLedgerStore} from '../../store/transaction-ledger/transaction-ledger.store';
 import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
@@ -37,14 +38,20 @@ const ROW = {
 function setup(
   type: string | null,
   extra: Record<string, string | string[]> = {},
-  rows: unknown[] = []
+  rows: unknown[] = [],
+  wide = false
 ) {
-  const drawerOpen = vi.fn(() => ({beforeClose$: new Subject<void>(), close: vi.fn()}));
+  const drawerOpen = vi.fn(() => ({
+    beforeClose$: new Subject<void>(),
+    afterClosed: () => new Subject<void>(),
+    close: vi.fn(),
+  }));
   const store = {
     accounts: signal([]),
     outflow: signal<{amount: number; currency: string} | null>(null),
     topCategory: signal(null),
     categorySpend: signal<unknown[] | null>(null),
+    notSpendingIds: signal(new Set<string>()),
     errorMessage: signal(''),
     load: vi.fn(),
     retry: vi.fn(),
@@ -76,6 +83,7 @@ function setup(
       provideHttpClientTesting(),
       provideApiBaseUrl('http://localhost/api/v1'),
       {provide: CmnDrawerService, useValue: {open: drawerOpen}},
+      {provide: ViewportService, useValue: {wide: signal(wide)}},
       {
         provide: CategoryStore,
         useValue: {
@@ -106,6 +114,18 @@ function appliedChip(root: HTMLElement, label: string): DismissibleChipElement {
     throw new Error(`no applied chip "${label}"`);
   }
   return found;
+}
+
+function quickChips(root: HTMLElement): HTMLButtonElement[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>('[data-testid="ledger-quick-chips"] cmn-chip button')
+  );
+}
+
+function selectedQuickChips(root: HTMLElement): string[] {
+  return quickChips(root)
+    .filter(b => b.getAttribute('aria-pressed') === 'true')
+    .map(b => b.textContent?.trim() ?? '');
 }
 
 function filtersButton(root: HTMLElement): HTMLButtonElement {
@@ -155,34 +175,81 @@ describe('TransactionLedgerComponent filter sheet', () => {
   });
 });
 
-describe('TransactionLedgerComponent summary line', () => {
-  function summary(extra: Record<string, string>, currency = 'EUR'): string {
+describe('TransactionLedgerComponent lead', () => {
+  function lead(extra: Record<string, string>, currency = 'EUR') {
     const {store, fixture, root} = setup(null, extra);
     store.outflow.set({amount: 1200, currency});
     fixture.detectChanges();
-    return root.querySelector('[data-testid="ledger-summary"]')?.textContent?.trim() ?? '';
+    const text = (id: string) =>
+      root.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return {lead: text('ledger-lead'), figure: text('ledger-summary')};
   }
 
   it.each([
-    ['this-month', 'out this month'],
-    ['last-month', 'out last month'],
-    ['3m', 'out in the last 3 months'],
-  ] as const)('names the %s period in the outflow', (period, phrase) => {
-    expect(summary({...LedgerPeriodUtils.dates(period)})).toContain(phrase);
+    ['this-month', 'Spent this month'],
+    ['last-month', 'Spent last month'],
+    ['3m', 'Spent in the last 3 months'],
+  ] as const)('names the %s period above the figure', (period, phrase) => {
+    expect(lead({...LedgerPeriodUtils.dates(period)}).lead).toContain(phrase);
   });
 
   it('says all time without a date filter', () => {
-    expect(summary({})).toContain('out all time');
+    expect(lead({}).lead).toContain('Spent all time');
   });
 
   it('says this range for a custom range', () => {
-    expect(summary({from: '2020-01-01', to: '2020-01-31'})).toContain('out in this range');
+    expect(lead({from: '2020-01-01', to: '2020-01-31'}).lead).toContain('Spent in this range');
+  });
+
+  it('names an older month chip by its month', () => {
+    const june = LedgerPeriodUtils.monthChips()[2];
+    expect(lead({from: june.from, to: june.to}).lead).toContain(`Spent ${june.phrase}`);
   });
 
   it('shows the amount in the currency the store resolved, not a fixed dollar', () => {
-    const text = summary({account: 'acc-1', ...LedgerPeriodUtils.dates('last-month')});
-    expect(text).toContain('€1,200.00');
-    expect(text).not.toContain('$');
+    const {figure} = lead({account: 'acc-1', ...LedgerPeriodUtils.dates('last-month')});
+    expect(figure).toBe('€1,200.00');
+  });
+
+  // FIS-153: the lead's bar names the three largest categories and folds the rest into one
+  // segment, so the segments still add up to the figure above them.
+  const SPEND = [
+    {category: 'RENT', amount: 900, currency: 'EUR', sharePct: 60},
+    {category: 'FOOD', amount: 300, currency: 'EUR', sharePct: 20},
+    {category: 'TRAVEL', amount: 150, currency: 'EUR', sharePct: 10},
+    {category: 'SHOPPING', amount: 100, currency: 'EUR', sharePct: 6.7},
+    {category: 'FAMILY_SUPPORT', amount: 50, currency: 'EUR', sharePct: 3.3},
+  ];
+
+  function leadBar(wide: boolean) {
+    const {store, fixture, root} = setup(null, {}, [], wide);
+    store.outflow.set({amount: 1500, currency: 'EUR'});
+    store.categorySpend.set(SPEND);
+    fixture.detectChanges();
+    return {fixture, root};
+  }
+
+  it('splits the figure into the three largest categories and the rest', () => {
+    const {fixture} = leadBar(false);
+    expect(fixture.componentInstance.categorySegments().map(s => [s.label, s.value])).toEqual([
+      ['Rent', 900],
+      ['Food', 300],
+      ['Travel', 150],
+      ['Other categories', 150],
+    ]);
+  });
+
+  it('shows the bar in the lead below 1280px', () => {
+    const {root} = leadBar(false);
+    expect(root.querySelector('[data-testid="ledger-lead-categories"]')).not.toBeNull();
+  });
+
+  it('leaves the categories to the pane from 1280px, even with a row open', () => {
+    const {fixture, root} = leadBar(true);
+    expect(root.querySelector('[data-testid="ledger-lead-categories"]')).toBeNull();
+    fixture.componentInstance.select(ROW as never);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="ledger-lead-categories"]')).toBeNull();
   });
 });
 
@@ -192,7 +259,7 @@ describe('TransactionLedgerComponent applied filter chips', () => {
     expect(appliedChips(root)).toHaveLength(0);
   });
 
-  it('shows a chip per period, type and category, dismissible one by one', () => {
+  it('shows a chip per date range and category, dismissible one by one', () => {
     const {root, navigate} = setup('credit', {
       from: '2026-06-01',
       to: '2026-08-31',
@@ -200,7 +267,6 @@ describe('TransactionLedgerComponent applied filter chips', () => {
     });
     expect(appliedChips(root).map(c => c.label)).toEqual([
       'Dates: 2026-06-01 – 2026-08-31',
-      'Type: In',
       'Category: Family Support',
       'Category: Food',
     ]);
@@ -219,12 +285,6 @@ describe('TransactionLedgerComponent applied filter chips', () => {
       queryParamsHandling: 'merge',
     });
 
-    appliedChip(root, 'Type: In').dispatchEvent(new CustomEvent('lk-dismissible-chip-remove'));
-    expect(navigate).toHaveBeenLastCalledWith([], {
-      queryParams: expect.objectContaining({type: null}),
-      queryParamsHandling: 'merge',
-    });
-
     appliedChip(root, 'Dates: 2026-06-01 – 2026-08-31').dispatchEvent(
       new CustomEvent('lk-dismissible-chip-remove')
     );
@@ -234,10 +294,19 @@ describe('TransactionLedgerComponent applied filter chips', () => {
     });
   });
 
-  it('names a quick period by its label', () => {
-    const {from, to} = LedgerPeriodUtils.dates('last-month');
+  it('names a quick period no month chip shows by its label', () => {
+    const {from, to} = LedgerPeriodUtils.dates('3m');
     const {root} = setup(null, {from, to});
-    expect(appliedChips(root).map(c => c.label)).toEqual(['Period: Last month']);
+    expect(appliedChips(root).map(c => c.label)).toEqual(['Period: 3M']);
+  });
+
+  // FIS-153: the quick chips above the list show the month and the direction, so the dismissible
+  // chips under the search do not say them a second time.
+  it('says a month and a direction once, on the quick chips', () => {
+    const {from, to} = LedgerPeriodUtils.dates('last-month');
+    const {root} = setup('debit', {from, to});
+    expect(appliedChips(root)).toEqual([]);
+    expect(selectedQuickChips(root)).toEqual([LedgerPeriodUtils.monthChips()[1].label, 'Out']);
   });
 
   it('Clear drops every sheet filter, account included, and leaves search alone', () => {
@@ -252,9 +321,57 @@ describe('TransactionLedgerComponent applied filter chips', () => {
     });
   });
 
-  it('counts the active filters on the filter button badge', () => {
+  it('counts the filters the quick chips do not show on the filter button badge', () => {
     const {root} = setup('debit', {category: ['FOOD', 'FAMILY_SUPPORT'], from: '2026-06-01'});
-    expect(root.querySelector('cmn-badge')?.textContent).toContain('4');
+    expect(root.querySelector('cmn-badge')?.textContent).toContain('3');
+  });
+});
+
+// FIS-153: the quick chips are this month and the two months before it, then Out and In.
+describe('TransactionLedgerComponent quick chips', () => {
+  it('offers the three months, then Out and In', () => {
+    const {root} = setup(null);
+    expect(quickChips(root).map(b => b.textContent?.trim())).toEqual([
+      ...LedgerPeriodUtils.monthChips().map(c => c.label),
+      'Out',
+      'In',
+    ]);
+    expect(selectedQuickChips(root)).toEqual([]);
+  });
+
+  it('narrows the list to a month and shows all time when it is chosen again', () => {
+    const twoMonthsAgo = LedgerPeriodUtils.monthChips()[2];
+    const {root, navigate} = setup(null);
+    quickChips(root)[2].click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: expect.objectContaining({from: twoMonthsAgo.from, to: twoMonthsAgo.to}),
+      queryParamsHandling: 'merge',
+    });
+
+    TestBed.resetTestingModule();
+    const chosen = setup(null, {from: twoMonthsAgo.from, to: twoMonthsAgo.to});
+    quickChips(chosen.root)[2].click();
+    expect(chosen.navigate).toHaveBeenLastCalledWith([], {
+      queryParams: expect.objectContaining({from: null, to: null}),
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('narrows the list to one direction and shows both when it is chosen again', () => {
+    const {root, navigate} = setup(null);
+    quickChips(root)[3].click();
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: expect.objectContaining({type: 'debit'}),
+      queryParamsHandling: 'merge',
+    });
+
+    TestBed.resetTestingModule();
+    const chosen = setup('credit');
+    quickChips(chosen.root)[4].click();
+    expect(chosen.navigate).toHaveBeenLastCalledWith([], {
+      queryParams: expect.objectContaining({type: null}),
+      queryParamsHandling: 'merge',
+    });
   });
 });
 
@@ -406,6 +523,58 @@ describe('TransactionLedgerComponent rows', () => {
     arrow(1);
     expect(page.selected()?.transactionId).toBe('tx-2');
     expect(page.detailOpen()).toBe(true);
+  });
+
+  // FIS-153: an outgoing row the outflow leaves out (here a move to savings) wears an arrows mark
+  // and says Not spending, so the list explains the figure above it.
+  function rowsWith(notSpending: string[]) {
+    const TRANSFER = {
+      ...ROW,
+      transactionId: 't2',
+      description: 'To Savings',
+      amount: -500,
+      amountUsd: -500,
+      merchantCategory: 'TRANSFER_OUT',
+    };
+    const {store, fixture, root} = setup(null);
+    store.transactions.set([ROW, TRANSFER] as never);
+    store.notSpendingIds.set(new Set(notSpending));
+    store.isEmpty.set(false);
+    fixture.detectChanges();
+    const row = (name: string) =>
+      Array.from(root.querySelectorAll<HTMLElement>('[data-testid="ledger-row"]')).find(r =>
+        r.textContent?.includes(name)
+      ) as HTMLElement;
+    return {row};
+  }
+
+  it('marks an outgoing row the outflow leaves out as Not spending', () => {
+    const {row} = rowsWith(['t2']);
+    const transfer = row('To Savings');
+    expect(transfer.querySelector('[data-testid="ledger-row-not-spending-mark"]')).not.toBeNull();
+    expect(transfer.querySelector('cmn-institution-avatar')).toBeNull();
+    expect(transfer.querySelector('[data-testid="row-facts"]')?.textContent).toContain(
+      'Not spending'
+    );
+    expect(transfer.textContent).toContain('500.00');
+  });
+
+  it('leaves a spending row with its bank mark and no marker', () => {
+    const {row} = rowsWith(['t2']);
+    const coffee = row('Coffee');
+    expect(coffee.querySelector('cmn-institution-avatar')).not.toBeNull();
+    expect(coffee.querySelector('[data-testid="ledger-row-not-spending-mark"]')).toBeNull();
+    expect(coffee.querySelector('[data-testid="row-facts"]')?.textContent).not.toContain(
+      'Not spending'
+    );
+  });
+
+  it('never marks an incoming row, even one the summary lists', () => {
+    const {fixture, store} = setup(null);
+    store.notSpendingIds.set(new Set([ROW.transactionId]));
+    expect(
+      fixture.componentInstance.notSpending({...ROW, transactionType: 'credit', amount: 5} as never)
+    ).toBe(false);
   });
 });
 

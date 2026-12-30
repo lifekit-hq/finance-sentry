@@ -378,6 +378,7 @@ describe('TransactionLedgerStore spending insight', () => {
       {category: 'FOOD_AND_DRINK', amount: 750},
       {category: 'UNCATEGORIZED', amount: 250},
     ],
+    notSpendingIds: [],
   };
 
   it('reads the outflow and top category for the account and dates on screen', async () => {

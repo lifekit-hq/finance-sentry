@@ -86,6 +86,11 @@ export function transactionLedgerComputed(store: StateSignals) {
         sharePct: total === 0 ? 0 : (c.amount / total) * PCT_MAX,
       }));
     }),
+    /**
+     * The rows the outflow does not count, as the server classified them for the same account and
+     * dates; empty while that is not known, so no row is marked on a guess.
+     */
+    notSpendingIds: computed(() => new Set(scopedSpending()?.notSpendingIds ?? [])),
     /** The category that took most of that same outflow; the search and category filters do not narrow it. */
     topCategory: computed(() => {
       const category = scopedSpending()?.topCategory;

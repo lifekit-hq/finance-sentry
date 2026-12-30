@@ -44,12 +44,14 @@ const LEDGER = {
     tx('t-4', 'Netflix', '2026-09-12T03:00:00Z', -15.99, 'ENTERTAINMENT'),
     tx('t-5', 'Uber', '2026-09-11T21:15:00Z', -18.4, 'TRANSPORT'),
     tx('t-6', 'Rent', '2026-09-01T09:00:00Z', -1450, 'RENT'),
+    tx('t-7', 'To Savings', '2026-09-01T08:00:00Z', -500, 'TRANSFER_OUT'),
   ],
-  totalCount: 6,
+  totalCount: 7,
   hasMore: false,
 };
 
-// What the server answers for All accounts / All time: the debits above, in the base currency.
+// What the server answers for All accounts / All time: the debits above, in the base currency. The
+// move to savings is the one debit the outflow leaves out.
 const SPENDING_SUMMARY = {
   outflow: 1551.07,
   currency: 'USD',
@@ -58,6 +60,7 @@ const SPENDING_SUMMARY = {
     {category: 'RENT', amount: 1200},
     {category: 'GROCERIES', amount: 351.07},
   ],
+  notSpendingIds: ['t-7'],
 };
 
 export const TRANSACTIONS_SCREEN: VisualScreen = {
