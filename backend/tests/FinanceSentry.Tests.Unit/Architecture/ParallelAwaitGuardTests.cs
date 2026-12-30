@@ -7,7 +7,7 @@ using Xunit;
 /// <summary>
 /// A scoped DbContext allows one operation at a time. Two reads fanned out with Task.WhenAll on the same context throw,
 /// and the failure surfaces as a missing section or a stale source (the asset dossier, CommittedOutflowPolicy and
-/// PortfolioScanDataReader each hit it; FIS-175 was the third). Repeated three times, so it is a check: every
+/// PortfolioScanDataReader each hit it). Repeated three times, so it is a check: every
 /// Task.WhenAll in backend/src is listed below with why its operands cannot share a context. A new one fails
 /// <see cref="Every_task_when_all_has_a_verdict"/> until it is read one after another or given a verdict here.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed partial class ParallelAwaitGuardTests
             .Concat(Verdicts.Keys.Where(k => !found.ContainsKey(k)).Select(k => $"{k}: listed but none found"));
 
         unlisted.Should().BeEmpty(
-            "Task.WhenAll over a scoped DbContext throws on the second operation (FIS-175): " +
+            "Task.WhenAll over a scoped DbContext throws on the second operation: " +
             "read the operands one after another, or list the file here with why they share no context");
     }
 
