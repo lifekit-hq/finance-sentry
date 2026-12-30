@@ -58,18 +58,20 @@ describe('InstitutionNavUtils', () => {
     expect(InstitutionNavUtils.cashTotal(institution([account('cash', null)]))).toBeNull();
   });
 
-  it('words the row as positions and cash', () => {
+  // FIS-153: the row's facts stand apart by a gap, never a dot, so they come as separate facts.
+  it('words the row as positions and cash, as two facts', () => {
     const inst = institution([account('brokerage', 100), account('cash', 3_008)]);
 
-    expect(InstitutionNavUtils.sublabel(inst, 'position', 'USD')).toBe(
-      '1 position · $3,008.00 cash'
-    );
+    expect(InstitutionNavUtils.facts(inst, 'position', 'USD')).toEqual([
+      '1 position',
+      '$3,008.00 cash',
+    ]);
   });
 
   it('leaves the cash part out and pluralises the noun', () => {
     const inst = institution([account('brokerage', 1), account('brokerage', 2)]);
 
-    expect(InstitutionNavUtils.sublabel(inst, 'asset', 'USD')).toBe('2 assets');
+    expect(InstitutionNavUtils.facts(inst, 'asset', 'USD')).toEqual(['2 assets']);
   });
 
   it('words a bank by its accounts, or by its cards when it has them', () => {
@@ -78,12 +80,12 @@ describe('InstitutionNavUtils', () => {
       category: 'banking' as const,
     };
 
-    expect(InstitutionNavUtils.sublabel(bank, 'account', 'USD')).toBe('2 accounts');
+    expect(InstitutionNavUtils.facts(bank, 'account', 'USD')).toEqual(['2 accounts']);
     expect(
-      InstitutionNavUtils.sublabel({...bank, accounts: [account('current', 1)]}, 'account', 'USD')
-    ).toBe('1 account');
+      InstitutionNavUtils.facts({...bank, accounts: [account('current', 1)]}, 'account', 'USD')
+    ).toEqual(['1 account']);
     expect(
-      InstitutionNavUtils.sublabel(
+      InstitutionNavUtils.facts(
         {
           ...bank,
           cards: [
@@ -99,12 +101,12 @@ describe('InstitutionNavUtils', () => {
         'account',
         'USD'
       )
-    ).toBe('1 card');
+    ).toEqual(['1 card']);
   });
 
   it('does not mention cash on a bank', () => {
     const bank = {...institution([account('cash', 5)]), category: 'banking' as const};
 
-    expect(InstitutionNavUtils.sublabel(bank, 'account', 'USD')).toBe('1 account');
+    expect(InstitutionNavUtils.facts(bank, 'account', 'USD')).toEqual(['1 account']);
   });
 });

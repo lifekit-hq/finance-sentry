@@ -1,6 +1,6 @@
 import {expect, type Page, test} from '@playwright/test';
 
-import {INSTITUTION_ROW} from './support/accounts-mocks';
+import {openInstitution} from './support/accounts-mocks';
 import {API, BROKERAGE_HOLDINGS, DOSSIER_AAPL, mockApis} from './support/dossier-mocks';
 import {mockPreferences} from './support/preferences-mocks';
 
@@ -87,8 +87,7 @@ test.describe('Verdict display', () => {
       })
     );
     await page.goto('/accounts/list');
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await broker.locator('button[aria-controls]').first().click();
+    const broker = await openInstitution(page, 'Interactive Brokers');
 
     const row = broker.getByTestId('position-row').filter({hasText: 'AAPL'});
     await expect(row.getByTestId('position-verdict')).toContainText('WAIT');
@@ -155,8 +154,7 @@ test.describe('Verdict display', () => {
       })
     );
     await page.goto('/accounts/list');
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await broker.locator('button[aria-controls]').first().click();
+    const broker = await openInstitution(page, 'Interactive Brokers');
 
     const row = broker.getByTestId('position-row').filter({hasText: 'AAPL'});
     const chip = row.getByTestId('verdict-chip-gap');
@@ -200,8 +198,7 @@ test.describe('Verdict display', () => {
         })
       );
       await page.goto('/accounts/list');
-      const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-      await broker.locator('button[aria-controls]').first().click();
+      const broker = await openInstitution(page, 'Interactive Brokers');
 
       const row = broker.getByTestId('position-row').filter({hasText: 'AAPL'});
       await expect(row.getByTestId('position-verdict')).toContainText('STRONG BUY');

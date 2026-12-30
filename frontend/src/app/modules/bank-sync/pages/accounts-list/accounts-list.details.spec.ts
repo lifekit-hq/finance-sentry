@@ -57,17 +57,6 @@ function setup(provider = 'ibkr', accounts: BankAccount[] = []) {
 }
 
 describe('AccountsListComponent connection details', () => {
-  it.each([
-    ['truelayer', ['Connection details', 'Reconnect', 'Disconnect']],
-    ['ibkr', ['Connection details', 'Disconnect']],
-  ])('the %s institution menu offers %j', (provider, labels) => {
-    const {cmp} = setup(provider);
-
-    expect(cmp.institutionMenu({...baseInstitution, provider}).map(item => item.label)).toEqual(
-      labels
-    );
-  });
-
   it("opens the institution's details as a sheet without reconnecting or disconnecting", () => {
     const {cmp, connectStore, dialog, store} = setup();
 

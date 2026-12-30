@@ -21,12 +21,6 @@ describe('AccountsDisclosureUtils', () => {
     );
   });
 
-  it('opens a bank and closes a broker or exchange by default', () => {
-    expect(AccountsDisclosureUtils.defaultOpen('banking')).toBe(true);
-    expect(AccountsDisclosureUtils.defaultOpen('brokerage')).toBe(false);
-    expect(AccountsDisclosureUtils.defaultOpen('crypto')).toBe(false);
-  });
-
   it('reads back what it wrote', () => {
     AccountsDisclosureUtils.write({'truelayer:aib': false, 'ibkr:ibkr-1': true});
 

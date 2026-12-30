@@ -4,7 +4,6 @@ import {type Institution} from '../../../shared/models/wealth/wealth.model';
 import {MoneyUtils} from '../../../shared/utils/money.utils';
 
 const SINGULAR_COUNT = 1;
-const SEPARATOR = ' · ';
 
 /** What an institution row on Accounts says it holds, whatever its category; sync state is appended by the page. */
 export class InstitutionNavUtils {
@@ -32,12 +31,12 @@ export class InstitutionNavUtils {
   }
 
   /**
-   * One line for every category: what the row holds. A bank says how many accounts or cards; a broker or
-   * exchange says "14 positions · $3,008 cash", with the cash part only when there is cash.
+   * What the row holds, as separate facts for every category: a bank says how many accounts or cards; a
+   * broker or exchange says "14 positions" and "$3,008 cash", the cash part only when there is cash.
    */
-  public static sublabel(institution: Institution, noun: string, baseCurrency: string): string {
+  public static facts(institution: Institution, noun: string, baseCurrency: string): string[] {
     if (institution.category === 'banking') {
-      return InstitutionNavUtils.countLabel(institution, noun);
+      return [InstitutionNavUtils.countLabel(institution, noun)];
     }
     const parts = [
       InstitutionNavUtils.pluralise(InstitutionNavUtils.positionCount(institution), noun),
@@ -46,7 +45,7 @@ export class InstitutionNavUtils {
     if (cash !== null) {
       parts.push(`${MoneyUtils.format(cash, baseCurrency)} cash`);
     }
-    return parts.join(SEPARATOR);
+    return parts;
   }
 
   private static pluralise(count: number, noun: string): string {

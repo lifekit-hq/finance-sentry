@@ -1,8 +1,8 @@
 import {signal} from '@angular/core';
 import {type ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, provideRouter} from '@angular/router';
-import {type Nullable} from '@lifekit-hq/ui';
-import {NEVER} from 'rxjs';
+import {CmnDrawerService} from '@lifekit-hq/ui';
+import {NEVER, Subject} from 'rxjs';
 
 import {type Headline} from '../../../../shared/models/headline/headline.model';
 import {
@@ -18,8 +18,10 @@ import {
   type ClosedAccountRow,
 } from '../../models/account-lifecycle/account-lifecycle.model';
 import {type BankAccount} from '../../models/bank-account/bank-account.model';
+import {type SyncStreakAccount} from '../../models/sync-streak/sync-streak.model';
 import {AccountsStore} from '../../store/accounts/accounts.store';
 import {ConnectStore} from '../../store/connect/connect.store';
+import {SyncStreaksStore} from '../../store/sync-streaks/sync-streaks.store';
 import {AccountsListComponent} from './accounts-list.component';
 
 export const baseInstitution: Institution = {
@@ -52,8 +54,10 @@ export function setupFixture(
     notes?: Record<string, AccountNote>;
     accounts?: BankAccount[];
     positions?: Record<string, PositionRow[]>;
-    openProvider?: (provider: Nullable<string>) => void;
     baseCurrency?: string;
+    /** Institutions listed after the first, in the same section. */
+    more?: Institution[];
+    streaks?: SyncStreakAccount[];
   } = {}
 ): ComponentFixture<AccountsListComponent> {
   const institution: Institution = {...baseInstitution, ...overrides};
@@ -71,7 +75,6 @@ export function setupFixture(
     disconnectAccount: vi.fn(),
     institutionOpen: signal(state.open ?? {}),
     setInstitutionOpen: state.setInstitutionOpen ?? vi.fn(),
-    openProvider: state.openProvider ?? vi.fn(),
     totalNetWorth: signal(state.totalNetWorth ?? 0),
     netWorthHeadline: signal(state.headline ?? null),
     isNetWorthUnavailable: signal(state.headline?.quality === 'UNAVAILABLE'),
@@ -86,8 +89,8 @@ export function setupFixture(
         summary: {
           category: institution.category,
           totalInBaseCurrency: 100,
-          institutionCount: 1,
-          institutions: [institution],
+          institutionCount: 1 + (state.more?.length ?? 0),
+          institutions: [institution, ...(state.more ?? [])],
         },
       },
     ]),
@@ -101,6 +104,17 @@ export function setupFixture(
       // The growth sections under brokerage and crypto load their own feeds; they stay loading here.
       {provide: BrokerageGrowthService, useValue: {getGrowth: () => NEVER}},
       {provide: BookPerformanceService, useValue: {getPerformance: () => NEVER}},
+      // Below 1280px the page opens a row's detail in the drawer; the detail has its own spec.
+      {
+        provide: CmnDrawerService,
+        useValue: {
+          open: vi.fn(() => ({
+            beforeClose$: new Subject<void>(),
+            afterClosed: () => new Subject<void>(),
+            close: vi.fn(),
+          })),
+        },
+      },
       ...(extraProviders as never[]),
     ],
   });
@@ -114,6 +128,7 @@ export function setupFixture(
             loadPositions: vi.fn(),
           },
         },
+        {provide: SyncStreaksStore, useValue: {streaks: signal(state.streaks ?? [])}},
       ],
     },
   });

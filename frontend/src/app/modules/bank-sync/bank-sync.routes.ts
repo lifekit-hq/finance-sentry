@@ -39,8 +39,8 @@ export const BANK_SYNC_ROUTES: Routes = [
             ...ACCOUNTS_TITLE,
             data: {...ACCOUNTS_CHROME, ...TAB_PRELOAD_DATA},
           },
-          // The retired Investments tab: its positions live in the Accounts accordions. The redirect
-          // carries the query, so a `?provider=` link still opens that institution's accordion.
+          // The retired Investments tab: its positions live in each Accounts institution's detail. The
+          // redirect carries the query, so a `?provider=` link still opens that institution's detail.
           {
             path: BankSyncRoute.Investments,
             pathMatch: 'full',

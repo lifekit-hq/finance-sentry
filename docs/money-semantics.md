@@ -78,8 +78,8 @@ so sums over holdings are USD sums (§3). Crypto holdings reach the book as
   reader boundary with the current FX rate (§3), like bank balances; a fiat code with no rate is
   valued 1:1 and logged. It counts toward the venue's value and net worth, and in
   `BookFigures` it is **venue cash** — `VenueCashUsd`, part of `CashUsd` — never a crypto
-  position and never `BankingCashUsd` (`CryptoHoldingSummary.IsVenueFiat`). The Accounts accordions
-  group it in the **Cash** row (with broker cash, below) with no unit price
+  position and never `BankingCashUsd` (`CryptoHoldingSummary.IsVenueFiat`). An Accounts institution's detail
+  groups it in the **Cash** row (with broker cash, below) with no unit price
   (`holdings.computed.ts`).
 - **Cost basis — Binance** is reconstructed from the full fill history
   (`CostBasisCalculator`) and resumes from the per-holding `TradeCursor` (next trade id per
@@ -141,9 +141,9 @@ broker account (then that code wins; a code `CurrencyConverter` has no rate for,
 falls back to UAH). Each row keeps that currency and its amount as reported (`BrokerageHolding.Currency` /
 `NativeValue`, never converted) next to `UsdValue`, which is converted once, at ingest (§3).
 `GET /brokerage/holdings` returns both as `currency` / `nativeValue` (null `nativeValue` = USD-only row,
-e.g. IBKR); an Accounts accordion row shows such a row's price and value in its own currency with the USD figure
+e.g. IBKR); an Accounts detail row shows such a row's price and value in its own currency with the USD figure
 muted beneath. The feed-backed rows (P&L, day change) replace the summary's rows only while the profile's base
-currency is USD: the feed is USD-only and the accordion header is in the base currency, so any other base keeps
+currency is USD: the feed is USD-only and the institution's total is in the base currency, so any other base keeps
 the summary rows (`positionValue` / `balanceInBaseCurrency`) and the rows add up to the header. The wealth summary's brokerage account rows carry the same pair as `nativeCurrency` /
 `nativeValue` (the accounts list shows them in that currency with the base equivalent muted) and MCP
 `get_account_summary` reports such a row in its own currency. Totals, weights and the donut still sum
@@ -198,7 +198,7 @@ brokerage total forward, are corrected once by a migration (§8, *Inzhur history
   (§8) with no Inzhur-specific path.
 
 **Holdings slices.** `GET /brokerage/holdings` tags each position with `assetClass`, the
-`AssetClassNormalizer` bucket of its `InstrumentType`. The Accounts accordions' position groups and
+`AssetClassNormalizer` bucket of its `InstrumentType`. The Accounts detail's position groups and
 weights slice **Cash, Bonds, Real estate, Equities, Crypto**: broker `CASH` rows (IBKR
 `<CCY> Cash`, Inzhur `UAH Cash`) and venue fiat share the Cash slice; Inzhur `BOND` and `REIT`
 rows are Bonds and Real estate; other classes (commodities, unclassified) stay with Equities;
@@ -391,12 +391,12 @@ The three preferences are edited in Settings → Preferences, saved with the pro
 at most 100 in the base currency (`SMALL_BALANCE_THRESHOLD_MAX` mirrors the server bound). Accounts applies
 them.
 
-`/crypto/holdings` and `/brokerage/holdings` (the Accounts accordions) annotate each position with `HiddenReason` the
+`/crypto/holdings` and `/brokerage/holdings` (the Accounts detail) annotate each position with `HiddenReason` the
 same way, through the same `Classify` (`AssetVisibility.ClassifyPosition` wraps it). Their DTOs are in USD, so the
 base-currency threshold is converted once to USD at the handler (`AssetVisibility.ResolveInUsdAsync`, shared with
 `/wealth/summary`). A position with a quantity but no price is unpriced (value unknown) and a short or negative one
 is never `small`, so neither is hidden. `TotalUsdValue`, the page total and every portfolio weight sum **all**
-positions: an Accounts accordion closes its hidden positions behind a collapsed "N hidden · $X" row and splits by the
+positions: an Accounts institution's detail closes its hidden positions behind a collapsed "N hidden · $X" row and splits by the
 API's `hiddenReason` without deciding anything itself. Group totals and weights still include the hidden rows.
 
 ## 3. Currency conversion

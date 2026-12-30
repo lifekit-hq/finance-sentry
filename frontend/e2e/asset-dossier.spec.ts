@@ -1,6 +1,6 @@
 import {expect, type Page, test} from '@playwright/test';
 
-import {INSTITUTION_ROW} from './support/accounts-mocks';
+import {openInstitution} from './support/accounts-mocks';
 import {
   API,
   AUTH_RESPONSE,
@@ -28,8 +28,7 @@ test.describe('Asset Dossier', () => {
 
   test('click holding symbol navigates to dossier page', async ({page}) => {
     await page.goto('/accounts/list');
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await broker.locator('button[aria-controls]').first().click();
+    const broker = await openInstitution(page, 'Interactive Brokers');
     // The whole position row is the click target
     await broker.getByTestId('position-row').filter({hasText: 'AAPL'}).click();
 
@@ -259,27 +258,21 @@ test.describe('Asset Dossier', () => {
     await expect(page).toHaveURL(/\/accounts/);
   });
 
-  test("the dossier's provider link opens that institution's accordion on Accounts", async ({
-    page,
-  }) => {
+  test("the dossier's provider link opens that institution on Accounts", async ({page}) => {
     await page.goto('/assets/AAPL');
 
     await page.getByTestId('position-provider-link').click();
 
     await expect(page).toHaveURL(/\/accounts\/list\?provider=ibkr/);
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await expect(broker.locator('button[aria-controls]').first()).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
+    const broker = page.getByTestId('institution-detail');
+    await expect(broker.getByTestId('institution-detail-name')).toHaveText('Interactive Brokers');
     await expect(broker.getByTestId('position-row').first()).toBeVisible();
     await expect(broker.getByTestId('institution-investments-link')).toHaveCount(0);
   });
 
   test('accounts list position row opens the asset dossier', async ({page}) => {
     await page.goto('/accounts/list');
-    const broker = page.locator(INSTITUTION_ROW, {hasText: 'Interactive Brokers'});
-    await broker.locator('button[aria-controls]').first().click();
+    const broker = await openInstitution(page, 'Interactive Brokers');
 
     await broker.getByTestId('position-row').first().click();
 

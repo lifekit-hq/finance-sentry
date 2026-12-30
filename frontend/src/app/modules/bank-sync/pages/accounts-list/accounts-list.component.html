@@ -1,574 +1,275 @@
-<div>
-  @if (view().offlineNotice; as notice) {
-    <cmn-alert variant="info" class="mb-cmn-4 block" data-testid="offline-notice">{{
-      notice
-    }}</cmn-alert>
-  }
+<!--
+  Accounts is a list with a detail: an institution's row opens its accounts or positions, its problem and
+  how long it has synced on its own, in the pane beside the list from 1280px and in a sheet below it.
+-->
+<cmn-page
+  [reload]="store.load"
+  [reloading]="store.isLoading()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Account"
+  kind="split"
+  fill
+>
+  <p class="text-cmn-sm text-text-secondary">Balances and holdings across every provider</p>
 
-  <cmn-async-state
-    [status]="view().status"
-    [errorMessage]="view().errorMessage"
-    [isEmpty]="store.isEmpty()"
-    emptySubMessage="Connect a bank, exchange or broker."
-    errorPlacement="above"
-  >
-    <!-- The loaded page opens with the net-worth card (total, then its category breakdown), then its sections: the same blocks in the same order. -->
-    <div skeleton data-testid="accounts-skeleton">
-      <cmn-card class="mb-cmn-8 block">
-        <cmn-skeleton text="xs" width="30%" />
-        <cmn-skeleton class="mt-cmn-1" text="2xl" width="50%" />
-        <!-- The loaded bar and its legend: a round bar over one row per category. Each row carries the
-             legend row's own padding, which is the gap between rows on the loaded card. -->
-        <cmn-skeleton
-          class="mt-cmn-4 block"
-          className="rounded-cmn-full"
-          height="0.75rem"
-          width="100%"
-        />
-        <div class="mt-cmn-3">
-          @for (_ of skeletonLegendRows; track $index) {
-            <div
-              class="flex items-center gap-cmn-3 py-cmn-2 text-cmn-sm"
-              data-testid="accounts-skeleton-legend-row"
-            >
-              <cmn-skeleton height="0.75rem" width="0.75rem" />
-              <cmn-skeleton class="flex-1" text="sm" width="45%" />
-              <cmn-skeleton text="sm" width="4rem" />
-            </div>
-          }
-        </div>
-      </cmn-card>
-      <cmn-skeleton [count]="skeletonSections" shape="section" />
-    </div>
+  <cmn-page-scroll class="mt-cmn-6" label="Accounts">
+    @if (view().offlineNotice; as notice) {
+      <cmn-alert variant="info" class="mb-cmn-4 block" data-testid="offline-notice">{{
+        notice
+      }}</cmn-alert>
+    }
 
-    <cmn-empty-state
-      empty
-      message="No accounts connected yet."
-      subMessage="Connect a bank, exchange or broker."
+    <cmn-async-state
+      [status]="view().status"
+      [errorMessage]="view().errorMessage"
+      [isEmpty]="store.isEmpty()"
+      emptySubMessage="Connect a bank, exchange or broker."
+      errorPlacement="above"
     >
-      <cmn-button (clicked)="connectAccount()" cta variant="primary"
-        >Connect Your First Account</cmn-button
-      >
-    </cmn-empty-state>
-
-    <cmn-button (clicked)="store.load()" error-action variant="secondary" size="sm"
-      >Retry</cmn-button
-    >
-
-    <!-- Inside the region, so the skeleton above it is replaced by the card, never pushed down by it. -->
-    @if (
-      store.summary() !== null && (store.totalNetWorth() !== 0 || store.isNetWorthUnavailable())
-    ) {
-      <cmn-card class="block mb-cmn-8">
-        <p class="text-cmn-xs text-text-secondary">Total net worth</p>
-        <div class="mt-cmn-1 flex items-center gap-cmn-2">
-          <p
-            class="text-cmn-2xl font-bold tabular-nums text-text-primary"
-            data-testid="accounts-net-worth"
-          >
-            @if (store.isNetWorthUnavailable()) {
-              N/A
-            } @else {
-              {{ store.totalNetWorth() | money: store.baseCurrency() }}
-            }
-          </p>
-          <fns-headline-badge
-            [headline]="store.netWorthHeadline()"
-            label="Total net worth"
-            data-testid="accounts-net-worth-quality"
-          />
-        </div>
-
-        @if (allocationSegments().length > 1) {
-          <cmn-allocation-bar
-            [segments]="allocationSegments()"
-            [currency]="store.baseCurrency()"
+      <!-- The loaded page opens with the net-worth card (total, then its category breakdown), then its sections: the same blocks in the same order. -->
+      <div skeleton data-testid="accounts-skeleton">
+        <cmn-card class="mb-cmn-8 block">
+          <cmn-skeleton text="xs" width="30%" />
+          <cmn-skeleton class="mt-cmn-1" text="2xl" width="50%" />
+          <!-- The loaded bar and its legend: a round bar over one row per category. Each row carries the
+               legend row's own padding, which is the gap between rows on the loaded card. -->
+          <cmn-skeleton
             class="mt-cmn-4 block"
-            label="Where your net worth is"
-            data-testid="accounts-allocation"
+            className="rounded-cmn-full"
+            height="0.75rem"
+            width="100%"
           />
-        }
+          <div class="mt-cmn-3">
+            @for (_ of skeletonLegendRows; track $index) {
+              <div
+                class="flex items-center gap-cmn-3 py-cmn-2 text-cmn-sm"
+                data-testid="accounts-skeleton-legend-row"
+              >
+                <cmn-skeleton height="0.75rem" width="0.75rem" />
+                <cmn-skeleton class="flex-1" text="sm" width="45%" />
+                <cmn-skeleton text="sm" width="4rem" />
+              </div>
+            }
+          </div>
+        </cmn-card>
+        <cmn-skeleton [count]="skeletonSections" shape="section" />
+      </div>
 
-        @for (row of belowZero(); track row.label) {
-          <p
-            class="mt-cmn-2 flex items-center justify-between gap-cmn-2 text-cmn-sm"
-            data-testid="accounts-below-zero"
+      <cmn-empty-state
+        empty
+        message="No accounts connected yet."
+        subMessage="Connect a bank, exchange or broker."
+      >
+        <cmn-button (clicked)="connectAccount()" cta variant="primary"
+          >Connect Your First Account</cmn-button
+        >
+      </cmn-empty-state>
+
+      <cmn-button (clicked)="store.load()" error-action variant="secondary" size="sm"
+        >Retry</cmn-button
+      >
+
+      <!-- Inside the region, so the skeleton above it is replaced by the card, never pushed down by it. -->
+      @if (
+        store.summary() !== null && (store.totalNetWorth() !== 0 || store.isNetWorthUnavailable())
+      ) {
+        <cmn-card class="block mb-cmn-8">
+          <p class="text-cmn-xs text-text-secondary">Total net worth</p>
+          <div class="mt-cmn-1 flex items-center gap-cmn-2">
+            <p
+              class="text-cmn-2xl font-bold tabular-nums text-text-primary"
+              data-testid="accounts-net-worth"
+            >
+              @if (store.isNetWorthUnavailable()) {
+                N/A
+              } @else {
+                {{ store.totalNetWorth() | money: store.baseCurrency() }}
+              }
+            </p>
+            <fns-headline-badge
+              [headline]="store.netWorthHeadline()"
+              label="Total net worth"
+              data-testid="accounts-net-worth-quality"
+            />
+          </div>
+
+          @if (allocationSegments().length > 1) {
+            <cmn-allocation-bar
+              [segments]="allocationSegments()"
+              [currency]="store.baseCurrency()"
+              class="mt-cmn-4 block"
+              label="Where your net worth is"
+              data-testid="accounts-allocation"
+            />
+          }
+
+          @for (row of belowZero(); track row.label) {
+            <p
+              class="mt-cmn-2 flex items-center justify-between gap-cmn-2 text-cmn-sm"
+              data-testid="accounts-below-zero"
+            >
+              <span class="text-text-secondary">{{ row.label }} is below zero</span>
+              <span class="font-medium tabular-nums text-text-primary">{{
+                row.value | money: store.baseCurrency()
+              }}</span>
+            </p>
+          }
+        </cmn-card>
+      }
+
+      @for (section of store.categorySections(); track section.category) {
+        <cmn-list-section [heading]="section.title" class="mb-cmn-8">
+          <span
+            class="shrink-0 font-medium tabular-nums"
+            cmnListSectionAside
+            data-testid="section-subtotal"
+            >{{ section.summary.totalInBaseCurrency | money: store.baseCurrency() }}</span
           >
-            <span class="text-text-secondary">{{ row.label }} is below zero</span>
-            <span class="font-medium tabular-nums text-text-primary">{{
-              row.value | money: store.baseCurrency()
-            }}</span>
-          </p>
-        }
+          @for (inst of section.summary.institutions; track inst.institutionId + inst.provider) {
+            <cmn-list-item-row
+              [label]="inst.name"
+              [action]="true"
+              [selected]="detailOpen() && selectedKey() === key(inst)"
+              [fnsScrollIntoView]="inst.provider === deepLinkProvider"
+              (activated)="select(inst)"
+              class="scroll-mt-cmn-16"
+              data-testid="institution-row"
+            >
+              <cmn-institution-avatar
+                [name]="inst.name"
+                [logoUrl]="inst.name | institutionLogo: inst.provider"
+                [status]="inst.syncStatus | syncStatusVariant"
+                [statusLabel]="statusLabel(inst)"
+                size="lg"
+                avatar
+              />
+              <fns-row-text
+                [name]="inst.name"
+                [facts]="facts(inst, section.rowNoun)"
+                [warning]="warning(inst)"
+                body
+              />
+              <span
+                [class.text-loss]="inst.totalInBaseCurrency < 0"
+                [class.text-text-primary]="inst.totalInBaseCurrency >= 0"
+                class="shrink-0 whitespace-nowrap text-cmn-sm font-medium tabular-nums"
+                amount
+                data-testid="institution-total"
+              >
+                {{ inst.totalInBaseCurrency | money: store.baseCurrency() }}
+              </span>
+            </cmn-list-item-row>
+          }
+          <!-- How the sleeve grew (#1186): one performance panel per sleeve, closed until the owner opens it. -->
+          @if (section.category === 'brokerage' || section.category === 'crypto') {
+            <cmn-disclosure-row
+              [label]="growthCopy[section.category].title"
+              [open]="growthOpen(section.category)"
+              [attr.data-testid]="section.category + '-section-growth'"
+              (fnsDisclosureToggle)="store.setInstitutionOpen(growthKey(section.category), $event)"
+            >
+              @if (section.category === 'brokerage') {
+                <fns-brokerage-growth />
+              } @else {
+                <fns-brokerage-growth sleeve="crypto" />
+              }
+            </cmn-disclosure-row>
+          }
+        </cmn-list-section>
+      }
+    </cmn-async-state>
+
+    @if (store.closedAccounts().length > 0) {
+      <!-- Last in the page, closed by default and kept through reloads, so opening or reopening one never moves what is above.
+           Opened, its rows overflow the shell's page frame, which drops the content's own bottom inset: the margin restores it so the last row clears the tab bar. -->
+      <cmn-card
+        [class]="
+          closedOpen()
+            ? 'mb-[calc(2rem+var(--cmn-content-inset-bottom,0rem))] block'
+            : 'mb-cmn-8 block'
+        "
+        data-testid="closed-accounts"
+        padding="none"
+      >
+        <cmn-disclosure-row
+          [label]="'Closed accounts (' + store.closedAccounts().length + ')'"
+          [open]="closedOpen()"
+          (fnsDisclosureToggle)="store.setInstitutionOpen(closedAccountsKey, $event)"
+          sublabel="No longer syncing · not in your totals"
+        >
+          <ul class="bg-surface-bg">
+            @for (row of store.closedAccounts(); track row.accountId) {
+              <li
+                class="flex items-center border-t border-border-default pr-cmn-2 transition-colors hover:bg-surface-card"
+                data-testid="closed-account-row"
+              >
+                <a
+                  [routerLink]="transactionsRoute"
+                  [queryParams]="{account: row.accountId}"
+                  class="flex min-h-[2.75rem] min-w-0 flex-1 items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-4 pr-cmn-2 text-left"
+                >
+                  <span class="min-w-0">
+                    <span class="block truncate text-cmn-sm text-text-primary"
+                      >{{ row.bankName }} · {{ row.kindLabel }}</span
+                    >
+                    <span class="block text-cmn-xs text-text-secondary"
+                      >•••• {{ row.last4 }} · {{ row.closedLabel }}</span
+                    >
+                    <span
+                      class="block text-cmn-xs text-text-secondary"
+                      data-testid="closed-reason"
+                      >{{ row.reasonLabel }}</span
+                    >
+                  </span>
+                  <span class="shrink-0 text-right tabular-nums text-text-secondary">
+                    <span class="block text-cmn-sm" data-testid="closed-last-balance">{{
+                      row.lastBalance | money: row.currency
+                    }}</span>
+                    <span class="block text-cmn-xs">Last known</span>
+                  </span>
+                </a>
+                <cmn-menu
+                  [items]="closedAccountMenu(row)"
+                  [ariaLabel]="'Actions for closed ' + row.bankName + ' •••• ' + row.last4"
+                  (itemSelect)="onClosedAccountAction(row, $event.id)"
+                >
+                  <cmn-icon name="Ellipsis" />
+                </cmn-menu>
+              </li>
+            }
+          </ul>
+        </cmn-disclosure-row>
       </cmn-card>
     }
+  </cmn-page-scroll>
 
-    @for (inst of attentionInstitutions(); track inst.institutionId + inst.provider) {
-      <div
-        class="mb-cmn-4 flex items-center gap-cmn-3 rounded-cmn-md border border-status-error p-cmn-3 sm:hidden"
-        data-testid="attention-row"
-        role="alert"
-      >
-        <span class="h-2 w-2 shrink-0 rounded-full bg-status-error"></span>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-cmn-sm font-medium text-text-primary">
-            {{ attentionTitle(inst) }}
-          </p>
-          <p class="text-cmn-xs text-text-secondary">{{ attentionDetail(inst) }}</p>
-        </div>
-        @if (canReconnect(inst) && needsReconnect(inst)) {
-          <cmn-button (clicked)="reconnect(inst)" variant="primary" size="sm">Reconnect</cmn-button>
-        }
-      </div>
-    }
-
-    @for (section of store.categorySections(); track section.category) {
-      <cmn-list-section [heading]="section.title" class="mb-cmn-8">
-        <span
-          class="shrink-0 font-medium tabular-nums"
-          cmnListSectionAside
-          data-testid="section-subtotal"
-          >{{ section.summary.totalInBaseCurrency | money: store.baseCurrency() }}</span
-        >
-        @for (inst of section.summary.institutions; track inst.institutionId + inst.provider) {
-          <cmn-disclosure-row
-            [label]="inst.name"
-            [sublabel]="sublabel(inst, section.rowNoun)"
-            [avatarName]="inst.name"
-            [avatarLogoUrl]="inst.name | institutionLogo: inst.provider"
-            [avatarStatus]="inst.syncStatus | syncStatusVariant"
-            [avatarStatusLabel]="statusLabel(inst)"
-            [open]="isOpen(inst, section.category)"
-            [fnsScrollIntoView]="inst.provider === deepLinkProvider"
-            (fnsDisclosureToggle)="store.setInstitutionOpen(disclosureKey(inst), $event)"
-            class="scroll-mt-cmn-16"
-          >
-            <div
-              [class.text-loss]="inst.totalInBaseCurrency < 0"
-              [class.text-text-primary]="inst.totalInBaseCurrency >= 0"
-              class="tabular-nums font-medium text-right min-w-[5.5rem]"
-              data-testid="institution-total"
-              status
-            >
-              {{ inst.totalInBaseCurrency | money: store.baseCurrency() }}
-            </div>
-
-            <div class="flex items-center gap-cmn-2" actions>
-              <!-- On a phone the menu carries Reconnect; the row keeps room for the figure. -->
-              @if (canReconnect(inst) && needsReconnect(inst)) {
-                <cmn-button
-                  (clicked)="reconnect(inst); $event.stopPropagation()"
-                  class="hidden sm:inline-block"
-                  variant="primary"
-                  size="sm"
-                >
-                  Reconnect
-                </cmn-button>
-              }
-              <cmn-menu
-                [items]="institutionMenu(inst)"
-                [ariaLabel]="'Actions for ' + inst.name"
-                (itemSelect)="onInstitutionAction(inst, $event.id)"
-              >
-                <cmn-icon name="Ellipsis" />
-              </cmn-menu>
-            </div>
-
-            @for (feed of inst.sideFeeds ?? []; track feed.provider) {
-              <div
-                class="flex items-center gap-cmn-3 border-b border-border-default bg-surface-bg px-cmn-4 py-cmn-2"
-                data-testid="side-feed-line"
-              >
-                <span class="h-2 w-2 shrink-0 rounded-full bg-status-error"></span>
-                <p class="min-w-0 flex-1 text-cmn-sm text-text-primary">
-                  {{ feed.name }}: {{ sideFeedProblem(feed) }}
-                </p>
-                @if (feed.provider in reconnectTargets) {
-                  <cmn-button (clicked)="reconnect(feed)" variant="primary" size="sm">
-                    Update token
-                  </cmn-button>
-                }
-              </div>
-            }
-            <ul class="bg-surface-bg">
-              <ng-container
-                *ngTemplateOutlet="
-                  rows;
-                  context: {$implicit: inst, category: section.category, hidden: false}
-                "
-              />
-              @if (inst.hiddenCount) {
-                <li class="border-t border-border-default" data-testid="hidden-rows">
-                  <cmn-disclosure-row
-                    [label]="hiddenLabel(inst)"
-                    [open]="hiddenOpen(inst)"
-                    (fnsDisclosureToggle)="store.setInstitutionOpen(hiddenKey(inst), $event)"
-                  >
-                    <ul class="bg-surface-bg opacity-70" data-testid="hidden-rows-list">
-                      <ng-container
-                        *ngTemplateOutlet="
-                          rows;
-                          context: {$implicit: inst, category: section.category, hidden: true}
-                        "
-                      />
-                    </ul>
-                  </cmn-disclosure-row>
-                </li>
-              }
-            </ul>
-          </cmn-disclosure-row>
-        }
-        <!-- How the sleeve grew (#1186): one performance panel per sleeve, closed until the owner opens it. -->
-        @if (section.category === 'brokerage' || section.category === 'crypto') {
-          <cmn-disclosure-row
-            [label]="growthCopy[section.category].title"
-            [open]="growthOpen(section.category)"
-            [attr.data-testid]="section.category + '-section-growth'"
-            (fnsDisclosureToggle)="store.setInstitutionOpen(growthKey(section.category), $event)"
-          >
-            @if (section.category === 'brokerage') {
-              <fns-brokerage-growth />
-            } @else {
-              <fns-brokerage-growth sleeve="crypto" />
-            }
-          </cmn-disclosure-row>
-        }
-      </cmn-list-section>
-    }
-  </cmn-async-state>
-
-  @if (store.closedAccounts().length > 0) {
-    <!-- Last in the page, closed by default and kept through reloads, so opening or reopening one never moves what is above.
-         Opened, its rows overflow the shell's page frame, which drops the content's own bottom inset: the margin restores it so the last row clears the tab bar. -->
-    <cmn-card
-      [class]="
-        closedOpen()
-          ? 'mb-[calc(2rem+var(--cmn-content-inset-bottom,0rem))] block'
-          : 'mb-cmn-8 block'
-      "
-      data-testid="closed-accounts"
-      padding="none"
-    >
-      <cmn-disclosure-row
-        [label]="'Closed accounts (' + store.closedAccounts().length + ')'"
-        [open]="closedOpen()"
-        (fnsDisclosureToggle)="store.setInstitutionOpen(closedAccountsKey, $event)"
-        sublabel="No longer syncing · not in your totals"
-      >
-        <ul class="bg-surface-bg">
-          @for (row of store.closedAccounts(); track row.accountId) {
-            <li
-              class="flex items-center border-t border-border-default pr-cmn-2 transition-colors hover:bg-surface-card"
-              data-testid="closed-account-row"
-            >
-              <a
-                [routerLink]="transactionsRoute"
-                [queryParams]="{account: row.accountId}"
-                class="flex min-h-[2.75rem] min-w-0 flex-1 items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-4 pr-cmn-2 text-left"
-              >
-                <span class="min-w-0">
-                  <span class="block truncate text-cmn-sm text-text-primary"
-                    >{{ row.bankName }} · {{ row.kindLabel }}</span
-                  >
-                  <span class="block text-cmn-xs text-text-secondary"
-                    >•••• {{ row.last4 }} · {{ row.closedLabel }}</span
-                  >
-                  <span class="block text-cmn-xs text-text-secondary" data-testid="closed-reason">{{
-                    row.reasonLabel
-                  }}</span>
-                </span>
-                <span class="shrink-0 text-right tabular-nums text-text-secondary">
-                  <span class="block text-cmn-sm" data-testid="closed-last-balance">{{
-                    row.lastBalance | money: row.currency
-                  }}</span>
-                  <span class="block text-cmn-xs">Last known</span>
-                </span>
-              </a>
-              <cmn-menu
-                [items]="closedAccountMenu(row)"
-                [ariaLabel]="'Actions for closed ' + row.bankName + ' •••• ' + row.last4"
-                (itemSelect)="onClosedAccountAction(row, $event.id)"
-              >
-                <cmn-icon name="Ellipsis" />
-              </cmn-menu>
-            </li>
-          }
-        </ul>
-      </cmn-disclosure-row>
-    </cmn-card>
+  @if (detailOpen() && selected(); as chosen) {
+    <fns-institution-detail
+      [institution]="chosen.institution"
+      [category]="chosen.section.category"
+      [rowNoun]="chosen.section.rowNoun"
+      (reconnect)="reconnect($event)"
+      (action)="onInstitutionAction(chosen.institution, $event)"
+      cmnPageDetail
+    />
   }
-</div>
-
-<ng-template #rows let-inst let-category="category" let-hidden="hidden">
-  @if (category === 'banking') {
-    @if (inst.cards && inst.cards.length > 0) {
-      @for (card of inst.cards; track card.cardType) {
-        @if (hasRows(card.accounts, hidden)) {
-          <li class="border-t border-border-default">
-            @if (!hidden) {
-              <div
-                class="flex items-baseline justify-between gap-cmn-4 py-cmn-2 pl-cmn-12 pr-cmn-4"
-              >
-                <span class="font-medium text-cmn-sm text-text-primary">{{
-                  card.displayName
-                }}</span>
-                <span class="tabular-nums text-cmn-xs text-text-secondary">{{
-                  card.totalInBaseCurrency | money: store.baseCurrency()
-                }}</span>
-              </div>
-            }
-            @for (account of card.accounts; track account.accountId) {
-              @if (!!account.hiddenReason === hidden) {
-                <ng-container
-                  *ngTemplateOutlet="
-                    accountRow;
-                    context: {
-                      $implicit: account,
-                      title: hidden
-                        ? card.displayName + ' · ' + account.currency
-                        : account.currency,
-                    }
-                  "
-                />
-              }
-            }
-          </li>
-        }
-      }
-    } @else {
-      @for (account of inst.accounts; track account.accountId) {
-        @if (!!account.hiddenReason === hidden) {
-          <li class="border-t border-border-default">
-            <ng-container
-              *ngTemplateOutlet="
-                accountRow;
-                context: {$implicit: account, title: account.accountType}
-              "
-            />
-          </li>
-        }
-      }
-    }
-  } @else if (holdingRows(inst); as positions) {
-    @for (row of positions; track row.symbol) {
-      @if (!!row.hiddenReason === hidden) {
-        @if (row.assetClass === 'cash') {
-          <li
-            class="flex items-center justify-between gap-cmn-4 border-t border-border-default py-cmn-3 pl-cmn-12 pr-cmn-4"
-            data-testid="cash-row"
-          >
-            <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
-              <cmn-institution-avatar [name]="row.symbol" size="sm" />
-              <span class="truncate">{{ row.symbol }}</span>
-              <span
-                class="shrink-0 rounded-full border border-border-default px-cmn-2 text-cmn-xs text-text-secondary"
-                data-testid="cash-label"
-                >Cash</span
-              >
-            </span>
-            <span class="shrink-0 text-cmn-sm tabular-nums font-medium text-text-primary">{{
-              row.currentValue | money
-            }}</span>
-          </li>
-        } @else {
-          <li class="border-t border-border-default">
-            <a
-              [routerLink]="[assetDossierRoute, row.symbol]"
-              class="relative flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-12 pr-cmn-4 text-left transition-colors hover:bg-surface-card"
-              data-testid="position-row"
-            >
-              <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
-                <cmn-institution-avatar
-                  [name]="row.symbol"
-                  [logoUrl]="row.symbol | assetLogo: row.provider"
-                  size="sm"
-                />
-                <span class="min-w-0">
-                  <span class="flex flex-wrap items-center gap-x-cmn-2">
-                    <span class="max-w-full truncate" data-testid="position-ticker">{{
-                      row.symbol
-                    }}</span>
-                    @if (row.verdict || row.verdictGap) {
-                      <fns-verdict-chip
-                        [word]="row.verdict"
-                        [gap]="row.verdictGap"
-                        data-testid="position-verdict"
-                      />
-                    }
-                  </span>
-                  <span
-                    class="block truncate text-cmn-xs text-text-secondary"
-                    data-testid="position-quantity"
-                    >{{ row.quantity | number: '1.0-8' }}</span
-                  >
-                  <span
-                    class="block truncate text-cmn-xs tabular-nums text-text-secondary"
-                    data-testid="position-unit-prices"
-                    ><span data-testid="position-unit-price">{{
-                      row.currentPrice | unitPrice
-                    }}</span>
-                    · avg
-                    <span data-testid="position-average-price">{{
-                      row.averagePrice | unitPrice
-                    }}</span></span
-                  >
-                  @if (row.verdictNote; as note) {
-                    <span
-                      class="line-clamp-2 text-cmn-xs text-text-secondary"
-                      data-testid="position-verdict-note"
-                      >{{ note }}</span
-                    >
-                  }
-                </span>
-              </span>
-              <span class="flex min-w-0 flex-col items-end leading-tight">
-                @if (row.nativeCurrency && row.nativeValue !== null) {
-                  <span
-                    class="whitespace-nowrap text-cmn-sm tabular-nums font-medium text-text-primary"
-                    data-testid="position-value"
-                    >{{ row.nativeValue | money: row.nativeCurrency }}</span
-                  >
-                  <span class="whitespace-nowrap text-cmn-xs tabular-nums text-text-secondary"
-                    >~ {{ row.currentValue | money }}</span
-                  >
-                } @else {
-                  <span
-                    class="whitespace-nowrap text-cmn-sm tabular-nums font-medium text-text-primary"
-                    data-testid="position-value"
-                    >{{ row.currentValue | money }}</span
-                  >
-                }
-                <span class="flex flex-wrap justify-end gap-x-cmn-2 text-cmn-xs tabular-nums">
-                  @if (row.pnlPercent !== null) {
-                    <span
-                      [class]="row.pnlPercent >= 0 ? pnlPositiveClass : pnlNegativeClass"
-                      class="whitespace-nowrap"
-                      data-testid="position-pnl"
-                      >{{ row.pnlUsd | money: 'USD' : {signed: true} }} ({{
-                        row.pnlPercent | number: '1.2-2'
-                      }}%)</span
-                    >
-                  }
-                  @if (row.dayChangePct !== null) {
-                    <span
-                      [class]="row.dayChangePct >= 0 ? pnlPositiveClass : pnlNegativeClass"
-                      [title]="'Today: ' + (row.dayChangeUsd | money: 'USD' : {signed: true})"
-                      class="whitespace-nowrap"
-                      data-testid="position-day-change"
-                      >{{ row.dayChangePct > 0 ? '+' : ''
-                      }}{{ row.dayChangePct | number: '1.2-2' }}% today</span
-                    >
-                  }
-                </span>
-              </span>
-            </a>
-          </li>
-        }
-      }
-    }
-  } @else {
-    @for (
-      account of inst.accounts;
-      track account.accountId + (account.symbol ?? account.accountNumberLast4)
-    ) {
-      @if (!!account.hiddenReason === hidden) {
-        @if (account.accountType === 'cash') {
-          <li
-            class="flex items-center justify-between gap-cmn-4 border-t border-border-default py-cmn-3 pl-cmn-12 pr-cmn-4"
-            data-testid="cash-row"
-          >
-            <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
-              <cmn-institution-avatar [name]="account.currency" size="sm" />
-              <span class="truncate">{{ account.currency }}</span>
-              <span
-                class="shrink-0 rounded-full border border-border-default px-cmn-2 text-cmn-xs text-text-secondary"
-                data-testid="cash-label"
-                >Cash</span
-              >
-            </span>
-            <ng-container *ngTemplateOutlet="amountCell; context: {$implicit: account}" />
-          </li>
-        } @else {
-          <li class="border-t border-border-default">
-            <a
-              [routerLink]="[assetDossierRoute, account.symbol ?? account.accountNumberLast4]"
-              class="relative flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-12 pr-cmn-4 text-left transition-colors hover:bg-surface-card"
-              data-testid="position-row"
-            >
-              <span class="inline-flex min-w-0 items-center gap-cmn-2 text-text-primary">
-                <cmn-institution-avatar
-                  [name]="account.symbol ?? account.accountNumberLast4"
-                  [logoUrl]="
-                    account.symbol ?? account.accountNumberLast4 | assetLogo: account.provider
-                  "
-                  size="sm"
-                />
-                <span class="min-w-0">
-                  <span class="block truncate" data-testid="position-ticker">{{
-                    account.symbol ?? account.accountNumberLast4
-                  }}</span>
-                  <span
-                    class="block truncate text-cmn-xs text-text-secondary"
-                    data-testid="position-quantity"
-                    >{{ account | positionQuantity }}</span
-                  >
-                </span>
-              </span>
-              <span
-                class="shrink-0 text-cmn-sm tabular-nums font-medium text-text-primary"
-                data-testid="position-value"
-                >{{ account | positionValue: store.baseCurrency() }}</span
-              >
-            </a>
-          </li>
-        }
-      }
-    }
-  }
-</ng-template>
-
-<ng-template #accountRow let-account let-title="title">
-  <a
-    [routerLink]="transactionsRoute"
-    [queryParams]="{account: account.accountId}"
-    class="flex w-full items-center justify-between gap-cmn-4 py-cmn-3 pl-cmn-12 pr-cmn-4 text-left transition-colors hover:bg-surface-card"
-    data-testid="account-row"
-  >
-    <div class="min-w-0">
-      <p class="text-cmn-sm text-text-primary">{{ title }}</p>
-      <p class="text-cmn-xs text-text-secondary">
-        •••• {{ account.accountNumberLast4 }}
-        @if (account.syncStatus === 'dormant') {
-          <span data-testid="account-dormant-label"
-            >· {{ account.syncStatus | syncStatusLabel }}</span
-          >
-        }
+  <!-- A PC with no row chosen keeps the unattended days in the pane, so it is never an empty third of the window. -->
+  <div class="flex flex-col gap-cmn-3" cmnPageDetailEmpty data-testid="accounts-pane-empty">
+    <h2 class="font-headline text-cmn-md font-semibold text-text-primary">Unattended days</h2>
+    @if (unattended().length > 0) {
+      <p class="text-cmn-sm text-text-secondary">
+        How long each connection has synced in a row without you.
       </p>
-      @if (store.accountNotes()[account.accountId]; as note) {
-        @if (note.replacement) {
-          <p class="text-cmn-xs text-text-secondary" data-testid="account-replacement-note">
-            {{ note.replacement }}
-          </p>
+      <ul class="flex flex-col gap-cmn-2" data-testid="accounts-unattended">
+        @for (row of unattended(); track key(row.institution)) {
+          <li class="flex items-baseline justify-between gap-cmn-3 text-cmn-sm">
+            <span class="truncate text-text-primary">{{ row.institution.name }}</span>
+            <span class="shrink-0 tabular-nums text-text-secondary">{{ row.label }}</span>
+          </li>
         }
-        @if (note.expiry) {
-          <p class="text-cmn-xs text-text-secondary" data-testid="account-expiry-note">
-            {{ note.expiry }}
-          </p>
-        }
-      }
-    </div>
-    <ng-container *ngTemplateOutlet="amountCell; context: {$implicit: account}" />
-  </a>
-</ng-template>
-
-<ng-template #amountCell let-account>
-  @let bal = account | accountBalance: store.baseCurrency();
-  <div class="shrink-0 text-right tabular-nums">
-    <div [class]="bal.owed ? 'text-loss' : 'text-text-primary'" class="text-cmn-sm">
-      {{ bal.native }}
-    </div>
-    @if (bal.equivalent) {
-      <div class="text-cmn-xs text-text-secondary">{{ bal.equivalent }}</div>
+      </ul>
     }
+    <p class="text-cmn-sm text-text-secondary">Choose an account to read it here.</p>
   </div>
-</ng-template>
+</cmn-page>

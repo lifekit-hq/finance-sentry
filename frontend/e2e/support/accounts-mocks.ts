@@ -1,11 +1,18 @@
-import type {Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 
 import {BROKERAGE_HOLDINGS} from './dossier-mocks';
 import {mockGet} from './visual-baseline';
 
-/** An institution's disclosure row: not a sleeve's performance panel (or the "How this is computed" row inside it). */
-export const INSTITUTION_ROW =
-  'cmn-disclosure-row:not([data-testid$="-section-growth"]):not([data-testid="growth-how-computed"])';
+/** An institution's row on Accounts; it opens the institution in the pane from 1280px and a sheet below. */
+export const INSTITUTION_ROW = '[data-testid="institution-row"]';
+
+/** Opens an institution from its row and returns its detail, in the pane or the sheet alike. */
+export async function openInstitution(page: Page, name: string): Promise<Locator> {
+  await page.locator(INSTITUTION_ROW, {hasText: name}).getByRole('button').first().click();
+  const detail = page.getByTestId('institution-detail');
+  await expect(detail.getByTestId('institution-detail-name')).toHaveText(name);
+  return detail;
+}
 
 /** A sleeve's performance panel is closed until opened; the first toggle under its row is the panel's own. */
 export async function openGrowth(page: Page, sleeve: 'brokerage' | 'crypto'): Promise<void> {
@@ -80,6 +87,39 @@ const MONZO_SAVINGS = 7800;
 const AAPL_VALUE = 17500;
 const MSFT_VALUE = 21000;
 const BTC_VALUE = 3200;
+
+function streak(
+  provider: string,
+  kind: string,
+  id: string,
+  currentDays: number
+): Record<string, unknown> {
+  return {
+    provider,
+    kind,
+    id,
+    currentDays,
+    longestDays: currentDays,
+    lastResetReason: null,
+    lastResetOn: null,
+    trackedSince: '2026-08-01',
+    awaitingReconsent: false,
+    meetsTarget: currentDays >= 30,
+  };
+}
+
+/** The unattended days `GET /sync-streaks` reports: banks per account, brokers and exchanges per credential. */
+export const SYNC_STREAKS = {
+  asOf: '2026-09-15',
+  targetDays: 30,
+  allMeetTarget: false,
+  accounts: [
+    streak('truelayer', 'BankAccount', 'acc-monzo', 23),
+    streak('truelayer', 'BankAccount', 'acc-monzo-sv', 23),
+    streak('ibkr', 'IBKRCredential', 'cred-ibkr', 41),
+    streak('binance', 'BinanceCredential', 'cred-binance', 12),
+  ],
+};
 
 export const WEALTH_SUMMARY_FULL = {
   totalNetWorth: 53700,
@@ -300,4 +340,5 @@ export async function mockAccounts(page: Page): Promise<void> {
   await mockGet(page, 'radar/book-performance', BOOK_PERFORMANCE);
   await mockGet(page, 'radar/risk-picture', RISK_PICTURE);
   await mockGet(page, 'research/theses/track-record', TRACK_RECORD);
+  await mockGet(page, 'sync-streaks', SYNC_STREAKS);
 }

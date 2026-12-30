@@ -1,15 +1,16 @@
 import {signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {CmnDialogService} from '@lifekit-hq/ui';
+import {CmnDialogService, CmnPullRefreshService} from '@lifekit-hq/ui';
 import {type Observable} from 'rxjs';
 
 import {HoldingsStore} from '../../../holdings/store/holdings.store';
 import {AccountsStore} from '../../store/accounts/accounts.store';
 import {ConnectStore} from '../../store/connect/connect.store';
+import {SyncStreaksStore} from '../../store/sync-streaks/sync-streaks.store';
 import {AccountsListComponent} from './accounts-list.component';
 
-function setup(lastSyncedAt: ReturnType<typeof signal<number | null>>) {
+function setup(lastSyncedAt: ReturnType<typeof signal<number | null>>, load = vi.fn()) {
   let emissions = 0;
   const loadPositions = vi.fn((reloads: Observable<void>) => {
     reloads.subscribe(() => emissions++);
@@ -20,7 +21,7 @@ function setup(lastSyncedAt: ReturnType<typeof signal<number | null>>) {
     errorMessage: signal(''),
     summary: signal(null),
     lastSyncedAt,
-    openProvider: vi.fn(),
+    load,
     institutionOpen: signal({}),
     closedAccounts: signal([]),
     accountNotes: signal({}),
@@ -43,6 +44,7 @@ function setup(lastSyncedAt: ReturnType<typeof signal<number | null>>) {
     set: {
       providers: [
         {provide: HoldingsStore, useValue: {positionsByProvider: signal({}), loadPositions}},
+        {provide: SyncStreaksStore, useValue: {streaks: signal([])}},
       ],
     },
   });
@@ -75,5 +77,18 @@ describe('AccountsListComponent positions feed reload', () => {
     TestBed.tick();
 
     expect(feed.emissions()).toBe(0);
+  });
+});
+
+describe('AccountsListComponent pull to refresh', () => {
+  it('registers the accounts reload for pull to refresh', async () => {
+    const load = vi.fn();
+    setup(signal<number | null>(null), load);
+    const pullRefresh = TestBed.inject(CmnPullRefreshService);
+
+    expect(pullRefresh.available()).toBe(true);
+    await pullRefresh.refresh();
+
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

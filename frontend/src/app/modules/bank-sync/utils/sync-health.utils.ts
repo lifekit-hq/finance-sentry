@@ -31,6 +31,58 @@ export class SyncHealthUtils {
       : 'Its balances stay as they were while the sync keeps failing.';
   }
 
+  /**
+   * What the sync is doing, in words: what is wrong, how long ago it last synced while it waits, or
+   * null while it is healthy or mid-sync.
+   */
+  public static note(
+    institution: Pick<Institution, 'syncStatus' | 'lastSyncTimestamp'>
+  ): Nullable<string> {
+    const status = institution.syncStatus;
+    if (SyncHealthUtils.needsReconnect(status)) {
+      return 'Reconnect needed';
+    }
+    if (status === 'failed') {
+      return 'Sync failed';
+    }
+    if (status === 'dormant') {
+      return 'Dormant';
+    }
+    if (status === 'syncing') {
+      return null;
+    }
+    if (!institution.lastSyncTimestamp) {
+      return 'Not synced yet';
+    }
+    const since = formatRelativeTime(institution.lastSyncTimestamp);
+    if (status === 'retrying') {
+      return `Retrying ${since}`;
+    }
+    return status === 'stale' ? `Stale ${since}` : null;
+  }
+
+  /** A healthy connection says when it last synced, so every row answers how fresh it is. */
+  public static healthyNote(
+    institution: Pick<Institution, 'syncStatus' | 'lastSyncTimestamp'>
+  ): Nullable<string> {
+    return institution.syncStatus !== 'syncing' && institution.lastSyncTimestamp
+      ? `Synced ${formatRelativeTime(institution.lastSyncTimestamp)}`
+      : null;
+  }
+
+  /** The status in words for the avatar dot and the detail: the note, or when a healthy one last synced. */
+  public static statusLabel(
+    institution: Pick<Institution, 'syncStatus' | 'lastSyncTimestamp'>
+  ): string {
+    if (institution.syncStatus === 'syncing') {
+      return 'Syncing…';
+    }
+    const since = institution.lastSyncTimestamp
+      ? formatRelativeTime(institution.lastSyncTimestamp)
+      : null;
+    return SyncHealthUtils.note(institution) ?? `Last synced ${since ?? 'never'}`;
+  }
+
   /** The banner's second line: when the one connection stopped and why, or why several did. */
   public static bannerDetail(institutions: Institution[]): string {
     const [only] = institutions;

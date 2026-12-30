@@ -1,6 +1,6 @@
 import {expect, type Page, test} from '@playwright/test';
 
-import {mockAccounts} from './support/accounts-mocks';
+import {INSTITUTION_ROW, mockAccounts, openInstitution} from './support/accounts-mocks';
 import {openAlert} from './support/alerts-page';
 import {API, mockApis} from './support/dossier-mocks';
 import {mockGet} from './support/visual-baseline';
@@ -128,20 +128,28 @@ test.describe('connection-health labels on a phone', () => {
   test('asks to reconnect only where the owner has to act', async ({page}) => {
     await openAccounts(page);
 
-    const rows = page.getByTestId('attention-row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText('AIB needs reconnecting');
-    await expect(rows.nth(0).getByRole('button', {name: 'Reconnect'})).toBeVisible();
-    // IBKR has no reconnect flow in the app: the ask stands, with no button that would start a new sign-in.
-    await expect(rows.nth(1)).toContainText('Interactive Brokers needs reconnecting');
-    await expect(rows.nth(1).getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
+    await expect(page.getByTestId('row-warning')).toHaveCount(2);
+    const aib = await openInstitution(page, 'AIB');
+    await expect(aib.getByTestId('institution-problem')).toContainText('AIB stopped syncing');
+    await expect(aib.getByRole('button', {name: 'Reconnect AIB'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    // IBKR has no reconnect flow in the app: the problem stands, with no button that would start a new sign-in.
+    const ibkr = await openInstitution(page, 'Interactive Brokers');
+    await expect(ibkr.getByTestId('institution-problem')).toContainText(
+      'Interactive Brokers stopped syncing'
+    );
+    await expect(ibkr.getByRole('button', {name: /^Reconnect/})).toHaveCount(0);
   });
 
   test('says Retrying quietly and labels a Dormant account in its row', async ({page}) => {
     await openAccounts(page);
 
-    await expect(page.getByText('1 account · Retrying just now')).toBeVisible();
-    await expect(page.getByTestId('account-dormant-label')).toHaveText('· Dormant');
+    const revolut = page.locator(INSTITUTION_ROW, {hasText: 'Revolut'});
+    await expect(revolut.getByTestId('row-facts')).toContainText('1 account');
+    await expect(revolut.getByTestId('row-facts')).toContainText('Retrying just now');
+    await expect(revolut.getByTestId('row-warning')).toHaveCount(0);
+    const monobank = await openInstitution(page, 'Monobank');
+    await expect(monobank.getByTestId('account-dormant-label')).toHaveText('· Dormant');
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -160,15 +168,16 @@ test.describe('reconnect deep link', () => {
     await expect(page).toHaveURL(/\/accounts\/list$/);
   });
 
-  test('lands on the row that asks for the reconnect when the provider has no flow', async ({
+  test("opens the provider's detail, which says what stopped, when it has no flow", async ({
     page,
   }) => {
     await openAccounts(page, '/accounts/list?reconnect=ibkr');
 
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByTestId('attention-row').nth(1)).toContainText(
-      'Interactive Brokers needs reconnecting'
+    const detail = page.getByTestId('institution-detail');
+    await expect(detail.getByTestId('institution-problem')).toContainText(
+      'Interactive Brokers stopped syncing'
     );
+    await expect(page.getByRole('dialog').getByText('Reconnect bank')).toHaveCount(0);
   });
 });
 
