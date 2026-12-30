@@ -128,7 +128,10 @@ export function setupFixture(
             loadPositions: vi.fn(),
           },
         },
-        {provide: SyncStreaksStore, useValue: {streaks: signal(state.streaks ?? [])}},
+        {
+          provide: SyncStreaksStore,
+          useValue: {streaks: signal(state.streaks ?? []), load: vi.fn()},
+        },
       ],
     },
   });
