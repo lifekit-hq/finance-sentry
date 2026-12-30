@@ -146,7 +146,7 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
     {
         Add(AlertType.LowBalance, 10, severity: AlertSeverity.Error);
         Add(AlertType.BudgetBreach, 9, severity: AlertSeverity.Warning);
-        Add(AlertType.EarningsAhead, 8, severity: AlertSeverity.Info);
+        Add(AlertType.AccountRetired, 8, severity: AlertSeverity.Info);
         await _db.SaveChangesAsync();
 
         var (_, _, pagedUnread) = await _repo.GetPagedAsync(User, filter: "all", page: 1, pageSize: 10);
@@ -158,7 +158,7 @@ public sealed class AlertRepositoryByTypesTests : IDisposable
     [Fact]
     public async Task GetPagedAsync_lists_open_error_and_warning_alerts_first_then_the_rest_newest_first()
     {
-        var info = Add(AlertType.EarningsAhead, 1, severity: AlertSeverity.Info);
+        var info = Add(AlertType.AccountRetired, 1, severity: AlertSeverity.Info);
         var resolved = Add(AlertType.SyncFailure, 2, isResolved: true, severity: AlertSeverity.Error);
         var oldWarning = Add(AlertType.BudgetBreach, 300, severity: AlertSeverity.Warning);
         var newError = Add(AlertType.LowBalance, 200, severity: AlertSeverity.Error);
