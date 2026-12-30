@@ -25,8 +25,6 @@ public sealed class TrueLayerFailureClassifier : IProviderFailureClassifier
     private const int NotFoundStatus = 404;
     private const int TooManyRequestsStatus = 429;
 
-    private static readonly string[] ConsentLostMarkers = ["invalid_grant", "consent has expired", "has been revoked"];
-
     public string Provider => ProviderName;
 
     public ProviderFailure Classify(Exception exception, ProviderFailureContext context) =>
@@ -42,7 +40,7 @@ public sealed class TrueLayerFailureClassifier : IProviderFailureClassifier
             return BankFailureShapes.ClassifyNonProvider(exception, UnavailableCode);
 
         // TrueLayer reports a dead consent as invalid_grant in the token endpoint's body, not as a status.
-        if (ConsentLostMarkers.Any(marker => tl.Message.Contains(marker, StringComparison.OrdinalIgnoreCase)))
+        if (tl.ConsentLost)
             return ProviderFailure.CredentialDefinitive(ConsentLostCode);
 
         // An unreadable answer says nothing about the consent. Missing TrueLayer configuration is ours too, but it never

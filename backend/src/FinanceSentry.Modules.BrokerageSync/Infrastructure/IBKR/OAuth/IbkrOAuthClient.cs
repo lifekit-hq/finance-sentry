@@ -23,6 +23,7 @@ public sealed class IbkrOAuthClient(
 {
     private const int NonceBytes = 16;
     private const int DhChallengeBytes = 32;
+    private const string BackendDownMarker = "backend down";
     private static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(5);
 
     // IBKR's edge silently 403s callers with no User-Agent or HTTP/2 (see the
@@ -149,9 +150,15 @@ public sealed class IbkrOAuthClient(
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
+            // The body stays out of the message, which reaches logs, the credential's last error and the error
+            // tracker: IBKR's error body can be plain text or an HTML page, which no scrub rule can tell apart
+            // from the rest of the message.
             var body = await response.Content.ReadAsStringAsync(ct);
             throw new BrokerAuthException(
-                $"IBKR live-session-token request failed ({(int)response.StatusCode}): {body}", "IBKR", response.StatusCode);
+                $"IBKR live-session-token request failed ({(int)response.StatusCode}).", "IBKR", response.StatusCode)
+            {
+                UpstreamBackendDown = body.Contains(BackendDownMarker, StringComparison.OrdinalIgnoreCase),
+            };
         }
 
         var payload = await response.Content.ReadFromJsonAsync<LiveSessionTokenResponse>(ct)

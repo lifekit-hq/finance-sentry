@@ -114,7 +114,7 @@ public sealed class AccountDiscoveryDeadConnectionTests : IAsyncLifetime
     {
         client.Setup(c => c.RefreshAccessTokenAsync("dead-token", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TrueLayerException(
-                "TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+                "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true });
         client.Setup(c => c.RefreshAccessTokenAsync("healthy-token", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TrueLayerTokenSet(HealthyAccessToken, "healthy-token", 3600));
         client.Setup(c => c.ListAccountsAsync(HealthyAccessToken, It.IsAny<CancellationToken>()))

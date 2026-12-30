@@ -287,7 +287,7 @@ public class TransactionRecategorizationServiceTests
             .ReturnsAsync(live);
         _truelayerTokenRefresh.Setup(r => r.AcquireAccessTokenAsync(dead.Id, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer.TrueLayerException(
-                "TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+                "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true });
         _truelayerTokenRefresh.Setup(r => r.AcquireAccessTokenAsync(live.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync("access-token");
 

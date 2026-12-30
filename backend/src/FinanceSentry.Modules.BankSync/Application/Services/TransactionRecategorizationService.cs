@@ -165,7 +165,7 @@ public class TransactionRecategorizationService(
             {
                 candidates = await FetchCandidatesAsync(account, rows, ct);
             }
-            catch (TrueLayerException ex) when (IsRefreshRejected(ex))
+            catch (TrueLayerException ex) when (ex.RefreshRejected)
             {
                 // A dead consent, not a fault: account discovery expires the connection and the user is
                 // prompted to reconnect, after which a re-run can fetch these rows.
@@ -199,10 +199,6 @@ public class TransactionRecategorizationService(
         }
         return updated;
     }
-
-    // TrueLayer reports a dead consent as invalid_grant in the token endpoint's body, not as a status.
-    private static bool IsRefreshRejected(TrueLayerException ex)
-        => ex.Message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase);
 
     // The same ladder the ingest adapters run, so a backfill can only ever confirm or correct an
     // ingest decision — never reverse one (#553). A null means no rule claimed the row, which

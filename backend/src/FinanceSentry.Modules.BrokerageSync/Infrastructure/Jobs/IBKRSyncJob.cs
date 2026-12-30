@@ -54,8 +54,6 @@ public sealed class IBKRSyncJob(
     // consecutive ticks (~45 min) — that's a real, sticky failure, not a blip.
     private const int TransientFailureAlertThreshold = 3;
 
-    private const string BackendDownMarker = "backend down";
-
     public async Task ExecuteAsync()
     {
         var policyDrivesAlerts = healthOptions.CurrentValue.IsActive(Provider);
@@ -148,8 +146,7 @@ public sealed class IBKRSyncJob(
 
         // During an outage IBKR answers the token request with 401 and {"error":"backend down"}, so
         // the status alone cannot mark a credential failure; the body can.
-        return ex is BrokerAuthException { UpstreamStatusCode: HttpStatusCode.Unauthorized } auth
-            && auth.Message.Contains(BackendDownMarker, StringComparison.OrdinalIgnoreCase);
+        return ex is BrokerAuthException { UpstreamStatusCode: HttpStatusCode.Unauthorized, UpstreamBackendDown: true };
     }
 
     private static SyncFailureClass ClassifyPermanent(Exception ex) =>

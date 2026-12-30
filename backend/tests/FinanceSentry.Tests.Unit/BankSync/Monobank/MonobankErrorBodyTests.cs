@@ -5,36 +5,26 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FluentAssertions;
 using Xunit;
 
-/// <summary>A non-success Monobank response must keep its status and body (not EnsureSuccessStatusCode's).</summary>
+/// <summary>
+/// A non-success Monobank response keeps its status, which EnsureSuccessStatusCode threw away, and tells a server
+/// error apart. Its body stays out of the message (privacy defect): the message reaches the account's last error, logs
+/// and the error tracker, and no scrub rule can tell a plain-text or HTML body apart from the rest of it.
+/// </summary>
 public class MonobankErrorBodyTests
 {
-    [Fact]
-    public async Task GetClientInfo_Http500_ThrowsMonobankExceptionWithStatusAndBody()
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, """{"errorDescription":"Unknown error"}""", "MONOBANK_SERVER_ERROR")]
+    [InlineData(HttpStatusCode.BadRequest, """{"errorDescription":"Unknown account"}""", "MONOBANK_HTTP_ERROR")]
+    public async Task GetClientInfo_Failure_KeepsTheStatusAndLeavesTheBodyOut(
+        HttpStatusCode status, string body, string expectedCode)
     {
-        var client = new MonobankStubHttpHandler()
-            .Enqueue(HttpStatusCode.InternalServerError, """{"errorDescription":"Unknown error"}""")
-            .BuildClient();
+        var client = new MonobankStubHttpHandler().Enqueue(status, body).BuildClient();
 
         var ex = (await client.Invoking(c => c.GetClientInfoAsync("token"))
             .Should().ThrowAsync<MonobankException>()).Which;
 
-        ex.StatusCode.Should().Be(500);
-        ex.ErrorCode.Should().Be("MONOBANK_SERVER_ERROR");
-        ex.Message.Should().Contain("500").And.Contain("Unknown error");
-    }
-
-    [Fact]
-    public async Task GetClientInfo_Http400_KeepsTheReasonAndIsNotAServerError()
-    {
-        var client = new MonobankStubHttpHandler()
-            .Enqueue(HttpStatusCode.BadRequest, """{"errorDescription":"Unknown account"}""")
-            .BuildClient();
-
-        var ex = (await client.Invoking(c => c.GetClientInfoAsync("token"))
-            .Should().ThrowAsync<MonobankException>()).Which;
-
-        ex.StatusCode.Should().Be(400);
-        ex.ErrorCode.Should().Be("MONOBANK_HTTP_ERROR");
-        ex.Message.Should().Contain("Unknown account");
+        ex.StatusCode.Should().Be((int)status);
+        ex.ErrorCode.Should().Be(expectedCode);
+        ex.Message.Should().Be($"Monobank API error ({(int)status}).");
     }
 }

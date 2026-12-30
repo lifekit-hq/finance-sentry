@@ -1,11 +1,7 @@
 namespace FinanceSentry.Tests.Unit.BankSync.EnableBanking;
 
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
-using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
-using Microsoft.Extensions.Options;
-using Moq;
 using Xunit;
 
 /// <summary>
@@ -33,7 +29,7 @@ public class EnableBankingPagingTests
     public async Task GetTransactionsAsync_FollowsTheContinuationKeyAndStopsWhenItIsEmpty()
     {
         var handler = new PagesHandler(FirstPage, LastPage);
-        var client = BuildClient(handler);
+        var client = EnableBankingFixtures.Client(handler);
 
         var rows = await client.GetTransactionsAsync("uid-card-1", new DateOnly(2026, 8, 29));
 
@@ -41,16 +37,6 @@ public class EnableBankingPagingTests
         Assert.Equal(2, handler.Requests.Count);
         Assert.DoesNotContain("continuation_key", handler.Requests[0]);
         Assert.Contains("continuation_key=page-2%2Fkey", handler.Requests[1]);
-    }
-
-    private static EnableBankingHttpClient BuildClient(HttpMessageHandler handler)
-    {
-        using var rsa = RSA.Create(2048);
-        var options = new EnableBankingOptions { ApplicationId = "app-1", PrivateKeyPem = rsa.ExportPkcs8PrivateKeyPem() };
-        var factory = new Mock<IHttpClientFactory>();
-        factory.Setup(f => f.CreateClient(EnableBankingHttpClient.ClientName))
-            .Returns(() => new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("https://api.enablebanking.com") });
-        return new EnableBankingHttpClient(factory.Object, Options.Create(options), TimeProvider.System);
     }
 
     private sealed class PagesHandler(params string[] pages) : HttpMessageHandler

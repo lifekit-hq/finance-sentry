@@ -284,7 +284,7 @@ public class AccountDiscoveryServiceTests
         h.TrueLayerTokenRefresh
             .Setup(s => s.AcquireAccessTokenAsync(deadConnection.Id, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TrueLayerException(
-                "TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+                "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true });
         h.TrueLayerTokenRefresh
             .Setup(s => s.AcquireAccessTokenAsync(healthyConnection.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync("access-token-2");
@@ -307,7 +307,7 @@ public class AccountDiscoveryServiceTests
         // The rejected refresh is one failed attempt on the dead consent's health; the healthy listing is a success.
         h.ConnectionHealth.Verify(c => c.RecordConnectionFailureAsync(
             It.Is<BankConnectionRef>(r => r.Id == deadConnection.Id && r.Provider == "truelayer" && r.UserId == UserId),
-            It.Is<TrueLayerException>(ex => ex.Message.Contains("invalid_grant")),
+            It.Is<TrueLayerException>(ex => ex.RefreshRejected),
             It.IsAny<CancellationToken>()), Times.Once);
         h.ConnectionHealth.Verify(c => c.RecordConnectionSuccessAsync(
             It.Is<BankConnectionRef>(r => r.Id == healthyConnection.Id), It.IsAny<CancellationToken>()), Times.Once);
@@ -328,7 +328,7 @@ public class AccountDiscoveryServiceTests
         h.TrueLayerTokenRefresh
             .Setup(s => s.AcquireAccessTokenAsync(connection.Id, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TrueLayerException(
-                "TRUELAYER_TOKEN_ERROR", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400));
+                "TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true });
         GivenRefusalVerdict(h, connection.Id, ConnectionHealthState.Degraded);
 
         await h.Sut.DiscoverNewAccountsAsync();

@@ -15,6 +15,12 @@ public sealed class BrokerAuthException : ApiException
     /// </summary>
     public HttpStatusCode? UpstreamStatusCode { get; }
 
+    /// <summary>
+    /// The broker's error body said its backend is down: during an outage IBKR answers the token request that way,
+    /// with a 401 too. The body itself stays out of the message, so this is the one thing kept from it.
+    /// </summary>
+    public bool UpstreamBackendDown { get; init; }
+
     public BrokerAuthException(string message, string? brokerName = null, HttpStatusCode? upstreamStatusCode = null)
         : base(422, "INVALID_CREDENTIALS", message)
     {

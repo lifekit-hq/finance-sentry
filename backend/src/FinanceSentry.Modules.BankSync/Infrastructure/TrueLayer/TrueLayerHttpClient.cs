@@ -98,16 +98,7 @@ public sealed class TrueLayerHttpClient(
 
         var response = await auth.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            throw new TrueLayerException(
-                ErrorCodeForStatus(response.StatusCode),
-                $"TrueLayer delete-credentials error ({(int)response.StatusCode}): {body}",
-                (int)response.StatusCode)
-            {
-                RetryAfter = RetryAfterHeader.WaitFrom(response, DateTimeOffset.UtcNow),
-            };
-        }
+            throw await FailureAsync(response, $"TrueLayer delete-credentials error ({(int)response.StatusCode}).", ct);
     }
 
     public async Task<IReadOnlyList<TrueLayerAccountInfo>> ListAccountsAsync(string accessToken, CancellationToken ct = default)
@@ -286,16 +277,7 @@ public sealed class TrueLayerHttpClient(
 
         var response = await auth.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-        {
-            var errBody = await response.Content.ReadAsStringAsync(ct);
-            throw new TrueLayerException(
-                ErrorCodeForStatus(response.StatusCode),
-                $"TrueLayer token endpoint error ({(int)response.StatusCode}): {errBody}",
-                (int)response.StatusCode)
-            {
-                RetryAfter = RetryAfterHeader.WaitFrom(response, DateTimeOffset.UtcNow),
-            };
-        }
+            throw await FailureAsync(response, $"TrueLayer token endpoint error ({(int)response.StatusCode}).", ct);
 
         var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(JsonOpts, ct)
             ?? throw new TrueLayerException("TRUELAYER_PARSE_ERROR", "Empty token response.");
@@ -315,20 +297,27 @@ public sealed class TrueLayerHttpClient(
 
         var response = await api.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            throw new TrueLayerException(
-                ErrorCodeForStatus(response.StatusCode),
-                $"TrueLayer API error ({(int)response.StatusCode}) on {path}: {body}",
-                (int)response.StatusCode)
-            {
-                RetryAfter = RetryAfterHeader.WaitFrom(response, DateTimeOffset.UtcNow),
-            };
-        }
+            throw await FailureAsync(response, $"TrueLayer API error ({(int)response.StatusCode}) on {path}.", ct);
 
         var payload = await response.Content.ReadFromJsonAsync<T>(JsonOpts, ct);
         return payload ?? throw new TrueLayerException("TRUELAYER_PARSE_ERROR", $"Empty body from {path}");
     }
+
+    // The body stays out of the message (see TrueLayerException); the consent markers are matched anywhere in it,
+    // whatever its format.
+    private static async Task<TrueLayerException> FailureAsync(HttpResponseMessage response, string message, CancellationToken ct)
+    {
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return new TrueLayerException(ErrorCodeForStatus(response.StatusCode), message, (int)response.StatusCode)
+        {
+            RetryAfter = RetryAfterHeader.WaitFrom(response, DateTimeOffset.UtcNow),
+            RefreshRejected = Says(body, "invalid_grant"),
+            ConsentEnded = Says(body, "consent has expired") || Says(body, "has been revoked"),
+            AccessDenied = Says(body, "access_denied"),
+        };
+    }
+
+    private static bool Says(string body, string marker) => body.Contains(marker, StringComparison.OrdinalIgnoreCase);
 
     private static string ErrorCodeForStatus(HttpStatusCode status) => status switch
     {

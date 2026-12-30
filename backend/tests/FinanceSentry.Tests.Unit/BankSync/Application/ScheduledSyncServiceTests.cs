@@ -701,7 +701,7 @@ public partial class ScheduledSyncServiceTests
 
     private static readonly TimeSpan Cycle = TimeSpan.FromMinutes(30);
 
-    private static TrueLayerException InvalidGrant() => new("TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400): {\"error\":\"invalid_grant\"}", 400);
+    private static TrueLayerException InvalidGrant() => new("TRUELAYER_BAD_REQUEST", "TrueLayer token endpoint error (400).", 400) { RefreshRejected = true };
 
     [Fact]
     public async Task HardError_FirstFailure_MarksFailedButRaisesNoAlertYet()
