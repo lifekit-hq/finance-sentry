@@ -296,7 +296,8 @@ test.describe('phone dialogs', () => {
 
       test('a confirm is an action sheet with a separate Cancel', async ({page}) => {
         await open(page, '/watchlist');
-        await page.getByTestId('watchlist-remove').first().click();
+        await openRow(page, 'watchlist-row', 'PLTR');
+        await page.getByTestId('watchlist-remove').getByRole('button').click();
         const dialog = page.locator('.cmn-dialog-shell');
         await expect(dialog).toBeVisible();
         await expect(page.locator('cmn-dialog-container')).toHaveAttribute(
@@ -347,7 +348,10 @@ test.describe('phone dialogs', () => {
         name: 'watchlist remove',
         path: '/watchlist',
         heading: 'Remove PLTR?',
-        trigger: page => page.getByTestId('watchlist-remove').first().click(),
+        trigger: async page => {
+          await openRow(page, 'watchlist-row', 'PLTR');
+          await page.getByTestId('watchlist-remove').getByRole('button').click();
+        },
       },
       {
         name: 'subscription dismiss',

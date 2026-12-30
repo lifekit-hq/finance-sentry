@@ -138,8 +138,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'watchlist',
     path: WATCHLIST_SCREEN.path,
-    kind: 'list',
-    note: 'Watched assets.',
+    kind: 'split',
+    note: 'Watched assets; a row opens its note in a pane from 1280px.',
     mode: 'enforce',
     fixture: fixtureOf(WATCHLIST_SCREEN),
   },

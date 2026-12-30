@@ -23,6 +23,18 @@ const PLTR: Item = {
   addedAt: '2026-10-14T09:00:00Z',
 };
 
+/** Opens a watched name's detail from its row (the pane at this width). */
+async function openRow(page: Page, ticker: string): Promise<void> {
+  // The row's own button, not the swipe's Remove that sits under it.
+  await page
+    .getByTestId('watchlist-row')
+    .filter({hasText: ticker})
+    .getByRole('button')
+    .filter({hasText: ticker})
+    .click();
+  await expect(page.getByTestId('watchlist-detail-ticker')).toHaveText(ticker);
+}
+
 async function mockWatchlist(page: Page, initial: Item[]): Promise<{removed: string[]}> {
   const items = [...initial];
   const removed: string[] = [];
@@ -109,15 +121,39 @@ test.describe('Watchlist', () => {
     await expect(ticker).toHaveAttribute('enterkeyhint', 'next');
   });
 
-  test('counts the names and names each icon-only remove button after its ticker', async ({
+  // FIS-153 (the FIS-116 concept): a row opens its name in the detail, which carries Remove.
+  test('counts the names and offers Remove, named after its ticker, in the detail', async ({
     page,
   }) => {
     await mockWatchlist(page, [PLTR]);
     await page.goto('/watchlist');
-    await expect(page.getByTestId('watchlist-count')).toHaveText(/watching\s*·\s*1/i);
+    await expect(page.getByTestId('watchlist-list').getByRole('heading')).toHaveText(
+      /watching\s*1/i
+    );
+    await openRow(page, 'PLTR');
     await expect(
       page.getByTestId('watchlist-remove').getByRole('button', {name: 'Remove PLTR'})
     ).toBeVisible();
+  });
+
+  // FIS-153 (the FIS-116 concept): one muted fact line under the name, facts kept apart by a gap.
+  test("says each name's exchange and the day it was added on its row", async ({page}) => {
+    await mockWatchlist(page, [PLTR]);
+    await page.goto('/watchlist');
+    await expect(
+      page.getByTestId('watchlist-row').getByTestId('row-facts').locator('span')
+    ).toHaveText(['NASDAQ', 'Added 14 Oct 2026']);
+  });
+
+  test('steps the detail to the next name with the arrow keys', async ({page}) => {
+    const older: Item = {...PLTR, id: 'w2', ticker: 'MRNA', addedAt: '2026-09-02T09:00:00Z'};
+    await mockWatchlist(page, [PLTR, older]);
+    await page.goto('/watchlist');
+    await openRow(page, 'PLTR');
+
+    await page.keyboard.press('ArrowDown');
+
+    await expect(page.getByTestId('watchlist-detail-ticker')).toHaveText('MRNA');
   });
 
   test('the swipe tray offers Remove as a button that asks first', async ({page}) => {
@@ -133,12 +169,14 @@ test.describe('Watchlist', () => {
     expect(server.removed).toHaveLength(1);
   });
 
-  test('lists the full note and links the ticker to its dossier', async ({page}) => {
+  test('shows the full note in the detail and links the ticker to its dossier', async ({page}) => {
     await mockWatchlist(page, [PLTR]);
     await page.goto('/watchlist');
+    await expect(page.getByTestId('watchlist-row-note')).toHaveCount(0);
+    await openRow(page, 'PLTR');
     await expect(page.getByTestId('watchlist-row-note')).toHaveText(LONG_NOTE);
     const link = page.getByTestId('watchlist-ticker-link');
-    await expect(link).toHaveText('PLTR');
+    await expect(link).toHaveText('Open PLTR');
     await link.click();
     await expect(page).toHaveURL(/\/assets\/PLTR/);
   });
@@ -154,7 +192,8 @@ test.describe('Watchlist', () => {
     await page.getByTestId('watchlist-note').locator('textarea').fill('Wait for the Q3 print');
     await page.getByTestId('watchlist-add').click();
     await expect(page.getByTestId('watchlist-row')).toHaveCount(2);
-    await expect(page.getByTestId('watchlist-row-note').first()).toBeVisible();
+    await openRow(page, 'MRNA');
+    await expect(page.getByTestId('watchlist-row-note')).toHaveText('Wait for the Q3 print');
 
     await page.getByTestId('watchlist-ticker').locator('input').fill('PLTR');
     await page.getByTestId('watchlist-note').locator('textarea').fill('typed note');
@@ -165,11 +204,11 @@ test.describe('Watchlist', () => {
     await expect(page.getByTestId('watchlist-row')).toHaveCount(2);
     await expect(page.getByTestId('watchlist-note').locator('textarea')).toHaveValue('typed note');
 
-    await page.getByTestId('watchlist-remove').first().click();
+    await page.getByTestId('watchlist-remove').getByRole('button').click();
     await page.getByRole('dialog').getByRole('button', {name: 'Keep'}).click();
     await expect(page.getByTestId('watchlist-row')).toHaveCount(2);
 
-    await page.getByTestId('watchlist-remove').first().click();
+    await page.getByTestId('watchlist-remove').getByRole('button').click();
     await page.getByRole('dialog').getByRole('button', {name: 'Remove'}).click();
     await expect(page.getByTestId('watchlist-row')).toHaveCount(1);
     expect(server.removed).toHaveLength(1);

@@ -1,13 +1,14 @@
-import {DatePipe} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  signal,
+  untracked,
   ViewContainerRef,
 } from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
-import {RouterLink} from '@angular/router';
 import {
   AlertComponent,
   AsyncStateComponent,
@@ -18,19 +19,24 @@ import {
   EmptyStateComponent,
   FormFieldComponent,
   InputComponent,
+  InstitutionAvatarComponent,
   ListItemRowComponent,
+  ListSectionComponent,
+  type Nullable,
   PageComponent,
   PageScrollComponent,
   SkeletonComponent,
-  TagComponent,
   TextareaComponent,
 } from '@lifekit-hq/ui';
 import {take} from 'rxjs';
 
+import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {InputHintsDirective} from '../../../../shared/directives/input-hints.directive';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
+import {DateUtils} from '../../../../shared/utils/date.utils';
 import {DialogUtils} from '../../../../shared/utils/dialog.utils';
+import {WatchlistDetailComponent} from '../../components/watchlist-detail/watchlist-detail.component';
 import {
   PENDING_ID_PREFIX,
   REMOVE_SWIPE_ACTION,
@@ -52,19 +58,20 @@ const MAX_NOTE_LENGTH = 500;
     AsyncStateComponent,
     ButtonComponent,
     CardComponent,
-    DatePipe,
     EmptyStateComponent,
     FormFieldComponent,
     InputComponent,
     InputHintsDirective,
+    InstitutionAvatarComponent,
     ListItemRowComponent,
+    ListSectionComponent,
     PageComponent,
     PageScrollComponent,
     ReactiveFormsModule,
-    RouterLink,
+    RowTextComponent,
     SkeletonComponent,
-    TagComponent,
     TextareaComponent,
+    WatchlistDetailComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [WatchlistStore],
@@ -103,6 +110,43 @@ export class WatchlistComponent {
     exchange: new FormControl('', {nonNullable: true}),
     note: new FormControl('', {nonNullable: true}),
   });
+
+  public readonly detailOpen = signal(false);
+  public readonly selectedId = signal<Nullable<string>>(null);
+  /** The open row, by id: a removed name leaves nothing to show. */
+  public readonly selected = computed(
+    () => this.store.rows().find(row => row.id === this.selectedId()) ?? null
+  );
+
+  constructor() {
+    // A removed name's sheet or pane closes rather than stay open empty.
+    effect(() => {
+      if (this.detailOpen() && !this.selected()) {
+        untracked(() => this.detailOpen.set(false));
+      }
+    });
+  }
+
+  public select(row: WatchlistRow): void {
+    this.selectedId.set(row.id);
+    this.detailOpen.set(true);
+  }
+
+  /** ArrowDown and ArrowUp in the list move the selection one row. */
+  public step(direction: 1 | -1): void {
+    const rows = this.store.rows();
+    const current = rows.findIndex(row => row.id === this.selectedId());
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next);
+    }
+  }
+
+  /** The row's one fact line: the exchange when given, and when the name was added. */
+  public facts(row: WatchlistRow): string[] {
+    const added = `Added ${DateUtils.dayMonth(row.addedAt, true)}`;
+    return row.exchange ? [row.exchange, added] : [added];
+  }
 
   public isPending(row: WatchlistRow): boolean {
     return row.id.startsWith(PENDING_ID_PREFIX);
