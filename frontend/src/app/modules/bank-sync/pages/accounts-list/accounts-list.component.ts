@@ -213,15 +213,16 @@ export class AccountsListComponent implements OnInit {
     const connectError = params.get('connectError');
     const reconnect = params.get('reconnect');
 
-    // A summary reload (connect, reconnect, Retry) reloads the positions feed too, so an
-    // institution's total and its feed-backed rows stay in step.
-    this.holdings.loadPositions(
-      toObservable(this.store.lastSyncedAt, {injector: this.injector}).pipe(
-        pairwise(),
-        filter(([previous]) => previous !== null),
-        map(() => undefined)
-      )
+    // A summary reload (connect, reconnect, Retry, pull to refresh) reloads the positions feed and the
+    // sync streaks too, so an institution's total, its feed-backed rows and its unattended days stay in
+    // step. The first summary load is skipped: each store makes its own first load.
+    const summaryReloads$ = toObservable(this.store.lastSyncedAt, {injector: this.injector}).pipe(
+      pairwise(),
+      filter(([previous]) => previous !== null),
+      map(() => undefined)
     );
+    this.holdings.loadPositions(summaryReloads$);
+    this.streaks.load(summaryReloads$);
 
     if (bankLink) {
       // The bank sent the person back here, maybe in another browser than the one that pressed Connect:

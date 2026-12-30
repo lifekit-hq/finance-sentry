@@ -16,7 +16,10 @@ interface EffectsStore {
 export function syncStreaksEffects(store: EffectsStore) {
   const api = inject(SyncStreakService);
   return {
-    /** A failed load leaves the count out rather than showing a second error on Accounts. */
+    /**
+     * A failed load leaves the count out rather than showing a second error on Accounts. A failed reload
+     * clears the last runs too, so the page never shows days older than the accounts beside them.
+     */
     load: rxMethod<void>(
       pipe(
         tap(() => store.setLoading()),
@@ -27,6 +30,7 @@ export function syncStreaksEffects(store: EffectsStore) {
               store.setSuccess();
             }),
             catchError(() => {
+              store.setStreaks([]);
               store.setError(null);
               return EMPTY;
             })
