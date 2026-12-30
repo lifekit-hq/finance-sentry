@@ -106,8 +106,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'accounts',
     path: ACCOUNTS_SCREEN.path,
-    kind: 'list',
-    note: 'Connected institutions and their accounts.',
+    kind: 'split',
+    note: 'Connected institutions; a row opens its accounts or positions in a pane from 1280px.',
     mode: 'enforce',
     fixture: fixtureOf(ACCOUNTS_SCREEN),
   },
