@@ -162,8 +162,8 @@ describe('BudgetsComponent estimate copy', () => {
         item({category: 'LOAN_PAYMENTS', categoryLabel: 'Loans', source: 'commitment'}),
       ],
     }).text;
-    expect(text).toContain('A typical month for you');
-    expect(text).toContain('Fixed monthly charges');
+    expect(text).toContain('Typical month');
+    expect(text).toContain('Fixed charges');
   });
 
   it('shows spend with no estimate as spend, not as a zero budget', () => {

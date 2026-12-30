@@ -13,4 +13,10 @@ export const BUDGET_SOURCE_LINE: Readonly<Record<EstimateSource, string>> = {
   commitment: 'Fixed monthly charges',
   none: 'No estimate yet',
 };
+/** The same, short enough to sit beside a warning on a phone row; the detail says it in full. */
+export const BUDGET_SOURCE_FACT: Readonly<Record<EstimateSource, string>> = {
+  history: 'Typical month',
+  commitment: 'Fixed charges',
+  none: 'No estimate yet',
+};
 export const BUDGETS_LOAD_ERROR_MESSAGE = 'Failed to load the monthly estimates.';

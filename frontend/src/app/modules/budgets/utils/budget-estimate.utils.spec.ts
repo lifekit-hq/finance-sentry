@@ -105,15 +105,9 @@ describe('BudgetEstimateUtils row', () => {
     expect(BudgetEstimateUtils.leadBasis(unestimated)).toBe('spent');
   });
 
-  it('names the spend, then where the estimate comes from', () => {
-    expect(BudgetEstimateUtils.rowFacts(line())).toEqual([
-      '$100.00 spent',
-      'A typical month for you',
-    ]);
-    expect(BudgetEstimateUtils.rowFacts(line({source: 'commitment'}))).toEqual([
-      '$100.00 spent',
-      'Fixed monthly charges',
-    ]);
+  it('names where the estimate comes from in a word or two', () => {
+    expect(BudgetEstimateUtils.rowFacts(line())).toEqual(['Typical month']);
+    expect(BudgetEstimateUtils.rowFacts(line({source: 'commitment'}))).toEqual(['Fixed charges']);
     expect(BudgetEstimateUtils.rowFacts(line({estimate: null, source: 'none'}))).toEqual([
       'No estimate yet',
     ]);

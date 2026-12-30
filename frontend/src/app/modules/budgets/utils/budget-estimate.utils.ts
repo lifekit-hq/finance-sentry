@@ -6,7 +6,7 @@ import {ChartColorUtils} from '../../../shared/utils/chart-color.utils';
 import {MoneyUtils} from '../../../shared/utils/money.utils';
 import {
   BUDGET_NEAR_LIMIT_PCT,
-  BUDGET_SOURCE_LINE,
+  BUDGET_SOURCE_FACT,
   COUNTERPARTY_ROLE_LINES,
 } from '../constants/budget/budget.constants';
 import {type BudgetSummaryItem, type SkippedEstimateMonth} from '../models/budget/budget.model';
@@ -116,11 +116,10 @@ export class BudgetEstimateUtils {
   }
 
   /**
-   * A row's muted fact line: what was spent against the estimate, then where the estimate comes from. The spend
-   * leads so a narrow row cuts the words, never the figure.
+   * A row's muted fact line: where the estimate comes from. The spend stays in the detail, since the row's amount
+   * already says what is left of the estimate, and a second fact was cut beside a warning on a 390px phone.
    */
   public static rowFacts(item: BudgetSummaryItem): string[] {
-    const source = BUDGET_SOURCE_LINE[item.source];
-    return item.estimate === null ? [source] : [`${MoneyUtils.format(item.spent)} spent`, source];
+    return [BUDGET_SOURCE_FACT[item.source]];
   }
 }
