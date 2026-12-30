@@ -16,8 +16,9 @@ public interface IBankSyncLogger
     void SyncCompleted(string correlationId, Guid accountId, int transactionsFetched, int deduped, long durationMs);
 
     /// <summary>
-    /// Logs a failed sync at <paramref name="level"/>: Error and above reaches the error tracker, so a provider failure that
-    /// clears on its own passes <see cref="Connections.SyncFailureLogLevel"/>'s Warning.
+    /// Logs a failed sync at Error, or at Warning when <paramref name="level"/> is below Error: the error tracker reports
+    /// Error and above, so a provider failure that clears on its own passes <see cref="Connections.SyncFailureLogLevel"/>'s
+    /// Warning.
     /// </summary>
     void SyncFailed(string correlationId, Guid accountId, string errorCode, string safeMessage, int retryCount, LogLevel level);
 
@@ -42,7 +43,12 @@ public class BankSyncLogger(ILogger<BankSyncLogger> logger) : IBankSyncLogger
             "[{CorrelationId}] Sync completed for account {AccountId}: " +
             "{TransactionsFetched} fetched, {Deduped} deduped, {DurationMs}ms");
 
-    private static readonly EventId _syncFailed = new(1003, "SyncFailed");
+    // LoggerMessage fixes a delegate's level, so the one SyncFailed event has a delegate per level it is written at.
+    private static readonly Action<ILogger, string, Guid, string, string, int, Exception?> _syncFailed =
+        DefineSyncFailed(LogLevel.Error);
+
+    private static readonly Action<ILogger, string, Guid, string, string, int, Exception?> _syncFailedWarning =
+        DefineSyncFailed(LogLevel.Warning);
 
     private static readonly Action<ILogger, string, Guid, int, double, string, Exception?> _syncRetrying =
         LoggerMessage.Define<string, Guid, int, double, string>(LogLevel.Warning,
@@ -64,10 +70,8 @@ public class BankSyncLogger(ILogger<BankSyncLogger> logger) : IBankSyncLogger
 
     public void SyncFailed(string correlationId, Guid accountId,
         string errorCode, string safeMessage, int retryCount, LogLevel level)
-        => _logger.Log(level, _syncFailed,
-            "[{CorrelationId}] Sync failed for account {AccountId}: " +
-            "errorCode={ErrorCode}, message={SafeMessage}, attempt={RetryCount}",
-            correlationId, accountId, errorCode, safeMessage, retryCount);
+        => (level < LogLevel.Error ? _syncFailedWarning : _syncFailed)(
+            _logger, correlationId, accountId, errorCode, safeMessage, retryCount, null);
 
     public void SyncRetrying(string correlationId, Guid accountId,
         int attempt, TimeSpan delay, string reason)
@@ -75,4 +79,10 @@ public class BankSyncLogger(ILogger<BankSyncLogger> logger) : IBankSyncLogger
 
     public void CredentialAccessed(string correlationId, Guid accountId)
         => _credentialAccessed(_logger, correlationId, accountId, null);
+
+    private static Action<ILogger, string, Guid, string, string, int, Exception?> DefineSyncFailed(LogLevel level) =>
+        LoggerMessage.Define<string, Guid, string, string, int>(level,
+            new EventId(1003, "SyncFailed"),
+            "[{CorrelationId}] Sync failed for account {AccountId}: " +
+            "errorCode={ErrorCode}, message={SafeMessage}, attempt={RetryCount}");
 }
