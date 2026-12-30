@@ -17,11 +17,24 @@
       <cmn-card class="mb-cmn-8 block">
         <cmn-skeleton text="xs" width="30%" />
         <cmn-skeleton class="mt-cmn-1" text="2xl" width="50%" />
-        <!-- The loaded bar and its legend: a thin bar over one line per category. -->
-        <cmn-skeleton class="mt-cmn-4 block" height="0.75rem" width="100%" />
-        <div class="mt-cmn-3 space-y-cmn-2">
+        <!-- The loaded bar and its legend: a round bar over one row per category. Each row carries the
+             legend row's own padding, which is the gap between rows on the loaded card. -->
+        <cmn-skeleton
+          class="mt-cmn-4 block"
+          className="rounded-cmn-full"
+          height="0.75rem"
+          width="100%"
+        />
+        <div class="mt-cmn-3">
           @for (_ of skeletonLegendRows; track $index) {
-            <cmn-skeleton height="2.25rem" width="100%" />
+            <div
+              class="flex items-center gap-cmn-3 py-cmn-2 text-cmn-sm"
+              data-testid="accounts-skeleton-legend-row"
+            >
+              <cmn-skeleton height="0.75rem" width="0.75rem" />
+              <cmn-skeleton class="flex-1" text="sm" width="45%" />
+              <cmn-skeleton text="sm" width="4rem" />
+            </div>
           }
         </div>
       </cmn-card>

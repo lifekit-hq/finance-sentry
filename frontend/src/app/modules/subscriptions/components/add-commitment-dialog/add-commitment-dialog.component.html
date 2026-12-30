@@ -10,6 +10,7 @@
 
   <cmn-form-field
     [control]="form.controls.transactionId"
+    class="block"
     label="Transaction"
     hint="Pick one charge; later charges like it keep this up to date"
   >
@@ -33,7 +34,7 @@
     errorPlacement="above"
     retryable
   >
-    <div skeleton class="space-y-cmn-1" data-testid="candidates-skeleton">
+    <div skeleton class="flex flex-col gap-cmn-1" data-testid="candidates-skeleton">
       @for (row of skeletonRows; track row) {
         <cmn-skeleton height="3.5rem" />
       }
