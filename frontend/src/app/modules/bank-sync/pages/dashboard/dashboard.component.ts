@@ -312,7 +312,8 @@ const STATIC_PLACEHOLDER_CLASS = 'after:hidden';
               >Breakdown →</a
             >
           </div>
-          <div class="grid grid-cols-2 gap-cmn-4">
+          <!-- Side by side on a phone; stacked in the rail, whose 320px would break the figures. -->
+          <div class="grid grid-cols-2 gap-cmn-4 xl:grid-cols-1">
             <a
               [routerLink]="transactionsRoute"
               [queryParams]="spendingParams()"
