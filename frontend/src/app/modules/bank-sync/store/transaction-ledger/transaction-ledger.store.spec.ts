@@ -370,7 +370,15 @@ describe('TransactionLedgerStore revisit', () => {
 });
 
 describe('TransactionLedgerStore spending insight', () => {
-  const SUMMARY: SpendingSummary = {outflow: 1000, currency: 'EUR', topCategory: 'FOOD_AND_DRINK'};
+  const SUMMARY: SpendingSummary = {
+    outflow: 1000,
+    currency: 'EUR',
+    topCategory: 'FOOD_AND_DRINK',
+    categories: [
+      {category: 'FOOD_AND_DRINK', amount: 750},
+      {category: 'UNCATEGORIZED', amount: 250},
+    ],
+  };
 
   it('reads the outflow and top category for the account and dates on screen', async () => {
     service.getSpendingSummary.mockReturnValue(of(SUMMARY));
@@ -384,6 +392,18 @@ describe('TransactionLedgerStore spending insight', () => {
     });
     expect(store.outflow()).toEqual({amount: 1000, currency: 'EUR'});
     expect(store.topCategory()).toBe('Food & drink');
+  });
+
+  // FIS-116 concept: the PC pane's categories are the summary line's own outflow, split.
+  it('splits that outflow by category with each share, in the summary currency', async () => {
+    service.getSpendingSummary.mockReturnValue(of(SUMMARY));
+
+    const {store} = await open('/transactions');
+
+    expect(store.categorySpend()).toEqual([
+      {category: 'FOOD_AND_DRINK', amount: 750, currency: 'EUR', sharePct: 75},
+      {category: 'UNCATEGORIZED', amount: 250, currency: 'EUR', sharePct: 25},
+    ]);
   });
 
   it('is not narrowed by the search, category or type filters', async () => {
@@ -409,7 +429,9 @@ describe('TransactionLedgerStore spending insight', () => {
   });
 
   it('is unknown when the server has no top category', async () => {
-    service.getSpendingSummary.mockReturnValue(of({...SUMMARY, outflow: 0, topCategory: null}));
+    service.getSpendingSummary.mockReturnValue(
+      of({...SUMMARY, outflow: 0, topCategory: null, categories: []})
+    );
 
     const {store} = await open('/transactions');
 

@@ -128,7 +128,12 @@ public class DashboardController(
         var summary = await _flowBreakdown.GetSpendingSummaryAsync(userId, accountId, from, to, ct);
         var baseCurrency = CurrencyConverter.ResolveBase(await _baseCurrencyReader.GetAsync(userId, ct));
         return Ok(new SpendingSummaryResponse(
-            CurrencyConverter.FromUsd(summary.OutflowUsd, baseCurrency), baseCurrency, summary.TopCategory));
+            CurrencyConverter.FromUsd(summary.OutflowUsd, baseCurrency),
+            baseCurrency,
+            summary.TopCategory,
+            summary.Categories
+                .Select(c => new SpendingCategoryResponse(c.Category, CurrencyConverter.FromUsd(c.AmountUsd, baseCurrency)))
+                .ToList()));
     }
 
     // ── GET /api/dashboard/transfers ── T410 ──────────────────────────────────

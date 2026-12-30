@@ -1,3 +1,4 @@
+import {DecimalPipe} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,15 +6,15 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   inject,
   linkedSignal,
+  signal,
 } from '@angular/core';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {
   AlertComponent,
   ASYNC_STATE_MIN_DISPLAY_MS,
   ASYNC_STATE_SHOW_DELAY_MS,
   AsyncStateComponent,
   ButtonComponent,
-  CmnDrawerService,
   EmptyStateComponent,
   FilterBarComponent,
   FilterBarSheetDirective,
@@ -26,14 +27,16 @@ import {
   SkeletonComponent,
 } from '@lifekit-hq/ui';
 
+import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pipe';
 import {MerchantCategoryPipe} from '../../../../shared/pipes/merchant-category.pipe';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
+import {DateUtils} from '../../../../shared/utils/date.utils';
 import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.utils';
-import {TransactionDrawerComponent} from '../../components/transaction-drawer/transaction-drawer.component';
+import {TransactionDetailComponent} from '../../components/transaction-detail/transaction-detail.component';
 import {TransactionFilterSheetComponent} from '../../components/transaction-filter-sheet/transaction-filter-sheet.component';
 import {LEDGER_PERIODS} from '../../constants/ledger-period/ledger-period.constants';
 import {type LedgerPeriod} from '../../models/ledger-period/ledger-period.model';
@@ -49,6 +52,7 @@ import {
 import {TransactionAmountPipe} from '../../pipes/transaction-amount.pipe';
 import {TransactionAmountClassPipe} from '../../pipes/transaction-amount-class.pipe';
 import {TransactionLedgerStore} from '../../store/transaction-ledger/transaction-ledger.store';
+import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
 import {LedgerPeriodUtils} from '../../utils/ledger-period.utils';
 import {TransactionGroupUtils} from '../../utils/transaction-group.utils';
 import {
@@ -59,14 +63,15 @@ import {
 } from './transaction-ledger.constants';
 
 const SKELETON_SECTIONS = 2;
+const MONTHS_PER_YEAR = 12;
 const SKELETON_ROWS_PER_SECTION = 4;
-const DRAWER_WIDTH = '480px';
 
 @Component({
   selector: 'fns-transaction-ledger',
   imports: [
     PageComponent,
     PageScrollComponent,
+    RouterLink,
     AlertComponent,
     AsyncStateComponent,
     ButtonComponent,
@@ -79,9 +84,11 @@ const DRAWER_WIDTH = '480px';
     ListSectionComponent,
     MerchantCategoryPipe,
     MoneyPipe,
+    DecimalPipe,
     SkeletonComponent,
     TransactionAmountClassPipe,
     TransactionAmountPipe,
+    TransactionDetailComponent,
     TransactionFilterSheetComponent,
   ],
   templateUrl: './transaction-ledger.component.html',
@@ -92,11 +99,33 @@ const DRAWER_WIDTH = '480px';
 })
 export class TransactionLedgerComponent {
   private readonly categoryStore = inject(CategoryStore);
-  private readonly drawer = inject(CmnDrawerService);
   private readonly router = inject(Router);
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(TransactionLedgerStore);
+  /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
+  public readonly selected = signal<GlobalTransactionDto | null>(null);
+  public readonly detailOpen = signal(false);
+  public readonly breakdownRoute = AppRoute.FlowBreakdown;
+  /**
+   * The breakdown of the window the pane names, as the dashboard's links send it: an open start is
+   * the whole history (`to` alone), an open end is today. `months` is the closed months its
+   * transfer pairing reads.
+   */
+  public readonly breakdownParams = computed(() => {
+    const now = new Date();
+    const from = this.store.from();
+    const to = this.store.to() ?? DateUtils.isoDateUtc(now);
+    if (!from) {
+      return {to, months: DashboardRangeUtils.months('all', now)};
+    }
+    const start = new Date(from);
+    const months =
+      (now.getUTCFullYear() - start.getUTCFullYear()) * MONTHS_PER_YEAR +
+      now.getUTCMonth() -
+      start.getUTCMonth();
+    return {from, to, months: Math.max(months, 1)};
+  });
   public readonly skeletonSections = Array.from({length: SKELETON_SECTIONS});
   public readonly skeletonRowsPerSection = SKELETON_ROWS_PER_SECTION;
   public readonly showDelay = ASYNC_STATE_SHOW_DELAY_MS;
@@ -226,12 +255,19 @@ export class TransactionLedgerComponent {
     this.store.applySearch(this.query);
   }
 
-  public openDrawer(tx: GlobalTransactionDto): void {
-    this.drawer.open(TransactionDrawerComponent, {
-      title: tx.description,
-      data: tx,
-      width: DRAWER_WIDTH,
-    });
+  public select(tx: GlobalTransactionDto): void {
+    this.selected.set(tx);
+    this.detailOpen.set(true);
+  }
+
+  /** ArrowDown and ArrowUp in the list move the selection one row, through the days in view. */
+  public step(direction: 1 | -1): void {
+    const rows = this.dayGroups().flatMap(group => group.items);
+    const current = rows.findIndex(row => row.transactionId === this.selected()?.transactionId);
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next);
+    }
   }
 
   /** An applied-filter chip was dismissed: drop that one filter. */

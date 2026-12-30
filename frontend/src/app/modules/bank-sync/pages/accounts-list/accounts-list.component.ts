@@ -13,6 +13,7 @@ import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {formatRelativeTime} from '@lifekit-hq/core/format';
 import {
   AlertComponent,
+  AllocationBarComponent,
   AsyncStateComponent,
   ButtonComponent,
   CardComponent,
@@ -95,14 +96,15 @@ import {
 } from './accounts-list.constants';
 
 const SKELETON_SECTIONS = 2;
-/** The category rows under the net-worth total: a few accounts' worth, as a typical book has. */
-const SKELETON_BREAKDOWN_ROWS = 3;
+/** The legend lines of the net-worth card's skeleton: one per category of a typical book. */
+const SKELETON_LEGEND_ROWS = 3;
 /** The holdings feed values every position in USD. */
 const FEED_CURRENCY = 'USD';
 
 @Component({
   selector: 'fns-accounts-list',
   imports: [
+    AllocationBarComponent,
     AccountBalancePipe,
     AlertComponent,
     AssetLogoPipe,
@@ -162,8 +164,8 @@ export class AccountsListComponent implements OnInit {
   /** The `?provider=` a link named: that institution's accordion opens and scrolls into view. */
   public readonly deepLinkProvider = this.route.snapshot.queryParamMap.get('provider');
   public readonly reconnectTargets = RECONNECT_TARGET;
+  public readonly skeletonLegendRows = Array.from({length: SKELETON_LEGEND_ROWS});
   public readonly skeletonSections = SKELETON_SECTIONS;
-  public readonly skeletonBreakdownRows = Array.from({length: SKELETON_BREAKDOWN_ROWS});
   public readonly attentionInstitutions = computed(() =>
     this.store
       .categorySections()
@@ -178,6 +180,17 @@ export class AccountsListComponent implements OnInit {
       offline: this.connectivity.offline(),
       lastSyncedAt: this.store.lastSyncedAt(),
     })
+  );
+  /** Where the money is, as the bar draws it: held balances only, since a share cannot be negative. */
+  public readonly allocationSegments = computed(() =>
+    this.store
+      .netWorthBreakdown()
+      .filter(row => row.value > 0)
+      .map(({label, value, color}) => ({label, value, color}))
+  );
+  /** A category that owes more than it holds still counts toward net worth; the bar cannot draw it, so it is named under the bar. */
+  public readonly belowZero = computed(() =>
+    this.store.netWorthBreakdown().filter(row => row.value < 0)
   );
   public readonly pnlPositiveClass = GAIN_TEXT_CLASS;
   public readonly transactionsRoute = AppRoute.Transactions;
@@ -311,12 +324,19 @@ export class AccountsListComponent implements OnInit {
 
   /**
    * The row's second line, the same for every category: what it holds ("3 accounts", "14 positions ·
-   * $3,008 cash"), then the sync state in words only when something is wrong. A healthy row is just the dot.
+   * $3,008 cash"), then the sync state in words: what is wrong, or when a healthy row last synced.
    */
   public sublabel(institution: Institution, noun: string): string {
     const base = InstitutionNavUtils.sublabel(institution, noun, this.store.baseCurrency());
-    const note = this.syncNote(institution);
+    const note = this.syncNote(institution) ?? this.healthyNote(institution);
     return note ? `${base} · ${note}` : base;
+  }
+
+  /** A healthy row says when it last synced, so every account row answers how fresh it is. */
+  private healthyNote(institution: Institution): Nullable<string> {
+    return institution.syncStatus !== 'syncing' && institution.lastSyncTimestamp
+      ? `Synced ${formatRelativeTime(institution.lastSyncTimestamp)}`
+      : null;
   }
 
   /** What is wrong with the connection, in words; null while it is healthy or merely syncing. */

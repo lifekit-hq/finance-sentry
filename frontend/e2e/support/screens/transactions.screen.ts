@@ -50,7 +50,15 @@ const LEDGER = {
 };
 
 // What the server answers for All accounts / All time: the debits above, in the base currency.
-const SPENDING_SUMMARY = {outflow: 1551.07, currency: 'USD', topCategory: 'RENT'};
+const SPENDING_SUMMARY = {
+  outflow: 1551.07,
+  currency: 'USD',
+  topCategory: 'RENT',
+  categories: [
+    {category: 'RENT', amount: 1200},
+    {category: 'GROCERIES', amount: 351.07},
+  ],
+};
 
 export const TRANSACTIONS_SCREEN: VisualScreen = {
   name: 'transactions',

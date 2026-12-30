@@ -394,8 +394,7 @@ export function dashboardComputed(store: StateSignals) {
     scrubbedTotal() === null ? (store.historyChangeHeadline() ?? null) : null
   );
 
-  // The chart's bands at the point shown (the scrubbed day, else the latest): Home's "where it is"
-  // rows, which double as the chart's legend. A band empty on that day is left out.
+  // The chart's bands at the point shown (the scrubbed day, else the latest): the bands the chart's legend names. A band empty on that day is left out.
   const allocation = computed((): NetWorthAllocationRow[] => {
     const series = netWorthAreaSeries();
     if (series.length === 0) {
@@ -520,7 +519,7 @@ export function dashboardComputed(store: StateSignals) {
       return rate === null ? null : Math.round(rate);
     }),
     allocation,
-    // The "where it is" bar: the bands holding money. The bar draws shares of a whole, so a band
+    // The allocation bands holding money. The bar draws shares of a whole, so a band
     // below zero has no segment and is listed under it instead.
     allocationSegments: computed((): AllocationSegment[] =>
       allocation()

@@ -1,4 +1,12 @@
-<cmn-page [reload]="store.load" [reloading]="store.isLoading()" kind="list" fill>
+<cmn-page
+  [reload]="store.load"
+  [reloading]="store.isLoading()"
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Transaction"
+  kind="split"
+  fill
+>
   <!-- One line is held while the figures load, so their arrival does not push the list down. -->
   <p class="mb-cmn-4 min-h-[1lh] text-cmn-sm text-text-secondary" data-testid="ledger-summary">
     @if (store.outflow(); as outflow) {
@@ -104,7 +112,8 @@
                 "
                 [dimmed]="t.isPending"
                 [action]="true"
-                (activated)="openDrawer(t)"
+                [selected]="detailOpen() && selected()?.transactionId === t.transactionId"
+                (activated)="select(t)"
                 data-testid="ledger-row"
               >
                 <cmn-institution-avatar
@@ -127,4 +136,38 @@
       </lk-infinite-list>
     </cmn-async-state>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as tx) {
+    <fns-transaction-detail [tx]="tx" (navigated)="detailOpen.set(false)" cmnPageDetail />
+  }
+  <!-- A PC with no row chosen keeps the period's spending in the pane, so it is never an empty third of the window. -->
+  <div class="flex flex-col gap-cmn-3" cmnPageDetailEmpty data-testid="ledger-pane-empty">
+    @if (store.outflow(); as outflow) {
+      <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
+      <p class="text-cmn-2xl font-semibold tabular-nums text-text-primary">
+        {{ outflow.amount | money: outflow.currency }}
+      </p>
+    }
+    @if (store.categorySpend(); as categories) {
+      <ul class="flex flex-col gap-cmn-2" data-testid="ledger-pane-categories">
+        @for (c of categories; track c.category) {
+          <li class="flex items-baseline justify-between gap-cmn-3 text-cmn-sm">
+            <span class="text-text-primary">{{ c.category | merchantCategory }}</span>
+            <span class="flex gap-cmn-3 tabular-nums text-text-secondary">
+              <span>{{ c.amount | money: c.currency }}</span>
+              <span>{{ c.sharePct | number: '1.0-0' }}%</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    <a
+      [routerLink]="breakdownRoute"
+      [queryParams]="breakdownParams()"
+      class="text-cmn-sm font-medium text-accent-default hover:underline"
+      data-testid="ledger-by-category"
+      >By category →</a
+    >
+    <p class="text-cmn-sm text-text-secondary">Choose a transaction to read it here.</p>
+  </div>
 </cmn-page>

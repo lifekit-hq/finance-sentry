@@ -25,6 +25,36 @@ number is derived. This page is display only. The frontend gates that apply to e
 (`MoneyUtils` / `money` pipe, `inputmode` on numeric fields) are in
 [ui-library-first rule](../../.claude/rules/ui-library-first.md).
 
+## Concept: one grammar for every page
+
+Approved on the FIS-116 plan card. Every main page reads the same way on a phone and on a PC, and
+the twelve-app registry below stays as background for each pick. Where a rule here and a pick below
+disagree, this section wins.
+
+- **Page.** A large serif title (it collapses into the bar on scroll on a phone; on a PC it sits in
+  the top bar, with search in the sidebar). Then one lead block, the figure the page exists for with
+  its chart or bar, one control row, and sections: a serif heading with a muted aside on the right
+  over a card of rows.
+- **Row.** One shape everywhere: a 36px mark (logo, or an initial on the category's fixed colour),
+  a name, one muted fact line and the amount right-aligned in tabular figures with an optional muted
+  second line. No dots between facts; a gap instead.
+- **Detail.** Tapping a row never leaves the page. A phone raises a bottom sheet (up to 86% high,
+  grabber, close button, Esc). A PC opens a pane beside a 420px list from 1280px up (arrow keys move
+  the selection; with no row chosen the pane lists the period's spending by category and links to
+  the breakdown), and a narrower window uses the drawer.
+  This is lifekit-common's list-and-pane page (`cmn-page kind="split"`).
+- **State.** The lead says when the figures were updated. A persistent problem is one inline banner
+  with one action, never a toast; a toast offers Undo after a dismiss. An empty state carries a
+  title and a line.
+- **Colour.** Petrol for the one action and the selection. Green and red only for a change of value,
+  always with a sign and an arrow. Asset and category colours stay fixed.
+
+Settings the build follows: a PC detail opens in a pane beside the list, and Home leads with net
+worth. The sidebar lists Budgets, Subscriptions, Watchlist and Decisions under a More heading, as
+the phone's More tab does. Where it is, the split by asset class, sits at the top of Accounts, so each
+question has one home. Home's page title is Home, matching its tab. Monthly estimates, Subscriptions,
+Watchlist and Decisions take only the shared title, rows and sheets.
+
 ## Contents
 
 - [Principles](#principles)
@@ -477,6 +507,14 @@ Checked against `main` on 2026-11-06. These are the places where the app's code 
 above says, so a reader does not assume the rule is already met. Each is a follow-up, not part of
 this change.
 
+- **Concept.** The grammar at the top is met in part. Facts on a row are still joined by dots
+  (`3 accounts · Synced 2h ago`), where the row shape says a gap. Lead blocks are only the existing
+  Home hero and Accounts card, not one block per page; Transactions leads with a summary line. The
+  row shape is the library's list row, not a 36px mark with a second amount line, and Accounts rows
+  still expand in place instead of opening a sheet or pane. The More page lists the pages without a
+  fact per row, and Home's PC rail and S&P 500 placement are unchanged. The Transactions pane lists
+  the period's spending by category with a link to the breakdown. The unmet rules are filed as the
+  shared More fact line (FIS-152) and the remaining screens (FIS-153).
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
   its own `MoneyUtils.format` and `money` pipe over a fixed `en-US` locale, not `LOCALE_ID`. It is
   symbol first for USD, EUR, GBP and UAH only (`$18,981.48`, `-€1,200.00`) and prefixes the ISO

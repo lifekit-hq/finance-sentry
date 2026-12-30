@@ -16,6 +16,8 @@ export const PERMISSION_BY_ENTRY: Readonly<Record<string, Permission>> = {
   [CONNECT_ACTION_ID]: Permission.ConnectionsManage,
 };
 
+const MORE_GROUP = 'More';
+
 /**
  * The app's nav destinations, in sidebar order. The shell adds the Alerts badge; the More page lists
  * the ones past the phone tabs. Settings is not one of them: it is reached from the account menu
@@ -25,11 +27,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {label: 'Home', icon: 'LayoutDashboard', route: AppRoute.Dashboard},
   {label: 'Accounts', icon: 'Building2', route: AppRoute.AccountsList},
   {label: 'Transactions', icon: 'ArrowLeftRight', route: AppRoute.Transactions},
-  {label: 'Budgets', icon: 'Zap', route: AppRoute.Budgets},
-  {label: 'Subscriptions', icon: 'RefreshCw', route: AppRoute.Subscriptions},
   {label: 'Alerts', icon: 'Bell', route: AppRoute.Alerts},
-  {label: 'Watchlist', icon: 'Eye', route: AppRoute.Watchlist},
-  {label: 'Decisions', icon: 'ListChecks', route: AppRoute.LedgerDecisions},
+  // The pages past the phone tabs sit under the heading the phone's More tab carries.
+  {label: 'Budgets', icon: 'Zap', route: AppRoute.Budgets, group: MORE_GROUP},
+  {label: 'Subscriptions', icon: 'RefreshCw', route: AppRoute.Subscriptions, group: MORE_GROUP},
+  {label: 'Watchlist', icon: 'Eye', route: AppRoute.Watchlist, group: MORE_GROUP},
+  {label: 'Decisions', icon: 'ListChecks', route: AppRoute.LedgerDecisions, group: MORE_GROUP},
 ];
 
 /** Nav routes shown as bottom tabs below the md breakpoint; every other nav item is on the More page. */

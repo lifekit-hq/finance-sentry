@@ -2,13 +2,20 @@ import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {type Signal, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {By} from '@angular/platform-browser';
 import {provideRouter, Router} from '@angular/router';
 import {provideApiBaseUrl} from '@lifekit-hq/core';
-import {ASYNC_STATE_SHOW_DELAY_MS, CmnDrawerService, CmnPullRefreshService} from '@lifekit-hq/ui';
+import {
+  ASYNC_STATE_SHOW_DELAY_MS,
+  CmnDrawerService,
+  CmnPullRefreshService,
+  PageComponent,
+} from '@lifekit-hq/ui';
 import {Subject} from 'rxjs';
 
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {TransactionLedgerStore} from '../../store/transaction-ledger/transaction-ledger.store';
+import {DashboardRangeUtils} from '../../utils/dashboard-range.utils';
 import {LedgerPeriodUtils} from '../../utils/ledger-period.utils';
 import {TransactionLedgerComponent} from './transaction-ledger.component';
 
@@ -37,6 +44,7 @@ function setup(
     accounts: signal([]),
     outflow: signal<{amount: number; currency: string} | null>(null),
     topCategory: signal(null),
+    categorySpend: signal<unknown[] | null>(null),
     errorMessage: signal(''),
     load: vi.fn(),
     retry: vi.fn(),
@@ -360,11 +368,11 @@ describe('TransactionLedgerComponent search box', () => {
 });
 
 describe('TransactionLedgerComponent rows', () => {
-  it('opens the drawer from the native button of the row', () => {
+  it('opens the detail from the native button of the row', () => {
     const {store, fixture, root} = setup(null);
     store.transactions.set([ROW] as never);
     store.isEmpty.set(false);
-    const openDrawer = vi.spyOn(fixture.componentInstance, 'openDrawer').mockReturnValue();
+    const select = vi.spyOn(fixture.componentInstance, 'select');
     fixture.detectChanges();
 
     const row = root.querySelector('[data-testid="ledger-row"]');
@@ -374,7 +382,58 @@ describe('TransactionLedgerComponent rows', () => {
     expect(open?.textContent).toContain('Coffee');
 
     open?.click();
-    expect(openDrawer).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+  });
+
+  it('moves the selection one row when the page reports an arrow key, and stops at both ends', () => {
+    const {store, fixture} = setup(null);
+    store.transactions.set([ROW, {...ROW, transactionId: 'tx-2'}] as never);
+    store.isEmpty.set(false);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const arrow = (direction: 1 | -1): void =>
+      fixture.debugElement
+        .query(By.directive(PageComponent))
+        .componentInstance.selectStep.emit(direction);
+
+    arrow(1);
+    expect(page.selected()?.transactionId).toBe(ROW.transactionId);
+    arrow(-1);
+    expect(page.selected()?.transactionId).toBe(ROW.transactionId);
+    arrow(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    arrow(1);
+    expect(page.selected()?.transactionId).toBe('tx-2');
+    expect(page.detailOpen()).toBe(true);
+  });
+});
+
+describe('TransactionLedgerComponent pane breakdown link', () => {
+  it('carries the ledger window to the breakdown, with at least one closed month of history', () => {
+    const {fixture} = setup(null, {from: '2026-10-01', to: '2026-10-31'});
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
+
+    expect(params['from']).toBe('2026-10-01');
+    expect(params['to']).toBe('2026-10-31');
+    expect(params['months']).toBeGreaterThanOrEqual(1);
+  });
+
+  it('sends the whole history up to today for an open start, as the dashboard link does', () => {
+    const {fixture} = setup(null);
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
+
+    expect(params['from']).toBeUndefined();
+    expect(params['to']).toBe(new Date().toISOString().slice(0, 10));
+    expect(params['months']).toBe(DashboardRangeUtils.months('all'));
+  });
+
+  it('ends an open end today', () => {
+    const {fixture} = setup(null, {from: '2026-10-01'});
+    const params = fixture.componentInstance.breakdownParams() as Record<string, unknown>;
+
+    expect(params['from']).toBe('2026-10-01');
+    expect(params['to']).toBe(new Date().toISOString().slice(0, 10));
   });
 });
 

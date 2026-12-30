@@ -107,12 +107,11 @@ describe('AccountsListComponent sync status', () => {
     expect(dot(element)?.className).toContain('bg-status-warning');
   });
 
-  it('keeps a healthy institution to the count and a green dot that names its last sync', () => {
+  it('says when a healthy institution last synced, beside a green dot that names it', () => {
     const element = setup({syncStatus: 'synced', lastSyncTimestamp: new Date().toISOString()});
 
     const sublabel = toggleIn(element)?.textContent ?? '';
-    expect(sublabel).toContain('0 accounts');
-    expect(sublabel).not.toContain('0 accounts ·');
+    expect(sublabel).toContain('0 accounts · Synced just now');
     expect(dot(element)?.className).toContain('bg-status-success');
     expect(dot(element)?.getAttribute('aria-label')).toBe('Last synced just now');
   });

@@ -604,6 +604,11 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   the first day ever / today) reads the same Spending bucket of that breakdown, so its
   base-currency outflow and top category exclude transfers and investment routing like the
   tiles, for any account or date range.
+  The same response lists `categories` (category key and amount, largest first): the spending
+  rows grouped by category (`UNCATEGORIZED` for none) over that same scope, each amount
+  converted to the base currency like the outflow. They add up to the outflow, and the
+  first is `topCategory`. The Transactions pane's category list shows them with each share of
+  the outflow, so it always agrees with the summary line above the list.
 - **Bucketing**: calendar UTC month on `PostedDate ?? TransactionDate`. The trailing
   bucket is month-to-date and is returned deliberately: it feeds the dashboard's
   range-total tiles. Callers must keep it out of month-over-month comparisons
@@ -1105,9 +1110,9 @@ shows the active bounds as a removable "Dates" chip and ignores malformed values
   return. It is the one change figure on Home: the "Why it moved" total is this same amount (while the
   chart is scrubbed the headline reads the held day; the card keeps the range's). There is no separate
   invested-change line: the chart's bands carry the split instead, named in the chart's legend
-  (Home's "Where it is" bar: each band holding money with its value and its share of the money held -
-  the bands above zero - on the day shown; a band below zero has no segment and is listed under the
-  bar with its value), and
+  (the asset-class bar at the top of Accounts: each category holding money with its value and its
+  share of the money held - the categories above zero; a category below zero has no segment and is
+  listed under the bar with its value), and
   contributions vs growth (below) sit in the Accounts brokerage and crypto sections. The twelve-month
   projection is untouched (built from savings, not from this line; §11); it is shown on Breakdown.
 - **Scope changes hide the change percentage**: `/net-worth/history` also returns `scopeChanges`

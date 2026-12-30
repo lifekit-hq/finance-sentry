@@ -95,7 +95,7 @@ export const APP_ROUTES: Routes = [
             m => m.DashboardComponent
           ),
         data: TAB_PRELOAD_DATA,
-        ...RouteTitleUtils.of('Dashboard'),
+        ...RouteTitleUtils.of('Home'),
       },
       {
         path: AppRoute.Accounts.slice(1),

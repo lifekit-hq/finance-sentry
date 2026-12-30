@@ -331,7 +331,12 @@ async function mockApisWithLedger(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({outflow: 2900, currency: 'USD', topCategory: 'FOOD_AND_DRINK'}),
+      body: JSON.stringify({
+        outflow: 2900,
+        currency: 'USD',
+        topCategory: 'FOOD_AND_DRINK',
+        categories: [{category: 'FOOD_AND_DRINK', amount: 2900}],
+      }),
     })
   );
   await page.route(`${API}/net-worth/history**`, route =>
@@ -368,7 +373,7 @@ test.describe('Dashboard drill-downs', () => {
     await page.goto('/dashboard');
     await aggregatedRequest;
     // Verify the Dashboard heading is visible
-    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
     // Stat cards should render (not empty state)
     await expect(page.getByText('Connect your first account')).not.toBeVisible();
     // The in-progress month is totalled in the range tiles, labelled by the selected range.
@@ -379,7 +384,7 @@ test.describe('Dashboard drill-downs', () => {
 
   test('clicking the Income tile navigates to /transactions with credit filter', async ({page}) => {
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
 
     // Click the Income drill-down link
     const incomeLink = page.getByRole('link', {name: /view income details/i});
@@ -393,7 +398,7 @@ test.describe('Dashboard drill-downs', () => {
     page,
   }) => {
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
 
     const spendingLink = page.getByRole('link', {name: /view spending details/i});
     await expect(spendingLink).toBeVisible();
@@ -404,7 +409,7 @@ test.describe('Dashboard drill-downs', () => {
 
   test('the "Breakdown →" link opens the flow breakdown page', async ({page}) => {
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
 
     // The four bucket tiles are gone from the dashboard; one link replaces them.
     await expect(page.getByText('Flow breakdown (MTD)')).toHaveCount(0);
@@ -707,7 +712,7 @@ test.describe('Dashboard → Ledger spending consistency', () => {
     await mockApisWithLedger(page);
     // The ledger summary is the current month's outflow, so compare it with month to date.
     await page.goto('/dashboard?range=mtd');
-    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Home'})).toBeVisible();
 
     // Read the Spending tile value from the dashboard.
     const spendingCard = page.getByRole('link', {name: /view spending details/i});

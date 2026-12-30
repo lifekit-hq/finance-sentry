@@ -21,3 +21,16 @@ describe('tab root nav routes', () => {
     expect(PHONE_TAB_ROUTES).toContain(landing);
   });
 });
+
+// The concept: the sidebar lists the pages past the phone tabs under the heading the More tab carries.
+describe('sidebar grouping', () => {
+  it('puts every page past the phone tabs under More, and no tab under it', () => {
+    const grouped = NAV_ITEMS.filter(item => item.group === 'More').map(item => item.label);
+    const pastTabs = NAV_ITEMS.filter(item => !PHONE_TAB_ROUTES.includes(item.route)).map(
+      item => item.label
+    );
+
+    expect(grouped).toEqual(['Budgets', 'Subscriptions', 'Watchlist', 'Decisions']);
+    expect(grouped).toEqual(pastTabs);
+  });
+});

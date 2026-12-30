@@ -102,7 +102,14 @@ async function mockApis(page: Page): Promise<void> {
   await page.route(`${API}/auth/refresh`, route => route.fulfill(json(AUTH_RESPONSE)));
   await page.route(`${API}/dashboard/aggregated**`, route => route.fulfill(json(EUR_DASHBOARD)));
   await page.route(`${API}/dashboard/spending-summary**`, route =>
-    route.fulfill(json({outflow: 3100, currency: 'EUR', topCategory: 'GROCERIES'}))
+    route.fulfill(
+      json({
+        outflow: 3100,
+        currency: 'EUR',
+        topCategory: 'GROCERIES',
+        categories: [{category: 'GROCERIES', amount: 3100}],
+      })
+    )
   );
   await page.route(`${API}/net-worth/history**`, route =>
     route.fulfill(json({snapshots: [], hasHistory: false}))

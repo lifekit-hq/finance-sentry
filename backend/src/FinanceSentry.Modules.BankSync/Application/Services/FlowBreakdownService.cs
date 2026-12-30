@@ -71,7 +71,13 @@ public record FlowBreakdown(
 /// category that took the most of it. Both come from the <see cref="FlowBuckets.Spending"/>
 /// bucket, so transfers and investment routing are outside them exactly as in the dashboard.
 /// </summary>
-public record SpendingSummary(decimal OutflowUsd, string? TopCategory);
+public record SpendingSummary(
+    decimal OutflowUsd,
+    string? TopCategory,
+    IReadOnlyList<CategorySpendUsd> Categories);
+
+/// <summary>One category's share of a <see cref="SpendingSummary"/>, in USD.</summary>
+public record CategorySpendUsd(string Category, decimal AmountUsd);
 
 /// <summary>
 /// Explains a month of the money-flow statistics transaction by transaction.
@@ -211,13 +217,15 @@ public class FlowBreakdownService(
             .Where(i => i.Bucket == FlowBuckets.Spending && (accountId is null || i.AccountId == accountId))
             .ToList();
 
-        var topCategory = spending
+        // Largest first, so the head is the top category and the amounts add up to the outflow.
+        var categories = spending
             .GroupBy(i => i.Category ?? CategoryKeys.Uncategorized)
-            .OrderByDescending(g => g.Sum(i => i.AmountUsd))
-            .Select(g => g.Key)
-            .FirstOrDefault();
+            .Select(g => new CategorySpendUsd(g.Key, g.Sum(i => i.AmountUsd)))
+            .OrderByDescending(c => c.AmountUsd)
+            .ToList();
 
-        return new SpendingSummary(spending.Sum(i => i.AmountUsd), topCategory);
+        return new SpendingSummary(
+            spending.Sum(i => i.AmountUsd), categories.FirstOrDefault()?.Category, categories);
     }
 
     private async Task<List<FlowBreakdownItem>> BuildItemsAsync(
