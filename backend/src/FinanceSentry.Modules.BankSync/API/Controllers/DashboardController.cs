@@ -134,7 +134,35 @@ public class DashboardController(
             summary.Categories
                 .Select(c => new SpendingCategoryResponse(c.Category, CurrencyConverter.FromUsd(c.AmountUsd, baseCurrency)))
                 .ToList(),
-            summary.NotSpendingIds));
+            summary.NotSpendingIds,
+            CurrencyConverter.FromUsd(summary.InflowUsd, baseCurrency)));
+    }
+
+    // ── GET /api/dashboard/merchant-spend ─────────────────────────────────────
+
+    /// <summary>
+    /// The spend at one transaction's merchant from <paramref name="from"/> through today, every account, in the
+    /// profile's base currency: the bucket that transaction landed in (spending, or money in) narrowed to its merchant.
+    /// 204 when the transaction is not in that range, is neither spending nor money in, or names no merchant: the
+    /// ledger then shows no line, which is no error.
+    /// </summary>
+    [HttpGet("merchant-spend")]
+    public async Task<IActionResult> GetMerchantSpend(
+        [FromQuery] Guid transactionId,
+        [FromQuery] DateOnly from,
+        CancellationToken ct = default)
+    {
+        if (from > DateOnly.FromDateTime(DateTime.UtcNow))
+            return BadRequest(new { errorCode = "INVALID_RANGE", message = "from must not be after today" });
+
+        var userId = User.RequireUserId();
+        var spend = await _flowBreakdown.GetMerchantSpendAsync(userId, transactionId, from, ct);
+        if (spend is null)
+            return NoContent();
+
+        var baseCurrency = CurrencyConverter.ResolveBase(await _baseCurrencyReader.GetAsync(userId, ct));
+        return Ok(new MerchantSpendResponse(
+            spend.Direction, CurrencyConverter.FromUsd(spend.AmountUsd, baseCurrency), baseCurrency, spend.Count, from));
     }
 
     // ── GET /api/dashboard/transfers ── T410 ──────────────────────────────────

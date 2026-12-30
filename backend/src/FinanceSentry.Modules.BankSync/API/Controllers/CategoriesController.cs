@@ -22,7 +22,7 @@ public class CategoriesController(ICategoryReadService categories) : ControllerB
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var items = await _categories.GetAllAsync(ct);
-        var dtos = items.Select(c => new CategoryDto(c.Key, c.Label, c.SortOrder)).ToList();
+        var dtos = items.Select(CategoryDto.From).ToList();
         return Ok(dtos);
     }
 }

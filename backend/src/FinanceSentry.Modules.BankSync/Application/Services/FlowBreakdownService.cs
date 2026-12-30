@@ -72,13 +72,23 @@ public record FlowBreakdown(
 /// bucket, so transfers and investment routing are outside them exactly as in the dashboard.
 /// <see cref="NotSpendingIds"/> are the scope's debits that bucket left out (own-account pairs,
 /// marked transfers, self-routing and investing), so a list of the same scope can say which
-/// outgoing rows the outflow does not count.
+/// outgoing rows the outflow does not count. <see cref="InflowUsd"/> is the same scope's
+/// <see cref="FlowBuckets.Income"/> bucket, the money in the dashboard's income tile counts.
 /// </summary>
 public record SpendingSummary(
     decimal OutflowUsd,
     string? TopCategory,
     IReadOnlyList<CategorySpendUsd> Categories,
-    IReadOnlyList<Guid> NotSpendingIds);
+    IReadOnlyList<Guid> NotSpendingIds,
+    decimal InflowUsd);
+
+/// <summary>
+/// What one merchant took (<see cref="FlowBuckets.Spending"/>) or paid in (<see cref="FlowBuckets.Income"/>) from a
+/// day onwards, across every account: the bucket a chosen transaction landed in, narrowed to the rows sharing its
+/// merchant key (<see cref="MerchantNameNormalizer.NormalizeDetectionKey"/>). <see cref="Count"/> includes the chosen
+/// row.
+/// </summary>
+public record MerchantSpend(string Direction, decimal AmountUsd, int Count);
 
 /// <summary>One category's share of a <see cref="SpendingSummary"/>, in USD.</summary>
 public record CategorySpendUsd(string Category, decimal AmountUsd);
@@ -142,6 +152,18 @@ public interface IFlowBreakdownService
         Guid? accountId,
         DateOnly? from,
         DateOnly? to,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// The spend at the merchant of <paramref name="transactionId"/> from <paramref name="from"/> through today (UTC
+    /// calendar days, every account), classified over the same history as <see cref="GetSpendingSummaryAsync"/>, so a
+    /// row this counts is one the ledger's outflow or income counts too. Null when the row is not in that range, is
+    /// in neither bucket (a transfer, routing or investing), or names no merchant.
+    /// </summary>
+    Task<MerchantSpend?> GetMerchantSpendAsync(
+        Guid userId,
+        Guid transactionId,
+        DateOnly from,
         CancellationToken ct = default);
 }
 
@@ -235,8 +257,39 @@ public class FlowBreakdownService(
             .ToList();
 
         return new SpendingSummary(
-            spending.Sum(i => i.AmountUsd), categories.FirstOrDefault()?.Category, categories, notSpending);
+            spending.Sum(i => i.AmountUsd),
+            categories.FirstOrDefault()?.Category,
+            categories,
+            notSpending,
+            inScope.Where(i => i.Bucket == FlowBuckets.Income).Sum(i => i.AmountUsd));
     }
+
+    /// <inheritdoc />
+    public async Task<MerchantSpend?> GetMerchantSpendAsync(
+        Guid userId,
+        Guid transactionId,
+        DateOnly from,
+        CancellationToken ct = default)
+    {
+        var range = await GetRangeBreakdownAsync(
+            userId, from, DateOnly.FromDateTime(DateTime.UtcNow), HistoryMonths, ct);
+
+        var chosen = range.Items.FirstOrDefault(i => i.TransactionId == transactionId);
+        if (chosen is null || (chosen.Bucket != FlowBuckets.Spending && chosen.Bucket != FlowBuckets.Income))
+            return null;
+
+        var merchant = MerchantKey(chosen);
+        if (merchant == MerchantNameNormalizer.UnknownKey)
+            return null;
+
+        var rows = range.Items
+            .Where(i => i.Bucket == chosen.Bucket && MerchantKey(i) == merchant)
+            .ToList();
+        return new MerchantSpend(chosen.Direction, rows.Sum(i => i.AmountUsd), rows.Count);
+    }
+
+    private static string MerchantKey(FlowBreakdownItem item)
+        => MerchantNameNormalizer.NormalizeDetectionKey(item.MerchantName, item.Description);
 
     private async Task<List<FlowBreakdownItem>> BuildItemsAsync(
         Guid userId,

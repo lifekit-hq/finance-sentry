@@ -29,6 +29,23 @@ public enum RecategorizeOutcome
 public sealed record RecategorizeTransactionResult(RecategorizeOutcome Outcome, string? PreviousCategory, string? Category);
 
 /// <summary>
+/// The groups a transaction's category can be changed within without moving a money figure; see
+/// <see cref="RecategorizeTransactionCommandHandler.ChangeGroupOf"/>. The category list carries each category's group,
+/// so a client offers only the moves this handler accepts.
+/// </summary>
+public static class CategoryChangeGroups
+{
+    /// <summary>Decides how a transaction counts in the money flow: never changed by hand.</summary>
+    public const string Fixed = "fixed";
+
+    /// <summary>The day-to-day spend set (food, transport, merchandise, entertainment, personal care).</summary>
+    public const string Daily = "daily";
+
+    /// <summary>Every other spending category, uncategorised included.</summary>
+    public const string Other = "other";
+}
+
+/// <summary>
 /// Files one transaction under another spending category. Reversible by construction: the result names the previous
 /// category, and the same command with it puts the transaction back. The change is recorded on the audit trail as
 /// <paramref name="Actor"/> (ids and the field name, never a value) before it commits.
@@ -52,7 +69,8 @@ public sealed class RecategorizeTransactionCommandHandler(
     /// The categories that decide how a transaction counts in the money flow: income, transfers (never spend or
     /// cash-flow), loan payments and rent-and-utilities (the committed outflow categories,
     /// <c>CommittedOutflowPolicy</c>). Moving a transaction into or out of one changes money figures, not only a label,
-    /// so it is not a reversible recategorisation and is refused.
+    /// so it is not a reversible recategorisation and is refused. <see cref="CategoryKeys.FamilySupport"/> is here too:
+    /// the counterparty classification computes it and no row stores it, so no row is filed under it by hand.
     /// </summary>
     public static readonly IReadOnlySet<string> FlowCategories = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -61,18 +79,33 @@ public sealed class RecategorizeTransactionCommandHandler(
         CategoryKeys.TransferOut,
         CategoryKeys.LoanPayments,
         CategoryKeys.RentAndUtilities,
+        CategoryKeys.FamilySupport,
     };
 
     /// <summary>
+    /// The group a category moves within (<see cref="CategoryChangeGroups"/>): a flow category moves nowhere, and the
+    /// rest move only inside the day-to-day spend set the coverage sentinel reads
+    /// (<see cref="CoverageGapDetector.DailyCategories"/>) or only outside it. No category (null) is
+    /// <see cref="CategoryKeys.Uncategorized"/>, outside the set.
+    /// </summary>
+    public static string ChangeGroupOf(string? category)
+    {
+        if (category is not null && FlowCategories.Contains(category))
+            return CategoryChangeGroups.Fixed;
+        return category is not null && CoverageGapDetector.DailyCategories.Contains(category)
+            ? CategoryChangeGroups.Daily
+            : CategoryChangeGroups.Other;
+    }
+
+    /// <summary>
     /// Whether the move changes a money figure: either end is a flow category, or it crosses the edge of the day-to-day
-    /// spend set the coverage sentinel reads (<see cref="CoverageGapDetector.DailyCategories"/>); a move inside that set
-    /// leaves its total as it was.
+    /// spend set; a move inside that set, or inside the rest, leaves every total as it was.
     /// </summary>
     public static bool AffectsMoneyFigures(string? previous, string category)
-        => FlowCategories.Contains(category)
-           || (previous is not null && FlowCategories.Contains(previous))
-           || (previous is not null && CoverageGapDetector.DailyCategories.Contains(previous))
-              != CoverageGapDetector.DailyCategories.Contains(category);
+    {
+        var group = ChangeGroupOf(category);
+        return group == CategoryChangeGroups.Fixed || group != ChangeGroupOf(previous);
+    }
 
     private const string ResourceType = "transaction";
     private const string FieldName = "MerchantCategory";
