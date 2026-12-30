@@ -143,13 +143,14 @@ public sealed class IbkrFlexIncrementalSyncJob(
         }
         catch (Exception ex)
         {
-            logger.LogError(
+            var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
+            logger.Log(
+                SyncFailureLogLevel.Of(failure),
                 ex,
                 "Failed to sync IBKR Flex trades for user {UserId} (Flex error code {FlexErrorCode})",
                 credential.UserId,
                 (ex as IbkrFlexException)?.FlexErrorCode);
             await RecordFailureAsync(credential, ex);
-            var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
             var evaluation = await connectionHealth.RecordFailureAsync(
                 HealthSubject(credential),
                 credential.Health,

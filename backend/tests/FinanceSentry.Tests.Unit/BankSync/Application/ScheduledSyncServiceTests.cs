@@ -13,6 +13,7 @@ using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
 using FinanceSentry.Modules.BankSync.Application.Connections;
 using FinanceSentry.Tests.Unit.Connections;
+using FinanceSentry.Tests.Unit.Logging;
 using FluentAssertions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -60,7 +61,7 @@ public partial class ScheduledSyncServiceTests
         Mock<IAlertGeneratorService>? alertGen = null,
         Mock<IUserAlertPreferencesReader>? userPrefs = null,
         string provider = "truelayer",
-        bool policyDriven = false, Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null)
+        bool policyDriven = false, Mock<IEnableBankingConnectionRepository>? enableBankingConnections = null, RecordingLogger<BankSyncLogger>? log = null)
     {
         var accountRepo = new Mock<IBankAccountRepository>();
         var txRepo = new Mock<ITransactionRepository>();
@@ -69,7 +70,6 @@ public partial class ScheduledSyncServiceTests
         var jobRepo = new Mock<ISyncJobRepository>();
         var encryption = new Mock<ICredentialEncryptionService>();
         var dedup = new Mock<ITransactionDeduplicationService>();
-        var logger = new Mock<IBankSyncLogger>();
 
         var providerFactory = new Mock<IBankProviderFactory>();
         var monobankCreds = new Mock<IMonobankCredentialRepository>();
@@ -143,7 +143,7 @@ public partial class ScheduledSyncServiceTests
 
         var sut = new ScheduledSyncService(
             accountRepo.Object, txRepo.Object, jobRepo.Object,
-            encryption.Object, dedup.Object, logger.Object,
+            encryption.Object, dedup.Object, new BankSyncLogger(log ?? new()),
             providerFactory.Object, monobankCreds.Object,
             truelayerConnections.Object, (enableBankingConnections ?? new Mock<IEnableBankingConnectionRepository>()).Object, truelayerClient.Object,
             monobankBalanceCache,
@@ -638,9 +638,9 @@ public partial class ScheduledSyncServiceTests
     }
 
     /// <summary>A sync of a provider listed in <c>ConnectionHealth:ActiveProviders</c> (or, with <paramref name="policyDriven"/> false, in shadow) that fails with <paramref name="ex"/>.</summary>
-    private static Harness FailingWith(Exception ex, string provider = "truelayer", bool policyDriven = true)
+    private static Harness FailingWith(Exception ex, string provider = "truelayer", bool policyDriven = true, RecordingLogger<BankSyncLogger>? log = null)
     {
-        var h = BuildSut(new Mock<IAlertGeneratorService>(), SyncFailureAlertsOn(), provider, policyDriven);
+        var h = BuildSut(new Mock<IAlertGeneratorService>(), SyncFailureAlertsOn(), provider, policyDriven, log: log);
         ThrowFromProvider(h, ex);
         return h;
     }

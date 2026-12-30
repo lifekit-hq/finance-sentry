@@ -4,6 +4,7 @@ using FinanceSentry.Core.Connections;
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Exceptions;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Infrastructure.Connections;
 using FinanceSentry.Infrastructure.Encryption;
 using FinanceSentry.Infrastructure.Logging;
 using FinanceSentry.Infrastructure.Observability.Hangfire;
@@ -15,6 +16,7 @@ using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Modules.BankSync.Infrastructure.EnableBanking;
 using FinanceSentry.Modules.BankSync.Infrastructure.TrueLayer;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Result returned by a sync operation.
@@ -173,7 +175,7 @@ public class ScheduledSyncService(
             }
             catch (Exception jobEx)
             {
-                _logger.SyncFailed(correlationId, accountId, JobUpdateFailedCode, jobEx.Message, job.RetryCount);
+                _logger.SyncFailed(correlationId, accountId, JobUpdateFailedCode, jobEx.Message, job.RetryCount, LogLevel.Error);
             }
 
             try
@@ -200,11 +202,12 @@ public class ScheduledSyncService(
             }
             catch (Exception releaseEx)
             {
-                _logger.SyncFailed(correlationId, accountId, ClaimReleaseFailedCode, releaseEx.Message, job.RetryCount);
+                _logger.SyncFailed(correlationId, accountId, ClaimReleaseFailedCode, releaseEx.Message, job.RetryCount, LogLevel.Error);
                 await ReleaseClaimAsync(accountId, CancellationToken.None);
             }
 
-            _logger.SyncFailed(correlationId, accountId, errorCode ?? "UNKNOWN", ex.Message, job.RetryCount);
+            _logger.SyncFailed(
+                correlationId, accountId, errorCode ?? "UNKNOWN", ex.Message, job.RetryCount, SyncFailureLogLevel.Of(verdict.Failure));
 
             // Shadow mode: throttling, provider 5xx, network and timeout failures are self-healing — the next
             // scheduled cycle retries, as it does an unconfirmed failure — so only a genuine, confirmed failure
@@ -237,7 +240,7 @@ public class ScheduledSyncService(
         }
         catch (Exception releaseEx)
         {
-            _logger.SyncFailed(accountId.ToString(), accountId, ClaimReleaseFailedCode, releaseEx.Message, 0);
+            _logger.SyncFailed(accountId.ToString(), accountId, ClaimReleaseFailedCode, releaseEx.Message, 0, LogLevel.Error);
         }
     }
 
@@ -602,7 +605,7 @@ public class ScheduledSyncService(
         }
         catch (Exception readEx)
         {
-            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, ConsentReadFailedCode, readEx.Message, job.RetryCount);
+            _logger.SyncFailed(job.CorrelationId ?? job.Id.ToString(), accountId, ConsentReadFailedCode, readEx.Message, job.RetryCount, LogLevel.Error);
             return null;
         }
     }

@@ -96,13 +96,14 @@ public abstract class CryptoExchangeSyncJob(
             }
             catch (Exception ex)
             {
-                logger.LogError(
+                var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
+                logger.Log(
+                    SyncFailureLogLevel.Of(failure),
                     ex,
                     "Failed to sync {Provider} holdings for user {UserId}",
                     Provider,
                     credential.UserId);
 
-                var failure = failureClassifier.Classify(ex, new ProviderFailureContext(time.GetUtcNow(), credential.Health));
                 var evaluation = await connectionHealth.RecordFailureAsync(
                     HealthSubject(credential),
                     credential.Health,

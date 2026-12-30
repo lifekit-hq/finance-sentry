@@ -11,7 +11,9 @@ using FinanceSentry.Modules.BrokerageSync.Domain.Repositories;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.IBKR.OAuth;
 using FinanceSentry.Modules.BrokerageSync.Infrastructure.Jobs;
 using FinanceSentry.Tests.Unit.Connections;
+using FinanceSentry.Tests.Unit.Logging;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -42,10 +44,10 @@ public class IBKRSyncJobTests
             .ReturnsAsync(new UserAlertPreferences(true, 0m, true));
     }
 
-    private IBKRSyncJob CreateJob(IConnectionHealthShadow? shadow = null) =>
+    private IBKRSyncJob CreateJob(IConnectionHealthShadow? shadow = null, ILogger<IBKRSyncJob>? logger = null) =>
         new(_credentialRepo.Object, _syncHandler.Object, _alerts.Object, _userPrefs.Object, _failureStreaks,
             shadow ?? _connectionHealth.Object, new IbkrFailureClassifier(), HealthOptions.Monitor(_options), _time,
-            NullLogger<IBKRSyncJob>.Instance);
+            logger ?? NullLogger<IBKRSyncJob>.Instance);
 
     /// <summary>The job with the real policy behind it, on the test's clock.</summary>
     private IBKRSyncJob CreatePolicyJob() => CreateJob(ShadowRecorders.Create(_time, _options));
@@ -178,6 +180,30 @@ public class IBKRSyncJobTests
         _syncHandler.Verify(
             h => h.Handle(It.Is<SyncIBKRHoldingsCommand>(c => c.UserId == successUser), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    // The error tracker reports every line at Error and above. IBKR's portfolio positions call answered a 500 on a tick
+    // whose next run synced, and the job's line made it a tracker issue; an outage that lasts is reported by the policy.
+    public static TheoryData<Exception, LogLevel> FailureLogLevelCases => new()
+    {
+        { new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error).", null, HttpStatusCode.InternalServerError), LogLevel.Warning },
+        { Ibkr503(), LogLevel.Warning },
+        { IbkrBackendDown(), LogLevel.Warning },
+        { Ibkr401(), LogLevel.Error },
+        { new InvalidOperationException("No IBKR accounts found for the authenticated session."), LogLevel.Error },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailureLogLevelCases))]
+    public async Task IbkrFailure_IsLoggedBelowError_OnlyWhenItClearsOnItsOwn(Exception ex, LogLevel expected)
+    {
+        var logger = new RecordingLogger<IBKRSyncJob>();
+        GivenOneCredential(Guid.NewGuid());
+        GivenSyncFails(ex);
+
+        await CreateJob(logger: logger).ExecuteAsync();
+
+        logger.LevelsOf(ex).Should().Equal(expected);
     }
 
     public static TheoryData<Exception, FailureClass, FailureStrength> RecordedFailureCases => new()
