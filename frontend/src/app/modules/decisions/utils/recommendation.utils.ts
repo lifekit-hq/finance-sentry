@@ -1,7 +1,6 @@
 import {type Nullable} from '@lifekit-hq/ui';
 
 import {type RecommendationDto} from '../../../shared/models/recommendation/recommendation.model';
-import {DateUtils} from '../../../shared/utils/date.utils';
 import {MoneyUtils} from '../../../shared/utils/money.utils';
 import {
   RECOMMENDATION_ACTION_LABEL,
@@ -118,19 +117,40 @@ export class RecommendationUtils {
 
   /**
    * A queue row's muted fact line. A pending proposal names its move and what raised it; a decided one names the
-   * move, what became of it and the day it closed. A rejection's reason is left to the detail: on a row it would
-   * crowd out the move and the day.
+   * move and what became of it in a word or two. The outcome's full words, a rejection's reason and the day are
+   * left to the detail: beside the S&P 500 basis on a 390px row they cut the move to its first letter.
    */
   public static rowFacts(rec: RecommendationDto): string[] {
     const move = RECOMMENDATION_ACTION_LABEL[rec.action];
     if (rec.status === 'Pending') {
       return [move, RECOMMENDATION_TRIGGER_LABEL[rec.triggerKind]];
     }
-    return [
-      move,
-      rec.status === 'Rejected' ? 'Rejected' : RecommendationUtils.outcome(rec),
-      DateUtils.dayMonth(rec.decidedAt ?? rec.expiresAt),
-    ];
+    return [move, RecommendationUtils.rowOutcome(rec)];
+  }
+
+  private static rowOutcome(rec: RecommendationDto): string {
+    switch (rec.status) {
+      case 'Expired':
+        return 'Expired';
+      case 'Superseded':
+        return 'Replaced';
+      case 'Rejected':
+        return 'Rejected';
+      case 'Pending':
+        return '';
+      case 'Confirmed':
+        break;
+    }
+    switch (rec.execution) {
+      case 'Executed':
+        return 'Placed';
+      case 'Unexecuted':
+        return 'Not placed';
+      case 'Pending':
+        return 'Awaiting fill';
+      case 'NotApplicable':
+        return 'No order needed';
+    }
   }
 
   private static excessValue(rec: RecommendationDto): Nullable<number> {

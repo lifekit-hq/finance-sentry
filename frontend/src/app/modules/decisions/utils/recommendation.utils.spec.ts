@@ -361,7 +361,7 @@ describe('RecommendationUtils.rowFacts', () => {
     ).toEqual(['Exit', 'Thesis break']);
   });
 
-  it('names a decided move, what became of it and the day it was decided, leaving the reason to the detail', () => {
+  it('names a decided move and what became of it, leaving the reason and the day to the detail', () => {
     expect(
       RecommendationUtils.rowFacts(
         mkRecommendation({
@@ -371,15 +371,18 @@ describe('RecommendationUtils.rowFacts', () => {
           decidedAt: '2026-10-04T10:00:00Z',
         })
       )
-    ).toEqual(['Add', 'Rejected', '4 Oct']);
+    ).toEqual(['Add', 'Rejected']);
   });
 
-  it('dates a proposal that closed undecided by its expiry', () => {
-    expect(RecommendationUtils.rowFacts(mkRecommendation({status: 'Expired'}))).toEqual([
-      'Trim',
-      'Expired without a decision',
-      '19 Oct',
-    ]);
+  it('says what became of a decided proposal in a word or two', () => {
+    const outcome = (overrides: Partial<RecommendationDto>) =>
+      RecommendationUtils.rowFacts(mkRecommendation(overrides))[1];
+    expect(outcome({status: 'Confirmed', execution: 'Executed'})).toBe('Placed');
+    expect(outcome({status: 'Confirmed', execution: 'Unexecuted'})).toBe('Not placed');
+    expect(outcome({status: 'Confirmed', execution: 'Pending'})).toBe('Awaiting fill');
+    expect(outcome({status: 'Confirmed', execution: 'NotApplicable'})).toBe('No order needed');
+    expect(outcome({status: 'Expired'})).toBe('Expired');
+    expect(outcome({status: 'Superseded'})).toBe('Replaced');
   });
 });
 

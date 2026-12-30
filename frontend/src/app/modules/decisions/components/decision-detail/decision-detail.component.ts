@@ -44,22 +44,17 @@ import {RecommendationCardComponent} from '../recommendation-card/recommendation
 
       @if (rec.status === 'Pending') {
         <div
-          class="sticky bottom-0 flex gap-cmn-2 border-t border-border-default bg-surface-card py-cmn-3"
+          class="sticky bottom-0 flex justify-end gap-cmn-2 border-t border-border-default bg-surface-card py-cmn-3"
           data-testid="decision-actions"
         >
           <cmn-button
             (clicked)="decide.emit('reject')"
             variant="secondary"
-            class="flex-1"
             data-testid="recommendation-reject"
           >
             Reject
           </cmn-button>
-          <cmn-button
-            (clicked)="decide.emit('confirm')"
-            class="flex-1"
-            data-testid="recommendation-confirm"
-          >
+          <cmn-button (clicked)="decide.emit('confirm')" data-testid="recommendation-confirm">
             Confirm…
           </cmn-button>
         </div>

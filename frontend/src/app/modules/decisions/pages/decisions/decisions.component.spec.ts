@@ -321,10 +321,10 @@ describe('DecisionsComponent', () => {
     expect(rows).toHaveLength(8);
     const facts = (row: Element) =>
       Array.from(row.querySelectorAll('[data-testid="row-facts"] span')).map(f => f.textContent);
-    expect(facts(rows[0])).toEqual(['Add', 'Placed at the broker', '5 Oct']);
-    expect(facts(rows[1])).toEqual(['Exit', 'Rejected', '4 Oct']);
-    expect(facts(rows[4])).toEqual(['Trim', 'Not placed within a week', '1 Oct']);
-    expect(facts(rows[6])).toEqual(['Trim', 'Expired without a decision', '19 Oct']);
+    expect(facts(rows[0])).toEqual(['Add', 'Placed']);
+    expect(facts(rows[1])).toEqual(['Exit', 'Rejected']);
+    expect(facts(rows[4])).toEqual(['Trim', 'Not placed']);
+    expect(facts(rows[6])).toEqual(['Trim', 'Expired']);
     const figures = Array.from(host.querySelectorAll('[data-testid="decisions-excess-figure"]'));
     expect(figures.map(e => e.textContent?.trim())).toEqual([
       '+3.2 pts',
