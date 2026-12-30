@@ -18,10 +18,16 @@ public sealed record AttentionRefreshSummary(
 }
 
 /// <summary>An attention refresh that failed, naming the step it failed in so a job-failure alert can be read from the log.</summary>
-public sealed class ThemeAttentionRefreshException(string step, string message, Exception? inner = null)
+public sealed class ThemeAttentionRefreshException(string step, string message, Exception? inner = null, bool onlyFeedFailures = false)
     : InvalidOperationException(message, inner)
 {
     public string Step { get; } = step;
+
+    /// <summary>
+    /// True when every failure of the run was a phrase GDELT did not answer: the provider's soft failure the job's retries are for,
+    /// not a defect. False when one of this app's own steps failed.
+    /// </summary>
+    public bool OnlyFeedFailures { get; } = onlyFeedFailures;
 }
 
 /// <summary>
@@ -29,8 +35,9 @@ public sealed class ThemeAttentionRefreshException(string step, string message, 
 /// lists, plus any theme declared in <c>ReferenceUniverse:Themes</c> that the weekly refresh has not materialised yet); the words
 /// that mean each theme in the press are <see cref="CatalystOptions.ThemePhrases"/>. Requests are spaced wider than GDELT's one per
 /// five seconds and a throttled phrase is retried after a wait (<see cref="IGdeltTimelineClient"/>). A phrase GDELT still will not
-/// answer is counted and logged and the others are still stored; the run then throws a <see cref="ThemeAttentionRefreshException"/>
-/// naming the step and the failed count, so the job ends Failed instead of leaving a stale measure looking current. No model is called.
+/// answer is counted and logged at Warning, never Error, since it is the provider's soft failure and not a defect, and the others
+/// are still stored; the run then throws a <see cref="ThemeAttentionRefreshException"/> naming the step and the failed count, so the
+/// job ends Failed instead of leaving a stale measure looking current. No model is called.
 /// <para>
 /// A phrase already measured since the start of the run's UTC day is not asked again. GDELT answers only a minority of requests from
 /// this host whatever the spacing, so a run rarely gets every phrase; the job's retries then ask only the phrases still missing
@@ -110,7 +117,9 @@ public sealed class ThemeAttentionRefresher(
                     catch (CatalystFeedException ex)
                     {
                         failed++;
-                        logger.LogError(ex, "Theme attention: the volume of \"{Phrase}\" ({Theme}) could not be read", phrase, theme);
+                        logger.LogWarning(
+                            ex, "Theme attention: the volume of {Phrase} ({Theme}) could not be read; the job's next retry asks again",
+                            phrase, theme);
                         continue;
                     }
 
@@ -147,7 +156,8 @@ public sealed class ThemeAttentionRefresher(
             {
                 step = "fetch-volume";
                 throw new ThemeAttentionRefreshException(
-                    step, $"Theme attention could not read {failed} of {phrases} phrase(s); the others were stored.");
+                    step, $"Theme attention could not read {failed} of {phrases} phrase(s); the others were stored.",
+                    onlyFeedFailures: true);
             }
 
             return new AttentionRefreshSummary(true, themes.Count, phrases, written, failed, unmeasured, AlreadyMeasured: alreadyMeasured);

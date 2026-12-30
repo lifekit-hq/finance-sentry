@@ -163,21 +163,24 @@ public sealed class ThemeAttentionTests
         _gdelt.Asked.Should().BeEmpty();
     }
 
+    // A failure of one of the app's own steps is a defect, so it still reaches the error tracker at Error, unlike GDELT not answering.
     [Fact]
-    public async Task Job_WhenTheRefreshFails_LogsTheJobNameTheStepAndTheException()
+    public async Task Job_WhenItsOwnStepFails_LogsTheJobNameTheStepAndTheExceptionAtError()
     {
         await _h.ListAsync("theme:memory", "MU");
-        _gdelt.Failing.Add("HBM memory");
-        _gdelt.Failing.Add("DRAM prices");
+        _gdelt.ByPhrase["HBM memory"] = Series(new DateOnly(2026, 11, 15), 5);
+        var refresher = new ThemeAttentionRefresher(
+            _h.Reference, _gdelt, new ThrowingRepository(), Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Options.Options.Create(new ReferenceUniverseOptions()), _h.Clock, NullLogger<ThemeAttentionRefresher>.Instance);
         var log = new RecordingLogger<ThemeAttentionRefreshJob>();
-        var job = new ThemeAttentionRefreshJob(Refresher(Options()), log);
+        var job = new ThemeAttentionRefreshJob(refresher, log);
 
         var act = () => job.ExecuteAsync();
 
         await act.Should().ThrowAsync<ThemeAttentionRefreshException>();
         var entry = log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error).Subject;
-        entry.Message.Should().Contain("ThemeAttentionRefreshJob").And.Contain("fetch-volume").And.Contain("could not read 2 of 2");
-        entry.Exception.Should().BeOfType<ThemeAttentionRefreshException>();
+        entry.Message.Should().Contain("ThemeAttentionRefreshJob").And.Contain("store-volume").And.Contain("db down");
+        entry.Exception.Should().BeOfType<ThemeAttentionRefreshException>().Which.InnerException.Should().BeOfType<TimeoutException>();
     }
 
     // Issue 1554: GDELT answers only a minority of this host's requests, so a run rarely reads every phrase. The retry used to
@@ -229,8 +232,8 @@ public sealed class ThemeAttentionTests
         _gdelt.Asked.Should().BeEquivalentTo("HBM memory", "DRAM prices");
     }
 
-    // Error tracker issues 6 and 7 of finance-sentry-api: GDELT answered HTTP 429 to every try of a phrase and the refresher logged
-    // it at Error, which the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are
+    // Reported by the error tracker: GDELT answered HTTP 429 to every try of a phrase and the refresher logged it at Error, which
+    // the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are
     // for, so nothing on that path reaches Error, and the attempt still fails so Hangfire retries it.
     [Fact]
     public async Task Job_WhenGdeltKeepsThrottlingAPhrase_FailsTheAttempt_WithoutLoggingAnError()
@@ -267,7 +270,7 @@ public sealed class ThemeAttentionTests
     public void Job_IsRetriedSeveralTimes_SoAThrottledPhraseGetsFreshPasses()
         => Retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
 
-    // The same tracker issues: Hangfire logs a job's last failed attempt at Error itself, so a phrase GDELT still refused after the
+    // The same tracker report: Hangfire logs a job's last failed attempt at Error itself, so a phrase GDELT still refused after the
     // last retry would reach the tracker through Hangfire's line. The job logs every failed attempt at the level its cause deserves.
     [Fact]
     public void Job_LeavesItsFailureLinesToItself_NotToHangfire()

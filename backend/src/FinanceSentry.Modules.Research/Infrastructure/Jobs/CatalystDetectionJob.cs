@@ -21,9 +21,11 @@ public sealed class CatalystDetectionJob(CatalystDetector detector)
 /// <summary>
 /// Daily GDELT attention refresh (discovery funnel stage 7): article volume per theme phrase, stored as the attention measure the
 /// scorecard and readers expose. A phrase GDELT will not answer makes the attempt fail after the others are stored; any
-/// failure is logged here with the job name, the step and the exception. GDELT answers only a minority of this host's requests, so
-/// the job is retried <see cref="RetryAttempts"/> times with Hangfire's growing delay, and each retry asks only the phrases not yet
-/// measured that day. The job ends Failed only when a phrase is still unread after the last retry.
+/// failure is logged here with the job name, the step and the exception: at Warning when GDELT not answering was the only failure
+/// (the provider's soft failure, kept out of the error tracker), at Error when one of this app's own steps failed. GDELT answers
+/// only a minority of this host's requests, so the job is retried <see cref="RetryAttempts"/> times with Hangfire's growing delay,
+/// and each retry asks only the phrases not yet measured that day. The job ends Failed only when a phrase is still unread after the
+/// last retry, which the job-failure streak alert counts.
 /// </summary>
 public sealed class ThemeAttentionRefreshJob(ThemeAttentionRefresher refresher, ILogger<ThemeAttentionRefreshJob> logger)
 {
@@ -31,7 +33,9 @@ public sealed class ThemeAttentionRefreshJob(ThemeAttentionRefresher refresher, 
 
     public const int RetryAttempts = 10;
 
-    [AutomaticRetry(Attempts = RetryAttempts)]
+    // LogEvents off: Hangfire logs the last failed attempt at Error itself, which would report a phrase GDELT still refused after
+    // the last retry to the error tracker. Every attempt's failure is logged below instead, at the level its cause deserves.
+    [AutomaticRetry(Attempts = RetryAttempts, LogEvents = false)]
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         try
@@ -40,6 +44,11 @@ public sealed class ThemeAttentionRefreshJob(ThemeAttentionRefresher refresher, 
             logger.LogInformation(
                 "Job {Job} finished: ran {Ran}, {Phrases} phrase(s). {Note}",
                 nameof(ThemeAttentionRefreshJob), summary.Ran, summary.Phrases, summary.Note);
+        }
+        catch (ThemeAttentionRefreshException ex) when (ex.OnlyFeedFailures)
+        {
+            logger.LogWarning(ex, "Job {Job} failed at step {Step}: {Error}", nameof(ThemeAttentionRefreshJob), ex.Step, ex.Message);
+            throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
