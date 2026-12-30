@@ -268,6 +268,32 @@ test.describe('Alerts page', () => {
     );
   });
 
+  // FIS-208: on a PC an empty inbox is a plain list, with no pane asking to choose an alert.
+  test('an empty inbox on a PC shows only the empty list, with no detail pane', async ({page}) => {
+    await page.route(`${API}/alerts/unread-count`, route =>
+      route.fulfill({contentType: 'application/json', body: JSON.stringify({count: 0})})
+    );
+    await page.route(`${API}/alerts?**`, route =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [],
+          totalCount: 0,
+          unreadCount: 0,
+          page: 1,
+          pageSize: PAGE_SIZE,
+          totalPages: 0,
+        }),
+      })
+    );
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/alerts');
+
+    await expect(page.getByText('All your accounts are healthy.')).toBeVisible();
+    await expect(page.getByRole('region', {name: 'Alert', exact: true})).toHaveCount(0);
+    await expect(page.getByTestId('alerts-pane-empty')).toHaveCount(0);
+  });
+
   test('Mark all read in the page actions reads every alert', async ({page}) => {
     const read: string[] = [];
     await page.route(`${API}/alerts/read-all`, route => {

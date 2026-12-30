@@ -24,6 +24,7 @@ import {
   ListSectionComponent,
   type LucideIconName,
   PageComponent,
+  type PageKind,
   PageScrollComponent,
   RelativeTimePipe,
   SkeletonComponent,
@@ -100,6 +101,22 @@ export class AlertsComponent {
       lastSyncedAt: null,
     })
   );
+
+  /**
+   * The pane stays only while an alert could fill it. A search or filter reloads the list, and the
+   * list column is narrower beside the pane, so a reload keeps the layout on screen until its page
+   * lands: otherwise the search box would change width under each keystroke of a search that
+   * matches nothing. The page first renders while the store is still idle, before its first load
+   * starts, so idle counts as pending: held as empty, it would keep a plain list through that load.
+   */
+  public readonly kind = linkedSignal<{pending: boolean; rows: number}, PageKind>({
+    source: () => ({
+      pending: this.store.status() === 'idle' || this.store.status() === 'loading',
+      rows: this.store.alerts().length,
+    }),
+    computation: (now, previous) =>
+      now.pending && previous ? previous.value : AsyncViewUtils.splitKind(now.pending, now.rows),
+  });
 
   public readonly sections = computed(() => {
     const groups = AlertGroupUtils.split(this.store.alerts());

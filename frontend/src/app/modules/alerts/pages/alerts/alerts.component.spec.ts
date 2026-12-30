@@ -1,6 +1,14 @@
-import {ApplicationRef, getDebugNode, type Signal, signal, type TemplateRef} from '@angular/core';
+import {
+  ApplicationRef,
+  computed,
+  getDebugNode,
+  type Signal,
+  signal,
+  type TemplateRef,
+} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
+import {type AsyncStatus} from '@lifekit-hq/core';
 import {
   ASYNC_STATE_SHOW_DELAY_MS,
   CmnDrawerService,
@@ -32,8 +40,10 @@ function render(
   filter: AlertFilter = 'all',
   unreadCount = 0,
   alerts: Alert[] = [],
-  async: {isLoading?: boolean; errorMessage?: Nullable<string>; search?: string} = {}
+  async: {status?: AsyncStatus; errorMessage?: Nullable<string>; search?: string} = {}
 ) {
+  // As in the store: the load status is the one state, and isLoading reads it.
+  const status = signal<AsyncStatus>(async.status ?? (async.errorMessage ? 'error' : 'success'));
   const store = {
     alerts: signal(alerts),
     filter: signal(filter),
@@ -46,7 +56,8 @@ function render(
     loadMore: vi.fn(),
     setFilter: vi.fn(),
     applySearch: vi.fn(),
-    isLoading: signal(async.isLoading ?? false),
+    status,
+    isLoading: computed(() => status() === 'loading'),
     errorMessage: signal<Nullable<string>>(async.errorMessage ?? null),
     query: signal({filter, search: ''}),
     load: vi.fn(),
@@ -215,7 +226,7 @@ describe('AlertsComponent async states', () => {
   }
 
   it('shows the section skeleton, not the empty copy, once a slow load outlasts the delay', async () => {
-    const {el, fixture} = render('all', 0, [], {isLoading: true});
+    const {el, fixture} = render('all', 0, [], {status: 'loading'});
     await new Promise(resolve => setTimeout(resolve, ASYNC_STATE_SHOW_DELAY_MS + 50));
     fixture.detectChanges();
 
@@ -289,6 +300,31 @@ describe('AlertsComponent async states', () => {
     ).toBeUndefined();
   });
 
+  // FIS-208: an empty inbox is a plain list on a PC. The list column is narrower beside the pane,
+  // so a search that reloads the list keeps the layout until its page lands.
+  it('keeps the pane through the first load, until it knows the inbox is empty', () => {
+    const {store, component} = render('all', 0, [], {status: 'idle'});
+    expect(component.kind()).toBe('split');
+
+    store.status.set('loading');
+    expect(component.kind()).toBe('split');
+
+    store.status.set('success');
+    expect(component.kind()).toBe('list');
+  });
+
+  it('keeps the plain list while a search reloads it, until the page with rows lands', () => {
+    const {store, component} = render('all', 0, [], {search: 'rent'});
+    expect(component.kind()).toBe('list');
+
+    store.status.set('loading');
+    expect(component.kind()).toBe('list');
+
+    store.alerts.set([ALERT]);
+    store.status.set('success');
+    expect(component.kind()).toBe('split');
+  });
+
   it('lists the alerts once loaded', () => {
     const {el} = render('all', 1, [ALERT]);
 
@@ -304,9 +340,9 @@ describe('AlertsComponent async states', () => {
   });
 
   it('fades the first rows in where they replace the skeleton', () => {
-    const {el, store, fixture} = render('all', 0, [], {isLoading: true});
+    const {el, store, fixture} = render('all', 0, [], {status: 'loading'});
     store.alerts.set([ALERT]);
-    store.isLoading.set(false);
+    store.status.set('success');
     fixture.detectChanges();
 
     expect(el.querySelector('.animate-cmn-fade-in [data-testid="alert-row"]')).not.toBeNull();

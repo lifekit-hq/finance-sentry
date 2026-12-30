@@ -1,10 +1,10 @@
 <cmn-page
+  [kind]="kind()"
   [reload]="store.reload"
   [reloading]="store.isLoading()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Alert"
-  kind="split"
   fill
 >
   <p class="text-cmn-sm text-text-secondary" data-testid="alerts-subtitle">
