@@ -130,8 +130,8 @@ export const SCREEN_ROUTES: readonly ScreenRoute[] = [
   {
     name: 'subscriptions',
     path: SUBSCRIPTIONS_SCREEN.path,
-    kind: 'list',
-    note: 'Detected recurring charges.',
+    kind: 'split',
+    note: 'Detected recurring charges; a row opens its detail in a pane from 1280px.',
     mode: 'enforce',
     fixture: fixtureOf(SUBSCRIPTIONS_SCREEN),
   },

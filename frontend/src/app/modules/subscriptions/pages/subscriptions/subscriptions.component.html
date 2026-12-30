@@ -1,4 +1,10 @@
-<cmn-page kind="list" fill>
+<cmn-page
+  [(detailOpen)]="detailOpen"
+  (selectStep)="step($event)"
+  detailLabel="Subscription"
+  kind="split"
+  fill
+>
   <p class="text-cmn-sm text-text-secondary">Recurring charges detected from your transactions</p>
 
   @if (store.addAlertMessage()) {
@@ -75,11 +81,11 @@
 
       <fns-fx-impact-widget />
 
-      <!-- Sort controls + active list -->
+      <!-- The control row, then one section per group of rows; a row opens its detail. -->
       <div class="space-y-cmn-4">
         <div class="flex flex-wrap items-center justify-between gap-cmn-2">
-          <span class="font-label text-cmn-xs font-semibold text-text-secondary">
-            Active · {{ store.activeSubscriptions().length }}
+          <span class="text-cmn-sm text-text-secondary" data-testid="subscriptions-active-count">
+            {{ store.activeSubscriptions().length }} active
           </span>
           <cmn-menu
             [items]="sortItems()"
@@ -94,73 +100,17 @@
         </div>
 
         @for (section of store.activeSections(); track section.id) {
-          <div>
-            @if (section.label) {
-              <div
-                [class.text-status-warning]="section.id === 'due'"
-                [class.text-text-secondary]="section.id !== 'due'"
-                class="mb-cmn-2 text-cmn-xs font-semibold"
-              >
-                {{ section.label }}
-              </div>
+          <cmn-list-section
+            [heading]="section.label || 'Active'"
+            [attr.data-testid]="'subscriptions-' + section.id"
+          >
+            @for (sub of section.items; track sub.id) {
+              <ng-container
+                [ngTemplateOutlet]="rowTemplate"
+                [ngTemplateOutletContext]="{$implicit: {row: sub, place: section.id}}"
+              />
             }
-            <cmn-card padding="none">
-              @for (sub of section.items; track sub.id) {
-                <cmn-list-item-row
-                  [label]="sub.merchantName || 'Unknown'"
-                  [sublabel]="
-                    section.id === 'unlinked'
-                      ? cadenceLabels[sub.cadence]
-                      : cadenceLabels[sub.cadence] +
-                        (section.id === 'missed' ? ' · expected ' : ' · next ') +
-                        (sub.nextExpectedDate | date: 'd MMM')
-                  "
-                >
-                  <ng-container
-                    [ngTemplateOutlet]="rowAvatar"
-                    [ngTemplateOutletContext]="{$implicit: sub}"
-                    avatar
-                  />
-                  <div amount class="min-w-[4.5rem] text-right">
-                    <!-- Render each row in its own currency (UAH/EUR/USD) — not the default $ -->
-                    <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
-                      {{ sub.monthlyEquivalent | money: sub.currency }}
-                    </div>
-                    <div class="text-cmn-xs text-text-disabled">/ mo</div>
-                    @if (sub.latestPriceChange; as change) {
-                      @let raised = change.newAmount > change.oldAmount;
-                      @let percent = raised ? change.changePercent : -change.changePercent;
-                      <div
-                        [class.text-status-success]="!raised"
-                        [class.text-status-warning]="raised"
-                        [title]="
-                          'Was ' +
-                          (change.oldAmount | money: sub.currency) +
-                          ', now ' +
-                          (change.newAmount | money: sub.currency)
-                        "
-                        class="text-cmn-xs"
-                        data-testid="price-change"
-                      >
-                        {{ raised ? 'Up' : 'Down' }} {{ percent | number: '1.0-0' }}% ·
-                        {{ change.chargeDate | date: 'd MMM' }}
-                      </div>
-                    }
-                  </div>
-                  <div actions class="flex shrink-0 gap-cmn-1">
-                    <cmn-menu
-                      [items]="subscriptionMenuItems(sub)"
-                      (itemSelect)="onSubscriptionAction($event.id, sub)"
-                      ariaLabel="Subscription actions"
-                      triggerClass="h-8 w-8 text-text-secondary hover:bg-surface-raised"
-                    >
-                      <cmn-icon name="Ellipsis" size="sm" />
-                    </cmn-menu>
-                  </div>
-                </cmn-list-item-row>
-              }
-            </cmn-card>
-          </div>
+          </cmn-list-section>
         }
 
         @if (store.activeSubscriptions().length === 0 && !store.hasInsufficientHistory()) {
@@ -174,144 +124,117 @@
         }
       </div>
 
-      <!-- Installments -->
-      <div>
-        <div class="mb-cmn-3">
-          <span class="font-label text-cmn-xs font-semibold text-text-secondary">
-            Installments · {{ store.activeInstallments().length }}
-          </span>
-        </div>
+      @if (store.activeInstallments().length > 0) {
+        <cmn-list-section heading="Installments" data-testid="subscriptions-installments">
+          <span class="text-cmn-sm font-normal text-text-secondary" cmnListSectionAside>{{
+            store.activeInstallments().length
+          }}</span>
+          @for (item of store.sortedInstallments(); track item.id) {
+            <ng-container
+              [ngTemplateOutlet]="rowTemplate"
+              [ngTemplateOutletContext]="{$implicit: {row: item, place: 'installment'}}"
+            />
+          }
+        </cmn-list-section>
+      }
 
-        @if (store.activeInstallments().length > 0) {
-          <cmn-card padding="none">
-            @for (item of store.sortedInstallments(); track item.id) {
-              <cmn-list-item-row
-                [label]="item.merchantName || 'Unknown'"
-                [sublabel]="
-                  (item | installmentProgress) +
-                  (item.isTracked
-                    ? ' · next ' + (item.nextExpectedDate | date: 'd MMM')
-                    : ' · not linked to transactions')
-                "
-              >
-                <ng-container
-                  [ngTemplateOutlet]="rowAvatar"
-                  [ngTemplateOutletContext]="{$implicit: item}"
-                  avatar
-                />
-                <div amount class="min-w-[4.5rem] text-right">
-                  <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
-                    {{ item.monthlyEquivalent | money: item.currency }}
-                  </div>
-                  <div class="text-cmn-xs text-text-disabled">/ mo</div>
-                </div>
-                <div actions class="flex shrink-0 gap-cmn-1">
-                  <cmn-menu
-                    [items]="installmentMenuItems(item)"
-                    (itemSelect)="onInstallmentAction($event.id, item)"
-                    ariaLabel="Installment actions"
-                    triggerClass="h-8 w-8 text-text-secondary hover:bg-surface-raised"
-                  >
-                    <cmn-icon name="Ellipsis" size="sm" />
-                  </cmn-menu>
-                </div>
-              </cmn-list-item-row>
-            }
-          </cmn-card>
-        }
+      @if (store.completedInstallments().length > 0) {
+        <cmn-list-section heading="Completed" data-testid="subscriptions-completed">
+          <span class="text-cmn-sm font-normal text-text-secondary" cmnListSectionAside>{{
+            store.completedInstallments().length
+          }}</span>
+          @for (item of store.completedInstallments(); track item.id) {
+            <ng-container
+              [ngTemplateOutlet]="rowTemplate"
+              [ngTemplateOutletContext]="{$implicit: {row: item, place: 'completed'}}"
+            />
+          }
+        </cmn-list-section>
+      }
 
-        @if (store.completedInstallments().length > 0) {
-          <div class="mt-cmn-3">
-            <div class="mb-cmn-2">
-              <span class="font-label text-cmn-xs font-semibold text-text-disabled">
-                Completed · {{ store.completedInstallments().length }}
-              </span>
-            </div>
-            <cmn-card padding="none">
-              @for (item of store.completedInstallments(); track item.id) {
-                <cmn-list-item-row [label]="item.merchantName || 'Unknown'" [dimmed]="true">
-                  <ng-container
-                    [ngTemplateOutlet]="rowAvatar"
-                    [ngTemplateOutletContext]="{$implicit: item}"
-                    avatar
-                  />
-                  <div meta class="min-w-[6.875rem] text-center text-cmn-xs text-text-disabled">
-                    {{ item.occurrenceCount }} payments · done
-                  </div>
-                  <div amount class="min-w-[4.5rem] text-right">
-                    <div class="tabular-nums text-cmn-sm font-semibold text-text-secondary">
-                      {{ item.monthlyEquivalent | money: item.currency }}
-                    </div>
-                    <div class="text-cmn-xs text-text-disabled">/ mo</div>
-                  </div>
-                  <div actions class="flex shrink-0 gap-cmn-1">
-                    <cmn-button
-                      (clicked)="deleteInstallment(item)"
-                      variant="secondary"
-                      size="sm"
-                      icon="Trash2"
-                    />
-                  </div>
-                </cmn-list-item-row>
-              }
-            </cmn-card>
-          </div>
-        }
-      </div>
-
-      <!-- Dismissed list -->
       @if (store.dismissedSubscriptions().length > 0) {
-        <div>
-          <div class="mb-cmn-3">
-            <span class="font-label text-cmn-xs font-semibold text-text-secondary">
-              Dismissed · {{ store.dismissedSubscriptions().length }}
-            </span>
-          </div>
-          <cmn-card padding="none">
-            @for (sub of store.sortedDismissed(); track sub.id) {
-              <cmn-list-item-row [label]="sub.merchantName || 'Unknown'" [dimmed]="true">
-                <ng-container
-                  [ngTemplateOutlet]="rowAvatar"
-                  [ngTemplateOutletContext]="{$implicit: sub}"
-                  avatar
-                />
-                <div amount class="min-w-[4.5rem] text-right">
-                  <div class="tabular-nums text-cmn-sm font-semibold text-text-primary">
-                    {{ sub.monthlyEquivalent | money: sub.currency }}
-                  </div>
-                  <div class="text-cmn-xs text-text-disabled">/ mo</div>
-                </div>
-                <div actions class="flex shrink-0 gap-cmn-1">
-                  <cmn-button (clicked)="restore(sub.id)" variant="secondary" size="sm"
-                    >Restore</cmn-button
-                  >
-                </div>
-              </cmn-list-item-row>
-            }
-          </cmn-card>
-        </div>
+        <cmn-list-section heading="Dismissed" data-testid="subscriptions-dismissed">
+          <span class="text-cmn-sm font-normal text-text-secondary" cmnListSectionAside>{{
+            store.dismissedSubscriptions().length
+          }}</span>
+          @for (sub of store.sortedDismissed(); track sub.id) {
+            <ng-container
+              [ngTemplateOutlet]="rowTemplate"
+              [ngTemplateOutletContext]="{$implicit: {row: sub, place: 'dismissed'}}"
+            />
+          }
+        </cmn-list-section>
       }
     </cmn-async-state>
   </cmn-page-scroll>
+
+  @if (detailOpen() && selected(); as chosen) {
+    <fns-subscription-detail
+      [row]="chosen.row"
+      [facts]="facts(chosen)"
+      [actions]="actions(chosen)"
+      (action)="onAction($event, chosen.row)"
+      cmnPageDetail
+    />
+  }
+  <p
+    class="text-cmn-sm text-text-secondary"
+    cmnPageDetailEmpty
+    data-testid="subscriptions-pane-empty"
+  >
+    Choose a subscription to read it here.
+  </p>
 </cmn-page>
 
-<!-- The avatar of every row: the curated merchant's icon (served by our API; the shared avatar falls
-     back to the initial if it fails to load), else the row's category icon, else the initial. -->
-<ng-template #rowAvatar let-row>
-  @if (row.iconId | merchantIconUrl; as iconUrl) {
-    <div class="flex h-10 w-10 shrink-0 items-center justify-center" data-testid="merchant-icon">
-      <cmn-institution-avatar [logoUrl]="iconUrl" [name]="row.merchantName || '?'" size="lg" />
-    </div>
-  } @else {
-    <div
-      [style.background]="row.merchantName | merchantColor"
-      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-cmn-md font-bold text-text-inverse"
-    >
-      @if (row.category | categoryIcon; as fallbackIcon) {
-        <cmn-icon [name]="fallbackIcon" data-testid="category-icon" size="md" />
-      } @else {
-        {{ `${row.merchantName || '?'}` | slice: 0 : 1 | uppercase }}
+<!-- One row: the 36px mark, the name over one line of facts, and what it costs a month. A finished
+     or dismissed row reads muted. The whole row opens its detail. -->
+<ng-template #rowTemplate let-listed>
+  @let row = listed.row;
+  @let muted = listed.place === 'completed' || listed.place === 'dismissed';
+  <cmn-list-item-row
+    [label]="row.merchantName || 'Unknown'"
+    [dimmed]="muted"
+    [action]="true"
+    [selected]="detailOpen() && selectedId() === row.id"
+    (activated)="select(row)"
+    data-testid="subscription-row"
+  >
+    <fns-subscription-mark [row]="row" avatar />
+    <fns-row-text
+      [name]="row.merchantName || 'Unknown'"
+      [facts]="facts(listed)"
+      [dimmed]="muted"
+      body
+    />
+    <div amount class="min-w-[4.5rem] text-right">
+      <!-- Each row in its own currency (UAH/EUR/USD), not the default $. -->
+      <div
+        [class.text-text-primary]="!muted"
+        [class.text-text-secondary]="muted"
+        class="tabular-nums text-cmn-sm font-semibold"
+      >
+        {{ row.monthlyEquivalent | money: row.currency }}
+      </div>
+      <div class="text-cmn-xs text-text-secondary">/ mo</div>
+      @if (row.latestPriceChange; as change) {
+        @let raised = change.newAmount > change.oldAmount;
+        @let percent = raised ? change.changePercent : -change.changePercent;
+        <div
+          [class.text-status-success]="!raised"
+          [class.text-status-warning]="raised"
+          [title]="
+            'Was ' +
+            (change.oldAmount | money: row.currency) +
+            ', now ' +
+            (change.newAmount | money: row.currency)
+          "
+          class="text-cmn-xs"
+          data-testid="price-change"
+        >
+          {{ raised ? 'Up' : 'Down' }} {{ percent | number: '1.0-0' }}% ·
+          {{ change.chargeDate | date: 'd MMM' }}
+        </div>
       }
     </div>
-  }
+  </cmn-list-item-row>
 </ng-template>

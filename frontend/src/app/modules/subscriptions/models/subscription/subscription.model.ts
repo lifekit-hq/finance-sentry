@@ -89,6 +89,16 @@ export interface SubscriptionsListResponse {
   hasInsufficientHistory: boolean;
 }
 
+/** Where a row is listed: an active subscription's section, or the installment and dismissed lists. */
+export type SubscriptionPlace =
+  SubscriptionSection['id'] | 'installment' | 'completed' | 'dismissed';
+
+/** A row with where it is listed: the place decides its fact line and what it offers. */
+export interface ListedSubscription {
+  row: Subscription;
+  place: SubscriptionPlace;
+}
+
 export interface SubscriptionSection {
   /** `missed`: the expected date passed without a charge. `unlinked`: no charges to judge by. */
   id: 'due' | 'missed' | 'later' | 'unlinked';

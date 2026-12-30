@@ -1,10 +1,13 @@
-import {DatePipe, DecimalPipe, NgTemplateOutlet, SlicePipe, UpperCasePipe} from '@angular/common';
+import {DatePipe, DecimalPipe, NgTemplateOutlet} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
+  effect,
   inject,
+  signal,
+  untracked,
   ViewContainerRef,
 } from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -12,15 +15,14 @@ import {Router} from '@angular/router';
 import {
   AlertComponent,
   AsyncStateComponent,
-  ButtonComponent,
   CardComponent,
   CmnDialogService,
   CmnPageActionsService,
   ConfirmDialogComponent,
   EmptyStateComponent,
   IconComponent,
-  InstitutionAvatarComponent,
   ListItemRowComponent,
+  ListSectionComponent,
   MenuComponent,
   type MenuItem,
   type Nullable,
@@ -31,6 +33,7 @@ import {
 } from '@lifekit-hq/ui';
 import {take} from 'rxjs';
 
+import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {SUBSCRIPTIONS_ADD_ACTION} from '../../../../shared/constants/page-actions/page-actions.constants';
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
@@ -40,18 +43,16 @@ import {DialogUtils} from '../../../../shared/utils/dialog.utils';
 import {AddCommitmentDialogComponent} from '../../components/add-commitment-dialog/add-commitment-dialog.component';
 import {FxImpactWidgetComponent} from '../../components/fx-impact-widget/fx-impact-widget.component';
 import {SetTermDialogComponent} from '../../components/set-term-dialog/set-term-dialog.component';
-import {CADENCE_LABELS} from '../../constants/subscription/subscription-form.constants';
+import {SubscriptionDetailComponent} from '../../components/subscription-detail/subscription-detail.component';
+import {SubscriptionMarkComponent} from '../../components/subscription-mark/subscription-mark.component';
 import {type CommitmentDialogData} from '../../models/commitment-candidate/commitment-dialog.model';
 import {
   type AddCommitmentRequest,
   type LinkCommitmentRequest,
+  type ListedSubscription,
   type Subscription,
   type SubscriptionSort,
 } from '../../models/subscription/subscription.model';
-import {CategoryIconPipe} from '../../pipes/category-icon.pipe';
-import {InstallmentProgressPipe} from '../../pipes/installment-progress.pipe';
-import {MerchantColorPipe} from '../../pipes/merchant-color.pipe';
-import {MerchantIconUrlPipe} from '../../pipes/merchant-icon-url.pipe';
 import {SubscriptionsStore} from '../../store/subscriptions/subscriptions.store';
 import {SubscriptionUtils} from '../../utils/subscription.utils';
 import {NO_ACTIVE_SUBSCRIPTIONS_COPY} from './subscriptions.constants';
@@ -70,11 +71,20 @@ type MenuSubscription = Pick<Subscription, 'isTracked' | 'isManual' | 'merchantN
 
 const CHARGES_MENU_ITEM: MenuItem = {id: 'charges', label: 'View charges', icon: 'Receipt'};
 
+const DELETE_MENU_ITEM: MenuItem = {
+  id: 'delete',
+  label: 'Delete',
+  icon: 'Trash2',
+  destructive: true,
+};
+
 const INSTALLMENT_MENU_ITEMS: MenuItem[] = [
   {id: 'term', label: 'Set term', icon: 'Pencil'},
   {id: 'done', label: 'Mark as done', icon: 'Check'},
-  {id: 'delete', label: 'Delete', icon: 'Trash2', destructive: true},
+  DELETE_MENU_ITEM,
 ];
+
+const RESTORE_MENU_ITEM: MenuItem = {id: 'restore', label: 'Restore', icon: 'RotateCcw'};
 
 const UNLINKED_INSTALLMENT_MENU_ITEMS: MenuItem[] = [LINK_MENU_ITEM, ...INSTALLMENT_MENU_ITEMS];
 
@@ -87,30 +97,26 @@ const UNLINKED_SUBSCRIPTION_MENU_ITEMS: MenuItem[] = [LINK_MENU_ITEM, ...SUBSCRI
 @Component({
   selector: 'fns-subscriptions',
   imports: [
-    FxImpactWidgetComponent,
-    PageComponent,
-    PageScrollComponent,
-    ButtonComponent,
-    CardComponent,
     AlertComponent,
     AsyncStateComponent,
-    CategoryIconPipe,
+    CardComponent,
     DatePipe,
     DecimalPipe,
     EmptyStateComponent,
+    FxImpactWidgetComponent,
     IconComponent,
-    InstallmentProgressPipe,
-    InstitutionAvatarComponent,
     ListItemRowComponent,
+    ListSectionComponent,
     MenuComponent,
-    MerchantColorPipe,
-    MerchantIconUrlPipe,
     MoneyPipe,
     NgTemplateOutlet,
+    PageComponent,
+    PageScrollComponent,
+    RowTextComponent,
     SkeletonComponent,
-    SlicePipe,
     StatCardComponent,
-    UpperCasePipe,
+    SubscriptionDetailComponent,
+    SubscriptionMarkComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -152,13 +158,76 @@ export class SubscriptionsComponent {
       icon: o.value === this.store.sort() ? 'Check' : undefined,
     }))
   );
-  public readonly cadenceLabels = CADENCE_LABELS;
+  public readonly detailOpen = signal(false);
+  public readonly selectedId = signal<Nullable<string>>(null);
+  /** Every row in reading order with where it is listed, so the arrow keys step as the page reads. */
+  public readonly listed = computed<ListedSubscription[]>(() => [
+    ...this.store
+      .activeSections()
+      .flatMap(section => section.items.map(row => ({row, place: section.id}))),
+    ...this.store.sortedInstallments().map(row => ({row, place: 'installment' as const})),
+    ...this.store.completedInstallments().map(row => ({row, place: 'completed' as const})),
+    ...this.store.sortedDismissed().map(row => ({row, place: 'dismissed' as const})),
+  ]);
+  /** The open row, found again after a dismiss or restore moves it to another list. */
+  public readonly selected = computed(
+    () => this.listed().find(item => item.row.id === this.selectedId()) ?? null
+  );
 
   constructor() {
     inject(CmnPageActionsService)
       .on(SUBSCRIPTIONS_ADD_ACTION)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.openAdd());
+    // A deleted row leaves nothing to show: its sheet or pane closes rather than stay open empty.
+    effect(() => {
+      if (this.detailOpen() && !this.selected()) {
+        untracked(() => this.detailOpen.set(false));
+      }
+    });
+  }
+
+  public select(row: Subscription): void {
+    this.selectedId.set(row.id);
+    this.detailOpen.set(true);
+  }
+
+  /** ArrowDown and ArrowUp in the list move the selection one row, through every section. */
+  public step(direction: 1 | -1): void {
+    const rows = this.listed();
+    const current = rows.findIndex(item => item.row.id === this.selectedId());
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + direction))];
+    if (next) {
+      this.select(next.row);
+    }
+  }
+
+  public facts(listed: ListedSubscription): string[] {
+    return SubscriptionUtils.facts(listed.row, listed.place);
+  }
+
+  /** What a row's detail offers: its list's menu, Delete for a finished installment, Restore once dismissed. */
+  public actions(listed: ListedSubscription): MenuItem[] {
+    switch (listed.place) {
+      case 'installment':
+        return this.installmentMenuItems(listed.row);
+      case 'completed':
+        return [DELETE_MENU_ITEM];
+      case 'dismissed':
+        return [RESTORE_MENU_ITEM];
+      default:
+        return this.subscriptionMenuItems(listed.row);
+    }
+  }
+
+  public onAction(action: string, row: Subscription): void {
+    if (row.kind === 'installment') {
+      this.onInstallmentAction(action, row);
+    } else if (action === RESTORE_MENU_ITEM.id) {
+      this.restore(row.id);
+    } else {
+      this.onSubscriptionAction(action, row);
+    }
   }
 
   public subscriptionMenuItems(sub: MenuSubscription): MenuItem[] {

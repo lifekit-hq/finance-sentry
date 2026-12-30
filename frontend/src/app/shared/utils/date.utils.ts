@@ -9,6 +9,8 @@ const UTC = 'UTC';
 const ISO_DATE_FORMAT = 'yyyy-MM-dd';
 const MONTH_KEY_FORMAT = 'yyyy-MM';
 const DAY_LABEL_FORMAT = 'EEE d MMM';
+const DAY_MONTH_FORMAT = 'd MMM';
+const DAY_MONTH_YEAR_FORMAT = 'd MMM y';
 const DAY_LABEL_WITH_YEAR_FORMAT = 'EEE d MMM y';
 
 /**
@@ -47,6 +49,14 @@ export class DateUtils {
       withYear ? DAY_LABEL_WITH_YEAR_FORMAT : DAY_LABEL_FORMAT,
       APP_LOCALE
     );
+  }
+
+  /**
+   * "17 Sept" for a date or instant ("17 Sept 2026" with the year, when asked), read in the viewer's
+   * time zone, as the `date` pipe shows it.
+   */
+  public static dayMonth(date: string, withYear = false): string {
+    return formatDate(date, withYear ? DAY_MONTH_YEAR_FORMAT : DAY_MONTH_FORMAT, APP_LOCALE);
   }
 
   /**
