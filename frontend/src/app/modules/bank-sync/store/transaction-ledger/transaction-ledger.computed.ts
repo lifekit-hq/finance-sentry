@@ -2,7 +2,6 @@ import {computed, type Signal} from '@angular/core';
 import {type AsyncStatus} from '@lifekit-hq/core';
 import {type Nullable} from '@lifekit-hq/ui';
 
-import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.utils';
 import {
   type GlobalTransactionDto,
   type TransactionAccountOption,
@@ -91,10 +90,5 @@ export function transactionLedgerComputed(store: StateSignals) {
      * dates; empty while that is not known, so no row is marked on a guess.
      */
     notSpendingIds: computed(() => new Set(scopedSpending()?.notSpendingIds ?? [])),
-    /** The category that took most of that same outflow; the search and category filters do not narrow it. */
-    topCategory: computed(() => {
-      const category = scopedSpending()?.topCategory;
-      return category ? MerchantCategoryUtils.format(category) : null;
-    }),
   };
 }

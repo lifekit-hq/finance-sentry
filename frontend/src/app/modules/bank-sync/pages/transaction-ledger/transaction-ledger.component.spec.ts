@@ -49,7 +49,6 @@ function setup(
   const store = {
     accounts: signal([]),
     outflow: signal<{amount: number; currency: string} | null>(null),
-    topCategory: signal(null),
     categorySpend: signal<unknown[] | null>(null),
     notSpendingIds: signal(new Set<string>()),
     errorMessage: signal(''),
