@@ -62,6 +62,12 @@ the phone's More tab does. Where it is, the split by asset class, sits at the to
 question has one home. Home's page title is Home, matching its tab. Monthly estimates, Subscriptions,
 Watchlist and Decisions take only the shared title, rows and sheets.
 
+Home on a PC keeps net worth and Why it moved in the main column, and puts the stopped-sync banner,
+the period's spending and income, the S&P 500 comparison and the newest unread alert in a 320px
+rail beside them. The approved concept drew that rail at 300px; 320px is the agreed width, because
+the rail is the library's overview template (`cmn-page kind="overview"`), the one rail every lifekit
+dashboard shares, and the library wins on layout.
+
 ## Contents
 
 - [Principles](#principles)
@@ -517,7 +523,7 @@ this change.
 - **Concept.** The grammar at the top is met except for these. Accounts, Transactions, Subscriptions,
   Monthly estimates, Watchlist, Decisions and Alerts take the row shape and open a row's detail in a
   pane from 1280px or a bottom sheet below. The More page lists the pages without a fact per row,
-  waiting on the library's shared fact line. Home's PC rail is the library's 320px rail, not 300px.
+  waiting on the library's shared fact line.
   The Transactions detail has no Change category, and its lead names neither money in nor a
   merchant's spend.
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
