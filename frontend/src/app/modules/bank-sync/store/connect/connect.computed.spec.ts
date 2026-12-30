@@ -79,6 +79,34 @@ describe('connectComputed', () => {
     });
   });
 
+  // The nightly sandbox sync's failure drill: with each provider unreachable, Binance's connect showed the
+  // check-your-keys default and Enable Banking's showed Monobank's.
+  it('errorMessage names the outage when binance cannot be reached', () => {
+    const store = build({
+      hasError: true,
+      errorCode: 'UPSTREAM_UNAVAILABLE',
+      selectedProvider: 'binance',
+    });
+    TestBed.runInInjectionContext(() => {
+      expect(connectComputed(store).errorMessage()).toBe(
+        'Could not reach the provider. This is usually temporary — try again in a minute.'
+      );
+    });
+  });
+
+  it('errorMessage names the outage when enable banking cannot be reached', () => {
+    const store = build({
+      hasError: true,
+      errorCode: 'ENABLEBANKING_UNAVAILABLE',
+      selectedProvider: 'enablebanking',
+    });
+    TestBed.runInInjectionContext(() => {
+      expect(connectComputed(store).errorMessage()).toBe(
+        'Could not reach Enable Banking. This is usually temporary — try again in a minute.'
+      );
+    });
+  });
+
   it('errorMessage resolves the real backend ALREADY_CONNECTED code for binance', () => {
     const store = build({
       hasError: true,

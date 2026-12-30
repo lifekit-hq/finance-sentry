@@ -55,6 +55,10 @@ export const ERROR_MESSAGES_REGISTRY: ErrorMessagesMap = {
     'IBKR could not run this Flex query. Check the token and query ID, and that it is an Activity Flex Query.',
   IBKR_GATEWAY_UNAVAILABLE:
     'Could not reach the IBKR gateway. This is usually temporary — try again in a minute.',
+  ENABLEBANKING_UNAVAILABLE:
+    'Could not reach Enable Banking. This is usually temporary — try again in a minute.',
+  UPSTREAM_UNAVAILABLE:
+    'Could not reach the provider. This is usually temporary — try again in a minute.',
   INZHUR_SESSION_REQUIRED: 'Paste the value of the refreshToken cookie from inzhur.reit.',
   INZHUR_SESSION_INVALID:
     "That doesn't look like a refreshToken cookie. Copy only its Value from DevTools and paste it again.",

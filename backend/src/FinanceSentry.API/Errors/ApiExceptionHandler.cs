@@ -15,6 +15,9 @@ using Npgsql;
 /// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
+    /// <summary>The code of a request whose call to a provider could not connect; the SPA's message registry keys on it.</summary>
+    private const string UpstreamUnavailableCode = "UPSTREAM_UNAVAILABLE";
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -57,6 +60,15 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             new ApiErrorBody("Database unavailable. Try again in 1 minute.", "DATABASE_ERROR")),
         OperationCanceledException => (
             ClientClosedRequestStatusCode, new ApiErrorBody("Request was cancelled.", "REQUEST_CANCELLED")),
+        // An outbound call that got no answer at all: the bank, exchange or data source is down or unreachable, which
+        // the person can only wait out. A call that got a status was answered, and its own client maps that answer.
+        HttpRequestException
+        {
+            StatusCode: null,
+            HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError,
+        } => (
+            StatusCodes.Status503ServiceUnavailable,
+            new ApiErrorBody("The provider could not be reached. Try again in a minute.", UpstreamUnavailableCode)),
         _ => (
             StatusCodes.Status500InternalServerError,
             new ApiErrorBody("An unexpected error occurred. Please try again.", "INTERNAL_ERROR")),
