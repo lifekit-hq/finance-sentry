@@ -27,9 +27,12 @@
         } @else {
           <span class="font-semibold text-text-primary">{{ rec.ticker }}</span>
         }
-        <span class="text-cmn-xs text-text-secondary">
-          {{ rec.origin === 'Rules' ? 'Rule check' : 'Ledger' }} ·
-          {{ triggerLabel[rec.triggerKind] }}
+        <span
+          class="flex flex-wrap gap-x-cmn-3 text-cmn-xs text-text-secondary"
+          data-testid="recommendation-facts"
+        >
+          <span>{{ rec.origin === 'Rules' ? 'Rule check' : 'Ledger' }}</span>
+          <span>{{ triggerLabel[rec.triggerKind] }}</span>
         </span>
       </div>
       <span class="text-cmn-xs text-text-secondary" data-testid="recommendation-confidence">

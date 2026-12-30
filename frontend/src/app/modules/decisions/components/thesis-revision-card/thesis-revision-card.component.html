@@ -17,8 +17,12 @@
         } @else {
           <span class="font-semibold text-text-primary">{{ rev.ticker }}</span>
         }
-        <span class="text-cmn-xs text-text-secondary">
-          {{ rev.proposedBy }} · {{ rev.createdAt | date: 'mediumDate' }}
+        <span
+          class="flex flex-wrap gap-x-cmn-3 text-cmn-xs text-text-secondary"
+          data-testid="thesis-revision-facts"
+        >
+          <span>{{ rev.proposedBy }}</span>
+          <span>{{ rev.createdAt | date: 'mediumDate' }}</span>
         </span>
       </div>
       <span class="text-cmn-xs text-text-secondary" data-testid="thesis-revision-expires">

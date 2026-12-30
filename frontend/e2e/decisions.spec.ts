@@ -142,6 +142,23 @@ test.describe('Decisions queue', () => {
     ).toBeVisible();
   });
 
+  // The clean-screen rules write a small heading in sentence case, never in capitals.
+  test('the confirm sheet names where to place the order in sentence case', async ({page}) => {
+    await page.goto('/ledger/decisions?decision=rec-dram');
+
+    await page
+      .getByTestId('decision-actions')
+      .getByTestId('recommendation-confirm')
+      .getByRole('button')
+      .click();
+
+    // Rendered text, so a CSS text-transform would show in it.
+    await expect(page.getByTestId('decision-sheet').locator('#decision-order-heading')).toHaveText(
+      'Order to place at IBKR',
+      {useInnerText: true}
+    );
+  });
+
   test('rejecting asks for the real reason and keeps it', async ({page}) => {
     const writes = trackWrites(page);
     await page.goto('/ledger/decision/rec-dram');

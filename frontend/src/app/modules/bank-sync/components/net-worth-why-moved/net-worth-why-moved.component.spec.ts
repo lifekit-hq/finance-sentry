@@ -59,8 +59,12 @@ const text = (el: Element | null | undefined): string =>
   el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('NetWorthWhyMovedComponent', () => {
+  // The period stands apart from the title by a gap, never a dot (docs/design/patterns.md, Row).
   it('names the window it explains', () => {
-    expect(text(render(bridge()).querySelector('h2'))).toBe('Why it moved · Last 3 months');
+    const heading = render(bridge()).querySelector('h2');
+
+    expect(text(heading)).toBe('Why it moved Last 3 months');
+    expect(text(heading?.querySelector('span'))).toBe('Last 3 months');
   });
 
   it('reads the move as what you saved and markets, then the change', () => {

@@ -118,8 +118,8 @@ test.describe('Live smoke — deployed stack', () => {
   test('login lands on a populated dashboard', async () => {
     // The smoke account has a seeded bank account — the empty state must not show.
     await expect(page.getByText('Connect your first account')).not.toBeVisible();
-    // Exact: the "Why it moved" heading also carries the period, as "· Last 3 months".
-    await expect(page.getByText('Last 3 months', {exact: true})).toBeVisible();
+    // By its test id: the "Why it moved" heading names the same period in the same words.
+    await expect(page.getByTestId('home-period')).toHaveText('Last 3 months');
     await expect(page.getByRole('link', {name: 'View income details'})).toBeVisible();
     await expect(page.getByRole('link', {name: 'View spending details'})).toBeVisible();
   });
