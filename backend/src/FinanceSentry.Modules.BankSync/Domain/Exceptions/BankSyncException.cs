@@ -23,6 +23,13 @@ public class BankSyncException : ApiException
 public class AccountNotFoundException(Guid accountId)
     : BankSyncException("ACCOUNT_NOT_FOUND", $"Account {accountId} not found.", 404);
 
+/// <summary>
+/// The person has no bank link of this provider with the given id. Only this answers 404 from the institution
+/// disconnect: any other failure there, such as a database timeout, reaches the API's error handler as itself.
+/// </summary>
+public class InstitutionNotFoundException(string provider)
+    : BankSyncException("INSTITUTION_NOT_FOUND", $"No {provider} institution found for the given id.", 404);
+
 public class SyncAlreadyRunningException()
     : BankSyncException("SYNC_ALREADY_RUNNING", "A sync is already in progress for this account.", 409);
 

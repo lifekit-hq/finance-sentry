@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.BankSync.Application.Commands;
 
 using FinanceSentry.Core.Cqrs;
 using FinanceSentry.Core.Interfaces;
+using FinanceSentry.Modules.BankSync.Domain.Exceptions;
 using FinanceSentry.Modules.BankSync.Domain.Repositories;
 using FinanceSentry.Modules.BankSync.Infrastructure.Jobs;
 using Hangfire;
@@ -33,7 +34,7 @@ public sealed class DisconnectInstitutionCommandHandler(
         var childAccounts = await ResolveChildAccountsAsync(provider, command.UserId, command.InstitutionId, ct);
         if (childAccounts.Count == 0 && !await ParentExistsAsync(provider, command.UserId, command.InstitutionId, ct))
         {
-            throw new InvalidOperationException($"No {provider} institution found for the given id.");
+            throw new InstitutionNotFoundException(provider);
         }
 
         foreach (var account in childAccounts)

@@ -298,16 +298,9 @@ public class BankSyncController(
     public async Task<IActionResult> DisconnectInstitution(string provider, Guid institutionId, CancellationToken ct)
     {
         var userId = User.RequireUserId();
-        try
-        {
-            var result = await disconnectInstitutionHandler.Handle(
-                new DisconnectInstitutionCommand(userId, provider, institutionId), ct);
-            return Ok(new { removedAccounts = result.RemovedAccounts });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return NotFound(new ApiErrorBody(ex.Message, "INSTITUTION_NOT_FOUND"));
-        }
+        var result = await disconnectInstitutionHandler.Handle(
+            new DisconnectInstitutionCommand(userId, provider, institutionId), ct);
+        return Ok(new { removedAccounts = result.RemovedAccounts });
     }
 
     // ── DELETE /api/accounts/{accountId} ── T309-A ───────────────────────────
