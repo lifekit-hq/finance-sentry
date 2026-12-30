@@ -22,6 +22,7 @@ using Xunit;
 /// showed with the mechanism <c>IExceptionHandlerFeature</c>. The requests go through a host with the api's own
 /// tracker, log and error-handling setup, and the SDK sends to a transport that keeps what would be sent.
 /// </summary>
+[Collection(SentryCollection.Name)]
 public sealed class ApiExceptionReportingTests
 {
     private const string Dsn = "http://0123456789abcdef0123456789abcdef@bugsink.invalid:8000/1";
