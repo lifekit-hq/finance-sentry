@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, input} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
 import {AlertItemComponent} from '@lifekit-hq/ui';
 import {type Alert} from '@shared/models/alert/alert.model';
@@ -29,9 +29,11 @@ export class TopAlertComponent {
 
   public readonly store = inject(TopAlertStore);
   public readonly alertsRoute = AppRoute.Alerts;
+  /** Home's banner already says a connection stopped: a sync-failure alert would say it a second time. */
+  public readonly syncProblemShown = input(false);
   public readonly row = computed(() => {
     const alert = this.store.alert();
-    if (!alert) {
+    if (!alert || (this.syncProblemShown() && alert.type === 'SyncFailure')) {
       return null;
     }
     const meta = AlertTypeUtils.meta(alert.type);

@@ -79,8 +79,8 @@ async function mockApis(page: Page, failing: 'dashboard' | 'history') {
 
 async function pick1Y(page: Page): Promise<void> {
   await page
-    .getByRole('group', {name: 'History range'})
-    .getByRole('button', {name: '1Y', exact: true})
+    .getByRole('radiogroup', {name: 'History range'})
+    .getByRole('radio', {name: '1Y', exact: true})
     .click();
 }
 
