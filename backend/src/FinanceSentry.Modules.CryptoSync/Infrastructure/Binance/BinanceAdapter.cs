@@ -635,7 +635,8 @@ public sealed class BinanceAdapter : ICryptoExchangeAdapter
             var response = await fetch(page, ct);
             if (!response.Success || !string.Equals(response.Code, FiatSuccessCode, StringComparison.Ordinal))
             {
-                throw new BinanceException(response.Message ?? $"Binance fiat history refused with code {response.Code}.");
+                // Binance's own message stays out, as in BinanceHttpClient's failures: only its code is kept.
+                throw new BinanceException($"Binance fiat history refused with code {response.Code}.");
             }
 
             var data = response.Data ?? [];
