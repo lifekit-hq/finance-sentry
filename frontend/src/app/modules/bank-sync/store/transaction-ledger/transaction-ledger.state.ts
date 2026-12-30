@@ -1,5 +1,6 @@
 import {type Nullable} from '@lifekit-hq/ui';
 
+import {type MerchantSpend} from '../../models/dashboard/merchant-spend.model';
 import {type SpendingSummary} from '../../models/dashboard/spending-summary.model';
 import {
   type GlobalTransactionDto,
@@ -16,6 +17,19 @@ export interface OutflowScope {
 
 export interface ScopedSpending extends OutflowScope, SpendingSummary {}
 
+/** The open detail's merchant line: the spend at that row's merchant from `from` through today. */
+export interface MerchantSpendRequest {
+  transactionId: string;
+  from: string;
+}
+
+/** A merchant line with the row it was read for, so a late answer never shows under another row. */
+export interface MerchantSpendFor {
+  transactionId: string;
+  /** Null when the server has nothing to say: a transfer, or a row with no merchant. */
+  spend: Nullable<MerchantSpend>;
+}
+
 export interface TransactionLedgerState {
   transactions: GlobalTransactionDto[];
   totalCount: number;
@@ -25,6 +39,8 @@ export interface TransactionLedgerState {
   lastSyncedAt: Nullable<number>;
   /** The summary line's outflow and top category, read for the account and dates in `scope`. */
   spending: Nullable<ScopedSpending>;
+  /** The open detail's merchant line; null until its answer lands. */
+  merchantSpend: Nullable<MerchantSpendFor>;
   /** Server-side filter: a single account, or null for all. */
   accountId: Nullable<string>;
   /** Server-side filter: credits (In), debits (Out), or null for all. */
@@ -52,6 +68,7 @@ export const initialTransactionLedgerState: TransactionLedgerState = {
   offset: 0,
   lastSyncedAt: null,
   spending: null,
+  merchantSpend: null,
   accountId: null,
   transactionType: null,
   categories: [],

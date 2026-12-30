@@ -32,6 +32,14 @@ export interface GetAllTransactionsParams extends PagedRequest {
   search?: string;
 }
 
+/** A Change category answer: `previousCategory` is what to file it under again to undo it (null when it had none). */
+export interface RecategorizeResult {
+  transactionId: string;
+  previousCategory: Nullable<string>;
+  category: string;
+  changed: boolean;
+}
+
 /** One selectable account in the ledger's Account filter. */
 export interface TransactionAccountOption {
   accountId: string;

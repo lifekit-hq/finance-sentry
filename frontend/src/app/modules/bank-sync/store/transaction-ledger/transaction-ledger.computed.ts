@@ -71,6 +71,11 @@ export function transactionLedgerComputed(store: StateSignals) {
       const spending = scopedSpending();
       return spending ? {amount: spending.outflow, currency: spending.currency} : null;
     }),
+    /** Money in over the same account and dates, or null while it is not known. */
+    inflow: computed(() => {
+      const spending = scopedSpending();
+      return spending ? {amount: spending.inflow, currency: spending.currency} : null;
+    }),
     /** Each category's amount and share of that outflow, largest first; null while it is not known. */
     categorySpend: computed(() => {
       const spending = scopedSpending();

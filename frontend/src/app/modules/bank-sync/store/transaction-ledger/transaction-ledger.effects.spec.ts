@@ -1,10 +1,14 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {computed, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {type AsyncStatus} from '@lifekit-hq/core';
+import {ToastService} from '@lifekit-hq/ui';
 import {of, Subject, throwError} from 'rxjs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {type AccountsResponse} from '../../models/bank-account/bank-account.model';
+import {type MerchantSpend} from '../../models/dashboard/merchant-spend.model';
 import {type SpendingSummary} from '../../models/dashboard/spending-summary.model';
 import {
   type GlobalTransactionDto,
@@ -111,6 +115,8 @@ function buildStore(initialOffset = 0, transactions: GlobalTransactionDto[] = []
     setAppendError: vi.fn(),
     setAppendIdle: vi.fn(),
     setSpending: vi.fn(),
+    setMerchantSpend: vi.fn(),
+    setTransactionCategory: vi.fn(),
     setSearch: vi.fn(),
     setAccounts: vi.fn(),
   };
@@ -120,13 +126,25 @@ function buildService() {
   return {
     getAllTransactions: vi.fn(),
     getSpendingSummary: vi.fn(),
+    getMerchantSpend: vi.fn(),
+    recategorizeTransaction: vi.fn(),
     getAccounts: vi.fn(),
   };
 }
 
+const toast = {show: vi.fn()};
+
 function configure(service: ReturnType<typeof buildService>): void {
+  toast.show.mockReset();
   TestBed.configureTestingModule({
-    providers: [{provide: BankSyncService, useValue: service}],
+    providers: [
+      {provide: BankSyncService, useValue: service},
+      {provide: ToastService, useValue: toast},
+      {
+        provide: CategoryStore,
+        useValue: {labelMap: signal({ENTERTAINMENT: 'Entertainment', FOOD_AND_DRINK: 'Food'})},
+      },
+    ],
   });
 }
 
@@ -296,6 +314,7 @@ describe('transactionLedgerEffects', () => {
       topCategory: 'GROCERIES',
       categories: [{category: 'GROCERIES', amount: 1000}],
       notSpendingIds: [],
+      inflow: 2400,
     };
 
     function run(
@@ -360,6 +379,187 @@ describe('transactionLedgerEffects', () => {
       const store = run(scope, service);
 
       expect(store.setSpending).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('watchMerchantSpend', () => {
+    const SPEND: MerchantSpend = {
+      direction: 'out',
+      amount: 42.1,
+      currency: 'EUR',
+      count: 4,
+      from: '2026-06-01',
+    };
+
+    function run(request: ReturnType<typeof signal<{transactionId: string; from: string} | null>>) {
+      const service = buildService();
+      const store = buildStore();
+      configure(service);
+      return {
+        service,
+        store,
+        start: () => {
+          TestBed.runInInjectionContext(() =>
+            transactionLedgerEffects(store).watchMerchantSpend(request)
+          );
+          TestBed.tick();
+        },
+      };
+    }
+
+    it('reads the merchant line for the open row and stores it with that row', () => {
+      const request = signal<{transactionId: string; from: string} | null>({
+        transactionId: 'tx-1',
+        from: '2026-06-01',
+      });
+      const {service, store, start} = run(request);
+      service.getMerchantSpend.mockReturnValue(of(SPEND));
+      start();
+
+      expect(service.getMerchantSpend).toHaveBeenCalledWith('tx-1', '2026-06-01');
+      expect(store.setMerchantSpend).toHaveBeenCalledWith('tx-1', SPEND);
+    });
+
+    it('asks nothing while no detail is open, and nothing twice for the same row', () => {
+      const request = signal<{transactionId: string; from: string} | null>(null);
+      const {service, start} = run(request);
+      service.getMerchantSpend.mockReturnValue(of(SPEND));
+      start();
+      expect(service.getMerchantSpend).not.toHaveBeenCalled();
+
+      request.set({transactionId: 'tx-1', from: '2026-06-01'});
+      TestBed.tick();
+      request.set({transactionId: 'tx-1', from: '2026-06-01'});
+      TestBed.tick();
+      expect(service.getMerchantSpend).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no line when the read fails', () => {
+      const request = signal<{transactionId: string; from: string} | null>({
+        transactionId: 'tx-1',
+        from: '2026-06-01',
+      });
+      const {service, store, start} = run(request);
+      service.getMerchantSpend.mockReturnValue(throwError(() => new Error('boom')));
+      start();
+
+      expect(store.setMerchantSpend).toHaveBeenCalledWith('tx-1', null);
+    });
+  });
+
+  describe('changeCategory', () => {
+    const SUMMARY: SpendingSummary = {
+      outflow: 1000,
+      currency: 'EUR',
+      topCategory: 'FOOD_AND_DRINK',
+      categories: [{category: 'FOOD_AND_DRINK', amount: 1000}],
+      notSpendingIds: [],
+      inflow: 0,
+    };
+
+    function run(service: ReturnType<typeof buildService>) {
+      const store = buildStore();
+      configure(service);
+      service.getSpendingSummary.mockReturnValue(of(SUMMARY));
+      const effects = TestBed.runInInjectionContext(() => transactionLedgerEffects(store));
+      effects.watchSpendingScope(signal({accountId: null, from: '2026-05-01', to: '2026-05-31'}));
+      TestBed.tick();
+      return {store, effects};
+    }
+
+    it('files the row, shows it at once, reads the lead again and offers Undo', () => {
+      const service = buildService();
+      service.recategorizeTransaction.mockReturnValue(
+        of({
+          transactionId: 'tx-1',
+          previousCategory: 'FOOD_AND_DRINK',
+          category: 'ENTERTAINMENT',
+          changed: true,
+        })
+      );
+      const {store, effects} = run(service);
+
+      effects.changeCategory({transactionId: 'tx-1', category: 'ENTERTAINMENT'});
+
+      expect(service.recategorizeTransaction).toHaveBeenCalledWith('tx-1', 'ENTERTAINMENT');
+      expect(store.setTransactionCategory).toHaveBeenCalledWith('tx-1', 'ENTERTAINMENT');
+      expect(service.getSpendingSummary).toHaveBeenCalledTimes(2);
+      expect(service.getSpendingSummary).toHaveBeenLastCalledWith({
+        accountId: null,
+        from: '2026-05-01',
+        to: '2026-05-31',
+      });
+      expect(toast.show).toHaveBeenCalledWith('Filed under Entertainment', 'success', {
+        action: {label: 'Undo', run: expect.any(Function)},
+      });
+    });
+
+    it('files it back under its old category on Undo, and offers no second Undo', () => {
+      const service = buildService();
+      service.recategorizeTransaction
+        .mockReturnValueOnce(
+          of({transactionId: 'tx-1', previousCategory: null, category: 'TRAVEL', changed: true})
+        )
+        .mockReturnValueOnce(
+          of({
+            transactionId: 'tx-1',
+            previousCategory: 'TRAVEL',
+            category: 'UNCATEGORIZED',
+            changed: true,
+          })
+        );
+      const {store, effects} = run(service);
+      effects.changeCategory({transactionId: 'tx-1', category: 'TRAVEL'});
+      const undo = toast.show.mock.calls[0][2] as {action: {run: () => void}};
+
+      undo.action.run();
+
+      expect(service.recategorizeTransaction).toHaveBeenLastCalledWith('tx-1', 'UNCATEGORIZED');
+      expect(store.setTransactionCategory).toHaveBeenLastCalledWith('tx-1', 'UNCATEGORIZED');
+      expect(toast.show).toHaveBeenLastCalledWith('Back under Uncategorized', 'info');
+    });
+
+    it('says why when the server refuses a move that would change the figures', () => {
+      const service = buildService();
+      service.recategorizeTransaction.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {errorCode: 'CATEGORY_AFFECTS_MONEY_FLOW', message: 'refused'},
+            })
+        )
+      );
+      const {store, effects} = run(service);
+
+      effects.changeCategory({transactionId: 'tx-1', category: 'INCOME'});
+
+      expect(store.setTransactionCategory).not.toHaveBeenCalled();
+      expect(toast.show).toHaveBeenCalledWith(
+        'That category would change your money figures, so the transaction keeps its category.',
+        'error'
+      );
+    });
+
+    it('asks to try again when the change fails for another reason, and keeps taking changes', () => {
+      const service = buildService();
+      service.recategorizeTransaction
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({status: 500})))
+        .mockReturnValueOnce(
+          of({
+            transactionId: 'tx-1',
+            previousCategory: 'FOOD_AND_DRINK',
+            category: 'ENTERTAINMENT',
+            changed: true,
+          })
+        );
+      const {store, effects} = run(service);
+
+      effects.changeCategory({transactionId: 'tx-1', category: 'ENTERTAINMENT'});
+      expect(toast.show).toHaveBeenCalledWith("Couldn't change the category. Try again.", 'error');
+
+      effects.changeCategory({transactionId: 'tx-1', category: 'ENTERTAINMENT'});
+      expect(store.setTransactionCategory).toHaveBeenCalledWith('tx-1', 'ENTERTAINMENT');
     });
   });
 

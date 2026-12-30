@@ -17,6 +17,7 @@ import {
   type HistoryRange,
   type NetWorthHistoryResponse,
 } from '../models/dashboard/dashboard.model';
+import {type MerchantSpend} from '../models/dashboard/merchant-spend.model';
 import {type SpendingSummary} from '../models/dashboard/spending-summary.model';
 import {type FlowBreakdown} from '../models/flow-breakdown/flow-breakdown.model';
 import {type NetWorthBridgeResponse} from '../models/net-worth-bridge/net-worth-bridge.model';
@@ -24,6 +25,7 @@ import {SyncStatusResponse, TriggerSyncResponse} from '../models/sync/sync.model
 import {
   type GetAllTransactionsParams,
   type GlobalTransactionsResponse,
+  type RecategorizeResult,
 } from '../models/transaction/transaction.model';
 import {
   type BeginTrueLayerConnectRequest,
@@ -180,6 +182,28 @@ export class BankSyncService extends ApiService {
     return this.http.get<SpendingSummary>(`${environment.apiBaseUrl}/dashboard/spending-summary`, {
       params,
     });
+  }
+
+  /**
+   * The spend at one transaction's merchant from `from` (`YYYY-MM-DD`) through today, every account;
+   * null when there is none to name (a transfer, no merchant, or a row before `from`).
+   */
+  public getMerchantSpend(
+    transactionId: string,
+    from: string
+  ): Observable<Nullable<MerchantSpend>> {
+    return this.http.get<Nullable<MerchantSpend>>(
+      `${environment.apiBaseUrl}/dashboard/merchant-spend`,
+      {params: {transactionId, from}}
+    );
+  }
+
+  /** Files a transaction under another category of its change group; the server refuses any other move. */
+  public recategorizeTransaction(
+    transactionId: string,
+    category: string
+  ): Observable<RecategorizeResult> {
+    return this.put<RecategorizeResult>(`transactions/${transactionId}/category`, {category});
   }
 
   public getNetWorthHistory(range: HistoryRange): Observable<NetWorthHistoryResponse> {

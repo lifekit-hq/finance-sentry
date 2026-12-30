@@ -1,22 +1,34 @@
 import {inject, type Signal} from '@angular/core';
-import {type AsyncStatus} from '@lifekit-hq/core';
-import {type Nullable} from '@lifekit-hq/ui';
+import {type AsyncStatus, extractErrorCode} from '@lifekit-hq/core';
+import {type Nullable, ToastService} from '@lifekit-hq/ui';
 import {rxMethod} from '@ngrx/signals/rxjs-interop';
 import {
   catchError,
+  concatMap,
   debounceTime,
   distinctUntilChanged,
+  EMPTY,
   exhaustMap,
   filter,
   of,
   pipe,
+  startWith,
   Subject,
   switchMap,
   takeUntil,
   tap,
 } from 'rxjs';
 
+import {UNCATEGORIZED_KEY} from '../../../../shared/constants/category/category.constants';
+import {CategoryStore} from '../../../../shared/store/categories/categories.store';
+import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.utils';
 import {StoreErrorUtils} from '../../../../shared/utils/store-error.utils';
+import {
+  CATEGORY_AFFECTS_MONEY_FLOW,
+  CATEGORY_CHANGE_FAILED_MESSAGE,
+  CATEGORY_CHANGE_REFUSED_MESSAGE,
+} from '../../constants/category-change/category-change.constants';
+import {type MerchantSpend} from '../../models/dashboard/merchant-spend.model';
 import {
   type GetAllTransactionsParams,
   type GlobalTransactionDto,
@@ -28,7 +40,12 @@ import {LedgerFilterUtils} from '../../utils/ledger-filter.utils';
 import {OutflowUtils} from '../../utils/outflow.utils';
 import {TransactionGroupUtils} from '../../utils/transaction-group.utils';
 import {type LedgerFilter} from './transaction-ledger.computed';
-import {type OutflowScope, PAGE_SIZE, type ScopedSpending} from './transaction-ledger.state';
+import {
+  type MerchantSpendRequest,
+  type OutflowScope,
+  PAGE_SIZE,
+  type ScopedSpending,
+} from './transaction-ledger.state';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -68,6 +85,15 @@ interface EffectsStore {
   setAppendError: (errorCode: Nullable<string>) => void;
   setAppendIdle: () => void;
   setSpending: (spending: Nullable<ScopedSpending>) => void;
+  setMerchantSpend: (transactionId: string, spend: Nullable<MerchantSpend>) => void;
+  setTransactionCategory: (transactionId: string, category: string) => void;
+}
+
+/** A Change category step: `undo` files the row back where it was, so it offers no Undo of its own. */
+interface CategoryMove {
+  transactionId: string;
+  category: string;
+  undo?: boolean;
 }
 
 function pageParams(store: EffectsStore, offset: number): GetAllTransactionsParams {
@@ -85,6 +111,14 @@ function pageParams(store: EffectsStore, offset: number): GetAllTransactionsPara
 
 export function transactionLedgerEffects(store: EffectsStore) {
   const bankSyncService = inject(BankSyncService);
+  const categoryStore = inject(CategoryStore);
+  const toast = inject(ToastService);
+
+  /** A category change moves amounts between the lead's categories, so the summary is read again. */
+  const spendingChanged$ = new Subject<void>();
+
+  const categoryLabel = (key: string): string =>
+    categoryStore.labelMap()[key] ?? MerchantCategoryUtils.format(key);
 
   /**
    * The first page replaces the rows when it lands; until then the previous rows stay on screen
@@ -148,6 +182,48 @@ export function transactionLedgerEffects(store: EffectsStore) {
     )
   );
 
+  /**
+   * Files a row under another category of its group, then offers Undo, which files it back. Moves
+   * run one after another, so an Undo never lands before the change it undoes.
+   */
+  const changeCategory = rxMethod<CategoryMove>(
+    pipe(
+      concatMap(move =>
+        bankSyncService.recategorizeTransaction(move.transactionId, move.category).pipe(
+          tap(result => {
+            store.setTransactionCategory(move.transactionId, result.category);
+            spendingChanged$.next();
+            if (move.undo) {
+              toast.show(`Back under ${categoryLabel(result.category)}`, 'info');
+            } else if (result.changed) {
+              const previous = result.previousCategory ?? UNCATEGORIZED_KEY;
+              toast.show(`Filed under ${categoryLabel(result.category)}`, 'success', {
+                action: {
+                  label: 'Undo',
+                  run: () =>
+                    changeCategory({
+                      transactionId: move.transactionId,
+                      category: previous,
+                      undo: true,
+                    }),
+                },
+              });
+            }
+          }),
+          catchError((error: unknown) => {
+            toast.show(
+              extractErrorCode(error) === CATEGORY_AFFECTS_MONEY_FLOW
+                ? CATEGORY_CHANGE_REFUSED_MESSAGE
+                : CATEGORY_CHANGE_FAILED_MESSAGE,
+              'error'
+            );
+            return EMPTY;
+          })
+        )
+      )
+    )
+  );
+
   const load = (): void => {
     fetchFirstPage();
   };
@@ -170,21 +246,47 @@ export function transactionLedgerEffects(store: EffectsStore) {
       )
     ),
     /**
-     * Reads the summary line's outflow and top category for the account and dates on screen. The
-     * server answers in the base currency with transfers left out, so every scope is one request;
-     * the search and category filters narrow the rows, not this line.
+     * Reads the lead's outflow, money in and categories for the account and dates on screen, and
+     * again after a category change. The server answers in the base currency with transfers left
+     * out, so every scope is one request; the search and category filters narrow the rows, not this
+     * line.
      */
     watchSpendingScope: rxMethod<OutflowScope>(
       pipe(
         distinctUntilChanged(OutflowUtils.sameScope),
         switchMap(scope =>
-          bankSyncService.getSpendingSummary(scope).pipe(
-            tap(summary => store.setSpending({...scope, ...summary})),
-            catchError(() => of(null))
+          spendingChanged$.pipe(
+            startWith(undefined),
+            switchMap(() =>
+              bankSyncService.getSpendingSummary(scope).pipe(
+                tap(summary => store.setSpending({...scope, ...summary})),
+                catchError(() => of(null))
+              )
+            )
           )
         )
       )
     ),
+    /**
+     * Reads the open detail's merchant line for the row it names; a new row drops the answer still
+     * in flight for the last one. A failed read shows no line, as an empty answer does.
+     */
+    watchMerchantSpend: rxMethod<Nullable<MerchantSpendRequest>>(
+      pipe(
+        distinctUntilChanged(
+          (a, b) => a?.transactionId === b?.transactionId && a?.from === b?.from
+        ),
+        switchMap(request =>
+          request
+            ? bankSyncService.getMerchantSpend(request.transactionId, request.from).pipe(
+                catchError(() => of(null)),
+                tap(spend => store.setMerchantSpend(request.transactionId, spend))
+              )
+            : EMPTY
+        )
+      )
+    ),
+    changeCategory,
     /** Asked by the infinite list when its end is in reach, and by its Try again. */
     loadMore: (): void => {
       fetchNextPage();

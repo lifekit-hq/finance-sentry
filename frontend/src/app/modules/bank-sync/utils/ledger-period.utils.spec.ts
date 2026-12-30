@@ -99,4 +99,28 @@ describe('LedgerPeriodUtils', () => {
       ]);
     });
   });
+
+  describe('merchantSince', () => {
+    it('counts from the oldest month chip for a row inside the chips', () => {
+      expect(LedgerPeriodUtils.merchantSince('2026-08-03', now)).toBe('2026-06-01');
+      expect(LedgerPeriodUtils.merchantSince('2026-06-30T18:00:00Z', now)).toBe('2026-06-01');
+    });
+
+    it('counts from the month of the row when the row is older', () => {
+      expect(LedgerPeriodUtils.merchantSince('2026-02-14T09:12:00Z', now)).toBe('2026-02-01');
+    });
+
+    it('reaches back across a new year', () => {
+      expect(
+        LedgerPeriodUtils.merchantSince('2027-01-04', new Date('2027-01-05T09:00:00.000Z'))
+      ).toBe('2026-11-01');
+    });
+  });
+
+  describe('sinceLabel', () => {
+    it('names the month, and the year only when it is not this one', () => {
+      expect(LedgerPeriodUtils.sinceLabel('2026-06-01', now)).toBe('since June');
+      expect(LedgerPeriodUtils.sinceLabel('2025-11-01', now)).toBe('since November 2025');
+    });
+  });
 });

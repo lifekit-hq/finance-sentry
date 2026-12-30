@@ -38,6 +38,7 @@ const service = {
   getAllTransactions: vi.fn(() => NEVER),
   getSpendingSummary: vi.fn((): Observable<SpendingSummary> => NEVER),
   getAccounts: vi.fn(() => NEVER),
+  recategorizeTransaction: vi.fn(),
 };
 
 async function open(url: string) {
@@ -379,6 +380,7 @@ describe('TransactionLedgerStore spending insight', () => {
       {category: 'UNCATEGORIZED', amount: 250},
     ],
     notSpendingIds: [],
+    inflow: 2400,
   };
 
   it('reads the outflow for the account and dates on screen', async () => {
@@ -420,10 +422,51 @@ describe('TransactionLedgerStore spending insight', () => {
     expect(store.outflow()).toEqual({amount: 1000, currency: 'EUR'});
   });
 
+  it('names the money in over the same account and dates', async () => {
+    service.getSpendingSummary.mockReturnValue(of(SUMMARY));
+
+    const {store} = await open(`/transactions?account=acc-1&from=${DATE_FROM}&to=${DATE_TO}`);
+
+    expect(store.inflow()).toEqual({amount: 2400, currency: 'EUR'});
+  });
+
   it('is unknown until the server has answered', async () => {
     const {store} = await open('/transactions');
 
     expect(store.outflow()).toBeNull();
+    expect(store.inflow()).toBeNull();
+  });
+
+  it('moves a changed row to its new category and reads the categories again', async () => {
+    service.getSpendingSummary.mockReturnValue(of(SUMMARY));
+    const {store} = await open('/transactions');
+    const row = {transactionId: 'tx-1', merchantCategory: 'FOOD_AND_DRINK'};
+    service.getAllTransactions.mockReturnValueOnce(
+      of({
+        items: [row, {transactionId: 'tx-2', merchantCategory: 'FOOD_AND_DRINK'}],
+        totalCount: 2,
+        offset: 0,
+        limit: 50,
+        hasMore: false,
+      }) as never
+    );
+    store.load();
+    service.recategorizeTransaction.mockReturnValue(
+      of({
+        transactionId: 'tx-1',
+        previousCategory: 'FOOD_AND_DRINK',
+        category: 'ENTERTAINMENT',
+        changed: true,
+      })
+    );
+
+    store.changeCategory({transactionId: 'tx-1', category: 'ENTERTAINMENT'});
+
+    expect(store.transactions().map(t => t.merchantCategory)).toEqual([
+      'ENTERTAINMENT',
+      'FOOD_AND_DRINK',
+    ]);
+    expect(service.getSpendingSummary).toHaveBeenCalledTimes(2);
   });
 
   it('drops the figure of another account while the new account is read', async () => {

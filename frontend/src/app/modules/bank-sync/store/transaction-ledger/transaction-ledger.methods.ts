@@ -1,6 +1,7 @@
 import {type Nullable} from '@lifekit-hq/ui';
 import {patchState, type WritableStateSource} from '@ngrx/signals';
 
+import {type MerchantSpend} from '../../models/dashboard/merchant-spend.model';
 import {
   type GlobalTransactionDto,
   type TransactionAccountOption,
@@ -63,6 +64,17 @@ export function transactionLedgerMethods(store: WritableStateSource<TransactionL
     },
     setSpending(spending: Nullable<ScopedSpending>): void {
       patchState(store, {spending});
+    },
+    setMerchantSpend(transactionId: string, spend: Nullable<MerchantSpend>): void {
+      patchState(store, {merchantSpend: {transactionId, spend}});
+    },
+    /** The row as the server filed it, so the list and the open detail show the new category at once. */
+    setTransactionCategory(transactionId: string, category: string): void {
+      patchState(store, state => ({
+        transactions: state.transactions.map(t =>
+          t.transactionId === transactionId ? {...t, merchantCategory: category} : t
+        ),
+      }));
     },
     /** A blank box reads as no search, so it never reaches the `q` query param. */
     setSearch(search: string): void {
