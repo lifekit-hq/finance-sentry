@@ -101,6 +101,18 @@ describe('RecommendationCardComponent', () => {
     ]);
   });
 
+  // The design concept keeps facts apart by a gap, never a dot (docs/design/patterns.md, Row).
+  it('keeps its origin and trigger apart by a gap, not a dot', () => {
+    const {host} = render(mkRecommendation({origin: 'Rules'}));
+    const facts = host.querySelector('[data-testid="recommendation-facts"]');
+
+    expect(Array.from(facts?.children ?? [], fact => fact.textContent?.trim())).toEqual([
+      'Rule check',
+      'Risk rule breached',
+    ]);
+    expect(facts?.textContent).not.toContain('·');
+  });
+
   it('shows no evidence section when none is cited', () => {
     const {host} = render(mkRecommendation());
 

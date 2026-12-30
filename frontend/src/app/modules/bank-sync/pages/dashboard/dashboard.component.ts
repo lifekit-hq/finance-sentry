@@ -173,27 +173,32 @@ const STATIC_PLACEHOLDER_CLASS = 'after:hidden';
               @if (store.isFirstLoad() || store.isHistoryFirstLoad()) {
                 <cmn-skeleton [className]="eitherPlaceholder()" height="1rem" width="40%" />
               } @else if (store.netWorthChangeFormatted()) {
+                @let percent = store.netWorthChangePercentFormatted();
+                <!-- A long scope note gives way first: the change and its period stay whole. -->
                 <p
                   [class]="changeClass()"
-                  class="block min-w-0 truncate font-label text-cmn-sm font-medium leading-5"
+                  class="flex min-w-0 items-center gap-x-cmn-3 overflow-hidden whitespace-nowrap font-label text-cmn-sm font-medium leading-5"
                   data-testid="net-worth-change"
                 >
-                  <span class="font-normal text-text-secondary">Change</span>
-                  {{ store.netWorthChangeFormatted() }}
-                  @if (store.netWorthChangePercentFormatted()) {
-                    ({{ store.netWorthChangePercentFormatted() }})
-                  } @else if (store.netWorthScopeNote()) {
+                  <span class="shrink-0">
+                    <span class="font-normal text-text-secondary">Change</span>
+                    {{ store.netWorthChangeFormatted() }}
+                    @if (percent) {
+                      ({{ percent }})
+                    }
+                  </span>
+                  @if (!percent && store.netWorthScopeNote()) {
                     <span
                       [attr.title]="store.netWorthScopeNote()"
                       [attr.aria-label]="store.netWorthScopeNote()"
-                      class="font-normal text-text-secondary"
+                      class="min-w-0 truncate font-normal text-text-secondary"
                       data-testid="net-worth-scope-note"
-                      >· {{ store.netWorthScopeNote() }}</span
+                      >{{ store.netWorthScopeNote() }}</span
                     >
                   }
-                  <span class="font-normal text-text-secondary"
-                    >· {{ store.scrubDateFormatted() ?? rangeLabel() }}</span
-                  >
+                  <span class="shrink-0 font-normal text-text-secondary">{{
+                    store.scrubDateFormatted() ?? rangeLabel()
+                  }}</span>
                 </p>
               } @else if (store.netWorthChangeUnavailable()) {
                 <p
@@ -303,7 +308,9 @@ const STATIC_PLACEHOLDER_CLASS = 'after:hidden';
       @if (railShown()) {
         <div cmnPageRail>
           <div class="mb-cmn-3 flex items-baseline justify-between">
-            <span class="text-cmn-sm font-medium text-text-secondary">{{ tileHeading() }}</span>
+            <span class="text-cmn-sm font-medium text-text-secondary" data-testid="home-period">{{
+              tileHeading()
+            }}</span>
             <a
               [routerLink]="breakdownRoute"
               [queryParams]="breakdownParams()"

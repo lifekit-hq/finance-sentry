@@ -50,6 +50,18 @@ describe('ThesisRevisionCardComponent', () => {
     expect(text('thesis-revision-expires')).toBe('Expires Nov 24, 2026');
   });
 
+  // The design concept keeps facts apart by a gap, never a dot (docs/design/patterns.md, Row).
+  it('keeps its proposer and day apart by a gap, not a dot', () => {
+    const {host} = render(revision());
+    const facts = host.querySelector('[data-testid="thesis-revision-facts"]');
+
+    expect(Array.from(facts?.children ?? [], fact => fact.textContent?.trim())).toEqual([
+      'Ledger',
+      'Nov 10, 2026',
+    ]);
+    expect(facts?.textContent).not.toContain('·');
+  });
+
   it('puts the thesis text before and after side by side', () => {
     const {text} = render(revision());
 

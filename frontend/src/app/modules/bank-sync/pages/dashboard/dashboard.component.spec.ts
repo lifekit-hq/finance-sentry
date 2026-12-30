@@ -187,7 +187,10 @@ describe('DashboardComponent range presets', () => {
     }).el;
     const change = el.querySelector('[data-testid="net-worth-change"]');
 
-    expect(change?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Change +$320 (+3.2%) · 3M');
+    // The change and its period stand apart by a gap, never a dot (docs/design/patterns.md, Row).
+    expect(
+      Array.from(change?.children ?? [], part => part.textContent?.replace(/\s+/g, ' ').trim())
+    ).toEqual(['Change +$320 (+3.2%)', '3M']);
     expect(el.querySelector('[data-testid="net-worth-invested-change"]')).toBeNull();
     expect(el.querySelector('[data-testid="net-worth-invested-change-slot"]')).toBeNull();
     expect(el.textContent).not.toContain('Invested change');

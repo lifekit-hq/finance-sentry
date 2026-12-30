@@ -68,7 +68,8 @@ for (const [name, viewport] of [
       await expect(change).toContainText('+$3,000');
       await expect(change).not.toContainText('%');
       const note = page.getByTestId('net-worth-scope-note');
-      await expect(note).toContainText('Includes newly linked accounts');
+      // Exact: the note stands apart from the change by a gap, never a dot (design concept, Row).
+      await expect(note).toHaveText('Includes newly linked accounts');
       await expect(note).toHaveAttribute('title', 'Includes newly linked accounts');
       await expect(note).toHaveAttribute('aria-label', 'Includes newly linked accounts');
     });

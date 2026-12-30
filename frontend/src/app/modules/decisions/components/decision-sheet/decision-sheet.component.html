@@ -18,10 +18,7 @@
     @if (recommendation.orderText | orderLines; as lines) {
       @if (lines.length > 0) {
         <section class="flex flex-col gap-cmn-2" aria-labelledby="decision-order-heading">
-          <h3
-            id="decision-order-heading"
-            class="text-cmn-xs font-semibold uppercase tracking-widest text-text-secondary"
-          >
+          <h3 id="decision-order-heading" class="text-cmn-xs font-semibold text-text-secondary">
             Order to place at {{ recommendation | recommendationVenue }}
           </h3>
           <div
