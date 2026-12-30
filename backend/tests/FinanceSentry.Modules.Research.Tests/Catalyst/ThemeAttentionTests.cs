@@ -163,21 +163,24 @@ public sealed class ThemeAttentionTests
         _gdelt.Asked.Should().BeEmpty();
     }
 
+    // A failure of one of the app's own steps is a defect, so it still reaches the error tracker at Error, unlike GDELT not answering.
     [Fact]
-    public async Task Job_WhenTheRefreshFails_LogsTheJobNameTheStepAndTheException()
+    public async Task Job_WhenItsOwnStepFails_LogsTheJobNameTheStepAndTheExceptionAtError()
     {
         await _h.ListAsync("theme:memory", "MU");
-        _gdelt.Failing.Add("HBM memory");
-        _gdelt.Failing.Add("DRAM prices");
+        _gdelt.ByPhrase["HBM memory"] = Series(new DateOnly(2026, 11, 15), 5);
+        var refresher = new ThemeAttentionRefresher(
+            _h.Reference, _gdelt, new ThrowingRepository(), Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Options.Options.Create(new ReferenceUniverseOptions()), _h.Clock, NullLogger<ThemeAttentionRefresher>.Instance);
         var log = new RecordingLogger<ThemeAttentionRefreshJob>();
-        var job = new ThemeAttentionRefreshJob(Refresher(Options()), log);
+        var job = new ThemeAttentionRefreshJob(refresher, log);
 
         var act = () => job.ExecuteAsync();
 
         await act.Should().ThrowAsync<ThemeAttentionRefreshException>();
         var entry = log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error).Subject;
-        entry.Message.Should().Contain("ThemeAttentionRefreshJob").And.Contain("fetch-volume").And.Contain("could not read 2 of 2");
-        entry.Exception.Should().BeOfType<ThemeAttentionRefreshException>();
+        entry.Message.Should().Contain("ThemeAttentionRefreshJob").And.Contain("store-volume").And.Contain("db down");
+        entry.Exception.Should().BeOfType<ThemeAttentionRefreshException>().Which.InnerException.Should().BeOfType<TimeoutException>();
     }
 
     // Issue 1554: GDELT answers only a minority of this host's requests, so a run rarely reads every phrase. The retry used to
@@ -238,6 +241,47 @@ public sealed class ThemeAttentionTests
         retry.Attempts.Should().Be(ThemeAttentionRefreshJob.RetryAttempts).And.BeGreaterThanOrEqualTo(5);
     }
 
+    // Reported by the error tracker: GDELT answered HTTP 429 to every try of a phrase and the refresher logged it at Error, which
+    // the tracker reports as a defect. GDELT not answering is the provider's soft failure the job's retries are for, so nothing on
+    // that path reaches Error, and the attempt still fails so Hangfire retries it.
+    [Fact]
+    public async Task Job_WhenGdeltKeepsThrottlingAPhrase_FailsTheAttempt_WithoutLoggingAnError()
+    {
+        await _h.ListAsync("theme:memory", "MU");
+        const string Timeline = """{"timeline":[{"series":"Article Count","data":[{"date":"20261112T000000Z","value":7}]}]}""";
+        var http = new ScriptedHttp(url => url.Contains("HBM", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.TooManyRequests, "Please limit requests to one every 5 seconds")
+            : (System.Net.HttpStatusCode.OK, Timeline));
+        var gdeltClock = new AutoAdvanceClock(DateTimeOffset.UnixEpoch);
+        var entries = new List<(LogLevel Level, string Message, Exception? Exception)>();
+        var gdelt = new FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst.GdeltTimelineClient(
+            http, new RequestPacer(TimeSpan.FromSeconds(10), gdeltClock), Microsoft.Extensions.Options.Options.Create(Options()), gdeltClock,
+            new RecordingLogger<FinanceSentry.Modules.Research.Infrastructure.Sources.Catalyst.GdeltTimelineClient>(entries));
+        var refresher = new ThemeAttentionRefresher(
+            _h.Reference, gdelt, new ThemeAttentionRepository(_h.Coverage.Db), Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Options.Options.Create(new ReferenceUniverseOptions()), _h.Clock,
+            new RecordingLogger<ThemeAttentionRefresher>(entries));
+        var job = new ThemeAttentionRefreshJob(refresher, new RecordingLogger<ThemeAttentionRefreshJob>(entries));
+
+        var act = () => job.ExecuteAsync();
+
+        await act.Should().ThrowAsync<ThemeAttentionRefreshException>();
+        entries.Should().NotContain(e => e.Level >= LogLevel.Error);
+        entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("HBM memory") && e.Exception is CatalystFeedException);
+        entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("ThemeAttentionRefreshJob") && e.Message.Contains("fetch-volume"));
+    }
+
+    // The same tracker report: Hangfire logs a job's last failed attempt at Error itself, so a phrase GDELT still refused after the
+    // last retry would reach the tracker through Hangfire's line. The job logs every failed attempt at the level its cause deserves.
+    [Fact]
+    public void Job_LeavesItsFailureLinesToItself_NotToHangfire()
+    {
+        var retry = typeof(ThemeAttentionRefreshJob).GetMethod(nameof(ThemeAttentionRefreshJob.ExecuteAsync))!
+            .GetCustomAttributes(typeof(Hangfire.AutomaticRetryAttribute), false).Cast<Hangfire.AutomaticRetryAttribute>().Single();
+
+        retry.LogEvents.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Refresh_AStoreFailure_NamesTheStoreStep()
     {
@@ -264,9 +308,10 @@ public sealed class ThemeAttentionTests
         public Task<int> PruneAsync(DateOnly before, CancellationToken ct = default) => Task.FromResult(0);
     }
 
-    private sealed class RecordingLogger<T> : ILogger<T>
+    /// <summary>Records what is logged; loggers of several classes given one list record one run in order.</summary>
+    private sealed class RecordingLogger<T>(List<(LogLevel Level, string Message, Exception? Exception)>? entries = null) : ILogger<T>
     {
-        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = entries ?? [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
