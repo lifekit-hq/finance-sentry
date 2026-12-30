@@ -33,7 +33,7 @@
     errorPlacement="above"
     retryable
   >
-    <div skeleton class="space-y-cmn-1" data-testid="candidates-skeleton">
+    <div skeleton class="flex flex-col gap-cmn-1" data-testid="candidates-skeleton">
       @for (row of skeletonRows; track row) {
         <cmn-skeleton height="3.5rem" />
       }

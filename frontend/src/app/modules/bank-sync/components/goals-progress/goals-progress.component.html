@@ -16,7 +16,7 @@
       errorPlacement="above"
       retryable
     >
-      <div skeleton class="space-y-cmn-3">
+      <div skeleton class="flex flex-col gap-cmn-3">
         @for (_ of skeletonRows; track $index) {
           <cmn-skeleton height="3.5rem" />
         }
