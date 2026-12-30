@@ -84,6 +84,19 @@ public class ApiErrorHandlingTests(ErrorHandlingApiFactory factory) : IClassFixt
             new ErrorShape("Database unavailable. Try again in 1 minute.", "DATABASE_ERROR", null));
     }
 
+    // The nightly sandbox sync's failure drill points every provider at a closed local port: the Monobank, Binance
+    // and TrueLayer connects answered a bare 500, which the connect screen read as the person's own mistake.
+    [Fact]
+    public async Task OutboundCallThatCannotConnect_Returns503UpstreamUnavailable()
+    {
+        var response = await factory.CreateClient().GetAsync("/api/v1/error-probe/unreachable-provider");
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        var body = await response.Content.ReadFromJsonAsync<ErrorShape>();
+        body.Should().BeEquivalentTo(new ErrorShape(
+            "The provider could not be reached. Try again in a minute.", "UPSTREAM_UNAVAILABLE", null));
+    }
+
     [Fact]
     public async Task UnauthorizedAccessException_Returns401()
     {
@@ -302,6 +315,15 @@ public class ErrorProbeController : ControllerBase
         "Failed to save.",
         new PostgresException(
             "could not serialize access", "ERROR", "ERROR", PostgresErrorCodes.SerializationFailure));
+
+    // Port 9 is the drill's closed port: nothing listens there, so the connect is refused.
+    [HttpGet("unreachable-provider")]
+    public async Task<IActionResult> UnreachableProvider()
+    {
+        using var client = new HttpClient();
+        using var answer = await client.GetAsync(new Uri("http://127.0.0.1:9/"));
+        return Ok();
+    }
 
     [HttpGet("unauthorized-access")]
     public IActionResult UnauthorizedAccess() => throw new UnauthorizedAccessException();
