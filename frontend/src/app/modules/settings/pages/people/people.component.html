@@ -1,7 +1,9 @@
-<cmn-page kind="list" fill>
-  <p class="text-cmn-sm text-text-secondary">
-    Invite people to this account and manage who can sign in.
-  </p>
+<cmn-page [fill]="viewport.listScrollsInside()" kind="list">
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary">
+      Invite people to this account and manage who can sign in.
+    </p>
+  }
 
   <cmn-page-scroll label="People">
     <div class="space-y-cmn-6">

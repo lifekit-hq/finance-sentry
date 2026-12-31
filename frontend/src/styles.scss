@@ -25,6 +25,15 @@ cmn-page-scroll cmn-list-section h2 {
   box-shadow: 0 -0.25rem 0 0 var(--color-surface-bg);
 }
 
+/* In the phone shell a list page scrolls as one (`ViewportService.listScrollsInside`), so its
+   `cmn-page` is not filled and its `cmn-page-scroll` never scrolls. The kit still makes that region a
+   scroll container with a sticky offset of zero, which would hold the day headings inside a box
+   that never moves; without it they stick under the top bar of the shell's own scroller. */
+cmn-page:not([data-cmn-fill]) cmn-page-scroll {
+  overflow-y: visible;
+  --cmn-sticky-top: inherit;
+}
+
 /* The root stays at the browser's 16px, which the token rem scale assumes; unstyled text reads at
    the ramp's body size (text-cmn-sm). */
 body {

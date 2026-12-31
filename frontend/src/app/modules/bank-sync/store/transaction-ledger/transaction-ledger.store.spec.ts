@@ -204,6 +204,27 @@ describe('TransactionLedgerStore state → URL', () => {
   });
 });
 
+describe('TransactionLedgerStore accounts', () => {
+  const ACCOUNT = {accountId: 'acc-1', bankName: 'Test Bank', accountNumberLast4: '1234'};
+
+  it('says nothing about connected accounts until the accounts read answers', async () => {
+    const {store} = await open('/transactions');
+
+    expect(store.accounts()).toEqual([]);
+    expect(store.noAccounts()).toBe(false);
+  });
+
+  it.each([
+    {answer: [], none: true},
+    {answer: [ACCOUNT], none: false},
+  ])('reads $answer.length connected accounts as none: $none', async ({answer, none}) => {
+    service.getAccounts.mockReturnValueOnce(of({accounts: answer}) as never);
+    const {store} = await open('/transactions');
+
+    expect(store.noAccounts()).toBe(none);
+  });
+});
+
 describe('TransactionLedgerStore async status', () => {
   const ITEM = {transactionId: 'tx-1'};
   const page = {items: [ITEM], totalCount: 1, offset: 0, limit: 50, hasMore: false};

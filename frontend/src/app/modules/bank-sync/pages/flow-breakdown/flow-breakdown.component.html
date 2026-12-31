@@ -1,8 +1,10 @@
-<cmn-page kind="overview" fill>
+<cmn-page [fill]="viewport.listScrollsInside()" kind="overview">
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="mb-cmn-6 flex flex-wrap items-end justify-between gap-cmn-4">
-      <div>
-        @if (store.range(); as range) {
+      <!-- On a phone the month's description is left out; with no box in its place, the stepper
+           starts the row instead of being pushed to its far end. -->
+      @if (store.range(); as range) {
+        <div>
           <p class="text-cmn-sm text-text-secondary" data-testid="breakdown-window">
             Every transaction
             @if (range.from) {
@@ -12,12 +14,14 @@
             }
             and the bucket the savings math put it in
           </p>
-        } @else {
+        </div>
+      } @else if (!viewport.phone()) {
+        <div>
           <p class="text-cmn-sm text-text-secondary">
             Every transaction of the month and the bucket the savings math put it in
           </p>
-        }
-      </div>
+        </div>
+      }
       @if (!store.range()) {
         <cmn-month-stepper
           [value]="monthDate()"

@@ -80,8 +80,9 @@ test.describe('Transaction ledger — filter sheet', () => {
       return route.fulfill(json({items, totalCount: items.length, hasMore: false}));
     });
 
+    // The ledger opens on This month, which its quick chip shows: the old row waits for Clear.
     await page.goto('/transactions');
-    await expect(page.getByTestId('ledger-row')).toHaveCount(4);
+    await expect(page.getByTestId('ledger-row')).toHaveCount(3);
     await expect(page.locator('lk-dismissible-chip')).toHaveCount(0);
 
     await page.getByRole('button', {name: 'Filters', exact: true}).click();

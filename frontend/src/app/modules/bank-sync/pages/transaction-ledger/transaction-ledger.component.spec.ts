@@ -70,6 +70,7 @@ function setup(
     isLoading: signal(false),
     isEmpty: signal(true),
     hasActiveFilter: signal(false),
+    noAccounts: signal(false),
     hasMore: signal(false),
     isAppendLoading: signal(false),
     hasAppendError: signal(false),
@@ -93,7 +94,10 @@ function setup(
       provideHttpClientTesting(),
       provideApiBaseUrl('http://localhost/api/v1'),
       {provide: CmnDrawerService, useValue: {open: drawerOpen}},
-      {provide: ViewportService, useValue: {wide: signal(wide)}},
+      {
+        provide: ViewportService,
+        useValue: {wide: signal(wide), phone: signal(false), listScrollsInside: signal(true)},
+      },
       {
         provide: CategoryStore,
         useValue: {
@@ -212,11 +216,6 @@ describe('TransactionLedgerComponent lead', () => {
     expect(lead({from: '2020-01-01', to: '2020-01-31'}).lead).toContain('Spent in this range');
   });
 
-  it('names an older month chip by its month', () => {
-    const june = LedgerPeriodUtils.monthChips()[2];
-    expect(lead({from: june.from, to: june.to}).lead).toContain(`Spent ${june.phrase}`);
-  });
-
   it('names the money that came in under the figure', () => {
     const {store, fixture, root} = setup(null);
     const line = () => root.querySelector('[data-testid="ledger-inflow"]');
@@ -315,19 +314,25 @@ describe('TransactionLedgerComponent applied filter chips', () => {
     });
   });
 
-  it('names a quick period no month chip shows by its label', () => {
+  it('names a period no quick chip shows by its label', () => {
     const {from, to} = LedgerPeriodUtils.dates('3m');
     const {root} = setup(null, {from, to});
     expect(appliedChips(root).map(c => c.label)).toEqual(['Period: 3M']);
   });
 
-  // FIS-153: the quick chips above the list show the month and the direction, so the dismissible
-  // chips under the search do not say them a second time.
-  it('says a month and a direction once, on the quick chips', () => {
+  // The quick chips above the list show the period and the direction, so the dismissible chips
+  // under the search do not say them a second time.
+  it('says a period and a direction once, on the quick chips', () => {
     const {from, to} = LedgerPeriodUtils.dates('last-month');
     const {root} = setup('debit', {from, to});
     expect(appliedChips(root)).toEqual([]);
-    expect(selectedQuickChips(root)).toEqual([LedgerPeriodUtils.monthChips()[1].label, 'Out']);
+    expect(selectedQuickChips(root)).toEqual(['Last month', 'Out']);
+  });
+
+  it('selects no quick chip for dates no period names, and names them on the Dates chip', () => {
+    const {root} = setup(null, {from: '2026-06-01', to: '2026-08-31'});
+    expect(selectedQuickChips(root)).toEqual([]);
+    expect(appliedChips(root).map(c => c.label)).toEqual(['Dates: 2026-06-01 – 2026-08-31']);
   });
 
   it('Clear drops every sheet filter, account included, and leaves search alone', () => {
@@ -348,39 +353,46 @@ describe('TransactionLedgerComponent applied filter chips', () => {
   });
 });
 
-// FIS-153: the quick chips are this month and the two months before it, then Out and In.
+// The quick chips are the standard periods, This month and Last month, then the direction.
 describe('TransactionLedgerComponent quick chips', () => {
-  it('offers the three months, then Out and In', () => {
+  it('offers This month and Last month, then Out and In', () => {
     const {root} = setup(null);
     expect(quickChips(root).map(b => b.textContent?.trim())).toEqual([
-      ...LedgerPeriodUtils.monthChips().map(c => c.label),
+      'This month',
+      'Last month',
       'Out',
       'In',
     ]);
     expect(selectedQuickChips(root)).toEqual([]);
   });
 
-  it('narrows the list to a month and shows all time when it is chosen again', () => {
-    const twoMonthsAgo = LedgerPeriodUtils.monthChips()[2];
-    const {root, navigate} = setup(null);
-    quickChips(root)[2].click();
-    expect(navigate).toHaveBeenLastCalledWith([], {
-      queryParams: expect.objectContaining({from: twoMonthsAgo.from, to: twoMonthsAgo.to}),
-      queryParamsHandling: 'merge',
-    });
+  it.each(['this-month', 'last-month'] as const)(
+    'narrows the list to %s and shows all time when it is chosen again',
+    period => {
+      const dates = LedgerPeriodUtils.dates(period);
+      const {chip, navigate} = setup(null);
+      chip(`ledger-quick-${period}`).querySelector('button')?.click();
+      expect(navigate).toHaveBeenLastCalledWith([], {
+        queryParams: expect.objectContaining(dates),
+        queryParamsHandling: 'merge',
+      });
 
-    TestBed.resetTestingModule();
-    const chosen = setup(null, {from: twoMonthsAgo.from, to: twoMonthsAgo.to});
-    quickChips(chosen.root)[2].click();
-    expect(chosen.navigate).toHaveBeenLastCalledWith([], {
-      queryParams: expect.objectContaining({from: null, to: null}),
-      queryParamsHandling: 'merge',
-    });
-  });
+      TestBed.resetTestingModule();
+      const chosen = setup(null, {...dates});
+      expect(selectedQuickChips(chosen.root)).toEqual([
+        period === 'this-month' ? 'This month' : 'Last month',
+      ]);
+      chosen.chip(`ledger-quick-${period}`).querySelector('button')?.click();
+      expect(chosen.navigate).toHaveBeenLastCalledWith([], {
+        queryParams: expect.objectContaining({from: null, to: null}),
+        queryParamsHandling: 'merge',
+      });
+    }
+  );
 
   it('narrows the list to one direction and shows both when it is chosen again', () => {
     const {root, navigate} = setup(null);
-    quickChips(root)[3].click();
+    quickChips(root)[2].click();
     expect(navigate).toHaveBeenLastCalledWith([], {
       queryParams: expect.objectContaining({type: 'debit'}),
       queryParamsHandling: 'merge',
@@ -388,7 +400,7 @@ describe('TransactionLedgerComponent quick chips', () => {
 
     TestBed.resetTestingModule();
     const chosen = setup('credit');
-    quickChips(chosen.root)[4].click();
+    quickChips(chosen.root)[3].click();
     expect(chosen.navigate).toHaveBeenLastCalledWith([], {
       queryParams: expect.objectContaining({type: null}),
       queryParamsHandling: 'merge',
@@ -611,7 +623,7 @@ describe('TransactionLedgerComponent detail', () => {
     return {store, fixture, request};
   }
 
-  it('asks for the merchant line of the open row, from the oldest month chip or its own month', () => {
+  it('asks for the merchant line of the open row, from two months back or its own month', () => {
     const {request, fixture} = opened();
     expect(request()).toEqual({
       transactionId: ROW.transactionId,
@@ -705,6 +717,16 @@ describe('TransactionLedgerComponent async states', () => {
     fixture.detectChanges();
     expect(root.textContent).toContain('Clear filters');
     expect(root.textContent).not.toContain('Connect an account');
+  });
+
+  it('asks for an account when none is connected, whatever period the ledger opened on', () => {
+    const {store, fixture, root} = setup(null, {...LedgerPeriodUtils.dates('this-month')});
+    store.noAccounts.set(true);
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('No transactions found');
+    expect(root.textContent).toContain('Connect an account');
+    expect(root.textContent).not.toContain('Clear filters');
   });
 
   it('shows the error with a Retry that reloads the ledger', () => {

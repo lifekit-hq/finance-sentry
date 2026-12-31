@@ -5,15 +5,17 @@
 <cmn-page
   [reload]="store.load"
   [reloading]="store.isLoading()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Account"
   kind="split"
-  fill
 >
-  <p class="text-cmn-sm text-text-secondary">Balances and holdings across every provider</p>
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary">Balances and holdings across every provider</p>
+  }
 
-  <cmn-page-scroll class="mt-cmn-6" label="Accounts">
+  <cmn-page-scroll [class.mt-cmn-6]="!viewport.phone()" label="Accounts">
     @if (view().offlineNotice; as notice) {
       <cmn-alert variant="info" class="mb-cmn-4 block" data-testid="offline-notice">{{
         notice

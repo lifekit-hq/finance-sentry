@@ -25,6 +25,7 @@ import {take} from 'rxjs';
 
 import {InputHintsDirective} from '../../../../shared/directives/input-hints.directive';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DialogUtils} from '../../../../shared/utils/dialog.utils';
 import {PERSON_STATUS_TAG_VARIANT} from '../../constants/person/person.constants';
@@ -60,6 +61,7 @@ export class PeopleComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(PeopleStore);
+  public readonly viewport = inject(ViewportService);
   // Offline only reaches `resolve` while nothing is on screen: with rows, a failed reload keeps
   // its error banner instead of reading as a successful (stale) load.
   public readonly view = computed(() => {

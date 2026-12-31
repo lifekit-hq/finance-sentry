@@ -1,13 +1,15 @@
 <cmn-page
   [kind]="kind()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Estimate"
-  fill
 >
-  <p class="text-cmn-sm text-text-secondary">
-    What a month usually costs, learned from your own history
-  </p>
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary">
+      What a month usually costs, learned from your own history
+    </p>
+  }
 
   <cmn-month-stepper
     [value]="store.selectedMonthDate()"

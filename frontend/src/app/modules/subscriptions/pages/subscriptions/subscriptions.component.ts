@@ -38,6 +38,7 @@ import {SUBSCRIPTIONS_ADD_ACTION} from '../../../../shared/constants/page-action
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DialogUtils} from '../../../../shared/utils/dialog.utils';
 import {AddCommitmentDialogComponent} from '../../components/add-commitment-dialog/add-commitment-dialog.component';
@@ -130,6 +131,7 @@ export class SubscriptionsComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(SubscriptionsStore);
+  public readonly viewport = inject(ViewportService);
   public readonly skeletonRowCount = SKELETON_ROWS;
   /** Nothing tracked at all: with too little history to detect any, the page explains that instead. */
   public readonly isEmpty = computed(

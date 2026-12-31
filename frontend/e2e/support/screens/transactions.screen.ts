@@ -50,8 +50,9 @@ const LEDGER = {
   hasMore: false,
 };
 
-// What the server answers for All accounts / All time: the debits above, in the base currency. The
-// move to savings is the one debit the outflow leaves out; the salary is the money in.
+// What the server answers for All accounts / This month, where the ledger opens and every row above
+// falls: the debits above, in the base currency. The move to savings is the one debit the outflow
+// leaves out; the salary is the money in.
 const SPENDING_SUMMARY = {
   outflow: 1551.07,
   currency: 'USD',

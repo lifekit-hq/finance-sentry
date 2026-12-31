@@ -1,13 +1,15 @@
 <cmn-page
   [kind]="kind()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Watching"
-  fill
 >
-  <p class="text-cmn-sm text-text-secondary">
-    Names you are watching, with the trigger that would make you act
-  </p>
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary">
+      Names you are watching, with the trigger that would make you act
+    </p>
+  }
 
   <cmn-page-scroll label="Watchlist">
     <div class="space-y-cmn-6">

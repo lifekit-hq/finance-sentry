@@ -25,6 +25,7 @@ interface StateSignals {
   from: Signal<Nullable<string>>;
   to: Signal<Nullable<string>>;
   accounts: Signal<TransactionAccountOption[]>;
+  accountsLoaded: Signal<boolean>;
 }
 
 /** What the server is asked to filter by: a change re-queries the ledger from the first page. */
@@ -58,6 +59,8 @@ export function transactionLedgerComputed(store: StateSignals) {
       search: store.search().trim(),
     })),
     isEmpty: computed(() => store.status() === 'success' && store.transactions().length === 0),
+    /** The accounts read answered none. False until it answers, so an empty period never flashes the connect prompt at someone who has accounts. */
+    noAccounts: computed(() => store.accountsLoaded() && store.accounts().length === 0),
     hasActiveFilter: computed(
       () =>
         store.accountId() !== null ||

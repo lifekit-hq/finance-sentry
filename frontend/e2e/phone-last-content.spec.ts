@@ -133,9 +133,10 @@ test.describe('last content clears the tab bar (390 wide, iPhone insets)', () =>
     await page.reload();
     await expect(page.getByTestId('ledger-row')).toHaveCount(ROW_COUNT);
 
+    // On a phone the page scrolls as one, so reaching the end of main loads the next page.
     await page
-      .locator('cmn-page-scroll')
-      .evaluate(region => region.scrollTo({top: region.scrollHeight}));
+      .locator('cmn-app-layout main')
+      .evaluate(scroller => scroller.scrollTo({top: scroller.scrollHeight}));
     await expect(page.getByTestId('ledger-row')).toHaveCount(ROW_COUNT * 2);
     await expectLastContentClearsTabBar(page, '[data-testid="ledger-list"]');
   });

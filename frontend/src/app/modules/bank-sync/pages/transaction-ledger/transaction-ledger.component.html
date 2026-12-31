@@ -1,18 +1,24 @@
 <cmn-page
   [reload]="store.load"
   [reloading]="store.isLoading()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Transaction"
   kind="split"
-  fill
 >
   <!--
     The lead: what the period's spending came to and where it went. The figure keeps its line while it
     loads, so its arrival does not push the list down. From 1280px the pane beside the list holds the
     categories, so the lead keeps the figure and the link, and opening a row never moves the list.
+    On a phone the page's own section gap is the only space around the control row.
   -->
-  <section class="mb-cmn-4 flex flex-col gap-cmn-2" aria-label="Spending" data-testid="ledger-lead">
+  <section
+    [class.mb-cmn-4]="!viewport.phone()"
+    class="flex flex-col gap-cmn-2"
+    aria-label="Spending"
+    data-testid="ledger-lead"
+  >
     <p class="text-cmn-xs text-text-secondary">Spent {{ outflowPeriodPhrase() }}</p>
     <p
       class="min-h-[1lh] text-cmn-2xl font-semibold tabular-nums text-text-primary"
@@ -52,15 +58,15 @@
   <cmn-filter-bar
     [activeCount]="activeFilterCount()"
     [applied]="sheetFilters()"
+    [class.mb-cmn-4]="!viewport.phone()"
     [(query)]="query"
     (remove)="removeFilter($event)"
     (clear)="clearFilters()"
-    class="mb-cmn-4"
     placeholder="Search transactions"
     searchLabel="Search transactions"
     data-testid="ledger-filter-bar"
   >
-    <!-- One row at 390px: the three months, then the direction. -->
+    <!-- One row at 375px: the two calendar periods, then the direction. -->
     <div
       class="flex items-center gap-cmn-2 overflow-x-auto"
       role="group"
@@ -68,10 +74,13 @@
       cmnFilterBarQuick
       data-testid="ledger-quick-chips"
     >
-      @for (chip of monthChips; track chip.from) {
-        <cmn-chip [selected]="activeMonth() === chip" (clicked)="selectMonth(chip)">{{
-          chip.label
-        }}</cmn-chip>
+      @for (period of quickPeriods; track period.id) {
+        <cmn-chip
+          [selected]="activePeriod() === period.id"
+          [attr.data-testid]="'ledger-quick-' + period.id"
+          (clicked)="togglePeriod(period.id)"
+          >{{ period.label }}</cmn-chip
+        >
       }
       <span class="mx-cmn-1 w-px shrink-0 self-stretch bg-border-default" aria-hidden="true"></span>
       <cmn-chip [selected]="store.transactionType() === 'debit'" (clicked)="toggleType('debit')"
@@ -122,7 +131,9 @@
         }
       </div>
       <div empty class="flex min-h-0 flex-1 items-center justify-center">
-        @if (store.hasActiveFilter() || appliedFilters().length > 0) {
+        <!-- The ledger opens on This month, so a period is nearly always set: with no account
+             connected, the connect prompt wins over the filtered wording. -->
+        @if (!store.noAccounts() && (store.hasActiveFilter() || appliedFilters().length > 0)) {
           <cmn-empty-state
             [message]="emptyTitle()"
             [actionLabel]="canWidenPeriod() ? 'Show last 3 months' : null"

@@ -25,6 +25,7 @@ import {
   LOSS_TEXT_CLASS,
 } from '../../../../shared/constants/chart-colour/chart-colour.constants';
 import {type RecommendationDto} from '../../../../shared/models/recommendation/recommendation.model';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DecisionDetailComponent} from '../../components/decision-detail/decision-detail.component';
 import {ThesisRevisionsSectionComponent} from '../../components/thesis-revisions-section/thesis-revisions-section.component';
@@ -79,6 +80,7 @@ export class DecisionsComponent {
   private awaitingLink: boolean;
 
   public readonly store = inject(DecisionsStore);
+  public readonly viewport = inject(ViewportService);
 
   public readonly emptyCopy = DECISIONS_EMPTY_COPY;
   public readonly skeletonSections = [

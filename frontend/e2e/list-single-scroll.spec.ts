@@ -369,22 +369,25 @@ const PAGES = [
   {path: '/watchlist', tallWhenEmpty: true},
   {path: '/dashboard/breakdown?month=2026-10', tallWhenEmpty: true},
 ];
+// From a tablet up the title, lead and filters hold still and only the list scrolls. On a phone the
+// page scrolls as one, in the shell's `main`, so the large title and the filters scroll away and the
+// rows get the screen.
 const VIEWPORTS = [
-  {name: '1440', size: DESKTOP},
-  {name: '390', size: PHONE},
+  {name: '1440', size: DESKTOP, scroller: 'cmn-page-scroll', what: 'only the list'},
+  {name: '390', size: PHONE, scroller: 'main', what: 'as one page'},
 ];
 
-for (const {name, size} of VIEWPORTS) {
-  test.describe(`list pages scroll only the list (${name} wide)`, () => {
+for (const {name, size, scroller, what} of VIEWPORTS) {
+  test.describe(`list pages scroll ${what} (${name} wide)`, () => {
     test.use({viewport: size});
 
     for (const {path, tallWhenEmpty} of PAGES) {
-      test(`${path}: a long list is the one scroll container`, async ({page}) => {
+      test(`${path}: a long list scrolls in one container`, async ({page}) => {
         await mockApis(page, LONG_COUNT);
         await page.goto(path);
         await expect(page.locator('cmn-page-scroll')).toBeVisible();
         await page.waitForTimeout(SETTLE_MS);
-        expect(await scrollers(page)).toEqual(['cmn-page-scroll']);
+        expect(await scrollers(page)).toEqual([scroller]);
       });
 
       test(`${path}: an empty list scrolls nothing`, async ({page}) => {
@@ -393,7 +396,7 @@ for (const {name, size} of VIEWPORTS) {
         await expect(page.locator('cmn-empty-state')).toBeVisible();
         await page.waitForTimeout(SETTLE_MS);
         const found = await scrollers(page);
-        expect(tallWhenEmpty ? found.filter(el => el !== 'cmn-page-scroll') : found).toEqual([]);
+        expect(tallWhenEmpty ? found.filter(el => el !== scroller) : found).toEqual([]);
       });
     }
   });

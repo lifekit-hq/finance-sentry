@@ -34,7 +34,11 @@ disagree, this section wins.
 - **Page.** A large serif title (it collapses into the bar on scroll on a phone; on a PC it sits in
   the top bar, with search in the sidebar). Then one lead block, the figure the page exists for with
   its chart or bar, one control row, and sections: a serif heading with a muted aside on the right
-  over a card of rows.
+  over a card of rows. On a phone the page scrolls as one, so the lead and the control row scroll
+  away with the title and the rows get the screen, and the title stands alone, with no line of
+  description under it. From a tablet up the title, lead and control row hold still over the
+  scrolling list. Transactions' control row is the standard period pair, This month (where it opens)
+  and Last month, then Out and In; 3M and a custom range sit in the Filters sheet beside it.
 - **Row.** One shape everywhere: a 36px mark (logo, or an initial on the category's fixed colour),
   a name, one muted fact line and the amount right-aligned in tabular figures with an optional muted
   second line. No dots between facts; a gap instead.

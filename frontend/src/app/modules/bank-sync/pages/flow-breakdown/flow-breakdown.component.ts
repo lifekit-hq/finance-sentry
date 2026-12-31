@@ -27,6 +27,7 @@ import {
 import {AppRoute} from '../../../../shared/enums/app-route/app-route.enum';
 import {MerchantCategoryPipe} from '../../../../shared/pipes/merchant-category.pipe';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {CashflowProfileComponent} from '../../components/cashflow-profile/cashflow-profile.component';
 import {FireTileComponent} from '../../components/fire-tile/fire-tile.component';
 import {GoalsProgressComponent} from '../../components/goals-progress/goals-progress.component';
@@ -85,6 +86,7 @@ export class FlowBreakdownComponent {
   private readonly drawer = inject(CmnDrawerService);
 
   public readonly store = inject(FlowBreakdownStore);
+  public readonly viewport = inject(ViewportService);
   public readonly skeletonRows = Array.from({length: SKELETON_ROWS});
 
   public readonly breakdownStatus = computed<AsyncStateStatus>(() => {
