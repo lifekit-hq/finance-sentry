@@ -5,7 +5,10 @@ using System.Net.Http.Headers;
 using FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 using FinanceSentry.Tests.Unit.Http;
 using FluentAssertions;
+using FluentAssertions.Execution;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging;
 using Polly;
 using Xunit;
 
@@ -169,6 +172,31 @@ public class MonobankResilienceTests
 
         handler.Calls.Should().Be(2);
         bodies.Should().HaveCount(2).And.AllBeEquivalentTo("""{"webHookUrl":"https://hook.test/mono"}""");
+    }
+
+    // Registered the way BankSyncModule registers it, so Polly logs through the host's loggers. A 429 still answered on
+    // the last try (a short Retry-After, well within the wait budget) is the client's MONOBANK_RATE_LIMITED for the
+    // sync to report, as every other provider's give-up is its caller's.
+    [Fact]
+    public async Task RateLimitedOnTheLastTry_LeavesTheErrorToTheCaller()
+    {
+        var time = new RecordingTimeProvider();
+        var log = new RecordingLoggerProvider();
+        var handler = new ScriptedHandler(_ => RateLimited(_ => new RetryConditionHeaderValue(Second)));
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(time);
+        services.AddLogging(builder => builder.AddProvider(log));
+        services.AddHttpClient<MonobankHttpClient>(http => http.BaseAddress = new Uri("https://api.monobank.ua"))
+            .AddMonobankResilience()
+            .ConfigurePrimaryHttpMessageHandler(() => handler);
+        var client = services.BuildServiceProvider().GetRequiredService<MonobankHttpClient>();
+
+        var act = () => time.RunAsync(client.GetClientInfoAsync("token"), IsRetryWait);
+
+        using var scope = new AssertionScope();
+        (await act.Should().ThrowAsync<MonobankException>()).Which.ErrorCode.Should().Be("MONOBANK_RATE_LIMITED");
+        handler.Calls.Should().Be(1 + MonobankResilience.MaxRetries);
+        log.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Error);
     }
 
     private sealed class TrackedContent(string text) : StringContent(text)
