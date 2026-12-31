@@ -281,6 +281,54 @@ export class ScorecardFixtures {
     };
   }
 
+  /**
+   * The Roundhill Memory ETF (DRAM) as Yahoo's topHoldings listed it on 2026-12-31: Samsung Electronics and SK hynix
+   * under KOSDAQ fund stubs (005930.KQ, 000660.KQ) re-resolved to their KSE equity listings, and the First American
+   * Government Obligations money-market line as cash. Only three holdings were listed.
+   */
+  public static dramLookThrough(): ScorecardLookThroughDto {
+    return {
+      status: 'partial',
+      source: 'yahoo',
+      asOf: '2026-12-31T08:00:00Z',
+      coveredWeightPct: 43.24,
+      buyWeightPct: 0,
+      buyWeightSharePct: 0,
+      buyWeightSharePctRequired: 50,
+      cashWeightPct: 9.57,
+      holdings: [
+        {
+          symbol: '005930.KS',
+          name: 'Samsung Electronics Co Ltd',
+          weightPct: 18.21,
+          word: 'Wait',
+          firedRuleId: 'otherwise',
+          cash: false,
+          listedSymbol: '005930.KQ',
+        },
+        {
+          symbol: '000660.KS',
+          name: 'SK hynix Inc',
+          weightPct: 15.46,
+          word: 'Wait',
+          firedRuleId: 'otherwise',
+          cash: false,
+          listedSymbol: '000660.KQ',
+        },
+        {
+          symbol: 'FGXXX',
+          name: 'First American Government Obligs X',
+          weightPct: 9.57,
+          word: null,
+          firedRuleId: null,
+          cash: true,
+          listedSymbol: null,
+        },
+      ],
+      note: 'Only 3 holdings were listed.',
+    };
+  }
+
   public static check(
     id: ScorecardBusinessCheck['id'],
     score: number,

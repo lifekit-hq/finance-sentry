@@ -209,7 +209,12 @@ export type LookThroughStatus = 'complete' | 'partial' | 'unavailable';
 /** Where the holdings came from: Yahoo `topHoldings`, or the issuer's published holdings file. */
 export type LookThroughSource = 'yahoo' | 'issuer';
 
-/** One top holding of an ETF with the word the single-name rules gave it; `word` is null when it could not be scored. */
+/**
+ * One top holding of an ETF with the word the single-name rules gave it; `word` is null when it could not be scored or
+ * is `cash` (a money-market line, outside both shares). `symbol` is the listing that was scored; `listedSymbol` is the
+ * source's own symbol when that was a fund stub re-resolved to the company's equity listing (005930.KQ scored as
+ * 005930.KS). Both optional fields are absent from responses older than the cash and re-resolution reading.
+ */
 export interface LookThroughHoldingDto {
   symbol: Nullable<string>;
   name: Nullable<string>;
@@ -217,12 +222,16 @@ export interface LookThroughHoldingDto {
   weightPct: number;
   word: Nullable<VerdictWord>;
   firedRuleId: Nullable<string>;
+  cash?: boolean;
+  listedSymbol?: Nullable<string>;
 }
 
 /**
  * The basis of an ETF verdict (issue #1324): the fund's top holdings, each scored by the single-name rules, and the
- * share of their weight reading BUY or better. Weights and shares are percents. `unavailable` means no holdings were
- * found, so the look-through was not applied and the word cannot reach BUY; `note` says what is missing in words.
+ * share of their weight reading BUY or better. Weights and shares are percents: `coveredWeightPct` is every listed
+ * line, `cashWeightPct` the money-market lines among them, and the share is taken over the covered weight outside cash.
+ * `unavailable` means no holdings were found, so the look-through was not applied and the word cannot reach BUY;
+ * `note` says what is missing in words.
  */
 export interface ScorecardLookThroughDto {
   status: LookThroughStatus;
@@ -234,6 +243,7 @@ export interface ScorecardLookThroughDto {
   buyWeightSharePctRequired: number;
   holdings: LookThroughHoldingDto[];
   note: Nullable<string>;
+  cashWeightPct?: number;
 }
 
 /**
@@ -304,13 +314,18 @@ export interface VerdictRuleView {
   conditions: VerdictConditionView[];
 }
 
-/** One look-through holding as the basis shows it. */
+/**
+ * One look-through holding as the basis shows it. `cash` rows carry no word and show the cash tag in its place;
+ * `listedAs` is the source's own symbol when the holding was scored under another listing.
+ */
 export interface LookThroughHoldingView {
   label: string;
   name: Nullable<string>;
   weight: string;
   word: VerdictWord;
   scored: boolean;
+  cash: boolean;
+  listedAs: Nullable<string>;
 }
 
 /** An ETF's look-through basis as the drill-down shows it; `degraded` when it is not the full top 10 read. */

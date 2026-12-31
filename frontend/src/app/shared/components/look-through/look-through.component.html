@@ -29,10 +29,24 @@
               @if (holding.name; as name) {
                 <span class="text-text-secondary"> {{ name }}</span>
               }
+              @if (holding.listedAs; as listedAs) {
+                <span
+                  class="block text-cmn-xs text-text-secondary"
+                  data-testid="look-through-listed-as"
+                >
+                  listed as {{ listedAs }}
+                </span>
+              }
             </span>
             <span class="flex shrink-0 items-center gap-cmn-2">
               <span class="text-cmn-xs tabular-nums text-text-secondary">{{ holding.weight }}</span>
-              <cmn-tag [variant]="wordVariant[holding.word]">{{ wordLabel[holding.word] }}</cmn-tag>
+              @if (holding.cash) {
+                <cmn-tag variant="info" data-testid="look-through-cash">{{ cashLabel }}</cmn-tag>
+              } @else {
+                <cmn-tag [variant]="wordVariant[holding.word]">{{
+                  wordLabel[holding.word]
+                }}</cmn-tag>
+              }
             </span>
           </li>
         }

@@ -1,7 +1,9 @@
 import {type Nullable} from '@lifekit-hq/ui';
 
 import {
+  LOOK_THROUGH_ONLY_CASH,
   LOOK_THROUGH_SOURCE_LABEL,
+  LOOK_THROUGH_TOP_COUNT,
   LOOK_THROUGH_UNAVAILABLE,
   LOOK_THROUGH_UNLISTED,
   READING_BUSINESS_CAP_NOTE,
@@ -99,9 +101,10 @@ export class ScorecardUtils {
   }
 
   /**
-   * An ETF's look-through basis (issue #1324): the share of top-10 weight reading BUY or better against the bar, where the
-   * holdings came from, and each holding with its own word. Null for every other name. `degraded` marks a basis that is
-   * not the full top 10 read (some holding unscored, fewer than ten listed, or none found), with the backend's `note`.
+   * An ETF's look-through basis (issue #1324): the share of top-10 weight outside cash reading BUY or better against the
+   * bar, where the holdings came from, and each holding with its own word or as cash. Null for every other name.
+   * `degraded` marks a basis that is not the full top 10 read (some holding unscored, fewer than ten listed, or none
+   * found), with the backend's `note`.
    */
   public static lookThrough(card: ScorecardDto): Nullable<LookThroughView> {
     const basis = card.lookThrough;
@@ -173,12 +176,21 @@ export class ScorecardUtils {
 
   private static lookThroughHeadline(basis: ScorecardLookThroughDto): string {
     if (basis.buyWeightSharePct === null) {
-      return LOOK_THROUGH_UNAVAILABLE;
+      return basis.holdings.length > 0 && basis.holdings.every(h => h.cash === true)
+        ? LOOK_THROUGH_ONLY_CASH
+        : LOOK_THROUGH_UNAVAILABLE;
     }
     return (
-      `${ScorecardUtils.percentOfFund(basis.buyWeightSharePct)} of the top 10 weight reads BUY or better · ` +
-      `BUY needs more than ${ScorecardUtils.percentOfFund(basis.buyWeightSharePctRequired)}`
+      `${ScorecardUtils.percentOfFund(basis.buyWeightSharePct)} of the ${ScorecardUtils.lookThroughBasis(basis)} ` +
+      `reads BUY or better · BUY needs more than ${ScorecardUtils.percentOfFund(basis.buyWeightSharePctRequired)}`
     );
+  }
+
+  /** What the share is taken over, worded as the backend's verdict reason words it: the listed lines outside cash. */
+  private static lookThroughBasis(basis: ScorecardLookThroughDto): string {
+    const weight =
+      basis.holdings.length < LOOK_THROUGH_TOP_COUNT ? 'listed weight' : 'top 10 weight';
+    return (basis.cashWeightPct ?? 0) > 0 ? `${weight} outside cash` : weight;
   }
 
   private static lookThroughSource(basis: ScorecardLookThroughDto): Nullable<string> {
@@ -192,12 +204,15 @@ export class ScorecardUtils {
   }
 
   private static lookThroughHolding(holding: LookThroughHoldingDto): LookThroughHoldingView {
+    const listedAs = holding.listedSymbol ?? null;
     return {
       label: holding.symbol ?? holding.name ?? LOOK_THROUGH_UNLISTED,
       name: holding.symbol === null ? null : holding.name,
       weight: ScorecardUtils.percentOfFund(holding.weightPct),
       word: holding.word ?? 'NotScored',
       scored: holding.word !== null && holding.word !== 'NotScored',
+      cash: holding.cash === true,
+      listedAs: listedAs !== null && listedAs !== holding.symbol ? listedAs : null,
     };
   }
 
