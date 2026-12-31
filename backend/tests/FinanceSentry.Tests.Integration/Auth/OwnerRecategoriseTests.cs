@@ -88,7 +88,10 @@ public class OwnerRecategoriseTests : IClassFixture<FleetAgentApiFactory>
 
         var response = await client.PutAsJsonAsync(Path(_factory.FoodTransactionId), new { category = CategoryKeys.Entertainment });
 
+        // The error code tells the owner filter's 404 apart from a route that does not exist.
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetString()
+            .Should().Be("TRANSACTION_NOT_FOUND");
         _factory.CategoryOf(_factory.FoodTransactionId).Should().Be(CategoryKeys.FoodAndDrink);
     }
 
@@ -103,6 +106,10 @@ public class OwnerRecategoriseTests : IClassFixture<FleetAgentApiFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         _factory.CategoryOf(_factory.FoodTransactionId).Should().Be(CategoryKeys.FoodAndDrink);
+        // The owner's session reaches the same path, so the 401 above is the fleet token refused, not a missing route.
+        var owners = await PutAsOwner(Path(_factory.FoodTransactionId), CategoryKeys.FoodAndDrink);
+        owners.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owners.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("changed").GetBoolean().Should().BeFalse();
     }
 
     [Fact]
