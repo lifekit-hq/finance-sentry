@@ -7,6 +7,7 @@ import {provideApiBaseUrl} from '@lifekit-hq/core';
 import {CmnDrawerService, type Nullable} from '@lifekit-hq/ui';
 import {describe, expect, it, vi} from 'vitest';
 
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {TransactionDrawerComponent} from '../../components/transaction-drawer/transaction-drawer.component';
 import {NET_WORTH_BRIDGE_WINDOW} from '../../providers/net-worth-bridge-window.provider';
@@ -54,6 +55,7 @@ function render(
     isEmpty?: boolean;
     errorMessage?: string;
     accountChips?: {accountId: string; label: string}[];
+    phone?: boolean;
   } = {}
 ) {
   const store = {
@@ -80,6 +82,14 @@ function render(
       provideApiBaseUrl('http://localhost/api/v1'),
       {provide: CategoryStore, useValue: {labelMap: signal({})}},
       {provide: CmnDrawerService, useValue: drawer},
+      ...(state.phone === undefined
+        ? []
+        : [
+            {
+              provide: ViewportService,
+              useValue: {phone: signal(state.phone), listScrollsInside: signal(!state.phone)},
+            },
+          ]),
     ],
   });
   TestBed.overrideComponent(FlowBreakdownComponent, {
@@ -181,6 +191,20 @@ describe('FlowBreakdownComponent window mode', () => {
 
     expect(el.querySelector('cmn-month-stepper')).not.toBeNull();
     expect(el.querySelector('[data-testid="breakdown-window"]')).toBeNull();
+  });
+
+  it('describes the month beside the stepper on a wider window', () => {
+    const el = render(GROUP, null, null, {phone: false});
+
+    expect(el.textContent).toContain('Every transaction of the month');
+  });
+
+  it('starts the row with the stepper on a phone, where the description is left out', () => {
+    const el = render(GROUP, null, null, {phone: true});
+    const stepper = el.querySelector('cmn-month-stepper');
+
+    expect(el.textContent).not.toContain('Every transaction of the month');
+    expect(stepper?.parentElement?.firstElementChild).toBe(stepper);
   });
 });
 
