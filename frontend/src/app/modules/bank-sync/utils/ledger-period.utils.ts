@@ -64,6 +64,25 @@ export class LedgerPeriodUtils {
     });
   }
 
+  /**
+   * The first day the detail's merchant line counts from: the oldest month chip's first day, or the
+   * first of the row's own month when the row is older, so the line always counts the row itself.
+   */
+  public static merchantSince(rowDate: string, now = new Date()): string {
+    const oldest = DateUtils.isoDateUtc(
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MONTH_CHIPS - 1), 1))
+    );
+    const rowMonth = LedgerPeriodUtils.calendarMonth(new Date(rowDate)).from;
+    return rowMonth < oldest ? rowMonth : oldest;
+  }
+
+  /** Names where a count starts: "since October", with the year when it is not this year's. */
+  public static sinceLabel(from: string, now = new Date()): string {
+    const day = new Date(from);
+    const format = day.getUTCFullYear() === now.getUTCFullYear() ? 'MMMM' : 'MMMM y';
+    return `since ${formatDate(day, format, APP_LOCALE, UTC)}`;
+  }
+
   /** The whole calendar month a date falls in, first through last day. */
   public static calendarMonth(day: Date): LedgerPeriodDates {
     const first = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1));

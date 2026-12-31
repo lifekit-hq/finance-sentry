@@ -529,8 +529,6 @@ this change.
 - **Concept.** The grammar at the top is met except for these. Accounts, Transactions, Subscriptions,
   Monthly estimates, Watchlist, Decisions and Alerts take the row shape and open a row's detail in a
   pane from 1280px or a bottom sheet below.
-  The Transactions detail has no Change category, and its lead names neither money in nor a
-  merchant's spend.
 - **Formatter.** The rules name the library's `formatMoney` / `cmnMoney`. The app formats through
   its own `MoneyUtils.format` and `money` pipe over a fixed `en-US` locale, not `LOCALE_ID`. It is
   symbol first for USD, EUR, GBP and UAH only (`$18,981.48`, `-€1,200.00`) and prefixes the ISO

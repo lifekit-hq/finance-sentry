@@ -534,6 +534,7 @@ public sealed class FleetAgentApiFactory : AuthApiFactory
                  {
                      CategoryKeys.FoodAndDrink, CategoryKeys.Entertainment, CategoryKeys.Travel, CategoryKeys.TransferOut,
                      CategoryKeys.Income, CategoryKeys.LoanPayments, CategoryKeys.RentAndUtilities, CategoryKeys.GeneralServices,
+                     CategoryKeys.FamilySupport,
                  })
         {
             if (!db.Categories.Any(c => c.Key == key))

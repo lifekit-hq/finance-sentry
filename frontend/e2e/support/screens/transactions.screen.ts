@@ -51,7 +51,7 @@ const LEDGER = {
 };
 
 // What the server answers for All accounts / All time: the debits above, in the base currency. The
-// move to savings is the one debit the outflow leaves out.
+// move to savings is the one debit the outflow leaves out; the salary is the money in.
 const SPENDING_SUMMARY = {
   outflow: 1551.07,
   currency: 'USD',
@@ -61,6 +61,7 @@ const SPENDING_SUMMARY = {
     {category: 'GROCERIES', amount: 351.07},
   ],
   notSpendingIds: ['t-7'],
+  inflow: 3200,
 };
 
 export const TRANSACTIONS_SCREEN: VisualScreen = {

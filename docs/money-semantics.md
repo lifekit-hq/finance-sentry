@@ -615,6 +615,19 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   ledger marks those rows "Not spending" with an arrows mark and a muted amount, so the list
   says which debits the figure does not count. It is the same classification, never a second
   rule; money that came in is never on it.
+  It also carries `inflow`: the same scope's Income bucket in the base currency, the money the
+  dashboard's income tile counts, so moves between the owner's own accounts and capital coming
+  back from investing are not in it. The lead names it under the figure ("€2,000.00 came in").
+  `GET /dashboard/merchant-spend?transactionId=&from=` answers the Transactions detail's merchant
+  line from the same classification: the bucket the chosen row landed in (Spending for a debit,
+  Income for a credit), every account, from `from` through today, narrowed to the rows sharing
+  its merchant key (`MerchantNameNormalizer.NormalizeDetectionKey`, the subscription detector's
+  key). It returns `direction`, `amount` in the base currency, `count` (the chosen row included)
+  and `from`, and answers `204` when the row is outside that range, in neither bucket (a transfer,
+  routing or investing) or names no merchant. The detail counts from the first day of the oldest
+  month chip, or of the row's own month when that is older, and shows the line only when the
+  merchant has more than that one row. Neither changes a figure: both are slices of buckets the
+  dashboard already sums.
 - **Bucketing**: calendar UTC month on `PostedDate ?? TransactionDate`. The trailing
   bucket is month-to-date and is returned deliberately: it feeds the dashboard's
   range-total tiles. Callers must keep it out of month-over-month comparisons
@@ -937,6 +950,26 @@ column holds as such:
 
 A debit claimed by any other counterparty role keeps its stored category in this filter, so
 `category=` lists it under that category.
+
+**Changing a row's category** (the Transactions detail's Change category,
+`PUT /accounts/transactions/{id}/category`, and the fleet agent's
+`PUT /fleet/transactions/{id}/category`) is one rule, `RecategorizeTransactionCommandHandler`:
+a row moves only within its change group, which `GET /categories` publishes per key as
+`changeGroup`:
+
+- `fixed`: `INCOME`, `TRANSFER_IN`, `TRANSFER_OUT`, `LOAN_PAYMENTS`, `RENT_AND_UTILITIES` and
+  `FAMILY_SUPPORT`. They decide how a row counts in the flow (or, for `FAMILY_SUPPORT`, are
+  computed and never stored), so no row moves into or out of them.
+- `daily`: the day-to-day spend set the coverage sentinel reads (`FOOD_AND_DRINK`,
+  `TRANSPORTATION`, `GENERAL_MERCHANDISE`, `ENTERTAINMENT`, `PERSONAL_CARE`).
+- `other`: every other key, `UNCATEGORIZED` (and a null category) included.
+
+Any other move answers `409 CATEGORY_AFFECTS_MONEY_FLOW`. A move inside a group changes no
+outflow, income or coverage figure, only which category the lead and the breakdown file the
+amount under. The response names the previous category, and Undo PUTs it back (a row that had
+none goes back to `UNCATEGORIZED`). Each change is on the audit trail with its actor (the
+owner's session or the fleet agent). It is not durable against an operator recategorise pass,
+which re-resolves rows from their stored signal.
 
 ## 7. Range totals on Home
 

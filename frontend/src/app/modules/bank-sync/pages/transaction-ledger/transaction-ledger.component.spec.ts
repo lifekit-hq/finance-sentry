@@ -35,6 +35,13 @@ const ROW = {
   isPending: false,
 };
 
+const CATEGORIES = [
+  {key: 'INCOME', label: 'Income', sortOrder: 1, changeGroup: 'fixed'},
+  {key: 'FOOD_AND_DRINK', label: 'Food and drink', sortOrder: 2, changeGroup: 'daily'},
+  {key: 'ENTERTAINMENT', label: 'Entertainment', sortOrder: 3, changeGroup: 'daily'},
+  {key: 'TRAVEL', label: 'Travel', sortOrder: 4, changeGroup: 'other'},
+];
+
 function setup(
   type: string | null,
   extra: Record<string, string | string[]> = {},
@@ -49,6 +56,10 @@ function setup(
   const store = {
     accounts: signal([]),
     outflow: signal<{amount: number; currency: string} | null>(null),
+    inflow: signal<{amount: number; currency: string} | null>(null),
+    merchantSpend: signal<unknown>(null),
+    watchMerchantSpend: vi.fn(),
+    changeCategory: vi.fn(),
     categorySpend: signal<unknown[] | null>(null),
     notSpendingIds: signal(new Set<string>()),
     errorMessage: signal(''),
@@ -88,6 +99,7 @@ function setup(
         useValue: {
           labelMap: signal({FAMILY_SUPPORT: 'Family Support', FOOD: 'Food'}),
           filterOptions: signal([]),
+          categories: signal(CATEGORIES),
         },
       },
     ],
@@ -203,6 +215,16 @@ describe('TransactionLedgerComponent lead', () => {
   it('names an older month chip by its month', () => {
     const june = LedgerPeriodUtils.monthChips()[2];
     expect(lead({from: june.from, to: june.to}).lead).toContain(`Spent ${june.phrase}`);
+  });
+
+  it('names the money that came in under the figure', () => {
+    const {store, fixture, root} = setup(null);
+    const line = () => root.querySelector('[data-testid="ledger-inflow"]');
+    expect(line()?.textContent?.trim()).toBe('');
+
+    store.inflow.set({amount: 2000, currency: 'EUR'});
+    fixture.detectChanges();
+    expect(line()?.textContent?.replace(/\s+/g, ' ').trim()).toBe('€2,000.00 came in');
   });
 
   it('shows the amount in the currency the store resolved, not a fixed dollar', () => {
@@ -574,6 +596,59 @@ describe('TransactionLedgerComponent rows', () => {
     expect(
       fixture.componentInstance.notSpending({...ROW, transactionType: 'credit', amount: 5} as never)
     ).toBe(false);
+  });
+});
+
+describe('TransactionLedgerComponent detail', () => {
+  const FOOD_ROW = {...ROW, merchantCategory: 'FOOD_AND_DRINK', postedDate: '2026-10-06'};
+
+  function opened(row: object = FOOD_ROW) {
+    const {store, fixture} = setup(null, {}, [row]);
+    store.isEmpty.set(false);
+    fixture.componentInstance.select(row as never);
+    fixture.detectChanges();
+    const request = store.watchMerchantSpend.mock.calls[0][0] as Signal<unknown>;
+    return {store, fixture, request};
+  }
+
+  it('asks for the merchant line of the open row, from the oldest month chip or its own month', () => {
+    const {request, fixture} = opened();
+    expect(request()).toEqual({
+      transactionId: ROW.transactionId,
+      from: LedgerPeriodUtils.merchantSince('2026-10-06'),
+    });
+
+    fixture.componentInstance.detailOpen.set(false);
+    expect(request()).toBeNull();
+  });
+
+  it('hands the detail the merchant line only for the row it was read for', () => {
+    const {store, fixture} = opened();
+    const spend = {direction: 'out', amount: 42.1, currency: 'EUR', count: 4, from: '2026-08-01'};
+
+    store.merchantSpend.set({transactionId: 'another', spend});
+    expect(fixture.componentInstance.merchantSpend()).toBeNull();
+
+    store.merchantSpend.set({transactionId: ROW.transactionId, spend});
+    expect(fixture.componentInstance.merchantSpend()).toEqual(spend);
+  });
+
+  it('offers the other categories of the row group and hands the choice to the store', () => {
+    const {fixture, store} = opened();
+    expect(fixture.componentInstance.categoryChoices().map(c => c.key)).toEqual(['ENTERTAINMENT']);
+
+    fixture.componentInstance.changeCategory(FOOD_ROW as never, 'ENTERTAINMENT');
+    expect(store.changeCategory).toHaveBeenCalledWith({
+      transactionId: ROW.transactionId,
+      category: 'ENTERTAINMENT',
+    });
+  });
+
+  it('reads the open row as the list holds it now, once a change lands', () => {
+    const {fixture, store} = opened();
+    store.transactions.set([{...FOOD_ROW, merchantCategory: 'ENTERTAINMENT'}] as never);
+    expect(fixture.componentInstance.selectedRow()?.merchantCategory).toBe('ENTERTAINMENT');
+    expect(fixture.componentInstance.categoryChoices().map(c => c.key)).toEqual(['FOOD_AND_DRINK']);
   });
 });
 

@@ -78,7 +78,7 @@ public class FleetController(
     public async Task<IActionResult> GetCategories(CancellationToken ct)
     {
         var items = await categories.GetAllAsync(ct);
-        return Ok(items.Select(c => new CategoryDto(c.Key, c.Label, c.SortOrder)).ToList());
+        return Ok(items.Select(CategoryDto.From).ToList());
     }
 
     // ── PUT /api/v1/fleet/transactions/{id}/category ─────────────────────────

@@ -22,6 +22,12 @@
         {{ outflow.amount | money: outflow.currency }}
       }
     </p>
+    <!-- Money in over the same account and dates; its line is kept while it loads. -->
+    <p class="min-h-[1lh] text-cmn-sm text-text-secondary tabular-nums" data-testid="ledger-inflow">
+      @if (store.inflow(); as inflow) {
+        {{ inflow.amount | money: inflow.currency }} came in
+      }
+    </p>
     @if (!wide()) {
       @if (store.outflow(); as outflow) {
         @if (categorySegments().length > 0) {
@@ -193,10 +199,13 @@
     </cmn-async-state>
   </cmn-page-scroll>
 
-  @if (detailOpen() && selected(); as tx) {
+  @if (detailOpen() && selectedRow(); as tx) {
     <fns-transaction-detail
       [tx]="tx"
       [notSpending]="notSpending(tx)"
+      [merchantSpend]="merchantSpend()"
+      [categoryChoices]="categoryChoices()"
+      (categoryChange)="changeCategory(tx, $event)"
       (navigated)="detailOpen.set(false)"
       cmnPageDetail
     />

@@ -39,6 +39,7 @@ import {ConnectivityService} from '../../../../shared/services/connectivity.serv
 import {ViewportService} from '../../../../shared/services/viewport.service';
 import {CategoryStore} from '../../../../shared/store/categories/categories.store';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
+import {CategoryChangeUtils} from '../../../../shared/utils/category-change.utils';
 import {CategoryColourUtils} from '../../../../shared/utils/category-colour.utils';
 import {ChartColorUtils} from '../../../../shared/utils/chart-color.utils';
 import {DateUtils} from '../../../../shared/utils/date.utils';
@@ -127,6 +128,33 @@ export class TransactionLedgerComponent {
   /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
+  /** The chosen row as the list holds it now, so a category change shows in the open detail. */
+  public readonly selectedRow = computed(() => {
+    const chosen = this.selected();
+    return this.store.transactions().find(t => t.transactionId === chosen?.transactionId) ?? chosen;
+  });
+  /** The open detail's merchant line counts from the oldest month chip, or the row's month if older. */
+  public readonly merchantSpendRequest = computed(() => {
+    const tx = this.selected();
+    return this.detailOpen() && tx
+      ? {
+          transactionId: tx.transactionId,
+          from: LedgerPeriodUtils.merchantSince(tx.postedDate ?? tx.date),
+        }
+      : null;
+  });
+  /** Where Change category may file the open row: the other categories of its group. */
+  public readonly categoryChoices = computed(() => {
+    const tx = this.selectedRow();
+    return tx
+      ? CategoryChangeUtils.choices(this.categoryStore.categories(), tx.merchantCategory)
+      : [];
+  });
+  /** The merchant line read for the open row; null while it loads or for another row. */
+  public readonly merchantSpend = computed(() => {
+    const line = this.store.merchantSpend();
+    return line && line.transactionId === this.selected()?.transactionId ? line.spend : null;
+  });
   public readonly breakdownRoute = AppRoute.FlowBreakdown;
   /**
    * The breakdown of the window the pane names, as the dashboard's links send it: an open start is
@@ -313,6 +341,7 @@ export class TransactionLedgerComponent {
 
   constructor() {
     this.store.applySearch(this.query);
+    this.store.watchMerchantSpend(this.merchantSpendRequest);
   }
 
   /** A category's name as the owner's category list names it, else its key in words. */
@@ -333,6 +362,10 @@ export class TransactionLedgerComponent {
       this.notSpending(tx) ? 'Not spending' : null,
       tx.isPending ? 'Pending' : null,
     ];
+  }
+
+  public changeCategory(tx: GlobalTransactionDto, category: string): void {
+    this.store.changeCategory({transactionId: tx.transactionId, category});
   }
 
   /** A chosen month chip narrows the list to its days; choosing it again shows all time. */

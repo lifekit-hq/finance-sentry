@@ -14,8 +14,9 @@ using Moq;
 using Xunit;
 
 /// <summary>
-/// <c>GET /dashboard/spending-summary</c>: the ledger's outflow and top category follow the
-/// account and day range asked for, in the profile's base currency.
+/// <c>GET /dashboard/spending-summary</c>: the ledger's outflow, top category and money in follow the
+/// account and day range asked for, in the profile's base currency. <c>GET /dashboard/merchant-spend</c>:
+/// the spend at a chosen transaction's merchant, in the same currency.
 /// </summary>
 public sealed class DashboardSpendingSummaryTests : IDisposable
 {
@@ -30,7 +31,7 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
         var breakdown = new Mock<IFlowBreakdownService>();
         breakdown
             .Setup(b => b.GetSpendingSummaryAsync(UserId, It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SpendingSummary(1080m, "GROCERIES", [new CategorySpendUsd("GROCERIES", 756m), new CategorySpendUsd("TRAVEL", 324m)], [NotSpendingId]));
+            .ReturnsAsync(new SpendingSummary(1080m, "GROCERIES", [new CategorySpendUsd("GROCERIES", 756m), new CategorySpendUsd("TRAVEL", 324m)], [NotSpendingId], 2160m));
         var reader = new Mock<IUserBaseCurrencyReader>();
         reader.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(profileCurrency!);
 
@@ -67,6 +68,8 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
             new SpendingCategoryResponse("GROCERIES", 700m),
             new SpendingCategoryResponse("TRAVEL", 300m));
         body.NotSpendingIds.Should().Equal(NotSpendingId);
+        // Money in converts like the outflow: 2160 USD -> 2000 EUR.
+        body.Inflow.Should().Be(2000m);
         breakdown.Verify(b => b.GetSpendingSummaryAsync(UserId, AccountId, from, to, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -91,5 +94,44 @@ public sealed class DashboardSpendingSummaryTests : IDisposable
 
         result.Should().BeOfType<BadRequestObjectResult>();
         breakdown.Verify(b => b.GetSpendingSummaryAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MerchantSpend_AnswersInTheBaseCurrency_NamingTheDayItCountsFrom()
+    {
+        var (controller, breakdown) = Build("EUR");
+        var transactionId = Guid.NewGuid();
+        var from = new DateOnly(2026, 10, 1);
+        breakdown
+            .Setup(b => b.GetMerchantSpendAsync(UserId, transactionId, from, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MerchantSpend("out", 108m, 4));
+
+        var ok = (OkObjectResult)await controller.GetMerchantSpend(transactionId, from);
+
+        ok.Value.Should().Be(new MerchantSpendResponse("out", 100m, "EUR", 4, from));
+    }
+
+    [Fact]
+    public async Task MerchantSpend_WithNothingToSay_AnswersNoContent()
+    {
+        var (controller, breakdown) = Build("EUR");
+        breakdown
+            .Setup(b => b.GetMerchantSpendAsync(UserId, It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((MerchantSpend?)null);
+
+        var result = await controller.GetMerchantSpend(Guid.NewGuid(), new DateOnly(2026, 10, 1));
+
+        result.Should().BeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task MerchantSpend_FromAfterToday_IsRejected()
+    {
+        var (controller, breakdown) = Build("EUR");
+
+        var result = await controller.GetMerchantSpend(Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2));
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        breakdown.Verify(b => b.GetMerchantSpendAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

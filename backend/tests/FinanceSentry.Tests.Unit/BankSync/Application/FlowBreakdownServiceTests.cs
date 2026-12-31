@@ -408,4 +408,105 @@ public class FlowBreakdownServiceTests
         result.Items.Single(i => i.TransactionId == groceries.Id).Bucket.Should().Be(FlowBuckets.Spending);
         result.Items.Single(i => i.TransactionId == salary.Id).Bucket.Should().Be(FlowBuckets.Income);
     }
+
+    [Fact]
+    public async Task SpendingSummary_Inflow_IsTheScopesIncomeBucket_WithoutTransfersOrCapitalComingBack()
+    {
+        var (account, accountId) = MakeAccount("USD");
+        var (other, otherId) = MakeAccount("USD");
+        var salary = MakeTx(accountId, 1000m, "credit", InMonth, "Salary", "INCOME");
+        var refund = MakeTx(accountId, 30m, "credit", InMonth, "Shop refund");
+        var markedTransferIn = MakeTx(accountId, 200m, "credit", InMonth, "From savings", "TRANSFER_IN");
+        var sentLeg = MakeTx(otherId, 500m, "debit", InMonth, "internal move alpha");
+        var receivedLeg = MakeTx(accountId, 500m, "credit", InMonth, "internal move alpha");
+        var onOtherAccount = MakeTx(otherId, 70m, "credit", InMonth, "Other salary", "INCOME");
+        var outside = MakeTx(accountId, 9m, "credit", new DateTime(2026, 4, 30, 12, 0, 0, DateTimeKind.Utc), "April");
+
+        var summary = await SutFor([salary, refund, markedTransferIn, sentLeg, receivedLeg, onOtherAccount, outside], account, other)
+            .GetSpendingSummaryAsync(UserId, accountId, new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 31));
+
+        summary.InflowUsd.Should().Be(1030m);
+        summary.OutflowUsd.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task SpendingSummary_Inflow_EqualsTheIncomeBucketOfTheSameRange()
+    {
+        var (account, accountId) = MakeAccount("EUR");
+        var txs = new List<Transaction>
+        {
+            MakeTx(accountId, 1200m, "credit", InMonth, "Salary", "INCOME"),
+            MakeTx(accountId, 45m, "credit", InMonth, "Refund"),
+            MakeTx(accountId, 300m, "debit", InMonth, "Groceries", "FOOD_AND_DRINK"),
+            MakeTx(accountId, 80m, "credit", InMonth, "From savings", "TRANSFER_IN"),
+        };
+        var sut = SutFor(txs, account);
+        var from = new DateOnly(2026, 5, 1);
+        var to = new DateOnly(2026, 5, 31);
+
+        var summary = await sut.GetSpendingSummaryAsync(UserId, null, from, to);
+        var range = await sut.GetRangeBreakdownAsync(UserId, from, to, 120);
+
+        summary.InflowUsd.Should().Be(range.Items.Where(i => i.Bucket == FlowBuckets.Income).Sum(i => i.AmountUsd));
+        summary.OutflowUsd.Should().Be(range.Items.Where(i => i.Bucket == FlowBuckets.Spending).Sum(i => i.AmountUsd));
+    }
+
+    [Fact]
+    public async Task MerchantSpend_SumsTheMerchantsSpendingRows_FromTheDayAcrossAccounts()
+    {
+        var (first, firstId) = MakeAccount("USD");
+        var (second, secondId) = MakeAccount("USD");
+        var chosen = MakeTx(firstId, 12m, "debit", InMonth, "TESCO STORES 3297", "FOOD_AND_DRINK");
+        var sameStoreElsewhere = MakeTx(secondId, 30m, "debit", InMonth.AddDays(3), "TESCO STORES 4411", "FOOD_AND_DRINK");
+        var tooEarly = MakeTx(firstId, 100m, "debit", new DateTime(2026, 4, 30, 12, 0, 0, DateTimeKind.Utc), "TESCO STORES 3297");
+        var refund = MakeTx(firstId, 5m, "credit", InMonth, "TESCO STORES 3297");
+        var otherMerchant = MakeTx(firstId, 50m, "debit", InMonth, "Lidl");
+
+        var spend = await SutFor([chosen, sameStoreElsewhere, tooEarly, refund, otherMerchant], first, second)
+            .GetMerchantSpendAsync(UserId, chosen.Id, new DateOnly(2026, 5, 1));
+
+        spend.Should().Be(new MerchantSpend("out", 42m, 2));
+    }
+
+    [Fact]
+    public async Task MerchantSpend_ForMoneyIn_SumsWhatTheMerchantPaidIn()
+    {
+        var (account, accountId) = MakeAccount("USD");
+        var may = MakeTx(accountId, 1000m, "credit", InMonth, "ACME LTD PAYROLL", "INCOME");
+        var june = MakeTx(accountId, 1100m, "credit", new DateTime(2026, 6, 10, 0, 0, 0, DateTimeKind.Utc), "ACME LTD PAYROLL", "INCOME");
+        var paidToThem = MakeTx(accountId, 20m, "debit", InMonth, "ACME LTD PAYROLL");
+
+        var spend = await SutFor([may, june, paidToThem], account)
+            .GetMerchantSpendAsync(UserId, june.Id, new DateOnly(2026, 5, 1));
+
+        spend.Should().Be(new MerchantSpend("in", 2100m, 2));
+    }
+
+    [Fact]
+    public async Task MerchantSpend_LeavesOutRowsTheOutflowLeavesOut()
+    {
+        var (account, accountId) = MakeAccount("USD");
+        var chosen = MakeTx(accountId, 15m, "debit", InMonth, "Revolut top-up");
+        var markedTransfer = MakeTx(accountId, 400m, "debit", InMonth, "Revolut top-up", "TRANSFER_OUT");
+
+        var sut = SutFor([chosen, markedTransfer], account);
+
+        (await sut.GetMerchantSpendAsync(UserId, chosen.Id, new DateOnly(2026, 5, 1)))
+            .Should().Be(new MerchantSpend("out", 15m, 1));
+        (await sut.GetMerchantSpendAsync(UserId, markedTransfer.Id, new DateOnly(2026, 5, 1)))
+            .Should().BeNull("a row the outflow does not count has no merchant spend");
+    }
+
+    [Fact]
+    public async Task MerchantSpend_IsNull_ForARowBeforeTheDay_OrWithNoMerchant()
+    {
+        var (account, accountId) = MakeAccount("USD");
+        var april = MakeTx(accountId, 15m, "debit", new DateTime(2026, 4, 30, 12, 0, 0, DateTimeKind.Utc), "Lidl");
+        var unnamed = MakeTx(accountId, 9m, "debit", InMonth, "  ");
+
+        var sut = SutFor([april, unnamed], account);
+
+        (await sut.GetMerchantSpendAsync(UserId, april.Id, new DateOnly(2026, 5, 1))).Should().BeNull();
+        (await sut.GetMerchantSpendAsync(UserId, unnamed.Id, new DateOnly(2026, 5, 1))).Should().BeNull();
+    }
 }
