@@ -1,15 +1,19 @@
 namespace FinanceSentry.Modules.Research.Domain.Scoring;
 
 using FinanceSentry.Modules.Research.Application.Services;
+using FinanceSentry.Modules.Research.Application.Services.Etf;
 
 /// <summary>
-/// What the ETF table reads: the share (percent) of the top-10 weight whose holdings read BUY or better and the share that
-/// read AVOID, null when the holdings could not be read, and the fund's own timing note (carried, never decisive).
+/// What the ETF table reads: the share (percent) of the top-10 weight outside cash whose holdings read BUY or better and
+/// the share that read AVOID, null when the holdings could not be read, and the fund's own timing note (carried, never
+/// decisive). <see cref="LookThrough"/> says how many holdings were listed and how much of them is cash, so the reasons
+/// can name what the shares stand on; null when no holdings were read.
 /// </summary>
 public sealed record EtfVerdictInputs(
     decimal? BuyWeightSharePct,
     decimal? AvoidWeightSharePct,
-    TimingReading Timing);
+    TimingReading Timing,
+    LookThroughReading? LookThrough = null);
 
 /// <summary>
 /// The small published ETF table, version 2: a fund is read by looking through to its top 10 holdings, each scored by the
@@ -39,10 +43,10 @@ public static class EtfVerdictRules
                 VerdictRules.Missing(VerdictAxis.Timing, inputs.Timing.Score),
                 VerdictRules.Missing(VerdictAxis.LookThrough, inputs.BuyWeightSharePct)),
             VerdictRules.Rule(Avoid, VerdictWord.Avoid,
-                $"More than {VerdictRules.Format(bar)}% of the fund's top-10 weight reads AVOID.",
+                $"More than {VerdictRules.Format(bar)}% of the fund's {ShareBasis(inputs.LookThrough)} reads AVOID.",
                 VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.AvoidWeightSharePct, bar)),
             VerdictRules.Rule(Buy, VerdictWord.Buy,
-                $"More than {VerdictRules.Format(bar)}% of the fund's top-10 weight reads BUY or STRONG BUY.",
+                $"More than {VerdictRules.Format(bar)}% of the fund's {ShareBasis(inputs.LookThrough)} reads BUY or STRONG BUY.",
                 VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.BuyWeightSharePct, bar)),
             VerdictRules.Rule(Otherwise, VerdictWord.Wait, OtherwiseDescription(inputs, bar)),
         };
@@ -53,12 +57,27 @@ public static class EtfVerdictRules
             new VerdictReadings(BusinessReading.Unread("a fund has no business to read"),
                 new PriceTagReading(PriceTagClass.Unread, PriceTagBases.None, null, null, null, null, null, null, null, null, null,
                     "a fund is read through its holdings"),
-                inputs.Timing));
+                inputs.Timing,
+                inputs.LookThrough));
     }
+
+    /// <summary>
+    /// The weight both shares are taken over, in words: the top-10 weight, or the listed weight when the source listed
+    /// fewer than ten holdings, and "outside cash" when a money-market line was left out.
+    /// </summary>
+    public static string ShareBasis(LookThroughReading? reading)
+    {
+        var weight = reading is { } r && IsShortList(r) ? "listed weight" : "top-10 weight";
+        return reading is { CashWeightPct: > 0m } ? $"{weight} outside cash" : weight;
+    }
+
+    /// <summary>Whether the source listed fewer holdings than the ten the look-through reads.</summary>
+    public static bool IsShortList(LookThroughReading reading) =>
+        reading.ListedHoldings is > 0 and < FundHoldingsLookup.TopCount;
 
     private static string OtherwiseDescription(EtfVerdictInputs inputs, decimal bar) =>
         inputs.BuyWeightSharePct is null
             ? "No earlier rule matched: its top holdings could not be read, so the look-through was not applied."
-            : $"No earlier rule matched: {VerdictRules.Format(inputs.BuyWeightSharePct.Value)}% of its top-10 weight reads BUY or better and "
+            : $"No earlier rule matched: {VerdictRules.Format(inputs.BuyWeightSharePct.Value)}% of its {ShareBasis(inputs.LookThrough)} reads BUY or better and "
               + $"{VerdictRules.Format(inputs.AvoidWeightSharePct ?? 0m)}% reads AVOID (more than {VerdictRules.Format(bar)}% of either is needed).";
 }

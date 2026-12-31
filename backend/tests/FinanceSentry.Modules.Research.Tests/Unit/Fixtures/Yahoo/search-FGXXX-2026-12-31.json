@@ -1,0 +1,35 @@
+{
+  "explains": [],
+  "count": 1,
+  "quotes": [
+    {
+      "exchange": "NAS",
+      "shortname": "First American Government Oblig",
+      "quoteType": "MONEY_MARKET",
+      "symbol": "FGXXX",
+      "index": "quotes",
+      "score": 10065000.0,
+      "typeDisp": "MoneyMarket",
+      "longname": "First American Funds, Inc. - Government Obligations Fund",
+      "exchDisp": "NASDAQ",
+      "isYahooFinance": true
+    }
+  ],
+  "news": [],
+  "nav": [],
+  "lists": [],
+  "researchReports": [],
+  "screenerFieldResults": [],
+  "totalTime": 16,
+  "timeTakenForQuotes": 411,
+  "timeTakenForNews": 0,
+  "timeTakenForAlgowatchlist": 400,
+  "timeTakenForPredefinedScreener": 400,
+  "timeTakenForCrunchbase": 0,
+  "timeTakenForNav": 400,
+  "timeTakenForResearchReports": 0,
+  "timeTakenForQuestions": 0,
+  "timeTakenForScreenerField": 0,
+  "timeTakenForCulturalAssets": 0,
+  "timeTakenForSearchLists": 0
+}

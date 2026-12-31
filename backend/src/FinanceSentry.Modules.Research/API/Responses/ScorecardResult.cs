@@ -290,10 +290,12 @@ public sealed record ScorecardVerdictSummary(
 
 /// <summary>
 /// The basis of an ETF verdict (issue #1324): the fund's top holdings, each scored by the single-name rules, and the
-/// share of their weight reading BUY or better. <see cref="Status"/> is <c>complete</c> (every listed holding scored),
-/// <c>partial</c> (some holding could not be scored, or fewer than ten were listed; those count against the fund) or
-/// <c>unavailable</c> (no holdings were found, so the look-through was not applied and the word cannot reach BUY).
-/// <see cref="Note"/> says so in words when the status is not <c>complete</c>. Weights are percent of the fund.
+/// share of their weight reading BUY or better. <see cref="Status"/> is <c>complete</c> (every listed holding scored or
+/// cash), <c>partial</c> (some holding could not be scored, or fewer than ten were listed; those count against the fund)
+/// or <c>unavailable</c> (no holdings were found, so the look-through was not applied and the word cannot reach BUY).
+/// <see cref="Note"/> says so in words when the status is not <c>complete</c>. Weights are percent of the fund:
+/// <see cref="CoveredWeightPct"/> is every listed line, <see cref="CashWeightPct"/> the money-market lines among them,
+/// and both shares are taken over the covered weight outside cash.
 /// </summary>
 public sealed record ScorecardLookThrough(
     string Status,
@@ -305,7 +307,8 @@ public sealed record ScorecardLookThrough(
     decimal BuyWeightSharePctRequired,
     IReadOnlyList<LookThroughHolding> Holdings,
     string? Note,
-    decimal? AvoidWeightSharePct = null)
+    decimal? AvoidWeightSharePct = null,
+    decimal CashWeightPct = 0m)
 {
     public const string Complete = "complete";
     public const string Partial = "partial";
@@ -314,11 +317,16 @@ public sealed record ScorecardLookThrough(
 
 /// <summary>
 /// One top holding of an ETF with the word the single-name rules gave it; <see cref="Word"/> and
-/// <see cref="FiredRuleId"/> are null when the holding had no symbol or its scorecard could not be read.
+/// <see cref="FiredRuleId"/> are null when the holding had no symbol, its scorecard could not be read, or it is
+/// <see cref="Cash"/> (a money-market line, outside both shares). <see cref="Symbol"/> is the listing that was scored;
+/// <see cref="ListedSymbol"/> is the source's own symbol when that was a non-equity stub re-resolved to the company's
+/// equity listing (005930.KQ scored as 005930.KS), null otherwise.
 /// </summary>
 public sealed record LookThroughHolding(
     string? Symbol,
     string? Name,
     decimal WeightPct,
     string? Word,
-    string? FiredRuleId);
+    string? FiredRuleId,
+    bool Cash = false,
+    string? ListedSymbol = null);

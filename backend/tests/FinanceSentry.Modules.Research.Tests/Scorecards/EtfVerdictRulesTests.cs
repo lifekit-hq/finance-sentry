@@ -103,6 +103,20 @@ public sealed class EtfVerdictRulesTests
             "40% of its top-10 weight reads BUY or better and 25% reads AVOID (more than 50% of either is needed)");
     }
 
+    // DRAM as Yahoo listed it: three holdings, 9.57% of them a money-market line. The table names the weight its shares
+    // stand on, so a share over three lines outside cash never reads as one over the top 10.
+    [Fact]
+    public void AShortListWithCash_IsTheWeightEveryLookThroughRuleNames()
+    {
+        var inputs = Inputs(17, 0.0, 0.0) with { LookThrough = new LookThroughReading(3, 9.57m) };
+
+        var descriptions = EtfVerdictRules.Evaluate(inputs, Options).Rules.ToDictionary(r => r.Id, r => r.Description);
+
+        descriptions[EtfVerdictRules.Avoid].Should().Be("More than 50% of the fund's listed weight outside cash reads AVOID.");
+        descriptions[EtfVerdictRules.Buy].Should().Be("More than 50% of the fund's listed weight outside cash reads BUY or STRONG BUY.");
+        descriptions[EtfVerdictRules.Otherwise].Should().Contain("0% of its listed weight outside cash reads BUY or better");
+    }
+
     [Fact]
     public void Evaluate_ReadsTheThresholdsFromTheOptions()
     {
@@ -174,6 +188,29 @@ public sealed class LookThroughWeightsTests
     public void NoHoldings_HaveNoShare()
     {
         LookThroughWeights.BuyWeightSharePct([]).Should().BeNull();
+    }
+
+    [Fact]
+    public void ACashLine_IsLeftOutOfBothShares()
+    {
+        // The Roundhill Memory ETF's listed weights (Yahoo topHoldings, 2026-12-31): two equities and a money-market line.
+        WeightedWord[] holdings =
+        [
+            new(18.21m, VerdictWord.Buy),
+            new(15.46m, VerdictWord.Avoid),
+            new(9.57m, null, Cash: true),
+        ];
+
+        LookThroughWeights.Covered(holdings).Should().Be(43.24m);
+        LookThroughWeights.CashWeight(holdings).Should().Be(9.57m);
+        LookThroughWeights.BuyWeightSharePct(holdings).Should().Be(54.1m);
+        LookThroughWeights.AvoidWeightSharePct(holdings).Should().Be(45.9m);
+    }
+
+    [Fact]
+    public void OnlyCashListed_HasNoShare()
+    {
+        LookThroughWeights.BuyWeightSharePct([new(9.57m, null, Cash: true)]).Should().BeNull();
     }
 
     [Fact]

@@ -53,8 +53,19 @@ public sealed record VerdictInputs(
     PriceTagReading PriceTag,
     TimingReading Timing);
 
-/// <summary>The readings a verdict was decided from, kept with it so its reasons and its stored row carry them.</summary>
-public sealed record VerdictReadings(BusinessReading Business, PriceTagReading PriceTag, TimingReading Timing);
+/// <summary>
+/// The readings a verdict was decided from, kept with it so its reasons and its stored row carry them.
+/// <see cref="LookThrough"/> is set on an ETF verdict only.
+/// </summary>
+public sealed record VerdictReadings(
+    BusinessReading Business, PriceTagReading PriceTag, TimingReading Timing, LookThroughReading? LookThrough = null);
+
+/// <summary>
+/// What an ETF's look-through read beside its shares, so its reasons can say what the shares stand on:
+/// <see cref="ListedHoldings"/> is how many holdings the source listed (cash lines included; fewer than ten is a short
+/// list), <see cref="CashWeightPct"/> the weight of the money-market lines in percent of the fund, left out of both shares.
+/// </summary>
+public sealed record LookThroughReading(int ListedHoldings, decimal CashWeightPct);
 
 /// <summary>The yardsticks the valuation axis's premium can read; facts beside the price tag, not read by the rules.</summary>
 public static class PriceLenses

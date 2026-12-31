@@ -1,0 +1,752 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "assetProfile": {
+          "address1": "129, Samsung-ro",
+          "address2": "Yeongtong-gu",
+          "city": "Suwon-si",
+          "zip": "16677",
+          "country": "South Korea",
+          "phone": "82 10 3060 0730",
+          "fax": "82 3 1200 7538",
+          "website": "https://www.samsung.com",
+          "industry": "Consumer Electronics",
+          "industryKey": "consumer-electronics",
+          "industryDisp": "Consumer Electronics",
+          "sector": "Technology",
+          "sectorKey": "technology",
+          "sectorDisp": "Technology",
+          "longBusinessSummary": "Samsung Electronics Co., Ltd. engages in the consumer electronics, information technology and mobile communications, and device solutions businesses worldwide. The company operates through four divisions: Device eXperience (DX), Device Solutions (DS), SDC, and Harman. The company offers smartphones, tablets, audio sounds, watches, switches, and accessories; TVs, and sound devices; appliances, including refrigerators, washing machines and dryers, vacuum cleaners, cooking appliances, dishwashers, air conditioners, and air purifiers; monitors and memory storage products; displays, and smart and LED signages; and other accessories. It also engages in venture capital investments, cloud services, network devices installation, semiconductor equipment services, digital advertising platforms, marketing, consulting, connected services provider, logistics, financing, and software design activities. In addition, the company provides toll processing and sales of semiconductors and display panels; development and sale of network solutions; manufacture of semiconductors and food; the provision of repair services for electronic devices; and development and supply of semiconductor process defect and quality control software, as well as digital televisions, foundry, system large scale integration (LSI). Further, it provides connected car systems, audio and visual products, enterprise automation solutions, and connected services. The company operates an industrial space. Samsung Electronics Co., Ltd. was incorporated in 1969 and is based in Suwon-si, South Korea.",
+          "companyOfficers": [
+            {
+              "maxAge": 1,
+              "name": "Mr. Tae-Moon  Roh Ph.D.",
+              "age": 57,
+              "title": "President, CEO & Executive Director",
+              "yearBorn": 1968,
+              "fiscalYear": 2024,
+              "totalPay": {
+                "raw": 5099000000,
+                "fmt": "5.1B",
+                "longFmt": "5,099,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Hark-Kyu  Park",
+              "age": 61,
+              "title": "President & Head of Corporate Management Office at DX Division",
+              "yearBorn": 1964,
+              "fiscalYear": 2024,
+              "totalPay": {
+                "raw": 3346000000,
+                "fmt": "3.35B",
+                "longFmt": "3,346,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Si-young  Choi",
+              "title": "President & Head of Foundry Business",
+              "fiscalYear": 2024,
+              "totalPay": {
+                "raw": 6900000000,
+                "fmt": "6.9B",
+                "longFmt": "6,900,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Young-Hyun  Jun",
+              "age": 65,
+              "title": "Vice Chairman & CEO",
+              "yearBorn": 1960,
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Hyun-Chong  Kim",
+              "title": "President and Chief Legal Officer",
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Kyungwhoon  Cheun",
+              "title": "President",
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Mauro  Porcini",
+              "title": "President & Chief Design Officer",
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Soon-Cheol  Park",
+              "age": 59,
+              "title": "Executive VP & CFO",
+              "yearBorn": 1966,
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Janghyun  Yoon",
+              "title": "President, CTO of Device eXperience Division & Head of Samsung Research",
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Robert M. Yi",
+              "title": "Head of Investor Relations",
+              "fiscalYear": 2024,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              }
+            }
+          ],
+          "auditRisk": 1,
+          "boardRisk": 2,
+          "compensationRisk": 1,
+          "shareHolderRightsRisk": 1,
+          "overallRisk": 1,
+          "governanceEpochDate": 1796083200,
+          "compensationAsOfEpochDate": 1735603200,
+          "executiveTeam": [],
+          "maxAge": 86400
+        },
+        "summaryDetail": {
+          "maxAge": 1,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "previousClose": {
+            "raw": 181100.0,
+            "fmt": "181,100.00"
+          },
+          "open": {
+            "raw": 177300.0,
+            "fmt": "177,300.00"
+          },
+          "dayLow": {
+            "raw": 175100.0,
+            "fmt": "175,100.00"
+          },
+          "dayHigh": {
+            "raw": 177600.0,
+            "fmt": "177,600.00"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 181100.0,
+            "fmt": "181,100.00"
+          },
+          "regularMarketOpen": {
+            "raw": 177300.0,
+            "fmt": "177,300.00"
+          },
+          "regularMarketDayLow": {
+            "raw": 175100.0,
+            "fmt": "175,100.00"
+          },
+          "regularMarketDayHigh": {
+            "raw": 177600.0,
+            "fmt": "177,600.00"
+          },
+          "dividendRate": {
+            "raw": 18404.0,
+            "fmt": "18,404.00"
+          },
+          "dividendYield": {
+            "raw": 0.104499996,
+            "fmt": "10.45%"
+          },
+          "exDividendDate": {
+            "raw": 1790640000,
+            "fmt": "2026-09-29"
+          },
+          "payoutRatio": {
+            "raw": 0.18540001,
+            "fmt": "18.54%"
+          },
+          "fiveYearAvgDividendYield": {
+            "raw": 1.65,
+            "fmt": "1.65"
+          },
+          "beta": {
+            "raw": 1.617,
+            "fmt": "1.62"
+          },
+          "forwardPE": {},
+          "volume": {
+            "raw": 13174426,
+            "fmt": "13.17M",
+            "longFmt": "13,174,426"
+          },
+          "regularMarketVolume": {
+            "raw": 13174426,
+            "fmt": "13.17M",
+            "longFmt": "13,174,426"
+          },
+          "averageVolume": {
+            "raw": 17767699,
+            "fmt": "17.77M",
+            "longFmt": "17,767,699"
+          },
+          "averageVolume10days": {
+            "raw": 16035720,
+            "fmt": "16.04M",
+            "longFmt": "16,035,720"
+          },
+          "averageDailyVolume10Day": {
+            "raw": 16035720,
+            "fmt": "16.04M",
+            "longFmt": "16,035,720"
+          },
+          "bid": {
+            "raw": 176000.0,
+            "fmt": "176,000.00"
+          },
+          "ask": {
+            "raw": 176100.0,
+            "fmt": "176,100.00"
+          },
+          "bidSize": {
+            "raw": 0,
+            "fmt": null,
+            "longFmt": "0"
+          },
+          "askSize": {
+            "raw": 0,
+            "fmt": null,
+            "longFmt": "0"
+          },
+          "marketCap": {
+            "raw": 1146750362451968,
+            "fmt": "1,146.75T",
+            "longFmt": "1,146,750,362,451,968"
+          },
+          "nonDilutedMarketCap": {},
+          "yield": {},
+          "ytdReturn": {},
+          "qtdReturn": {},
+          "totalAssets": {},
+          "expireDate": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fiftyTwoWeekLow": {
+            "raw": 120200.0,
+            "fmt": "120,200.00"
+          },
+          "fiftyTwoWeekHigh": {
+            "raw": 374500.0,
+            "fmt": "374,500.00"
+          },
+          "allTimeHigh": {
+            "raw": 374500.0,
+            "fmt": "374,500.00"
+          },
+          "allTimeLow": {
+            "raw": 2420.0,
+            "fmt": "2,420.00"
+          },
+          "fulldayPrice": {
+            "raw": 176100.0,
+            "fmt": "176,100.00"
+          },
+          "fulldayChange": {
+            "raw": -5000.0,
+            "fmt": "-5,000.00"
+          },
+          "fulldayChangePercent": {
+            "raw": -0.027609056,
+            "fmt": "-2.76%"
+          },
+          "priceToSalesTrailing12Months": {
+            "raw": 1.929051,
+            "fmt": "1.93"
+          },
+          "fiftyDayAverage": {
+            "raw": 194678.0,
+            "fmt": "194,678.00"
+          },
+          "twoHundredDayAverage": {
+            "raw": 243047.25,
+            "fmt": "243,047.25"
+          },
+          "trailingAnnualDividendRate": {},
+          "trailingAnnualDividendYield": {},
+          "navPrice": {},
+          "currency": "KRW",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "coinMarketCapLink": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "algorithm": null,
+          "maxSupply": {},
+          "totalSupply": {},
+          "startDate": {},
+          "tradeable": false,
+          "fullyDilutedValue": {},
+          "volume24HrMarketCapPercent": {}
+        },
+        "defaultKeyStatistics": {
+          "maxAge": 1,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "enterpriseValue": {
+            "raw": 959380333789184,
+            "fmt": "959.38T",
+            "longFmt": "959,380,333,789,184"
+          },
+          "forwardPE": {
+            "raw": 2.347537,
+            "fmt": "2.35"
+          },
+          "profitMargins": {
+            "raw": 0.35808998,
+            "fmt": "35.81%"
+          },
+          "floatShares": {
+            "raw": 5154964333,
+            "fmt": "5.15B",
+            "longFmt": "5,154,964,333"
+          },
+          "sharesOutstanding": {
+            "raw": 5709556199,
+            "fmt": "5.71B",
+            "longFmt": "5,709,556,199"
+          },
+          "sharesShort": {},
+          "sharesShortPriorMonth": {},
+          "sharesShortPreviousMonthDate": {},
+          "dateShortInterest": {},
+          "sharesPercentSharesOut": {},
+          "heldPercentInsiders": {
+            "raw": 0.09688,
+            "fmt": "9.69%"
+          },
+          "heldPercentInstitutions": {
+            "raw": 0.47243,
+            "fmt": "47.24%"
+          },
+          "shortRatio": {},
+          "shortPercentOfFloat": {},
+          "beta": {
+            "raw": 1.617,
+            "fmt": "1.62"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 6511927402,
+            "fmt": "6.51B",
+            "longFmt": "6,511,927,402"
+          },
+          "morningStarOverallRating": {},
+          "morningStarRiskRating": {},
+          "category": null,
+          "bookValue": {},
+          "priceToBook": {},
+          "annualReportExpenseRatio": {},
+          "ytdReturn": {},
+          "qtdReturn": {},
+          "beta3Year": {},
+          "totalAssets": {},
+          "yield": {},
+          "fundFamily": null,
+          "fundInceptionDate": {},
+          "legalType": null,
+          "threeYearAverageReturn": {},
+          "fiveYearAverageReturn": {},
+          "priceToSalesTrailing12Months": {},
+          "lastFiscalYearEnd": {
+            "raw": 1767139200,
+            "fmt": "2025-12-31"
+          },
+          "nextFiscalYearEnd": {
+            "raw": 1798675200,
+            "fmt": "2026-12-31"
+          },
+          "mostRecentQuarter": {
+            "raw": 1790726400,
+            "fmt": "2026-09-30"
+          },
+          "earningsQuarterlyGrowth": {
+            "raw": 5.264,
+            "fmt": "526.40%"
+          },
+          "revenueQuarterlyGrowth": {},
+          "netIncomeToCommon": {
+            "raw": 189253556371456,
+            "fmt": "189.25T",
+            "longFmt": "189,253,556,371,456"
+          },
+          "trailingEps": {},
+          "forwardEps": {},
+          "pegRatio": {
+            "raw": 0.13,
+            "fmt": "0.13"
+          },
+          "lastSplitFactor": "50:1",
+          "lastSplitDate": {
+            "raw": 1525392000,
+            "fmt": "2018-05-04"
+          },
+          "enterpriseToRevenue": {
+            "raw": 1.614,
+            "fmt": "1.61"
+          },
+          "enterpriseToEbitda": {
+            "raw": 2.967,
+            "fmt": "2.97"
+          },
+          "52WeekChange": {
+            "raw": 0.37042797,
+            "fmt": "37.04%"
+          },
+          "SandP52WeekChange": {
+            "raw": 0.0689615,
+            "fmt": "6.90%"
+          },
+          "lastDividendValue": {
+            "raw": 4601.0,
+            "fmt": "4,601.00"
+          },
+          "lastDividendDate": {
+            "raw": 1790640000,
+            "fmt": "2026-09-29"
+          },
+          "lastCapGain": {},
+          "annualHoldingsTurnover": {},
+          "latestFundingDate": {},
+          "latestAmountRaised": {},
+          "latestImpliedValuation": {},
+          "latestShareClass": null,
+          "leadInvestor": null,
+          "fundingToDate": {},
+          "totalFundingRounds": {}
+        },
+        "price": {
+          "maxAge": 1,
+          "preMarketChange": {},
+          "preMarketPrice": {},
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChangePercent": {
+            "raw": -0.027609056,
+            "fmt": "-2.76%"
+          },
+          "regularMarketChange": {
+            "raw": -5000.0,
+            "fmt": "-5,000.00"
+          },
+          "regularMarketTime": 1798612215,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "regularMarketPrice": {
+            "raw": 176100.0,
+            "fmt": "176,100.00"
+          },
+          "regularMarketDayHigh": {
+            "raw": 177600.0,
+            "fmt": "177,600.00"
+          },
+          "regularMarketDayLow": {
+            "raw": 175100.0,
+            "fmt": "175,100.00"
+          },
+          "regularMarketVolume": {
+            "raw": 13174426,
+            "fmt": "13.17M",
+            "longFmt": "13,174,426.00"
+          },
+          "averageDailyVolume10Day": {
+            "raw": 16035720,
+            "fmt": "16.04M",
+            "longFmt": "16,035,720"
+          },
+          "averageDailyVolume3Month": {
+            "raw": 17767699,
+            "fmt": "17.77M",
+            "longFmt": "17,767,699"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 181100.0,
+            "fmt": "181,100.00"
+          },
+          "regularMarketSource": "DELAYED",
+          "regularMarketOpen": {
+            "raw": 177300.0,
+            "fmt": "177,300.00"
+          },
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChangePercent": {
+            "raw": -0.027609056,
+            "fmt": "-2.76%"
+          },
+          "fulldayChange": {
+            "raw": -5000.0,
+            "fmt": "-5,000.00"
+          },
+          "fulldayPrice": {
+            "raw": 176100.0,
+            "fmt": "176,100.00"
+          },
+          "exchange": "KSC",
+          "exchangeName": "KSE",
+          "exchangeDataDelayedBy": 20,
+          "marketState": "CLOSED",
+          "quoteType": "EQUITY",
+          "symbol": "005930.KS",
+          "underlyingSymbol": null,
+          "shortName": "SamsungElec",
+          "longName": "Samsung Electronics Co., Ltd.",
+          "currency": "KRW",
+          "quoteSourceName": "Delayed Quote",
+          "currencySymbol": "₩",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {
+            "raw": 1146750362451968,
+            "fmt": "1,146.75T",
+            "longFmt": "1,146,750,362,451,968.00"
+          }
+        },
+        "financialData": {
+          "maxAge": 86400,
+          "currentPrice": {
+            "raw": 176100.0,
+            "fmt": "176,100.00"
+          },
+          "targetHighPrice": {
+            "raw": 690000.0,
+            "fmt": "690,000.00"
+          },
+          "targetLowPrice": {
+            "raw": 213000.0,
+            "fmt": "213,000.00"
+          },
+          "targetMeanPrice": {
+            "raw": 416833.34,
+            "fmt": "416,833.34"
+          },
+          "targetMedianPrice": {
+            "raw": 395000.0,
+            "fmt": "395,000.00"
+          },
+          "recommendationMean": {
+            "raw": 1.36111,
+            "fmt": "1.36"
+          },
+          "recommendationKey": "strong_buy",
+          "numberOfAnalystOpinions": {
+            "raw": 36,
+            "fmt": "36",
+            "longFmt": "36"
+          },
+          "totalCash": {
+            "raw": 214822889193472,
+            "fmt": "214.82T",
+            "longFmt": "214,822,889,193,472"
+          },
+          "totalCashPerShare": {
+            "raw": 32943.348,
+            "fmt": "32,943.35"
+          },
+          "ebitda": {
+            "raw": 323339935547392,
+            "fmt": "323.34T",
+            "longFmt": "323,339,935,547,392"
+          },
+          "totalDebt": {
+            "raw": 17191232602112,
+            "fmt": "17.19T",
+            "longFmt": "17,191,232,602,112"
+          },
+          "quickRatio": {
+            "raw": 2.472,
+            "fmt": "2.47"
+          },
+          "currentRatio": {
+            "raw": 3.098,
+            "fmt": "3.10"
+          },
+          "totalRevenue": {
+            "raw": 594463470649344,
+            "fmt": "594.46T",
+            "longFmt": "594,463,470,649,344"
+          },
+          "debtToEquity": {
+            "raw": 2.799,
+            "fmt": "2.80%"
+          },
+          "revenuePerShare": {
+            "raw": 89905.92,
+            "fmt": "89,905.92"
+          },
+          "returnOnAssets": {
+            "raw": 0.26058,
+            "fmt": "26.06%"
+          },
+          "returnOnEquity": {
+            "raw": 0.41577,
+            "fmt": "41.58%"
+          },
+          "grossProfits": {
+            "raw": 380728718131200,
+            "fmt": "380.73T",
+            "longFmt": "380,728,718,131,200"
+          },
+          "freeCashflow": {
+            "raw": 118200394055680,
+            "fmt": "118.2T",
+            "longFmt": "118,200,394,055,680"
+          },
+          "operatingCashflow": {
+            "raw": 272741764694016,
+            "fmt": "272.74T",
+            "longFmt": "272,741,764,694,016"
+          },
+          "earningsGrowth": {
+            "raw": 4.584,
+            "fmt": "458.40%"
+          },
+          "revenueGrowth": {
+            "raw": 1.269,
+            "fmt": "126.90%"
+          },
+          "grossMargins": {
+            "raw": 0.64045995,
+            "fmt": "64.05%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.54392,
+            "fmt": "54.39%"
+          },
+          "operatingMargins": {
+            "raw": 0.46132,
+            "fmt": "46.13%"
+          },
+          "profitMargins": {
+            "raw": 0.35808998,
+            "fmt": "35.81%"
+          },
+          "financialCurrency": "KRW"
+        }
+      }
+    ],
+    "error": null
+  }
+}

@@ -208,7 +208,7 @@ public sealed class ScorecardReader(
         var crowding = ReadCrowding(composed);
         var timing = ReadTiming(composed, crowding, structureStale, verdictOptions);
         var verdict = EtfVerdictRules.Evaluate(
-            new EtfVerdictInputs(etf.BuyWeightSharePct, etf.AvoidWeightSharePct, timing), verdictOptions);
+            new EtfVerdictInputs(etf.BuyWeightSharePct, etf.AvoidWeightSharePct, timing, etf.Reading), verdictOptions);
         return Assemble(symbol, composed, valuation, opportunity, crowding, verdict, generatedAt, null, null, etf.Basis);
     }
 
