@@ -13,9 +13,9 @@ using Xunit;
 /// Source: the production defect where every page answered nginx's 400 "Request Header Or Cookie Too Large" while the
 /// API kept answering. Browsers send a host name's cookies to every port on it, so the app's requests carry the sign-in
 /// cookies of every other app served on the same host name. The frontend nginx rejects a header line over 8 KB (its
-/// default <c>large_client_header_buffers 4 8k</c>) and reads no cookie, so the gateway sends it none; the API still
-/// receives the session cookie it reads. A loopback server stands in for both upstreams and answers with the Cookie
-/// header it received.
+/// default <c>large_client_header_buffers 4 8k</c>) and reads no cookie, so the gateway sends it none. The /api routes
+/// keep forwarding it, which the post-deploy live smoke's sign-in depends on. A loopback server stands in for the
+/// frontend and answers with the Cookie header it received.
 /// </summary>
 public sealed class GatewayCookieForwardingTests(
     GatewayEndpointContractTests.GatewayFactory factory,
@@ -57,22 +57,12 @@ public sealed class GatewayCookieForwardingTests(
         Assert.Equal(string.Empty, cookieSeenUpstream);
     }
 
-    [Fact]
-    public async Task ApiRoute_WithSharedHostCookieJar_ForwardsTheCookieUnchanged()
-    {
-        var (status, cookieSeenUpstream) = await GetThroughGatewayAsync("/api/v1/auth/me");
-
-        Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal(SharedHostCookieJar, cookieSeenUpstream);
-    }
-
     private async Task<(HttpStatusCode Status, string CookieSeenUpstream)> GetThroughGatewayAsync(string path)
     {
         await using var gateway = factory.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ReverseProxy:Clusters:frontend:Destinations:frontend-1:Address"] = upstream.Address,
-                ["ReverseProxy:Clusters:api:Destinations:api-1:Address"] = upstream.Address,
             })));
         using var client = gateway.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
