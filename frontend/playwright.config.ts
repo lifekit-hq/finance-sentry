@@ -1,3 +1,4 @@
+import {SCREEN_BROWSER_ARGS} from '@lifekit-hq/tokens/screen';
 import {defineConfig, devices} from '@playwright/test';
 
 // E2E_PORT lets concurrent runs (separate worktrees on one box) each take their own port; CI keeps 4201.
@@ -25,7 +26,10 @@ export default defineConfig({
     // The app registers a service worker; requests it handles bypass page.route() mocks.
     serviceWorkers: 'block',
     launchOptions: {
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+      // SCREEN_BROWSER_ARGS pins Chromium's raster, as the screen gates do, so the pixel specs here
+      // draw one image of a page every run (docs/SCREEN-BASELINES.md in lifekit-common, "Why the
+      // raster is pinned"). Without it, their anti-aliased edges flip between runs.
+      args: ['--no-sandbox', '--disable-dev-shm-usage', ...SCREEN_BROWSER_ARGS],
     },
   },
 
