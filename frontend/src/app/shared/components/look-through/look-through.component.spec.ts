@@ -82,6 +82,21 @@ describe('LookThroughComponent', () => {
     expect(host.querySelector('[data-testid="look-through-source"]')).toBeNull();
   });
 
+  it('shows a re-resolved holding with the symbol the source listed, and a money-market line as cash', () => {
+    const host = render(ScorecardFixtures.etf({lookThrough: ScorecardFixtures.dramLookThrough()}));
+
+    const holdings = host.querySelectorAll('[data-testid="look-through-holding"]');
+    expect(
+      holdings[0].querySelector('[data-testid="look-through-listed-as"]')?.textContent?.trim()
+    ).toBe('listed as 005930.KQ');
+    expect(holdings[0].textContent).toContain('WAIT');
+    expect(
+      holdings[2].querySelector('[data-testid="look-through-cash"]')?.textContent?.trim()
+    ).toBe('CASH');
+    expect(holdings[2].textContent).not.toContain('NOT SCORED');
+    expect(holdings[2].querySelector('[data-testid="look-through-listed-as"]')).toBeNull();
+  });
+
   it('renders nothing for a name that is not an ETF', () => {
     const host = render(ScorecardFixtures.scorecard());
 

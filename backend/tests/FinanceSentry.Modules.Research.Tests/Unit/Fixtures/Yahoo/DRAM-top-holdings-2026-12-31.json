@@ -1,0 +1,266 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "maxAge": 1,
+          "preMarketChangePercent": {
+            "raw": -0.0034491182,
+            "fmt": "-0.34%"
+          },
+          "preMarketChange": {
+            "raw": -0.12999725,
+            "fmt": "-0.13"
+          },
+          "preMarketTime": 1798727373,
+          "preMarketPrice": {
+            "raw": 37.56,
+            "fmt": "37.56"
+          },
+          "preMarketSource": "FREE_REALTIME",
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChangePercent": {
+            "raw": -0.009949589,
+            "fmt": "-0.99%"
+          },
+          "regularMarketChange": {
+            "raw": -0.375,
+            "fmt": "-0.38"
+          },
+          "regularMarketTime": 1798736162,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "regularMarketPrice": {
+            "raw": 37.315,
+            "fmt": "37.31"
+          },
+          "regularMarketDayHigh": {
+            "raw": 38.01,
+            "fmt": "38.01"
+          },
+          "regularMarketDayLow": {
+            "raw": 37.245,
+            "fmt": "37.24"
+          },
+          "regularMarketVolume": {
+            "raw": 10338100,
+            "fmt": "10.34M",
+            "longFmt": "10,338,100.00"
+          },
+          "averageDailyVolume10Day": {},
+          "averageDailyVolume3Month": {},
+          "regularMarketPreviousClose": {
+            "raw": 37.69,
+            "fmt": "37.69"
+          },
+          "regularMarketSource": "FREE_REALTIME",
+          "regularMarketOpen": {
+            "raw": 37.62,
+            "fmt": "37.62"
+          },
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChangePercent": {
+            "raw": -0.009949589,
+            "fmt": "-0.99%"
+          },
+          "fulldayChange": {
+            "raw": -0.375,
+            "fmt": "-0.38"
+          },
+          "fulldayPrice": {
+            "raw": 37.315,
+            "fmt": "37.31"
+          },
+          "exchange": "BTS",
+          "exchangeName": "Cboe US",
+          "exchangeDataDelayedBy": 0,
+          "marketState": "REGULAR",
+          "quoteType": "ETF",
+          "symbol": "DRAM",
+          "underlyingSymbol": null,
+          "shortName": "Roundhill Memory ETF",
+          "longName": "Roundhill Memory ETF",
+          "currency": "USD",
+          "quoteSourceName": "Nasdaq Real Time Price",
+          "currencySymbol": "$",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {}
+        },
+        "topHoldings": {
+          "maxAge": 1,
+          "cashPosition": {
+            "raw": 0.0117999995,
+            "fmt": "1.18%"
+          },
+          "stockPosition": {
+            "raw": 0.8553,
+            "fmt": "85.53%"
+          },
+          "bondPosition": {
+            "raw": 0.0,
+            "fmt": "0.00%"
+          },
+          "otherPosition": {
+            "raw": 0.1329,
+            "fmt": "13.29%"
+          },
+          "preferredPosition": {
+            "raw": 0.0,
+            "fmt": "0.00%"
+          },
+          "convertiblePosition": {
+            "raw": 0.0,
+            "fmt": "0.00%"
+          },
+          "holdings": [
+            {
+              "symbol": "005930.KQ",
+              "holdingName": "Samsung Electronics Co Ltd",
+              "holdingPercent": {
+                "raw": 0.18213801,
+                "fmt": "18.21%"
+              }
+            },
+            {
+              "symbol": "000660.KQ",
+              "holdingName": "SK hynix Inc",
+              "holdingPercent": {
+                "raw": 0.1545527,
+                "fmt": "15.46%"
+              }
+            },
+            {
+              "symbol": "FGXXX",
+              "holdingName": "First American Government Obligs X",
+              "holdingPercent": {
+                "raw": 0.0957432,
+                "fmt": "9.57%"
+              }
+            }
+          ],
+          "equityHoldings": {
+            "priceToEarnings": {
+              "raw": 0.15437,
+              "fmt": "0.15"
+            },
+            "priceToBook": {
+              "raw": 0.31678,
+              "fmt": "0.32"
+            },
+            "priceToSales": {
+              "raw": 0.33842,
+              "fmt": "0.34"
+            },
+            "priceToCashflow": {
+              "raw": 0.21291,
+              "fmt": "0.21"
+            },
+            "medianMarketCap": {},
+            "threeYearEarningsGrowth": {},
+            "priceToEarningsCat": {},
+            "priceToBookCat": {},
+            "priceToSalesCat": {},
+            "priceToCashflowCat": {},
+            "medianMarketCapCat": {},
+            "threeYearEarningsGrowthCat": {}
+          },
+          "bondHoldings": {
+            "maturity": {},
+            "duration": {},
+            "creditQuality": {},
+            "maturityCat": {},
+            "durationCat": {},
+            "creditQualityCat": {}
+          },
+          "bondRatings": [
+            {
+              "us_government": {
+                "raw": 0.2776,
+                "fmt": "27.76%"
+              }
+            }
+          ],
+          "sectorWeightings": [
+            {
+              "realestate": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "consumer_cyclical": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "basic_materials": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "consumer_defensive": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "technology": {
+                "raw": 1.0,
+                "fmt": "100.00%"
+              }
+            },
+            {
+              "communication_services": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "financial_services": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "utilities": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "industrials": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "energy": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            },
+            {
+              "healthcare": {
+                "raw": 0.0,
+                "fmt": "0.00%"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

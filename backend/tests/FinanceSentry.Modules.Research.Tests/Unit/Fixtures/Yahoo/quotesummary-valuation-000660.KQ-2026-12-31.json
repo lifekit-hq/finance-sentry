@@ -1,0 +1,86 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "maxAge": 1,
+          "preMarketChange": {},
+          "preMarketPrice": {},
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChangePercent": {
+            "raw": -0.014117647,
+            "fmt": "-1.41%"
+          },
+          "regularMarketChange": {
+            "raw": -3000.0,
+            "fmt": "-3,000.00"
+          },
+          "regularMarketTime": 1721419200,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "regularMarketPrice": {
+            "raw": 209500.0,
+            "fmt": "209,500.00"
+          },
+          "regularMarketDayHigh": {},
+          "regularMarketDayLow": {},
+          "regularMarketVolume": {},
+          "averageDailyVolume10Day": {
+            "raw": 2430754,
+            "fmt": "2.43M",
+            "longFmt": "2,430,754"
+          },
+          "averageDailyVolume3Month": {
+            "raw": 3525141,
+            "fmt": "3.53M",
+            "longFmt": "3,525,141"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 212500.0,
+            "fmt": "212,500.00"
+          },
+          "regularMarketSource": "DELAYED",
+          "regularMarketOpen": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChangePercent": {
+            "raw": -0.014117647,
+            "fmt": "-1.41%"
+          },
+          "fulldayChange": {
+            "raw": -3000.0,
+            "fmt": "-3,000.00"
+          },
+          "fulldayPrice": {
+            "raw": 209500.0,
+            "fmt": "209,500.00"
+          },
+          "exchange": "KOE",
+          "exchangeName": "KOSDAQ",
+          "exchangeDataDelayedBy": 20,
+          "marketState": "CLOSED",
+          "quoteType": "MUTUALFUND",
+          "symbol": "000660.KQ",
+          "underlyingSymbol": null,
+          "shortName": "000660.KQ,0P0000AZ1B,4519170",
+          "longName": "SK Hynix Inc",
+          "currency": "KRW",
+          "quoteSourceName": "Delayed Quote",
+          "currencySymbol": "₩",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {}
+        }
+      }
+    ],
+    "error": null
+  }
+}

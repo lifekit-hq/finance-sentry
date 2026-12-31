@@ -6,10 +6,12 @@ using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Application.Services.Etf;
 using FinanceSentry.Modules.Research.Domain.Scoring;
+using FinanceSentry.Modules.Research.Infrastructure.Sources;
 using FinanceSentry.Modules.Research.Tests.Opportunity;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 
@@ -23,6 +25,8 @@ public sealed class EtfLookThroughTests
     private const string Fund = "ETFX";
 
     private static readonly DateTimeOffset AsOf = new(2026, 11, 14, 8, 0, 0, TimeSpan.Zero);
+
+    private static readonly string FixtureDir = Path.Combine(AppContext.BaseDirectory, "Unit", "Fixtures", "Yahoo");
 
     [Fact]
     public async Task AFundWithMostOfItsTopWeightReadingBuy_ReadsBuy_AndPublishesItsBasis()
@@ -233,6 +237,39 @@ public sealed class EtfLookThroughTests
         harness.HoldingsAsked.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// The Roundhill Memory ETF as Yahoo served it on 2026-12-31 (recorded topHoldings, quoteSummary and search responses):
+    /// topHoldings lists Samsung Electronics and SK hynix under 005930.KQ and 000660.KQ, which quoteSummary types as
+    /// MUTUALFUND stubs on KOSDAQ, and First American Government Obligations Fund (FGXXX), typed MONEYMARKET. Before the
+    /// re-resolution all three read NOT SCORED and the fund's share was 0%.
+    /// </summary>
+    [Fact]
+    public async Task Dram_ScoresSamsungAndSkHynixUnderTheirEquityListings_AndReadsTheMoneyMarketLineAsCash()
+    {
+        const string dram = "DRAM";
+        var harness = new Harness(Strong(dram), RecordedSearch());
+        harness.Holdings(dram, YahooFundHoldingsProvider.Parse(Recorded("DRAM-top-holdings-2026-12-31"), AsOf).Holdings);
+        foreach (var symbol in new[] { "005930.KQ", "000660.KQ", "FGXXX", "005930.KS", "000660.KS" })
+        {
+            harness.RecordedValuation(
+                YahooValuationDataService.Parse(Recorded($"quotesummary-valuation-{symbol}-2026-12-31"), symbol, AsOf)!);
+        }
+
+        var card = await harness.ReadAsync(dram);
+
+        var basis = card.LookThrough!;
+        basis.Holdings.Select(h => (h.Symbol, h.ListedSymbol, h.Cash)).Should().Equal(
+            ("005930.KS", "005930.KQ", false), ("000660.KS", "000660.KQ", false), ("FGXXX", null, true));
+        basis.Holdings.Take(2).Should().OnlyContain(h =>
+            h.Word != null && h.Word != nameof(VerdictWord.NotScored) && h.FiredRuleId != VerdictRules.OutsideUniverse);
+        basis.Holdings[2].Word.Should().BeNull();
+        basis.CoveredWeightPct.Should().Be(43.24m);
+        basis.CashWeightPct.Should().Be(9.57m);
+        basis.Status.Should().Be(ScorecardLookThrough.Partial);
+        basis.Note.Should().Be("Only 3 holdings were listed.");
+        card.Verdict.Reasons.Single(r => r.Axis == "LookThrough").Text.Should().Contain("The source lists only 3 holdings");
+    }
+
     [Fact]
     public async Task TheQueryHandler_ReadsAnEtfThroughItsHoldings()
     {
@@ -245,6 +282,18 @@ public sealed class EtfLookThroughTests
         card.Symbol.Should().Be(Fund);
         card.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
         card.LookThrough!.Holdings.Should().HaveCount(10);
+    }
+
+    private static string Recorded(string name) => File.ReadAllText(Path.Combine(FixtureDir, $"{name}.json"));
+
+    /// <summary>The real resolver over Yahoo search responses recorded on 2026-12-31, served by the query they answered.</summary>
+    private static YahooHoldingListingResolver RecordedSearch()
+    {
+        var factory = new Mock<IHttpClientFactory>();
+        factory.Setup(f => f.CreateClient(YahooHoldingListingResolver.HttpClientName))
+            .Returns(() => new HttpClient(new RecordedSearchHandler()));
+        return new YahooHoldingListingResolver(
+            factory.Object, new FakeTimeProvider(AsOf), NullLogger<YahooHoldingListingResolver>.Instance);
     }
 
     /// <summary>Ten equal-weight holdings: the first <paramref name="strong"/> chart strong (S1..), the rest broken (W..).</summary>
@@ -268,10 +317,11 @@ public sealed class EtfLookThroughTests
         private readonly HashSet<string> notApplicable = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> throwing = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> unreadBusiness = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ValuationCurrentMetrics> recorded = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> asked = [];
         private readonly string fundSymbol;
 
-        public Harness(MarketStructureSnapshot fundStructure)
+        public Harness(MarketStructureSnapshot fundStructure, IHoldingListingResolver? listings = null)
         {
             fundSymbol = fundStructure.Ticker;
             structures[fundSymbol] = fundStructure;
@@ -286,9 +336,16 @@ public sealed class EtfLookThroughTests
                         throw new HttpRequestException("boom");
                     }
 
+                    if (recorded.TryGetValue(symbol, out var metrics))
+                    {
+                        return metrics;
+                    }
+
                     return new ValuationCurrentMetrics(
                         symbol, 100m, null, null, null, null, null, IsStale: false, NotApplicable: notApplicable.Contains(symbol), null, null);
                 });
+            Valuation.Setup(v => v.GetPeerSymbolsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync([]);
             History = new Mock<IValuationHistoryService>();
             History.Setup(h => h.GetTrailingPeHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new TrailingPeHistory(null, null));
@@ -312,6 +369,7 @@ public sealed class EtfLookThroughTests
                 new EtfLookThroughReader(
                     source.Object,
                     new ScorecardValuationReader(Valuation.Object, History.Object, new PeerForwardPeReader(Valuation.Object)),
+                    listings ?? Unresolving(),
                     NullLogger<EtfLookThroughReader>.Instance),
                 new FixedBusinessReader(symbol => unreadBusiness.Contains(symbol) ? [] : symbol.StartsWith('W') ? WeakYears : SoundYears),
                 new FixedFairValueReader());
@@ -349,6 +407,16 @@ public sealed class EtfLookThroughTests
 
         public void NoBusiness(string symbol) => unreadBusiness.Add(symbol);
 
+        public void RecordedValuation(ValuationCurrentMetrics metrics) => recorded[metrics.Ticker] = metrics;
+
+        private static IHoldingListingResolver Unresolving()
+        {
+            var listings = new Mock<IHoldingListingResolver>();
+            listings.Setup(l => l.ResolveAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(HoldingListing.Unresolved);
+            return listings.Object;
+        }
+
         public async Task<ScorecardResult> ReadAsync(string symbol, bool lookThrough = true)
         {
             var (axis, sector, industry, peerForwardPes) = await new ScorecardValuationReader(
@@ -385,6 +453,18 @@ public sealed class EtfLookThroughTests
     {
         public Task<FairValueRead> ReadAsync(string symbol, CancellationToken ct) =>
             Task.FromResult(new FairValueRead(140m, 170m, "USD", 150m, "USD"));
+    }
+
+    private sealed class RecordedSearchHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["q"];
+            var path = Path.Combine(FixtureDir, $"search-{query}-2026-12-31.json");
+            return Task.FromResult(File.Exists(path)
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(File.ReadAllText(path)) }
+                : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        }
     }
 
     private sealed class PerTickerStructureReader(IReadOnlyDictionary<string, MarketStructureSnapshot?> structures)

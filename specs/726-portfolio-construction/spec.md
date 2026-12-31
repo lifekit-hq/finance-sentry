@@ -160,21 +160,27 @@ Rules 1 to 4 as above (price lens = the trailing P/E premium only); 5 `structure
 A non-equity that Yahoo types as an ETF is not `outside_universe`: it is read through its top 10 holdings. Each
 holding is scored by the single-name table (rules v3; a holding that is itself a fund, has no symbol, or cannot be
 scored counts as not BUY and not AVOID), and the fund takes its word from this small table (`Verdict` section:
-`EtfBuyWeightSharePctAbove` and `EtfRulesVersion`). The share is the weight of holdings reading BUY or better, or
-AVOID, over the whole listed top-10 weight. First match fires; there is no STRONG BUY rule, so an ETF word is capped
-at BUY.
+`EtfBuyWeightSharePctAbove` and `EtfRulesVersion`). A holding whose listed symbol is not an equity is looked up once
+more before it is scored, through Yahoo's symbol search (cached for a day): a money-market fund (search type
+`MONEY_MARKET`) is cash; otherwise the first equity listing under the same bare code (the symbol before its exchange
+suffix) whose name shares a distinctive word with the holding's name is scored in its place, so a fund stub such as
+`005930.KQ` is scored as the company's equity `005930.KS`. Anything else counts as not scored. The share is the weight
+of holdings reading BUY or better, or AVOID, over the listed weight outside cash: cash lines are shown as cash and
+count in neither the share nor its denominator. First match fires; there is no STRONG BUY rule, so an ETF word is
+capped at BUY.
 
 | # | Rule id | Word | Fires when |
 |---|---|---|---|
 | 1 | `etf_no_data` | NOT SCORED | neither the fund's own timing note nor the look-through could be read |
-| 2 | `etf_avoid` | AVOID | more than 50% of the top-10 weight reads AVOID |
-| 3 | `etf_buy` | BUY | more than 50% of the top-10 weight reads BUY or STRONG BUY |
+| 2 | `etf_avoid` | AVOID | more than 50% of the top-10 weight outside cash reads AVOID |
+| 3 | `etf_buy` | BUY | more than 50% of the top-10 weight outside cash reads BUY or STRONG BUY |
 | 4 | `etf_otherwise` | WAIT | no earlier rule matched |
 
 Holdings come from Yahoo `topHoldings`, then the issuer's holdings CSV mapped per fund in `FundHoldings:IssuerFiles`
 (nothing mapped by default), cached for a day. The scorecard carries the basis (`lookThrough`: source, read time,
-covered weight, the share against its bar, each holding with its word). When holdings are missing the basis says
-so (`unavailable`, or `partial` when some holding could not be scored or fewer than ten were listed): with no holdings read (`unavailable`) the word cannot reach BUY and reads WAIT (NOT SCORED when the fund's own timing note is unread too); a `partial` basis keeps the rules above over the weight it covers. A symbol the source cannot type at all keeps `outside_universe`.
+covered weight, cash weight, the share against its bar, each holding with its word, its `cash` flag and, when it was
+scored under another listing, the `listedSymbol` the source gave). When holdings are missing the basis says
+so (`unavailable`, or `partial` when some holding could not be scored or fewer than ten were listed): with no holdings read (`unavailable`) the word cannot reach BUY and reads WAIT (NOT SCORED when the fund's own timing note is unread too); a `partial` basis keeps the rules above over the weight it covers. When the source lists fewer than ten holdings, the verdict's look-through reason says so and words the share over the listed weight. A symbol the source cannot type at all keeps `outside_universe`.
 
 ## Context
 

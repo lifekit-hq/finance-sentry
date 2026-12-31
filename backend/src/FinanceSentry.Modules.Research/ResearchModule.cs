@@ -244,7 +244,8 @@ public static class ResearchModule
     /// <summary>
     /// ETF top holdings for the look-through verdict (issue #1324): Yahoo <c>topHoldings</c> on the valuation client, the
     /// issuer's holdings CSV from <c>FundHoldings:IssuerFiles</c> as the fallback, cached for a day. The Yahoo provider
-    /// keeps its crumb, so it is a singleton.
+    /// keeps its crumb, so it is a singleton. A holding listed under a non-equity symbol is re-resolved through Yahoo's
+    /// symbol search (cash for a money-market fund, else the company's equity listing).
     /// </summary>
     private static void AddFundHoldings(IServiceCollection services, IConfiguration config)
     {
@@ -269,6 +270,9 @@ public static class ResearchModule
             sp.GetRequiredService<YahooFundHoldingsProvider>(),
             sp.GetRequiredService<IssuerFundHoldingsProvider>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        // Keeps its day-long cache of resolved listings across requests, so it is a singleton.
+        services.AddSingleton<IHoldingListingResolver, YahooHoldingListingResolver>();
     }
 
     /// <summary>

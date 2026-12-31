@@ -1,0 +1,754 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "assetProfile": {
+          "address1": "2091, Gyeongchung-daero",
+          "address2": "Bubal-eup",
+          "city": "Icheon-si",
+          "zip": "17336",
+          "country": "South Korea",
+          "phone": "82 31 5185 4114",
+          "website": "https://www.skhynix.com",
+          "industry": "Semiconductors",
+          "industryKey": "semiconductors",
+          "industryDisp": "Semiconductors",
+          "sector": "Technology",
+          "sectorKey": "technology",
+          "sectorDisp": "Technology",
+          "longBusinessSummary": "SK hynix Inc. through its subsidiaries, engages in research, develops, manufactures, distributes, and sells semiconductor devices in Korea, China, rest of Asia, the United States, Europe, and internationally. It offers DRAM, such as server memory, graphics memory, mobile memory, PC memory, consumer memory; NAND flash memory; SSD; and MCP products. It also engages in foundry business, produces non-memory semiconductors. The company serves its products for server, networking, mobile, personal computer, consumer, and automotive applications. The company was formerly known as Hynix Semiconductor Inc. and changed its name to SK hynix Inc. in March 2012. SK hynix Inc. was incorporated in 1949 and is headquartered in Icheon-si, South Korea.",
+          "fullTimeEmployees": 47639,
+          "companyOfficers": [
+            {
+              "maxAge": 1,
+              "name": "Dr. Noh-Jung  Kwak",
+              "age": 60,
+              "title": "President, CEO & Executive Director",
+              "yearBorn": 1965,
+              "fiscalYear": 2025,
+              "totalPay": {
+                "raw": 4239000000,
+                "fmt": "4.24B",
+                "longFmt": "4,239,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2934585856,
+                "fmt": "2.93B",
+                "longFmt": "2,934,585,856"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Seon Yong  Cha",
+              "age": 58,
+              "title": "President, Head of Future Tech. Research Institute, Head of Research and Development & Exec. Dir.",
+              "yearBorn": 1967,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 6981836800,
+                "fmt": "6.98B",
+                "longFmt": "6,981,836,800"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Ahn  Hyun",
+              "age": 58,
+              "title": "President & Head of Development",
+              "yearBorn": 1967,
+              "fiscalYear": 2025,
+              "totalPay": {
+                "raw": 2052000000,
+                "fmt": "2.05B",
+                "longFmt": "2,052,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 6981836800,
+                "fmt": "6.98B",
+                "longFmt": "6,981,836,800"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Hyunjong  Song",
+              "age": 60,
+              "title": "President & Head of Corporate Center",
+              "yearBorn": 1965,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 3265509120,
+                "fmt": "3.27B",
+                "longFmt": "3,265,509,120"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Ju-Seon  Kim",
+              "age": 59,
+              "title": "President & Head of AI Infra",
+              "yearBorn": 1966,
+              "fiscalYear": 2025,
+              "totalPay": {
+                "raw": 2830000000,
+                "fmt": "2.83B",
+                "longFmt": "2,830,000,000"
+              },
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2428455680,
+                "fmt": "2.43B",
+                "longFmt": "2,428,455,680"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Woo-Hyun  Kim",
+              "age": 58,
+              "title": "VP, CFO & Head of Finance",
+              "yearBorn": 1967,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2428455680,
+                "fmt": "2.43B",
+                "longFmt": "2,428,455,680"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Sang-Rak  Lee",
+              "age": 57,
+              "title": "VP & Head of Global Sales",
+              "yearBorn": 1968,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2428455680,
+                "fmt": "2.43B",
+                "longFmt": "2,428,455,680"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Jong-Hwan  Kim",
+              "age": 52,
+              "title": "VP & Head of DRAM Development",
+              "yearBorn": 1973,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2095004032,
+                "fmt": "2.1B",
+                "longFmt": "2,095,004,032"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Choon Hwan  Kim",
+              "age": 58,
+              "title": "VP & Head of Global Infra",
+              "yearBorn": 1967,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 2185083392,
+                "fmt": "2.19B",
+                "longFmt": "2,185,083,392"
+              }
+            },
+            {
+              "maxAge": 1,
+              "name": "Mr. Byung-Ki  Lee",
+              "age": 53,
+              "title": "VP & Head of Global Production",
+              "yearBorn": 1972,
+              "fiscalYear": 2025,
+              "exercisedValue": {
+                "raw": 0,
+                "fmt": null,
+                "longFmt": "0"
+              },
+              "unexercisedValue": {
+                "raw": 1618794880,
+                "fmt": "1.62B",
+                "longFmt": "1,618,794,880"
+              }
+            }
+          ],
+          "compensationAsOfEpochDate": 1767139200,
+          "executiveTeam": [],
+          "maxAge": 86400
+        },
+        "summaryDetail": {
+          "maxAge": 1,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "previousClose": {
+            "raw": 1157000.0,
+            "fmt": "1,157,000.00"
+          },
+          "open": {
+            "raw": 1123000.0,
+            "fmt": "1,123,000.00"
+          },
+          "dayLow": {
+            "raw": 1109000.0,
+            "fmt": "1,109,000.00"
+          },
+          "dayHigh": {
+            "raw": 1132000.0,
+            "fmt": "1,132,000.00"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 1157000.0,
+            "fmt": "1,157,000.00"
+          },
+          "regularMarketOpen": {
+            "raw": 1123000.0,
+            "fmt": "1,123,000.00"
+          },
+          "regularMarketDayLow": {
+            "raw": 1109000.0,
+            "fmt": "1,109,000.00"
+          },
+          "regularMarketDayHigh": {
+            "raw": 1132000.0,
+            "fmt": "1,132,000.00"
+          },
+          "dividendRate": {
+            "raw": 22625.0,
+            "fmt": "22,625.00"
+          },
+          "dividendYield": {
+            "raw": 0.0201,
+            "fmt": "2.01%"
+          },
+          "exDividendDate": {
+            "raw": 1795737600,
+            "fmt": "2026-11-27"
+          },
+          "payoutRatio": {
+            "raw": 0.0114,
+            "fmt": "1.14%"
+          },
+          "fiveYearAvgDividendYield": {
+            "raw": 0.56,
+            "fmt": "0.56"
+          },
+          "beta": {
+            "raw": 2.485,
+            "fmt": "2.48"
+          },
+          "forwardPE": {},
+          "volume": {
+            "raw": 1811962,
+            "fmt": "1.81M",
+            "longFmt": "1,811,962"
+          },
+          "regularMarketVolume": {
+            "raw": 1811962,
+            "fmt": "1.81M",
+            "longFmt": "1,811,962"
+          },
+          "averageVolume": {
+            "raw": 3525141,
+            "fmt": "3.53M",
+            "longFmt": "3,525,141"
+          },
+          "averageVolume10days": {
+            "raw": 2430754,
+            "fmt": "2.43M",
+            "longFmt": "2,430,754"
+          },
+          "averageDailyVolume10Day": {
+            "raw": 2430754,
+            "fmt": "2.43M",
+            "longFmt": "2,430,754"
+          },
+          "bid": {
+            "raw": 1124000.0,
+            "fmt": "1,124,000.00"
+          },
+          "ask": {
+            "raw": 1125000.0,
+            "fmt": "1,125,000.00"
+          },
+          "bidSize": {
+            "raw": 0,
+            "fmt": null,
+            "longFmt": "0"
+          },
+          "askSize": {
+            "raw": 0,
+            "fmt": null,
+            "longFmt": "0"
+          },
+          "marketCap": {
+            "raw": 792614806749184,
+            "fmt": "792.61T",
+            "longFmt": "792,614,806,749,184"
+          },
+          "nonDilutedMarketCap": {},
+          "yield": {},
+          "ytdReturn": {},
+          "qtdReturn": {},
+          "totalAssets": {},
+          "expireDate": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fiftyTwoWeekLow": {
+            "raw": 647000.0,
+            "fmt": "647,000.00"
+          },
+          "fiftyTwoWeekHigh": {
+            "raw": 2987000.0,
+            "fmt": "2,987,000.00"
+          },
+          "allTimeHigh": {
+            "raw": 2987000.0,
+            "fmt": "2,987,000.00"
+          },
+          "allTimeLow": {
+            "raw": 2625.0,
+            "fmt": "2,625.00"
+          },
+          "fulldayPrice": {
+            "raw": 1124000.0,
+            "fmt": "1,124,000.00"
+          },
+          "fulldayChange": {
+            "raw": -33000.0,
+            "fmt": "-33,000.00"
+          },
+          "fulldayChangePercent": {
+            "raw": -0.028522039,
+            "fmt": "-2.85%"
+          },
+          "priceToSalesTrailing12Months": {
+            "raw": 2.9428349,
+            "fmt": "2.94"
+          },
+          "fiftyDayAverage": {
+            "raw": 1228120.0,
+            "fmt": "1,228,120.00"
+          },
+          "twoHundredDayAverage": {
+            "raw": 1576320.0,
+            "fmt": "1,576,320.00"
+          },
+          "trailingAnnualDividendRate": {},
+          "trailingAnnualDividendYield": {},
+          "navPrice": {},
+          "currency": "KRW",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "coinMarketCapLink": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "algorithm": null,
+          "maxSupply": {},
+          "totalSupply": {},
+          "startDate": {},
+          "tradeable": false,
+          "fullyDilutedValue": {},
+          "volume24HrMarketCapPercent": {}
+        },
+        "defaultKeyStatistics": {
+          "maxAge": 1,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "enterpriseValue": {
+            "raw": 703550472585216,
+            "fmt": "703.55T",
+            "longFmt": "703,550,472,585,216"
+          },
+          "forwardPE": {
+            "raw": 2.1138935,
+            "fmt": "2.11"
+          },
+          "profitMargins": {
+            "raw": 0.70137,
+            "fmt": "70.14%"
+          },
+          "floatShares": {
+            "raw": 565145692,
+            "fmt": "565.15M",
+            "longFmt": "565,145,692"
+          },
+          "sharesOutstanding": {
+            "raw": 705173324,
+            "fmt": "705.17M",
+            "longFmt": "705,173,324"
+          },
+          "sharesShort": {},
+          "sharesShortPriorMonth": {},
+          "sharesShortPreviousMonthDate": {},
+          "dateShortInterest": {},
+          "sharesPercentSharesOut": {},
+          "heldPercentInsiders": {
+            "raw": 0.20848,
+            "fmt": "20.85%"
+          },
+          "heldPercentInstitutions": {
+            "raw": 0.40502,
+            "fmt": "40.50%"
+          },
+          "shortRatio": {},
+          "shortPercentOfFloat": {},
+          "beta": {
+            "raw": 2.485,
+            "fmt": "2.48"
+          },
+          "impliedSharesOutstanding": {
+            "raw": 705173324,
+            "fmt": "705.17M",
+            "longFmt": "705,173,324"
+          },
+          "morningStarOverallRating": {},
+          "morningStarRiskRating": {},
+          "category": null,
+          "bookValue": {},
+          "priceToBook": {},
+          "annualReportExpenseRatio": {},
+          "ytdReturn": {},
+          "qtdReturn": {},
+          "beta3Year": {},
+          "totalAssets": {},
+          "yield": {},
+          "fundFamily": null,
+          "fundInceptionDate": {},
+          "legalType": null,
+          "threeYearAverageReturn": {},
+          "fiveYearAverageReturn": {},
+          "priceToSalesTrailing12Months": {},
+          "lastFiscalYearEnd": {
+            "raw": 1767139200,
+            "fmt": "2025-12-31"
+          },
+          "nextFiscalYearEnd": {
+            "raw": 1798675200,
+            "fmt": "2026-12-31"
+          },
+          "mostRecentQuarter": {
+            "raw": 1790726400,
+            "fmt": "2026-09-30"
+          },
+          "earningsQuarterlyGrowth": {
+            "raw": 2.139,
+            "fmt": "213.90%"
+          },
+          "revenueQuarterlyGrowth": {},
+          "netIncomeToCommon": {
+            "raw": 188904590278656,
+            "fmt": "188.9T",
+            "longFmt": "188,904,590,278,656"
+          },
+          "trailingEps": {},
+          "forwardEps": {},
+          "pegRatio": {
+            "raw": 0.05,
+            "fmt": "0.05"
+          },
+          "lastSplitFactor": "1:21",
+          "lastSplitDate": {
+            "raw": 1050278400,
+            "fmt": "2003-04-14"
+          },
+          "enterpriseToRevenue": {
+            "raw": 2.612,
+            "fmt": "2.61"
+          },
+          "enterpriseToEbitda": {
+            "raw": 3.254,
+            "fmt": "3.25"
+          },
+          "52WeekChange": {
+            "raw": 0.6602659,
+            "fmt": "66.03%"
+          },
+          "SandP52WeekChange": {
+            "raw": 0.0689615,
+            "fmt": "6.90%"
+          },
+          "lastDividendValue": {
+            "raw": 20000.0,
+            "fmt": "20,000.00"
+          },
+          "lastDividendDate": {
+            "raw": 1795737600,
+            "fmt": "2026-11-27"
+          },
+          "lastCapGain": {},
+          "annualHoldingsTurnover": {},
+          "latestFundingDate": {},
+          "latestAmountRaised": {},
+          "latestImpliedValuation": {},
+          "latestShareClass": null,
+          "leadInvestor": null,
+          "fundingToDate": {},
+          "totalFundingRounds": {}
+        },
+        "price": {
+          "maxAge": 1,
+          "preMarketChange": {},
+          "preMarketPrice": {},
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChangePercent": {
+            "raw": -0.028522039,
+            "fmt": "-2.85%"
+          },
+          "regularMarketChange": {
+            "raw": -33000.0,
+            "fmt": "-33,000.00"
+          },
+          "regularMarketTime": 1798612211,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "regularMarketPrice": {
+            "raw": 1124000.0,
+            "fmt": "1,124,000.00"
+          },
+          "regularMarketDayHigh": {
+            "raw": 1132000.0,
+            "fmt": "1,132,000.00"
+          },
+          "regularMarketDayLow": {
+            "raw": 1109000.0,
+            "fmt": "1,109,000.00"
+          },
+          "regularMarketVolume": {
+            "raw": 1811962,
+            "fmt": "1.81M",
+            "longFmt": "1,811,962.00"
+          },
+          "averageDailyVolume10Day": {
+            "raw": 2430754,
+            "fmt": "2.43M",
+            "longFmt": "2,430,754"
+          },
+          "averageDailyVolume3Month": {
+            "raw": 3525141,
+            "fmt": "3.53M",
+            "longFmt": "3,525,141"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 1157000.0,
+            "fmt": "1,157,000.00"
+          },
+          "regularMarketSource": "DELAYED",
+          "regularMarketOpen": {
+            "raw": 1123000.0,
+            "fmt": "1,123,000.00"
+          },
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChangePercent": {
+            "raw": -0.028522039,
+            "fmt": "-2.85%"
+          },
+          "fulldayChange": {
+            "raw": -33000.0,
+            "fmt": "-33,000.00"
+          },
+          "fulldayPrice": {
+            "raw": 1124000.0,
+            "fmt": "1,124,000.00"
+          },
+          "exchange": "KSC",
+          "exchangeName": "KSE",
+          "exchangeDataDelayedBy": 20,
+          "marketState": "CLOSED",
+          "quoteType": "EQUITY",
+          "symbol": "000660.KS",
+          "underlyingSymbol": null,
+          "shortName": "SK hynix",
+          "longName": "SK hynix Inc.",
+          "currency": "KRW",
+          "quoteSourceName": "Delayed Quote",
+          "currencySymbol": "₩",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {
+            "raw": 792614806749184,
+            "fmt": "792.61T",
+            "longFmt": "792,614,806,749,184.00"
+          }
+        },
+        "financialData": {
+          "maxAge": 86400,
+          "currentPrice": {
+            "raw": 1124000.0,
+            "fmt": "1,124,000.00"
+          },
+          "targetHighPrice": {
+            "raw": 4300000.0,
+            "fmt": "4,300,000.00"
+          },
+          "targetLowPrice": {
+            "raw": 1350000.0,
+            "fmt": "1,350,000.00"
+          },
+          "targetMeanPrice": {
+            "raw": 2678819.0,
+            "fmt": "2,678,819.00"
+          },
+          "targetMedianPrice": {
+            "raw": 2500000.0,
+            "fmt": "2,500,000.00"
+          },
+          "recommendationMean": {
+            "raw": 1.34146,
+            "fmt": "1.34"
+          },
+          "recommendationKey": "strong_buy",
+          "numberOfAnalystOpinions": {
+            "raw": 39,
+            "fmt": "39",
+            "longFmt": "39"
+          },
+          "totalCash": {
+            "raw": 114464946913280,
+            "fmt": "114.46T",
+            "longFmt": "114,464,946,913,280"
+          },
+          "totalCashPerShare": {
+            "raw": 160965.1,
+            "fmt": "160,965.09"
+          },
+          "ebitda": {
+            "raw": 216228115251200,
+            "fmt": "216.23T",
+            "longFmt": "216,228,115,251,200"
+          },
+          "totalDebt": {
+            "raw": 18127760916480,
+            "fmt": "18.13T",
+            "longFmt": "18,127,760,916,480"
+          },
+          "quickRatio": {
+            "raw": 2.794,
+            "fmt": "2.79"
+          },
+          "currentRatio": {
+            "raw": 3.115,
+            "fmt": "3.12"
+          },
+          "totalRevenue": {
+            "raw": 269337164251136,
+            "fmt": "269.34T",
+            "longFmt": "269,337,164,251,136"
+          },
+          "debtToEquity": {
+            "raw": 5.865,
+            "fmt": "5.86%"
+          },
+          "revenuePerShare": {
+            "raw": 378752.47,
+            "fmt": "378,752.47"
+          },
+          "returnOnAssets": {
+            "raw": 0.46428,
+            "fmt": "46.43%"
+          },
+          "returnOnEquity": {
+            "raw": 0.92541003,
+            "fmt": "92.54%"
+          },
+          "grossProfits": {
+            "raw": 208415603294208,
+            "fmt": "208.42T",
+            "longFmt": "208,415,603,294,208"
+          },
+          "freeCashflow": {},
+          "operatingCashflow": {
+            "raw": 166496051396608,
+            "fmt": "166.5T",
+            "longFmt": "166,496,051,396,608"
+          },
+          "earningsGrowth": {
+            "raw": 2.051,
+            "fmt": "205.10%"
+          },
+          "revenueGrowth": {
+            "raw": 3.279,
+            "fmt": "327.90%"
+          },
+          "grossMargins": {
+            "raw": 0.77380997,
+            "fmt": "77.38%"
+          },
+          "ebitdaMargins": {
+            "raw": 0.80281997,
+            "fmt": "80.28%"
+          },
+          "operatingMargins": {
+            "raw": 0.745,
+            "fmt": "74.50%"
+          },
+          "profitMargins": {
+            "raw": 0.70137,
+            "fmt": "70.14%"
+          },
+          "financialCurrency": "KRW"
+        }
+      }
+    ],
+    "error": null
+  }
+}

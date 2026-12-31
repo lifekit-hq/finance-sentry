@@ -1,0 +1,52 @@
+{
+  "explains": [],
+  "count": 2,
+  "quotes": [
+    {
+      "exchange": "KSC",
+      "shortname": "SamsungElec",
+      "quoteType": "EQUITY",
+      "symbol": "005930.KS",
+      "index": "quotes",
+      "score": 25870.0,
+      "typeDisp": "Equity",
+      "longname": "Samsung Electronics Co., Ltd.",
+      "exchDisp": "Korea",
+      "sector": "Technology",
+      "sectorDisp": "Technology",
+      "industry": "Consumer Electronics",
+      "industryDisp": "Consumer Electronics",
+      "dispSecIndFlag": true,
+      "isYahooFinance": true
+    },
+    {
+      "exchange": "CCC",
+      "shortname": "Samsung Electronics Co Ltd (Derivatives) USD",
+      "quoteType": "CRYPTOCURRENCY",
+      "symbol": "005930-USD",
+      "index": "quotes",
+      "score": 20015.0,
+      "typeDisp": "Cryptocurrency",
+      "longname": "Samsung Electronics Co Ltd (Derivatives) USD",
+      "exchDisp": "CCC",
+      "isYahooFinance": true
+    }
+  ],
+  "news": [],
+  "nav": [],
+  "lists": [],
+  "researchReports": [],
+  "screenerFieldResults": [],
+  "totalTime": 18,
+  "timeTakenForQuotes": 411,
+  "timeTakenForNews": 0,
+  "timeTakenForAlgowatchlist": 400,
+  "timeTakenForPredefinedScreener": 400,
+  "timeTakenForCrunchbase": 0,
+  "timeTakenForNav": 400,
+  "timeTakenForResearchReports": 0,
+  "timeTakenForQuestions": 0,
+  "timeTakenForScreenerField": 0,
+  "timeTakenForCulturalAssets": 0,
+  "timeTakenForSearchLists": 0
+}

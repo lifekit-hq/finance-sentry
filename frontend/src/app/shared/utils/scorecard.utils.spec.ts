@@ -539,8 +539,42 @@ describe('ScorecardUtils.lookThrough', () => {
       weight: '10%',
       word: 'Buy',
       scored: true,
+      cash: false,
+      listedAs: null,
     });
     expect(view?.holdings[9].word).toBe('Wait');
+  });
+
+  // The DRAM look-through as Yahoo listed it: two fund stubs re-resolved to their equity listings, a money-market
+  // line, and three holdings in all, so the share is over the listed weight outside cash.
+  it('words the share over the listed weight outside cash, and shows re-resolved and cash lines as such', () => {
+    const view = ScorecardUtils.lookThrough(
+      ScorecardFixtures.etf({lookThrough: ScorecardFixtures.dramLookThrough()})
+    );
+
+    expect(view?.headline).toBe(
+      '0% of the listed weight outside cash reads BUY or better · BUY needs more than 50%'
+    );
+    expect(view?.holdings.map(h => [h.label, h.listedAs, h.cash, h.scored])).toEqual([
+      ['005930.KS', '005930.KQ', false, true],
+      ['000660.KS', '000660.KQ', false, true],
+      ['FGXXX', null, true, false],
+    ]);
+  });
+
+  it('says there is nothing to look through to when every listed line is cash', () => {
+    const cash = ScorecardFixtures.dramLookThrough().holdings[2];
+    const lookThrough = ScorecardFixtures.lookThrough({
+      status: 'partial',
+      coveredWeightPct: 9.57,
+      cashWeightPct: 9.57,
+      buyWeightSharePct: null,
+      holdings: [cash],
+    });
+
+    expect(ScorecardUtils.lookThrough(ScorecardFixtures.etf({lookThrough}))?.headline).toBe(
+      'Every listed holding is cash: there is nothing to look through to.'
+    );
   });
 
   it('names the issuer file as the source when Yahoo listed none', () => {

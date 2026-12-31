@@ -634,6 +634,9 @@ public sealed class VerdictCoverageAuditTests
             var structure = new StructureReader(this);
             var fundamentals = new FundamentalsReader(this);
             var valuationReader = new ScorecardValuationReader(valuation.Object, history.Object, new PeerForwardPeReader(valuation.Object));
+            var listings = new Mock<IHoldingListingResolver>();
+            listings.Setup(l => l.ResolveAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(HoldingListing.Unresolved);
             var verdictOptions = Options.Create(new VerdictOptions());
             var scorecards = new ScorecardReader(
                 structure,
@@ -641,7 +644,7 @@ public sealed class VerdictCoverageAuditTests
                 new RegimeSource(this),
                 Options.Create(new OpportunityOptions()),
                 verdictOptions,
-                new EtfLookThroughReader(source.Object, valuationReader, NullLogger<EtfLookThroughReader>.Instance));
+                new EtfLookThroughReader(source.Object, valuationReader, listings.Object, NullLogger<EtfLookThroughReader>.Instance));
 
             var handler = new GetVerdictCoverageAuditQueryHandler(
                 book.Object, new FixedCoinSymbolReader([.. Coins]), holdings.Object, watch.Object, thesis.Object, coverage.Object, structure, fundamentals,

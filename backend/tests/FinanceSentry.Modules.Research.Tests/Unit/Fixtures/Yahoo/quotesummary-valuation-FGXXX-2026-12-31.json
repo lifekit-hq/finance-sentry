@@ -1,0 +1,165 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "summaryDetail": {
+          "maxAge": 1,
+          "priceHint": {
+            "raw": 4,
+            "fmt": "4",
+            "longFmt": "4"
+          },
+          "previousClose": {},
+          "open": {},
+          "dayLow": {},
+          "dayHigh": {},
+          "regularMarketPreviousClose": {},
+          "regularMarketOpen": {},
+          "regularMarketDayLow": {},
+          "regularMarketDayHigh": {},
+          "dividendRate": {},
+          "dividendYield": {},
+          "exDividendDate": {},
+          "payoutRatio": {},
+          "fiveYearAvgDividendYield": {},
+          "beta": {},
+          "forwardPE": {},
+          "volume": {},
+          "regularMarketVolume": {},
+          "averageVolume": {},
+          "averageVolume10days": {},
+          "averageDailyVolume10Day": {},
+          "bid": {},
+          "ask": {},
+          "bidSize": {},
+          "askSize": {},
+          "marketCap": {},
+          "nonDilutedMarketCap": {},
+          "yield": {
+            "raw": 0.020492,
+            "fmt": "2.05%"
+          },
+          "ytdReturn": {},
+          "qtdReturn": {},
+          "totalAssets": {
+            "raw": 43672039424,
+            "fmt": "43.67B",
+            "longFmt": "43,672,039,424"
+          },
+          "expireDate": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fiftyTwoWeekLow": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "fiftyTwoWeekHigh": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "allTimeHigh": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "allTimeLow": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "fulldayPrice": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "fulldayChange": {},
+          "priceToSalesTrailing12Months": {},
+          "fiftyDayAverage": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "twoHundredDayAverage": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "trailingAnnualDividendRate": {
+            "raw": 0.0,
+            "fmt": "0.00"
+          },
+          "trailingAnnualDividendYield": {},
+          "navPrice": {},
+          "averageMaturity": {
+            "raw": 36,
+            "fmt": "36",
+            "longFmt": "36"
+          },
+          "currency": "USD",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "coinMarketCapLink": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "algorithm": null,
+          "maxSupply": {},
+          "totalSupply": {},
+          "startDate": {},
+          "tradeable": false,
+          "fullyDilutedValue": {},
+          "volume24HrMarketCapPercent": {}
+        },
+        "price": {
+          "maxAge": 1,
+          "preMarketChange": {},
+          "preMarketPrice": {},
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChange": {},
+          "regularMarketTime": 1798679097,
+          "priceHint": {
+            "raw": 4,
+            "fmt": "4",
+            "longFmt": "4"
+          },
+          "regularMarketPrice": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "regularMarketDayHigh": {},
+          "regularMarketDayLow": {},
+          "regularMarketVolume": {},
+          "averageDailyVolume10Day": {},
+          "averageDailyVolume3Month": {},
+          "regularMarketPreviousClose": {},
+          "regularMarketSource": "DELAYED",
+          "regularMarketOpen": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChange": {},
+          "fulldayPrice": {
+            "raw": 1.0,
+            "fmt": "1.0000"
+          },
+          "exchange": "NAS",
+          "exchangeName": "Nasdaq",
+          "exchangeDataDelayedBy": 15,
+          "marketState": "REGULAR",
+          "quoteType": "MONEYMARKET",
+          "symbol": "FGXXX",
+          "underlyingSymbol": null,
+          "shortName": "First American Government Oblig",
+          "longName": "First American Funds, Inc. - Government Obligations Fund",
+          "currency": "USD",
+          "quoteSourceName": "Delayed Quote",
+          "currencySymbol": "$",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {}
+        }
+      }
+    ],
+    "error": null
+  }
+}

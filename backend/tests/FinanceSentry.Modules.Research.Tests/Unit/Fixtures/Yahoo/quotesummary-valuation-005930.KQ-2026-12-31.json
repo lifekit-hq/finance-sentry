@@ -1,0 +1,86 @@
+{
+  "quoteSummary": {
+    "result": [
+      {
+        "price": {
+          "maxAge": 1,
+          "preMarketChange": {},
+          "preMarketPrice": {},
+          "postMarketChange": {},
+          "postMarketPrice": {},
+          "regularMarketChangePercent": {
+            "raw": -0.0287687,
+            "fmt": "-2.88%"
+          },
+          "regularMarketChange": {
+            "raw": -2500.0,
+            "fmt": "-2,500.00"
+          },
+          "regularMarketTime": 1721419200,
+          "priceHint": {
+            "raw": 2,
+            "fmt": "2",
+            "longFmt": "2"
+          },
+          "regularMarketPrice": {
+            "raw": 84400.0,
+            "fmt": "84,400.00"
+          },
+          "regularMarketDayHigh": {},
+          "regularMarketDayLow": {},
+          "regularMarketVolume": {},
+          "averageDailyVolume10Day": {
+            "raw": 16035720,
+            "fmt": "16.04M",
+            "longFmt": "16,035,720"
+          },
+          "averageDailyVolume3Month": {
+            "raw": 17767699,
+            "fmt": "17.77M",
+            "longFmt": "17,767,699"
+          },
+          "regularMarketPreviousClose": {
+            "raw": 86900.0,
+            "fmt": "86,900.00"
+          },
+          "regularMarketSource": "DELAYED",
+          "regularMarketOpen": {},
+          "strikePrice": {},
+          "openInterest": {},
+          "fulldayChangePercent": {
+            "raw": -0.0287687,
+            "fmt": "-2.88%"
+          },
+          "fulldayChange": {
+            "raw": -2500.0,
+            "fmt": "-2,500.00"
+          },
+          "fulldayPrice": {
+            "raw": 84400.0,
+            "fmt": "84,400.00"
+          },
+          "exchange": "KOE",
+          "exchangeName": "KOSDAQ",
+          "exchangeDataDelayedBy": 20,
+          "marketState": "CLOSED",
+          "quoteType": "MUTUALFUND",
+          "symbol": "005930.KQ",
+          "underlyingSymbol": null,
+          "shortName": "005930.KQ,0P0000B2XZ,18569122",
+          "longName": "Samsung Electronics Co Ltd",
+          "currency": "KRW",
+          "quoteSourceName": "Delayed Quote",
+          "currencySymbol": "₩",
+          "fromCurrency": null,
+          "toCurrency": null,
+          "lastMarket": null,
+          "volume24Hr": {},
+          "volumeAllCurrencies": {},
+          "circulatingSupply": {},
+          "marketCap": {}
+        }
+      }
+    ],
+    "error": null
+  }
+}

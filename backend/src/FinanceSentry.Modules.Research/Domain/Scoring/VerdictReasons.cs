@@ -80,31 +80,41 @@ public static class VerdictReasons
         var bar = Dec(buy.Threshold) ?? 0m;
         var buyShare = Dec(buy.Actual);
         var avoidShare = Dec(avoid.Actual);
+        var reading = verdict.Readings!.LookThrough;
+        var basis = EtfVerdictRules.ShareBasis(reading);
 
         var (status, text) = buyShare switch
         {
+            null when reading is { ListedHoldings: > 0 } => (VerdictReasonStatus.Missing,
+                "Look-through: every listed holding is cash, so there is nothing to look through to and BUY is out of reach."),
             null => (VerdictReasonStatus.Missing,
                 "Look-through: the fund's top holdings could not be read, so BUY is out of reach."),
             { } share when share > bar => (VerdictReasonStatus.Pass,
-                $"{Plain(share)}% of the top-10 weight reads BUY or better, above the {Plain(bar)}% BUY needs."),
+                $"{Plain(share)}% of the {basis} reads BUY or better, above the {Plain(bar)}% BUY needs."),
             { } share when avoidShare > bar => (VerdictReasonStatus.Fail,
-                $"{Plain(avoidShare.Value)}% of the top-10 weight reads AVOID, above the {Plain(bar)}% that makes the fund AVOID."),
+                $"{Plain(avoidShare.Value)}% of the {basis} reads AVOID, above the {Plain(bar)}% that makes the fund AVOID."),
             { } share => (VerdictReasonStatus.Fail,
-                $"{Plain(share)}% of the top-10 weight reads BUY or better; BUY needs more than {Plain(bar)}%."),
+                $"{Plain(share)}% of the {basis} reads BUY or better; BUY needs more than {Plain(bar)}%."),
         };
         var reasons = new[]
         {
-            new VerdictReason(nameof(VerdictAxis.LookThrough), status, text, Decisive(fired, VerdictAxis.LookThrough)),
-            TimingReason(verdict.Readings!.Timing, "Fund timing"),
+            new VerdictReason(nameof(VerdictAxis.LookThrough), status, text + ShortListNote(reading), Decisive(fired, VerdictAxis.LookThrough)),
+            TimingReason(verdict.Readings.Timing, "Fund timing"),
         };
 
         var turnsBuy = verdict.Word is VerdictWord.Wait or VerdictWord.Avoid
             ? buyShare is null
                 ? $"the fund's top holdings can be read and more than {Plain(bar)}% of their weight reads BUY or better"
-                : $"more than {Plain(bar)}% of the top-10 weight reads BUY or better (reads {Plain(buyShare.Value)}%)"
+                : $"more than {Plain(bar)}% of the {basis} reads BUY or better (reads {Plain(buyShare.Value)}%)"
             : null;
         return new VerdictExplanation(reasons, turnsBuy);
     }
+
+    // A share over three holdings reads very differently from one over ten, so the verdict says the list was short.
+    private static string ShortListNote(LookThroughReading? reading) =>
+        reading is { } r && EtfVerdictRules.IsShortList(r)
+            ? $" The source lists only {r.ListedHoldings} {(r.ListedHoldings == 1 ? "holding" : "holdings")}, not the top 10."
+            : string.Empty;
 
     private static decimal? Dec(string? text) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : null;

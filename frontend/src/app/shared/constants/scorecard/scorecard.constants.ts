@@ -133,6 +133,13 @@ export const LOOK_THROUGH_SOURCE_LABEL: Readonly<Record<LookThroughSource, strin
 export const LOOK_THROUGH_UNSCORED = 'Not scored';
 export const LOOK_THROUGH_UNLISTED = 'Unlisted line';
 export const LOOK_THROUGH_UNAVAILABLE = 'No holdings found: the look-through was not applied.';
+/** Shown in a money-market line's word place: it is cash, outside both shares, not a holding that failed to score. */
+export const LOOK_THROUGH_CASH = 'CASH';
+/** Shown in place of the share when every listed line is cash: there is no weight outside cash to divide by. */
+export const LOOK_THROUGH_ONLY_CASH =
+  'Every listed holding is cash: there is nothing to look through to.';
+/** Holdings at or above this count are a full top-10 list; fewer, and the share is over the listed weight. */
+export const LOOK_THROUGH_TOP_COUNT = 10;
 
 /** The three readings the word comes from, labelled as the verdict block shows them side by side. */
 export const READING_LABEL: Readonly<Record<ScorecardReadingView['key'], string>> = {
