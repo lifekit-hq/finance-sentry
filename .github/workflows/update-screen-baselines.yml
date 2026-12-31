@@ -35,8 +35,10 @@ jobs:
       working-directory: frontend
       build-command: npm run build
       # The per-screen visual specs and the screen gates, each against its own Playwright config.
+      # `changed` rewrites only a baseline whose comparison fails. `all` would also re-commit every
+      # screen the change does not touch, with a few pixels of anti-aliasing inside its tolerance.
       command: >-
-        npx playwright test e2e/*-visual.spec.ts e2e/appearance.spec.ts --update-snapshots=all &&
+        npx playwright test e2e/*-visual.spec.ts e2e/appearance.spec.ts --update-snapshots=changed &&
         npm run test:screens:update
       baselines: frontend/e2e
       ci-workflow: frontend-ci.yml
