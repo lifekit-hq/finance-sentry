@@ -908,10 +908,23 @@ the total.
 
 ## 6. Category keys in the ledger
 
-No service computes top spending categories, and no endpoint or screen shows a category
-breakdown: Home shows none, and the dashboard payload carries none. The former
-`MerchantCategoryStatisticsService` and its `GetTopCategoriesQuery` were removed with the
-dashboard's top categories (#1659, follow-up SCR-268).
+Three screens show a category breakdown, and the spending one is the only one keyed by the
+ledger's category keys:
+
+- **Spending by category.** `GET /dashboard/spending-summary` (`FlowBreakdownService.GetSpendingSummaryAsync`)
+  returns the outflow of an account and day window with every category's amount, largest first, in
+  the summary currency; `TopCategory` is the first of them. The Transactions page reads it: with no
+  row chosen, the pane lists "Spent <period>, by category", and below `wide` the lead shows the same
+  split as a bar (`ledger-lead-categories`). Its By category link opens the flow breakdown for the
+  same window, which lists each transaction with its category and does not group them.
+- **Net worth by category.** `GET /wealth/summary` returns `categories` (banking, crypto, brokerage,
+  other), which the accounts page shows as the net-worth-by-category breakdown.
+- **Budgets by category.** The Budgets page lists one line per budget category with what is left of
+  its estimate.
+
+Home shows no category breakdown, and the dashboard payload (`GET /dashboard/aggregated`) carries
+none. The former `MerchantCategoryStatisticsService` and its `GetTopCategoriesQuery` were removed
+with the dashboard's top categories (#1659, follow-up SCR-268).
 
 **The ledger's category filter** (`GetAllTransactionsQuery`, `category=` on
 `GET /accounts/transactions`) still uses the category keys, including the two that no stored
