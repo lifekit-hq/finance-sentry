@@ -198,6 +198,13 @@ The api, the MCP host, the gateway and the browser report errors to the shared t
 - **Turning it off.** A blank DSN turns a service's reporting off: `API_ERRORS_DSN`, `MCP_ERRORS_DSN`, `GATEWAY_ERRORS_DSN` and `FRONTEND_ERRORS_DSN` in `docker/.env.sops`. They are credentials that only authorize sending to their project. If one leaks, recreate the project in the tracker (lifekit-stack's `scripts/errors/add-project.sh`) and publish the new value.
 - **Checking a service reports.** Each project's issue list in the tracker shows the events with the deployed commit as their release; an Error-level log line in a service is one issue, never one per occurrence. To send one deliberate error, run `report-test` in the deployed container, `docker exec finance-sentry-api dotnet FinanceSentry.API.dll report-test` (likewise `finance-sentry-mcp` with `FinanceSentry.Mcp.dll` and `finance-sentry-gateway` with `FinanceSentry.Gateway.dll`). It logs one Error with a fake amount and IBAN, flushes and exits without serving. The issue must show the deployed commit as release and `[removed]` for both. Resolve the issue afterwards. For the browser, errors thrown in the developer console are sandboxed and never captured: from the console add a button with `addEventListener('click', () => { throw new Error('Deliberate test error') })` (an inline `onclick` is blocked by the page's policy), append it to the page and click it, then look for the issue in `finance-sentry-web`.
 
+## 15. Pages Answer 400 "Request Header Or Cookie Too Large"
+
+Browsers send a host name's cookies to every port on it, so the app's requests carry the cookies of every other app served on another port of the same Tailscale host name. The gateway drops the `Cookie` header on its frontend routes, because nginx rejects a header line over 8 KB with this 400 and the static frontend reads no cookie; the `/api/**` routes still forward it.
+
+- **Reproduce:** `curl -s -o /dev/null -w '%{http_code}\n' -H "Cookie: x=$(head -c 9000 /dev/zero | tr '\0' x)" http://127.0.0.1:8080/dashboard` on the host. 200 is right; 400 means a frontend route forwards cookies again.
+- **A 431 from the gateway itself** means the browser's cookies for the host name passed Kestrel's 32 KB header limit, which every route shares. Find the app that writes the large cookies; until it is fixed, clearing that site's cookies in the browser brings the app back, and signs the browser out of every app on that host name.
+
 ## Contact
 
 - On-call channel: `#finance-sentry-oncall`
