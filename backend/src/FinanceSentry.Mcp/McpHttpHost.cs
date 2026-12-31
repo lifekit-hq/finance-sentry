@@ -6,6 +6,7 @@ using FinanceSentry.Mcp.Authentication;
 using FinanceSentry.Mcp.Middleware;
 using FinanceSentry.Modules.Alerts;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
@@ -24,11 +25,16 @@ public static class McpHttpHost
 {
     /// <summary>
     /// Logs go to stdout as compact JSON with a trace id, the product-wide shape (platform contract, spec 048),
-    /// tagged <c>app=finance-sentry-mcp</c>, and errors go to the error tracker under the same name.
+    /// tagged <c>app=finance-sentry-mcp</c>, and errors go to the error tracker under the same name. An Error logged
+    /// with the cancellation of a request whose caller has gone is written at Information
+    /// (<see cref="CallerCancellation.ExpectedLevel"/>).
     /// </summary>
     public static void AddLogsAndErrorReporting(WebApplicationBuilder builder)
     {
-        builder.Host.UseSerilog(SerilogConfiguration.For(McpPlatformEndpoints.ServiceName));
+        builder.Services.AddHttpContextAccessor();
+        builder.Host.UseSerilog(SerilogConfiguration.For(
+            McpPlatformEndpoints.ServiceName,
+            services => CallerCancellation.ExpectedLevel(services.GetRequiredService<IHttpContextAccessor>())));
         builder.WebHost.AddErrorReporting(McpPlatformEndpoints.ServiceName);
     }
 
@@ -63,6 +69,9 @@ public static class McpHttpHost
 
     public static void UsePipeline(WebApplication app)
     {
+        // First, inside the request log Program.cs puts around this pipeline and the error tracker's middleware
+        // around that: both see a request its caller abandoned end as a 499, not as an exception.
+        app.UseCallerCancellation();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapMcpPlatformEndpoints();
