@@ -1,8 +1,11 @@
 namespace FinanceSentry.Infrastructure.Http;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using Polly;
+using Polly.Telemetry;
 
 /// <summary>
 /// The resilience pipeline every outbound provider <see cref="HttpClient"/> shares: the platform's standard
@@ -12,7 +15,8 @@ using Polly;
 /// retry only happens when an attempt fails fast with a transient answer (<see cref="TransientHttpStatus"/>: 5xx
 /// other than 501, 408, 429, connection error) with budget to spare - a
 /// <c>Retry-After</c> longer than half the timeout is not waited for, so the 429 is returned to the caller as
-/// it was before instead of the call being cancelled by <see cref="HttpClient.Timeout"/> mid-wait.
+/// it was before instead of the call being cancelled by <see cref="HttpClient.Timeout"/> mid-wait. A call that
+/// gives up is logged at Warning at most (<see cref="AddProviderTelemetry"/>): its caller decides whether it is an error.
 /// </summary>
 public static class ProviderHttpResilience
 {
@@ -44,6 +48,7 @@ public static class ProviderHttpResilience
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxRetries);
 
+        builder.Services.AddProviderTelemetry();
         builder.AddStandardResilienceHandler(options =>
         {
             options.AttemptTimeout.Timeout = timeout;
@@ -70,6 +75,28 @@ public static class ProviderHttpResilience
         });
 
         return builder;
+    }
+
+    /// <summary>
+    /// Caps Polly's own log lines at Warning. Polly logs the end of a failed call - the last try of a transient
+    /// answer, a timeout, an opened circuit, a rate limiter's rejection - at Error, yet that outcome is returned or
+    /// thrown to the caller, which logs it at the level it decides: a fallback, a Warning or an Error of its own.
+    /// At Error, every provider failure a caller handled also became an error report. Telemetry options are shared
+    /// by every resilience pipeline the container builds, so this registers once, whichever client asks first.
+    /// </summary>
+    public static IServiceCollection AddProviderTelemetry(this IServiceCollection services)
+    {
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IConfigureOptions<TelemetryOptions>, ProviderTelemetrySeverity>());
+        return services;
+    }
+
+    private sealed class ProviderTelemetrySeverity : IConfigureOptions<TelemetryOptions>
+    {
+        public void Configure(TelemetryOptions options) =>
+            options.SeverityProvider = args => args.Event.Severity > ResilienceEventSeverity.Warning
+                ? ResilienceEventSeverity.Warning
+                : args.Event.Severity;
     }
 
     private static bool AsksForLongerThan(HttpResponseMessage? response, TimeSpan limit)

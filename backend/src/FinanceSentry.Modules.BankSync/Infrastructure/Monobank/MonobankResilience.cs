@@ -2,6 +2,7 @@ namespace FinanceSentry.Modules.BankSync.Infrastructure.Monobank;
 
 using System.Net;
 using System.Net.Http.Headers;
+using FinanceSentry.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Polly;
 using Polly.Retry;
@@ -15,7 +16,9 @@ using Polly.Retry;
 /// push past what is left is not waited for and the 429 is returned instead. A call therefore blocks for at
 /// most 3 attempts of <see cref="AttemptTimeout"/> plus those 180 s of waiting - 480 s - and only that long
 /// when every attempt hangs. The pipeline runs inside <c>HttpClient</c>, whose own timeout would count the
-/// waits, so the client registers an infinite one and the per-attempt timeout lives here.
+/// waits, so the client registers an infinite one and the per-attempt timeout lives here. Polly's lines are capped at
+/// Warning as for every provider (<see cref="ProviderHttpResilience.AddProviderTelemetry"/>): a 429 that outlasts the
+/// retries is the client's <c>MONOBANK_RATE_LIMITED</c> for the sync to report.
 /// </summary>
 public static class MonobankResilience
 {
@@ -34,6 +37,7 @@ public static class MonobankResilience
     public static IHttpClientBuilder AddMonobankResilience(this IHttpClientBuilder builder)
     {
         builder.ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
+        builder.Services.AddProviderTelemetry();
         builder.AddResilienceHandler("monobank", (pipeline, context) =>
             Configure(pipeline, context.ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System));
         return builder;
