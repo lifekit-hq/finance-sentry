@@ -1,5 +1,4 @@
 using FinanceSentry.Infrastructure.ErrorReporting;
-using FinanceSentry.Infrastructure.Observability;
 using FinanceSentry.Mcp.Abstractions;
 using FinanceSentry.Mcp.Middleware;
 using Microsoft.AspNetCore.Builder;
@@ -65,10 +64,7 @@ internal static class Program
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // HTTP transport — logs go to stdout as compact JSON with a trace id, the product-wide shape
-            // (platform contract, spec 048), tagged app=finance-sentry-mcp.
-            builder.Host.UseSerilog(SerilogConfiguration.For(McpPlatformEndpoints.ServiceName));
-            builder.WebHost.AddErrorReporting(McpPlatformEndpoints.ServiceName);
+            McpHttpHost.AddLogsAndErrorReporting(builder);
 
             McpHttpHost.AddServices(builder.Services, builder.Configuration);
 

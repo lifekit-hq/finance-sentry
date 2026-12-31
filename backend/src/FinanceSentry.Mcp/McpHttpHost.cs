@@ -1,4 +1,6 @@
 using FinanceSentry.Core.Auth;
+using FinanceSentry.Infrastructure.ErrorReporting;
+using FinanceSentry.Infrastructure.Observability;
 using FinanceSentry.Infrastructure.Persistence;
 using FinanceSentry.Mcp.Authentication;
 using FinanceSentry.Mcp.Middleware;
@@ -6,12 +8,13 @@ using FinanceSentry.Modules.Alerts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog;
 
 namespace FinanceSentry.Mcp;
 
 /// <summary>
-/// The Streamable HTTP transport's services and request pipeline. Extracted from <c>Program.cs</c> so tests
-/// run the exact endpoints and authentication the host serves. The MCP endpoint requires
+/// The Streamable HTTP transport's logs, services and request pipeline. Extracted from <c>Program.cs</c> so tests
+/// run the exact logging, endpoints and authentication the host serves. The MCP endpoint requires
 /// <see cref="AuthPolicies.RequireMcpAccess"/> (<c>mcp.connect</c> for a personal token, <c>mcp.service</c> for a
 /// service token); the platform probes are mapped
 /// <see cref="Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute"/>; anything else hits the
@@ -19,6 +22,16 @@ namespace FinanceSentry.Mcp;
 /// </summary>
 public static class McpHttpHost
 {
+    /// <summary>
+    /// Logs go to stdout as compact JSON with a trace id, the product-wide shape (platform contract, spec 048),
+    /// tagged <c>app=finance-sentry-mcp</c>, and errors go to the error tracker under the same name.
+    /// </summary>
+    public static void AddLogsAndErrorReporting(WebApplicationBuilder builder)
+    {
+        builder.Host.UseSerilog(SerilogConfiguration.For(McpPlatformEndpoints.ServiceName));
+        builder.WebHost.AddErrorReporting(McpPlatformEndpoints.ServiceName);
+    }
+
     public static void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         McpServiceRegistration.RegisterShared(services, configuration);

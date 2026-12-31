@@ -8,6 +8,8 @@ using FinanceSentry.Modules.Auth.Infrastructure.Authorization;
 using FinanceSentry.Modules.Auth.Infrastructure.Persistence;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,31 @@ namespace FinanceSentry.Mcp.Tests;
 /// </summary>
 public sealed class McpHttpHostFixture : IAsyncLifetime
 {
+    private readonly Action<WebApplicationBuilder> _serve;
+    private readonly Action<WebApplication> _usePipeline;
+
+    /// <summary>The host on a test server with no log output, serving <see cref="McpHttpHost.UsePipeline"/>.</summary>
+    public McpHttpHostFixture()
+        : this(
+            builder =>
+            {
+                builder.WebHost.UseTestServer();
+                builder.Logging.ClearProviders();
+            },
+            McpHttpHost.UsePipeline)
+    {
+    }
+
+    /// <summary>
+    /// The host with the server, logging and services <paramref name="serve"/> adds after the shared ones, serving the
+    /// pipeline <paramref name="usePipeline"/> builds. Started with <see cref="InitializeAsync"/>.
+    /// </summary>
+    internal McpHttpHostFixture(Action<WebApplicationBuilder> serve, Action<WebApplication> usePipeline)
+    {
+        _serve = serve;
+        _usePipeline = usePipeline;
+    }
+
     public const string JwtSecret = "test-jwt-secret-key-for-mcp-pipeline-tests-minimum-32-chars";
 
     private const string UnreachableConnectionString = "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1";
@@ -39,13 +66,15 @@ public sealed class McpHttpHostFixture : IAsyncLifetime
 
     public IServiceProvider Services => _app!.Services;
 
+    /// <summary>A client of the test server; a host on another server has none.</summary>
     public HttpClient Client { get; private set; } = null!;
+
+    /// <summary>The address the host listens on, for a host on Kestrel.</summary>
+    public Uri Address => new(Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 
     public async Task InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
-        builder.WebHost.UseTestServer();
-        builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = UnreachableConnectionString,
@@ -56,11 +85,13 @@ public sealed class McpHttpHostFixture : IAsyncLifetime
         McpHttpHost.AddServices(builder.Services, builder.Configuration);
         ReplaceAuthStoreWithInMemory(builder.Services);
         RecordedExchangeRateFeed.ServeTo(builder.Services);
+        _serve(builder);
 
         _app = builder.Build();
-        McpHttpHost.UsePipeline(_app);
+        _usePipeline(_app);
         await _app.StartAsync();
-        Client = _app.GetTestClient();
+        if (_app.Services.GetRequiredService<IServer>() is TestServer server)
+            Client = server.CreateClient();
 
         using var scope = _app.Services.CreateScope();
         await RoleSeeder.SeedAsync(
@@ -72,7 +103,7 @@ public sealed class McpHttpHostFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        Client.Dispose();
+        Client?.Dispose();
         if (_app is not null)
             await _app.DisposeAsync();
     }
