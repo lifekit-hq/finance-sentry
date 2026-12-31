@@ -1,9 +1,9 @@
 <cmn-page
   [kind]="kind()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Decision"
-  fill
 >
   <cmn-prose>
     Ledger proposes, you decide. Finance Sentry never trades: confirming records your decision and

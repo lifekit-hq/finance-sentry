@@ -268,7 +268,8 @@ for (const [name, viewport] of Object.entries(PHONES)) {
       const header = page.locator('cmn-list-section h2').nth(1);
       await expect(header).toBeVisible();
 
-      const region = page.locator('cmn-page-scroll');
+      // On a phone the page scrolls as one, in the shell's main.
+      const region = page.locator('cmn-app-layout main');
       const pinnedAt = async (scrollTop: number): Promise<number> => {
         const reached = await region.evaluate((el, top) => {
           el.scrollTop = top;

@@ -53,6 +53,8 @@ export interface TransactionLedgerState {
   /** Server-side free-text filter (description / merchant). */
   search: string;
   accounts: TransactionAccountOption[];
+  /** The accounts read has answered (a failed read answers none); before it, an empty `accounts` says nothing about what is connected. */
+  accountsLoaded: boolean;
   /** The filter the rows on screen were loaded for; null until a first page has landed. */
   rowsFilter: Nullable<LedgerFilter>;
   /** The rows were restored from the session cache and their first reload has not landed yet. */
@@ -76,6 +78,7 @@ export const initialTransactionLedgerState: TransactionLedgerState = {
   to: null,
   search: '',
   accounts: [],
+  accountsLoaded: false,
   rowsFilter: null,
   revalidating: false,
 };
@@ -89,5 +92,6 @@ export const LEDGER_SESSION_FIELDS = [
   'lastSyncedAt',
   'spending',
   'accounts',
+  'accountsLoaded',
   'rowsFilter',
 ] as const satisfies readonly (keyof TransactionLedgerState)[];

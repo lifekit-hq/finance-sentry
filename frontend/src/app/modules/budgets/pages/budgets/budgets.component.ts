@@ -24,6 +24,7 @@ import {
 import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DateUtils} from '../../../../shared/utils/date.utils';
 import {BudgetDetailComponent} from '../../components/budget-detail/budget-detail.component';
@@ -60,6 +61,7 @@ export class BudgetsComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(BudgetsStore);
+  public readonly viewport = inject(ViewportService);
   public readonly skeletonRows = SKELETON_ROWS;
   // The rows belong to one month, so a failed or pending month never keeps the previous
   // month's rows on screen (`hasData: false`): it shows the skeleton or the error instead.

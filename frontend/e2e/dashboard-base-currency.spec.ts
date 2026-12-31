@@ -171,7 +171,7 @@ test.describe('Base-currency totals (#851)', () => {
 
     await expect(page.getByTestId('ledger-row')).toHaveCount(1);
     const lead = page.getByTestId('ledger-lead');
-    await expect(lead).toContainText('Spent all time');
+    await expect(lead).toContainText('Spent this month');
     await expect(page.getByTestId('ledger-summary')).toHaveText('€3,100.00');
     await expect(lead).not.toContainText('$');
   });

@@ -1,11 +1,13 @@
 <cmn-page
   [kind]="kind()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Subscription"
-  fill
 >
-  <p class="text-cmn-sm text-text-secondary">Recurring charges detected from your transactions</p>
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary">Recurring charges detected from your transactions</p>
+  }
 
   @if (store.addAlertMessage()) {
     <cmn-alert variant="error">{{ store.addAlertMessage() }}</cmn-alert>

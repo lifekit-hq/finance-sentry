@@ -92,16 +92,27 @@ function overflowing(page: Page): Promise<string[]> {
   });
 }
 
-// Samples the painted top edge of the page scroller: every pixel must be the sticky heading's own
-// background or the page background, never a row scrolling under the heading.
+// On a phone the page scrolls as one in the shell's main, whose top padding is the top bar the page
+// slides under; a sticky day heading pins below that padding, at main's sticky offset. Samples the
+// painted edge there, across the list: every pixel must be the sticky heading's own background or
+// the page background, never a row scrolling under the heading.
 async function topEdgePaintsBackground(page: Page): Promise<boolean> {
-  const box = await page.locator('cmn-page-scroll').boundingBox();
-  if (!box) {
+  const edge = await page.evaluate(() => {
+    const main = document.querySelector('cmn-app-layout main');
+    const list = document.querySelector('cmn-page-scroll');
+    if (!main || !list) {
+      return null;
+    }
+    const style = getComputedStyle(main);
+    const sticky = parseFloat(style.getPropertyValue('--cmn-sticky-top')) || 0;
+    const top = main.getBoundingClientRect().top + parseFloat(style.paddingTop) + sticky;
+    const listBox = list.getBoundingClientRect();
+    return {x: listBox.x, y: top, width: listBox.width};
+  });
+  if (!edge) {
     return false;
   }
-  const strip = await page.screenshot({
-    clip: {x: box.x, y: box.y, width: box.width, height: EDGE_STRIP_PX},
-  });
+  const strip = await page.screenshot({clip: {...edge, height: EDGE_STRIP_PX}});
   return page.evaluate(
     async ({png, tolerance}) => {
       const context = (width: number, height: number) =>
@@ -163,12 +174,7 @@ for (const width of PHONE_WIDTHS) {
         await expect(page.getByTestId(rows).first()).toBeVisible();
         await page.waitForTimeout(SETTLE_MS);
 
-        await page.locator('cmn-page-scroll').evaluate(el => {
-          const scroller = [el, ...el.querySelectorAll('*')].find(
-            e => getComputedStyle(e).overflowY === 'auto' && e.scrollHeight > e.clientHeight
-          );
-          scroller?.scrollBy(0, 400);
-        });
+        await page.locator('cmn-app-layout main').evaluate(el => el.scrollBy(0, 400));
         await page.waitForTimeout(SETTLE_MS);
 
         expect(await overflowing(page)).toEqual([]);

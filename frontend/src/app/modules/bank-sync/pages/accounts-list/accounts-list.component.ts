@@ -46,6 +46,7 @@ import {InstitutionLogoPipe} from '../../../../shared/pipes/institution-logo.pip
 import {MoneyPipe} from '../../../../shared/pipes/money.pipe';
 import {SyncStatusVariantPipe} from '../../../../shared/pipes/sync-status-variant.pipe';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {BrokerageGrowthComponent} from '../../../holdings/components/brokerage-growth/brokerage-growth.component';
 import {GROWTH_SLEEVE_COPY} from '../../../holdings/constants/brokerage-growth/brokerage-growth.constants';
@@ -138,6 +139,7 @@ export class AccountsListComponent implements OnInit {
   );
 
   public readonly store = inject(AccountsStore);
+  public readonly viewport = inject(ViewportService);
   public readonly holdings = inject(HoldingsStore);
   /** The `?provider=` a link named: that institution's detail opens and its row scrolls into view. */
   public readonly deepLinkProvider = this.route.snapshot.queryParamMap.get('provider');

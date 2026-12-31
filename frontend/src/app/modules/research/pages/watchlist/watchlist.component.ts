@@ -33,6 +33,7 @@ import {take} from 'rxjs';
 import {RowTextComponent} from '../../../../shared/components/row-text/row-text.component';
 import {InputHintsDirective} from '../../../../shared/directives/input-hints.directive';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {DateUtils} from '../../../../shared/utils/date.utils';
 import {DialogUtils} from '../../../../shared/utils/dialog.utils';
@@ -83,6 +84,7 @@ export class WatchlistComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(WatchlistStore);
+  public readonly viewport = inject(ViewportService);
   public readonly emptyCopy = WATCHLIST_EMPTY_COPY;
   public readonly removeSwipe = REMOVE_SWIPE_ACTION;
   public readonly skeletonRowCount = SKELETON_ROWS;

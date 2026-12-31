@@ -20,6 +20,7 @@ import {type Alert, type AlertFilter} from '@shared/models/alert/alert.model';
 import {Subject} from 'rxjs';
 import {describe, expect, it, vi} from 'vitest';
 
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {type AlertFilterSheetComponent} from '../../components/alert-filter-sheet/alert-filter-sheet.component';
 import {AlertsStore} from '../../store/alerts/alerts.store';
 import {AlertsComponent} from './alerts.component';
@@ -40,7 +41,8 @@ function render(
   filter: AlertFilter = 'all',
   unreadCount = 0,
   alerts: Alert[] = [],
-  async: {status?: AsyncStatus; errorMessage?: Nullable<string>; search?: string} = {}
+  async: {status?: AsyncStatus; errorMessage?: Nullable<string>; search?: string} = {},
+  phone = false
 ) {
   // As in the store: the load status is the one state, and isLoading reads it.
   const status = signal<AsyncStatus>(async.status ?? (async.errorMessage ? 'error' : 'success'));
@@ -73,6 +75,10 @@ function render(
       {provide: AlertsStore, useValue: store},
       {provide: CmnDrawerService, useValue: {open: drawerOpen}},
       {provide: ToastService, useValue: toast},
+      {
+        provide: ViewportService,
+        useValue: {phone: signal(phone), listScrollsInside: signal(!phone)},
+      },
     ],
   });
   const fixture = TestBed.createComponent(AlertsComponent);
@@ -408,6 +414,13 @@ describe('AlertsComponent async states', () => {
     expect(el.querySelector('[data-testid="alerts-subtitle"]')?.textContent?.trim()).toBe(
       'Nothing new needs you'
     );
+  });
+
+  it('leaves the line out on a phone, where the tab badge carries the count', () => {
+    const {el} = render('all', 3, [ALERT], {}, true);
+
+    expect(el.querySelector('[data-testid="alerts-subtitle"]')).toBeNull();
+    expect(el.querySelector('cmn-page')?.hasAttribute('data-cmn-fill')).toBe(false);
   });
 
   it('lets a long title wrap instead of cutting it off', () => {

@@ -6,6 +6,7 @@ import {RouteTitleUtils} from './core/title/route-title.utils';
 import {authGuard} from './modules/auth/guards/auth.guard';
 import {guestGuard} from './modules/auth/guards/guest.guard';
 import {permissionGuard} from './modules/auth/guards/permission.guard';
+import {ledgerPeriodGuard} from './modules/bank-sync/guards/ledger-period.guard';
 import {
   ALERTS_MARK_ALL_READ_ACTION,
   SUBSCRIPTIONS_ADD_ACTION,
@@ -112,6 +113,7 @@ export const APP_ROUTES: Routes = [
           import('./modules/bank-sync/pages/transaction-ledger/transaction-ledger.component').then(
             m => m.TransactionLedgerComponent
           ),
+        canActivate: [ledgerPeriodGuard],
         data: TAB_PRELOAD_DATA,
         ...RouteTitleUtils.of('Transactions'),
       },

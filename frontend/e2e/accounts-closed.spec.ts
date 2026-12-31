@@ -64,10 +64,12 @@ async function open(page: Page, payload = ACCOUNTS): Promise<void> {
 
 async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS_DIR) {
-    // The list scrolls inside cmn-page-scroll, so show the bottom of the page where the section sits.
-    await page.locator('cmn-page-scroll').evaluate(el => (el.scrollTop = el.scrollHeight));
+    // The list scrolls inside cmn-page-scroll from a tablet up and with the whole page in the
+    // shell's main on a phone, so show the bottom of the page where the section sits.
+    const scrollers = page.locator('cmn-page-scroll, cmn-app-layout main');
+    await scrollers.evaluateAll(els => els.forEach(el => (el.scrollTop = el.scrollHeight)));
     await page.waitForTimeout(SCROLL_SETTLE_MS);
-    await page.locator('cmn-page-scroll').evaluate(el => (el.scrollTop = el.scrollHeight));
+    await scrollers.evaluateAll(els => els.forEach(el => (el.scrollTop = el.scrollHeight)));
     await page.mouse.move(0, 0);
     await page.screenshot({path: `${SHOTS_DIR}/${name}.png`});
   }

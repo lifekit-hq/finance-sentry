@@ -81,7 +81,7 @@ export function transactionLedgerMethods(store: WritableStateSource<TransactionL
       patchState(store, {search: search.trim() === '' ? '' : search, offset: 0});
     },
     setAccounts(accounts: TransactionAccountOption[]): void {
-      patchState(store, {accounts});
+      patchState(store, {accounts, accountsLoaded: true});
     },
   };
 }

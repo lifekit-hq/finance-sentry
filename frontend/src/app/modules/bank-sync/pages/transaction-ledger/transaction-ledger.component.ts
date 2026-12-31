@@ -47,10 +47,7 @@ import {MerchantCategoryUtils} from '../../../../shared/utils/merchant-category.
 import {TransactionDetailComponent} from '../../components/transaction-detail/transaction-detail.component';
 import {TransactionFilterSheetComponent} from '../../components/transaction-filter-sheet/transaction-filter-sheet.component';
 import {LEDGER_PERIODS} from '../../constants/ledger-period/ledger-period.constants';
-import {
-  type LedgerMonthChip,
-  type LedgerPeriod,
-} from '../../models/ledger-period/ledger-period.model';
+import {type LedgerPeriod} from '../../models/ledger-period/ledger-period.model';
 import {
   type GlobalTransactionDto,
   type TransactionType,
@@ -121,10 +118,14 @@ export class TransactionLedgerComponent {
   private readonly connectivity = inject(ConnectivityService);
 
   public readonly store = inject(TransactionLedgerStore);
+  public readonly viewport = inject(ViewportService);
   /** From 1280px the pane beside the list holds the categories, so the lead leaves them to it. */
   public readonly wide = inject(ViewportService).wide;
-  /** This month so far and the two whole months before it. */
-  public readonly monthChips = LedgerPeriodUtils.monthChips();
+  /**
+   * The quick chips name the two calendar periods a statement is read by. 3M and a custom range
+   * stay in the filter sheet: with Out and In beside them, more chips would not fit one row at 375px.
+   */
+  public readonly quickPeriods = LEDGER_PERIODS.filter(p => p.id !== '3m');
   /** The row whose detail is open: in the pane beside the list from xl, in the drawer below it. */
   public readonly selected = signal<GlobalTransactionDto | null>(null);
   public readonly detailOpen = signal(false);
@@ -133,7 +134,7 @@ export class TransactionLedgerComponent {
     const chosen = this.selected();
     return this.store.transactions().find(t => t.transactionId === chosen?.transactionId) ?? chosen;
   });
-  /** The open detail's merchant line counts from the oldest month chip, or the row's month if older. */
+  /** The open detail's merchant line counts this month and the two before it, or from the row's month if older. */
   public readonly merchantSpendRequest = computed(() => {
     const tx = this.selected();
     return this.detailOpen() && tx
@@ -204,20 +205,8 @@ export class TransactionLedgerComponent {
     LedgerPeriodUtils.match(this.store.from(), this.store.to())
   );
 
-  /** The month chip whose days equal the date filter, or null. */
-  public readonly activeMonth = computed(
-    () =>
-      this.monthChips.find(
-        chip => chip.from === this.store.from() && chip.to === this.store.to()
-      ) ?? null
-  );
-
   /** Names the period the summary's outflow covers, so it never claims "this month" for another range. */
   public readonly outflowPeriodPhrase = computed(() => {
-    const month = this.activeMonth();
-    if (month) {
-      return month.phrase;
-    }
     const period = this.activePeriod();
     if (period) {
       return LEDGER_PERIOD_OUTFLOW_PHRASES[period];
@@ -285,14 +274,16 @@ export class TransactionLedgerComponent {
   });
 
   /**
-   * The filters the chips above the list do not already show: a month chip shows its dates and the
-   * Out / In chips the type, so neither is said a second time under the search.
+   * The filters the chips above the list do not already show: the This month and Last month chips
+   * show their dates and the Out / In chips the type, so neither is said a second time under the
+   * search.
    */
-  public readonly sheetFilters = computed(() =>
-    this.appliedFilters().filter(
-      f => f.id !== 'type' && !(f.id === 'date-range' && this.activeMonth())
-    )
-  );
+  public readonly sheetFilters = computed(() => {
+    const onQuickChip = this.quickPeriods.some(p => p.id === this.activePeriod());
+    return this.appliedFilters().filter(
+      f => f.id !== 'type' && !(f.id === 'date-range' && onQuickChip)
+    );
+  });
 
   /** Badge on the filter button: one per filter the chips do not show. */
   public readonly activeFilterCount = computed(() => this.sheetFilters().length);
@@ -368,14 +359,11 @@ export class TransactionLedgerComponent {
     this.store.changeCategory({transactionId: tx.transactionId, category});
   }
 
-  /** A chosen month chip narrows the list to its days; choosing it again shows all time. */
-  public selectMonth(chip: LedgerMonthChip): void {
-    const chosen = this.activeMonth() === chip;
-    this.applySelection({
-      ...this.activeSelection(),
-      from: chosen ? null : chip.from,
-      to: chosen ? null : chip.to,
-    });
+  /** A chosen period chip narrows the list to its days; choosing it again shows all time. */
+  public togglePeriod(period: LedgerPeriod): void {
+    const dates =
+      this.activePeriod() === period ? {from: null, to: null} : LedgerPeriodUtils.dates(period);
+    this.applySelection({...this.activeSelection(), ...dates});
   }
 
   /** Out or In narrows the list to that direction; choosing it again shows both. */

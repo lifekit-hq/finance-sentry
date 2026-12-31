@@ -37,6 +37,7 @@ import {filter, fromEvent} from 'rxjs';
 
 import {ALERTS_MARK_ALL_READ_ACTION} from '../../../../shared/constants/page-actions/page-actions.constants';
 import {ConnectivityService} from '../../../../shared/services/connectivity.service';
+import {ViewportService} from '../../../../shared/services/viewport.service';
 import {AsyncViewUtils} from '../../../../shared/utils/async-view.utils';
 import {AlertDetailComponent} from '../../components/alert-detail/alert-detail.component';
 import {AlertFilterSheetComponent} from '../../components/alert-filter-sheet/alert-filter-sheet.component';
@@ -80,6 +81,7 @@ export class AlertsComponent {
   private readonly searching = computed(() => this.store.search().trim() !== '');
 
   public readonly store = inject(AlertsStore);
+  public readonly viewport = inject(ViewportService);
   /** The alert whose detail is open: in the pane beside the list from xl, in the drawer or sheet below it. */
   public readonly selected = signal<Alert | null>(null);
   public readonly detailOpen = signal(false);

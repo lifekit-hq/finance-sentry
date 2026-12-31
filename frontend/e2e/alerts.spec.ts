@@ -180,7 +180,8 @@ test.describe('Alerts page', () => {
     await expect(detail).toContainText('Needs you');
     await expect(detail).toContainText('×7');
     await detail.getByRole('button', {name: 'See transactions'}).click();
-    await expect(page).toHaveURL(/\/transactions$/);
+    // The ledger opens on This month, as it does from the tab.
+    await expect(page).toHaveURL(/\/transactions\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/);
   });
 
   test('routes an asset alert to its dossier from the detail', async ({page}) => {

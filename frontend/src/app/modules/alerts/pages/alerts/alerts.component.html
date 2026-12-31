@@ -2,14 +2,16 @@
   [kind]="kind()"
   [reload]="store.reload"
   [reloading]="store.isLoading()"
+  [fill]="viewport.listScrollsInside()"
   [(detailOpen)]="detailOpen"
   (selectStep)="step($event)"
   detailLabel="Alert"
-  fill
 >
-  <p class="text-cmn-sm text-text-secondary" data-testid="alerts-subtitle">
-    {{ alertsSubtitle() }}
-  </p>
+  @if (!viewport.phone()) {
+    <p class="text-cmn-sm text-text-secondary" data-testid="alerts-subtitle">
+      {{ alertsSubtitle() }}
+    </p>
+  }
 
   <cmn-filter-bar
     [activeCount]="activeFilterCount()"

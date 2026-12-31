@@ -624,8 +624,8 @@ API's `hiddenReason` without deciding anything itself. Group totals and weights 
   its merchant key (`MerchantNameNormalizer.NormalizeDetectionKey`, the subscription detector's
   key). It returns `direction`, `amount` in the base currency, `count` (the chosen row included)
   and `from`, and answers `204` when the row is outside that range, in neither bucket (a transfer,
-  routing or investing) or names no merchant. The detail counts from the first day of the oldest
-  month chip, or of the row's own month when that is older, and shows the line only when the
+  routing or investing) or names no merchant. The detail counts from the first day of the month two
+  before this one, or of the row's own month when that is older, and shows the line only when the
   merchant has more than that one row. Neither changes a figure: both are slices of buckets the
   dashboard already sums.
 - **Bucketing**: calendar UTC month on `PostedDate ?? TransactionDate`. The trailing

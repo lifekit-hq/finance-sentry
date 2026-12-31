@@ -112,9 +112,10 @@ async function expectShellNeverScrolls(page: Page): Promise<string[]> {
   return result.scrollers;
 }
 
-// Phone: the list region inside main is the one and only scroller; main itself stays put.
-async function expectOnlyListScrolls(page: Page): Promise<void> {
-  expect(await expectShellNeverScrolls(page)).toEqual(['in-main']);
+// Phone: the page scrolls as one in main, its large title and filters included, so main is the one
+// and only scroller.
+async function expectOnlyMainScrolls(page: Page): Promise<void> {
+  expect(await expectShellNeverScrolls(page)).toEqual(['main']);
 }
 
 // @lifekit-hq/ui 3.7.0 tab bar: edge-to-edge, flush with the bottom of the viewport, 49pt tall
@@ -172,13 +173,14 @@ for (const scheme of ['light', 'dark'] as const) {
 
       const tabBar = page.locator('cmn-bottom-tab-bar');
       const topBar = page.locator('cmn-top-bar');
-      await expectOnlyListScrolls(page);
+      await expectOnlyMainScrolls(page);
       await expectTabBarFullyVisible(page);
 
       const tabBox = await box(tabBar);
       expect(tabBox.y + tabBox.height).toBeCloseTo(PHONE.height, 0);
 
-      const main = await box(page.locator('cmn-app-layout main'));
+      const scroller = page.locator('cmn-app-layout main');
+      const main = await box(scroller);
       const topBox = await box(topBar);
       expect(main.y).toBeLessThanOrEqual(topBox.y);
       expect(main.y + main.height).toBeGreaterThanOrEqual(tabBox.y + tabBox.height);
@@ -188,12 +190,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(firstAtRest.y).toBeGreaterThanOrEqual(topBox.y + topBox.height);
       await page.screenshot({path: `test-results/phone-overlay-${scheme}.png`});
 
-      const list = page.locator('fns-alerts cmn-page-scroll');
-      const listBox = await box(list);
-      expect(listBox.y).toBeGreaterThanOrEqual(topBox.y + topBox.height);
-      expect(listBox.y + listBox.height).toBeLessThanOrEqual(tabBox.y);
-
-      const scrolledBy = await list.evaluate(el => {
+      const scrolledBy = await scroller.evaluate(el => {
         el.scrollTop = el.scrollHeight / 2;
         return el.scrollTop;
       });
@@ -201,12 +198,12 @@ for (const scheme of ['light', 'dark'] as const) {
       expect((await box(rows.first())).y).toBeCloseTo(firstAtRest.y - scrolledBy, 0);
       expect(await box(topBar)).toEqual(topBox);
       expect(await box(tabBar)).toEqual(tabBox);
-      await expectOnlyListScrolls(page);
+      await expectOnlyMainScrolls(page);
 
       await page.screenshot({path: `test-results/phone-overlay-${scheme}-scrolled.png`});
 
       // At the end of the list the last row has scrolled fully clear of the tab bar.
-      await list.evaluate(el => {
+      await scroller.evaluate(el => {
         el.scrollTop = el.scrollHeight;
       });
       const last = await box(rows.last());
@@ -219,7 +216,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await openAlerts(page, {top: 0, bottom: INSET_BOTTOM});
       await page.addStyleTag({content: VIEWPORT_UNITS_TALLER_BY_INSET});
 
-      await expectOnlyListScrolls(page);
+      await expectOnlyMainScrolls(page);
       await expectTabBarFullyVisible(page);
     });
   });
