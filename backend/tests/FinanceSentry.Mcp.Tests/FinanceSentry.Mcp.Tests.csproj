@@ -28,4 +28,9 @@
     <ProjectReference Include="..\..\src\FinanceSentry.Mcp\FinanceSentry.Mcp.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The error tracker's recording transport, owned by the unit tests' ErrorReporting suite. -->
+    <Compile Include="..\FinanceSentry.Tests.Unit\ErrorReporting\RecordingTransport.cs" Link="ErrorReporting\RecordingTransport.cs" />
+  </ItemGroup>
+
 </Project>

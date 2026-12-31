@@ -1,5 +1,6 @@
 namespace FinanceSentry.Infrastructure.Observability;
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using FinanceSentry.Infrastructure.ErrorReporting;
 using Serilog;
@@ -39,10 +40,14 @@ public static class SerilogConfiguration
 
     /// <summary>
     /// The same setup for another host of this product (the MCP server), tagged with its own
-    /// <c>app</c> so the shared log stream tells the processes apart.
+    /// <c>app</c> so the shared log stream tells the processes apart, for the <c>UseSerilog</c> callback that
+    /// receives the host's services: <paramref name="expectedLevel"/> names the host's own expected events from its
+    /// services, and every <see cref="ILogEventSink"/> they hold (a test host's capture) receives what the console does.
     /// </summary>
-    public static Action<HostBuilderContext, LoggerConfiguration> For(string appName)
-        => (context, loggerConfiguration) => Configure(context, loggerConfiguration, appName, [], _ => null);
+    public static Action<HostBuilderContext, IServiceProvider, LoggerConfiguration> For(
+        string appName, Func<IServiceProvider, Func<LogEvent, LogEventLevel?>> expectedLevel)
+        => (context, services, loggerConfiguration) => Configure(
+            context, loggerConfiguration, appName, services.GetServices<ILogEventSink>(), expectedLevel(services));
 
     private static void Configure(
         HostBuilderContext context,
