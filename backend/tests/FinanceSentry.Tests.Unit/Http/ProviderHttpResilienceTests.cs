@@ -9,6 +9,7 @@ using FluentAssertions.Execution;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
+using Polly.Timeout;
 using Xunit;
 
 /// <summary>The shared provider pipeline, built the way the modules register it (DI, on a fake clock).</summary>
@@ -25,13 +26,22 @@ public class ProviderHttpResilienceTests
     private const string TrueLayerEndpointNotSupported =
         """{"error_description":"Feature not supported by the provider","error":"endpoint_not_supported","error_details":{}}""";
 
+    // The URL the catalyst scanner's EDGAR full-text search asks for 8-K filings under one item.
+    private const string EdgarFullTextSearch =
+        "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.01%22&forms=8-K&dateRange=custom&startdt=2026-12-30&enddt=2026-12-31&from=0&size=100";
+
     private static (HttpClient Client, ScriptedHandler Handler, RecordingTimeProvider Time) Build(
         Func<int, HttpResponseMessage> respond,
         int maxRetries = ProviderHttpResilience.DefaultMaxRetries,
         RecordingLoggerProvider? log = null)
+        => Build(new ScriptedHandler(respond), maxRetries, log);
+
+    private static (HttpClient Client, ScriptedHandler Handler, RecordingTimeProvider Time) Build(
+        ScriptedHandler handler,
+        int maxRetries = ProviderHttpResilience.DefaultMaxRetries,
+        RecordingLoggerProvider? log = null)
     {
         var time = new RecordingTimeProvider();
-        var handler = new ScriptedHandler(respond);
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(time);
         if (log is not null)
@@ -134,6 +144,55 @@ public class ProviderHttpResilienceTests
         log.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Error);
     }
 
+    // The error tracker reported Polly's line for the last of three HTTP 500 answers from SEC EDGAR's full-text search
+    // as an Error, though the catalyst scanner it returned to logged a Warning and fell back to the submissions feed.
+    // The caller decides whether a provider failure is an error; the pipeline's own record of the give-up stays.
+    [Fact]
+    public async Task Get_GivingUpOnATransientStatus_LeavesTheErrorToTheCaller()
+    {
+        var log = new RecordingLoggerProvider();
+        var (client, handler, time) = Build(_ => Status(HttpStatusCode.InternalServerError), log: log);
+
+        using var response = await time.RunAsync(client.GetAsync(EdgarFullTextSearch), IsRetryWait);
+
+        using var scope = new AssertionScope();
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        handler.Calls.Should().Be(3);
+        log.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Error);
+        log.Entries.Should().ContainSingle(entry => entry.Event == "ExecutionAttempt" && Equals(entry.Properties.GetValueOrDefault("Attempt"), 2))
+            .Which.Level.Should().Be(LogLevel.Warning);
+    }
+
+    // The error tracker reported Polly's timeout of the agent wake call (no retries, a 10 s timeout) as an Error, though
+    // the wake dispatcher it threw to logged a Warning and counted the wake as failed.
+    [Fact]
+    public async Task Post_TimingOut_LeavesTheErrorToTheCaller()
+    {
+        var log = new RecordingLoggerProvider();
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hangs = new ScriptedHandler(async (_, cancellationToken) =>
+        {
+            sent.TrySetResult();
+            await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken);
+            return Status(HttpStatusCode.OK);
+        });
+        var (client, _, time) = Build(hangs, maxRetries: 0, log: log);
+
+        var call = client.PostAsync("https://agent.test/hooks/wake", new StringContent("{}"));
+        // The attempt's timeout is armed before the request reaches the handler. Polly arms it by changing a timer
+        // the clock created with no due time, so RecordingTimeProvider.RunAsync never sees it; advancing the clock
+        // by the attempt timeout fires it, and the total timeout, a second later, stays armed.
+        await sent.Task;
+        time.Advance(Timeout);
+        var act = () => call;
+
+        using var scope = new AssertionScope();
+        await act.Should().ThrowAsync<TimeoutRejectedException>();
+        log.Entries.Should().NotContain(entry => entry.Level >= LogLevel.Error);
+        log.Entries.Should().ContainSingle(entry => entry.Category == "Polly" && Equals(entry.Properties.GetValueOrDefault("EventName"), "OnTimeout"))
+            .Which.Level.Should().Be(LogLevel.Warning);
+    }
+
     // No retries, so every call is one attempt inside the breaker's sampling window: a breaker counting the 501s
     // would open at its minimum throughput and refuse the next call.
     [Fact]
@@ -173,46 +232,16 @@ public class ProviderHttpResilienceTests
         handler.Calls.Should().Be(1);
     }
 
-    private sealed class RecordingLoggerProvider : ILoggerProvider
+    private sealed class ScriptedHandler(Func<int, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
-        private readonly List<(string Category, LogLevel Level)> _entries = [];
-
-        public IReadOnlyList<(string Category, LogLevel Level)> Entries
-        {
-            get
-            {
-                lock (_entries)
-                    return [.. _entries];
-            }
-        }
-
-        public ILogger CreateLogger(string categoryName) => new Recorder(this, categoryName);
-
-        public void Dispose()
+        public ScriptedHandler(Func<int, HttpResponseMessage> respond)
+            : this((call, _) => Task.FromResult(respond(call)))
         {
         }
 
-        private sealed class Recorder(RecordingLoggerProvider owner, string category) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(
-                LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            {
-                lock (owner._entries)
-                    owner._entries.Add((category, logLevel));
-            }
-        }
-    }
-
-    private sealed class ScriptedHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
-    {
         public int Calls { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(respond(++Calls));
+            respond(++Calls, cancellationToken);
     }
 }

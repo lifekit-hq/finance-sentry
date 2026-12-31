@@ -857,7 +857,7 @@ bespoke engine): Microsoft.Extensions.Http.Resilience (Polly v8) inside the call
 
 | Layer | Time scale | Mechanism | What it decides |
 |---|---|---|---|
-| 1. In the call | seconds | The standard resilience handler (rate limiter, total timeout, retry, circuit breaker, per-attempt timeout) via `ProviderHttpResilience`; Monobank has its own pipeline | Whether to retry or give up, and how long to wait |
+| 1. In the call | seconds | The standard resilience handler (rate limiter, total timeout, retry, circuit breaker, per-attempt timeout) via `ProviderHttpResilience`; Monobank has its own pipeline | Whether to retry or give up, and how long to wait. It logs a give-up at Warning at most: the caller receives the failure and decides whether it is an error |
 | 2. Across runs | minutes to hours | Hangfire: the recurring schedule is the retry loop; `[AutomaticRetry]` with explicit delays for a run worth repeating (Inzhur) | When the next attempt may happen |
 | 3. Confirm and tell | hours to days | `ConnectionHealthPolicy` and `ConnectionHealthSyncFailureAlerts`, switched on per provider by `ConnectionHealth:ActiveProviders` | Whether, and how, the person is told |
 
