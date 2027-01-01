@@ -44,10 +44,12 @@ public static class EtfVerdictRules
                 VerdictRules.Missing(VerdictAxis.LookThrough, inputs.BuyWeightSharePct)),
             VerdictRules.Rule(Avoid, VerdictWord.Avoid,
                 $"More than {VerdictRules.Format(bar)}% of the fund's {ShareBasis(inputs.LookThrough)} reads AVOID.",
-                VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.AvoidWeightSharePct, bar)),
+                VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.AvoidWeightSharePct, bar)
+                    with { Subject = ShareSubject(inputs.LookThrough, "AVOID") }),
             VerdictRules.Rule(Buy, VerdictWord.Buy,
                 $"More than {VerdictRules.Format(bar)}% of the fund's {ShareBasis(inputs.LookThrough)} reads BUY or STRONG BUY.",
-                VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.BuyWeightSharePct, bar)),
+                VerdictRules.Compare(VerdictAxis.LookThrough, VerdictOperator.GreaterThan, inputs.BuyWeightSharePct, bar)
+                    with { Subject = ShareSubject(inputs.LookThrough, "BUY or better") }),
             VerdictRules.Rule(Otherwise, VerdictWord.Wait, OtherwiseDescription(inputs, bar)),
         };
 
@@ -70,6 +72,13 @@ public static class EtfVerdictRules
         var weight = reading is { } r && IsShortList(r) ? "listed weight" : "top-10 weight";
         return reading is { CashWeightPct: > 0m } ? $"{weight} outside cash" : weight;
     }
+
+    /// <summary>
+    /// What a look-through condition measures, for the rule table: the share of <see cref="ShareBasis"/> reading
+    /// <paramref name="reads"/>. Both shares sit on one axis, so without it the AVOID condition would read as the BUY one.
+    /// </summary>
+    private static string ShareSubject(LookThroughReading? reading, string reads) =>
+        $"Share of the {ShareBasis(reading)} reading {reads}";
 
     /// <summary>Whether the source listed fewer holdings than the ten the look-through reads.</summary>
     public static bool IsShortList(LookThroughReading reading) =>

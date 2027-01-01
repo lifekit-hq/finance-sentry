@@ -22,13 +22,17 @@ export type VerdictOperator =
 /** Which structure value the verdict read: the regime-adjusted one, or raw when there was no regime reading. */
 export type VerdictStructureBasis = 'adjusted' | 'raw';
 
-/** One threshold test with the value it read; `actual` null means the axis is missing. */
+/**
+ * One threshold test with the value it read; `actual` null means the axis is missing. `subject` names what it measures
+ * where the axis reads more than one value (a fund's BUY and AVOID shares are both `LookThrough`); absent otherwise.
+ */
 export interface VerdictConditionDto {
   axis: VerdictAxis;
   operator: VerdictOperator;
   threshold: Nullable<string>;
   actual: Nullable<string>;
   met: boolean;
+  subject?: Nullable<string>;
 }
 
 /** One rule of the ordered table: matched when every condition is met, fired when it is the first match. */

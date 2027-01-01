@@ -103,14 +103,16 @@ public static class WaitReasons
 /// <summary>
 /// One threshold test inside a rule, with the value it read. Values are invariant-culture strings so a
 /// reader can show and re-check them without the evaluator: <see cref="Actual"/> is null when the axis
-/// is missing.
+/// is missing. <see cref="Subject"/> names what the condition measures where its axis reads more than one value (the
+/// ETF table's BUY and AVOID shares are both <see cref="VerdictAxis.LookThrough"/>); null where the axis says it.
 /// </summary>
 public sealed record VerdictCondition(
     VerdictAxis Axis,
     VerdictOperator Operator,
     string? Threshold,
     string? Actual,
-    bool Met);
+    bool Met,
+    string? Subject = null);
 
 /// <summary>One row of the ordered decision list, evaluated against this scorecard.</summary>
 public sealed record VerdictRuleOutcome(

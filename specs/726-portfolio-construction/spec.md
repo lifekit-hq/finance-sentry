@@ -158,16 +158,20 @@ Rules 1 to 4 as above (price lens = the trailing P/E premium only); 5 `structure
 > Rules version 3 replaced v1's table, which read the fund's own structure and crowding. The fund's own trend now decides nothing.
 
 A non-equity that Yahoo types as an ETF is not `outside_universe`: it is read through its top 10 holdings. Each
-holding is scored by the single-name table (rules v3; a holding that is itself a fund, has no symbol, or cannot be
-scored counts as not BUY and not AVOID), and the fund takes its word from this small table (`Verdict` section:
-`EtfBuyWeightSharePctAbove` and `EtfRulesVersion`). A holding whose listed symbol is not an equity is looked up once
+holding is scored by the single-name table (rules v3; a holding that is itself a fund, has no symbol and is not cash, or
+cannot be scored counts as not BUY and not AVOID), and the fund takes its word from this small table (`Verdict` section:
+`EtfBuyWeightSharePctAbove` and `EtfRulesVersion`). A line listed without a symbol is cash when "cash" is a word of
+its name (`Cash`, `Cash & Other`, `USD Cash`); any other line without a symbol, such as a private company, counts as
+not scored. A holding whose listed symbol is not an equity is looked up once
 more before it is scored, through Yahoo's symbol search (cached for a day): a money-market fund (search type
 `MONEY_MARKET`) is cash; otherwise the first equity listing under the same bare code (the symbol before its exchange
 suffix) whose name shares a distinctive word with the holding's name is scored in its place, so a fund stub such as
 `005930.KQ` is scored as the company's equity `005930.KS`. Anything else counts as not scored. The share is the weight
 of holdings reading BUY or better, or AVOID, over the listed weight outside cash: cash lines are shown as cash and
 count in neither the share nor its denominator. First match fires; there is no STRONG BUY rule, so an ETF word is
-capped at BUY.
+capped at BUY. In the published rule table each look-through condition carries a `subject` naming the share it reads
+and the weight that share is taken over, such as "Share of the listed weight outside cash reading AVOID", since both
+shares sit on the one `LookThrough` axis.
 
 | # | Rule id | Word | Fires when |
 |---|---|---|---|

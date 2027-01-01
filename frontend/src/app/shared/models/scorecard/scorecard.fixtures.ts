@@ -224,13 +224,29 @@ export class ScorecardFixtures {
             ScorecardFixtures.condition('LookThrough', 'IsMissing', null, '60', false),
           ]),
           ScorecardFixtures.rule('etf_avoid', 'Avoid', false, [
-            ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '10', false),
+            ScorecardFixtures.condition(
+              'LookThrough',
+              'GreaterThan',
+              '50',
+              '10',
+              false,
+              'Share of the top-10 weight reading AVOID'
+            ),
           ]),
           ScorecardFixtures.rule(
             'etf_buy',
             'Buy',
             true,
-            [ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '60', true)],
+            [
+              ScorecardFixtures.condition(
+                'LookThrough',
+                'GreaterThan',
+                '50',
+                '60',
+                true,
+                'Share of the top-10 weight reading BUY or better'
+              ),
+            ],
             true
           ),
           ScorecardFixtures.rule('etf_otherwise', 'Wait', true, []),
@@ -352,8 +368,9 @@ export class ScorecardFixtures {
     operator: VerdictConditionDto['operator'],
     threshold: Nullable<string>,
     actual: Nullable<string>,
-    met: boolean
+    met: boolean,
+    subject?: string
   ): VerdictConditionDto {
-    return {axis, operator, threshold, actual, met};
+    return {axis, operator, threshold, actual, met, ...(subject === undefined ? {} : {subject})};
   }
 }

@@ -69,13 +69,16 @@ export const VERDICT_AXIS_LABEL: Readonly<Record<ScorecardAxisName, string>> = {
   Valuation: 'Valuation',
 };
 
-/** What a condition on each reading tests, as the rule table names it. */
+/**
+ * What a condition on each reading tests, as the rule table names it, where the condition carries no subject of its own.
+ * A fund's look-through conditions name their share in their subject, so `LookThrough` here claims neither share.
+ */
 export const VERDICT_CONDITION_SUBJECT: Readonly<Record<VerdictAxis, string>> = {
   Business: 'Business',
   PriceTag: 'Price tag',
   Timing: 'Timing note',
   Universe: 'Universe',
-  LookThrough: 'Top-10 weight reading BUY or better',
+  LookThrough: 'Look-through share',
 };
 
 /** Unit appended to a condition's threshold and value, per reading. */

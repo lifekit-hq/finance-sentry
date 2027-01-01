@@ -190,7 +190,7 @@ describe('ScorecardVerdictComponent', () => {
     expect(host.querySelector('[data-testid="look-through"]')).not.toBeNull();
     expect(host.querySelectorAll('[data-testid="look-through-holding"]')).toHaveLength(10);
     expect(text(host, 'verdict-rule-etf_buy')).toContain(
-      'Top-10 weight reading BUY or better > 50%'
+      'Share of the top-10 weight reading BUY or better > 50%'
     );
   });
 
