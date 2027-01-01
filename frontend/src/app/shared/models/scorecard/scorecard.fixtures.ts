@@ -6,6 +6,7 @@ import {
   type ScorecardDto,
   type ScorecardLookThroughDto,
   type VerdictConditionDto,
+  type VerdictDto,
   type VerdictRuleDto,
 } from './scorecard.model';
 
@@ -224,29 +225,13 @@ export class ScorecardFixtures {
             ScorecardFixtures.condition('LookThrough', 'IsMissing', null, '60', false),
           ]),
           ScorecardFixtures.rule('etf_avoid', 'Avoid', false, [
-            ScorecardFixtures.condition(
-              'LookThrough',
-              'GreaterThan',
-              '50',
-              '10',
-              false,
-              'Share of the top-10 weight reading AVOID'
-            ),
+            ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '10', false),
           ]),
           ScorecardFixtures.rule(
             'etf_buy',
             'Buy',
             true,
-            [
-              ScorecardFixtures.condition(
-                'LookThrough',
-                'GreaterThan',
-                '50',
-                '60',
-                true,
-                'Share of the top-10 weight reading BUY or better'
-              ),
-            ],
+            [ScorecardFixtures.condition('LookThrough', 'GreaterThan', '50', '60', true)],
             true
           ),
           ScorecardFixtures.rule('etf_otherwise', 'Wait', true, []),
@@ -368,9 +353,27 @@ export class ScorecardFixtures {
     operator: VerdictConditionDto['operator'],
     threshold: Nullable<string>,
     actual: Nullable<string>,
-    met: boolean,
-    subject?: string
+    met: boolean
   ): VerdictConditionDto {
-    return {axis, operator, threshold, actual, met, ...(subject === undefined ? {} : {subject})};
+    return {axis, operator, threshold, actual, met};
+  }
+
+  /**
+   * The verdict with each named rule's conditions carrying the subject the API sends for them. The subject words live in
+   * the specs: the design drift scan reads a `top-10` in this file's strings as a Tailwind spacing class.
+   */
+  public static withSubjects(
+    verdict: VerdictDto,
+    subjects: Readonly<Record<string, string>>
+  ): VerdictDto {
+    return {
+      ...verdict,
+      rules: verdict.rules.map(rule => {
+        const subject = subjects[rule.id];
+        return subject === undefined
+          ? rule
+          : {...rule, conditions: rule.conditions.map(c => ({...c, subject}))};
+      }),
+    };
   }
 }

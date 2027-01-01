@@ -642,7 +642,11 @@ describe('ScorecardUtils.lookThrough', () => {
 describe('ScorecardUtils.rules for an ETF', () => {
   // Both shares are LookThrough conditions, so only the subject tells the AVOID condition from the BUY one.
   it('labels each look-through condition by the share its subject names', () => {
-    const rules = ScorecardUtils.rules(ScorecardFixtures.etf().verdict);
+    const verdict = ScorecardFixtures.withSubjects(ScorecardFixtures.etf().verdict, {
+      etf_avoid: 'Share of the top-10 weight reading AVOID',
+      etf_buy: 'Share of the top-10 weight reading BUY or better',
+    });
+    const rules = ScorecardUtils.rules(verdict);
     const condition = (id: string) => rules.find(r => r.id === id)?.conditions[0];
 
     expect(condition('etf_avoid')).toMatchObject({

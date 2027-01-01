@@ -184,7 +184,13 @@ describe('ScorecardVerdictComponent', () => {
   });
 
   it('shows the look-through basis of an ETF verdict above the drill-down', () => {
-    const host = render(ScorecardFixtures.etf());
+    const card = ScorecardFixtures.etf();
+    const host = render({
+      ...card,
+      verdict: ScorecardFixtures.withSubjects(card.verdict, {
+        etf_buy: 'Share of the top-10 weight reading BUY or better',
+      }),
+    });
 
     expect(text(host, 'verdict-word')).toBe('BUY');
     expect(host.querySelector('[data-testid="look-through"]')).not.toBeNull();
