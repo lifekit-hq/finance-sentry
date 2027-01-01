@@ -117,6 +117,20 @@ public sealed class EtfVerdictRulesTests
         descriptions[EtfVerdictRules.Otherwise].Should().Contain("0% of its listed weight outside cash reads BUY or better");
     }
 
+    // Both shares sit on the look-through axis, so the condition's subject is all that tells the AVOID condition from the
+    // BUY one in the rule table, and it names the weight each share is taken over as the rule's description does.
+    [Fact]
+    public void EachLookThroughCondition_NamesTheShareItMeasures_AndTheWeightItIsTakenOver()
+    {
+        var topTen = Inputs(60, 70.0, 10.0) with { LookThrough = new LookThroughReading(10, 0m) };
+        var dram = Inputs(17, 0.0, 0.0) with { LookThrough = new LookThroughReading(3, 9.57m) };
+
+        Subjects(topTen).Should().Equal(
+            "Share of the top-10 weight reading AVOID", "Share of the top-10 weight reading BUY or better");
+        Subjects(dram).Should().Equal(
+            "Share of the listed weight outside cash reading AVOID", "Share of the listed weight outside cash reading BUY or better");
+    }
+
     [Fact]
     public void Evaluate_ReadsTheThresholdsFromTheOptions()
     {
@@ -140,6 +154,11 @@ public sealed class EtfVerdictRulesTests
 
         EtfVerdictRules.Reads(verdict).Should().BeFalse();
     }
+
+    private static IEnumerable<string?> Subjects(EtfVerdictInputs inputs) =>
+        EtfVerdictRules.Evaluate(inputs, Options).Rules
+            .Where(r => r.Id is EtfVerdictRules.Avoid or EtfVerdictRules.Buy)
+            .Select(r => r.Conditions.Single().Subject);
 
     private static EtfVerdictInputs Inputs(int? timing, double? buyShare, double? avoidShare) =>
         new(

@@ -184,13 +184,19 @@ describe('ScorecardVerdictComponent', () => {
   });
 
   it('shows the look-through basis of an ETF verdict above the drill-down', () => {
-    const host = render(ScorecardFixtures.etf());
+    const card = ScorecardFixtures.etf();
+    const host = render({
+      ...card,
+      verdict: ScorecardFixtures.withSubjects(card.verdict, {
+        etf_buy: 'Share of the top-10 weight reading BUY or better',
+      }),
+    });
 
     expect(text(host, 'verdict-word')).toBe('BUY');
     expect(host.querySelector('[data-testid="look-through"]')).not.toBeNull();
     expect(host.querySelectorAll('[data-testid="look-through-holding"]')).toHaveLength(10);
     expect(text(host, 'verdict-rule-etf_buy')).toContain(
-      'Top-10 weight reading BUY or better > 50%'
+      'Share of the top-10 weight reading BUY or better > 50%'
     );
   });
 

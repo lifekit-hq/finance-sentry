@@ -1,5 +1,6 @@
 namespace FinanceSentry.Modules.Research.Application.Services.Etf;
 
+using System.Text.RegularExpressions;
 using FinanceSentry.Core.Utils;
 using FinanceSentry.Modules.Research.API.Responses;
 using FinanceSentry.Modules.Research.Domain.Scoring;
@@ -31,10 +32,11 @@ public sealed record EtfLookThroughRead(
 /// holding is scored without a look-through of its own, so a fund of funds can never recurse. A holding whose own
 /// valuation read says it is not an equity is first re-resolved (<see cref="IHoldingListingResolver"/>): a money-market
 /// line is the fund's cash and stays out of both shares, and a fund stub of a listed company is scored under that
-/// company's equity listing. A holding that still cannot be scored counts against the fund and the basis says so; a fund
-/// with no holdings at all says that instead.
+/// company's equity listing. A line listed without a symbol is cash when its name says so (see <see cref="NamesCash"/>).
+/// A holding that still cannot be scored counts against the fund and the basis says so; a fund with no holdings at all
+/// says that instead.
 /// </summary>
-public sealed class EtfLookThroughReader(
+public sealed partial class EtfLookThroughReader(
     IFundHoldingsSource holdings,
     ScorecardValuationReader valuation,
     IHoldingListingResolver listings,
@@ -119,7 +121,12 @@ public sealed class EtfLookThroughReader(
     private async Task<HoldingRead> ScoreAsync(
         string fund, FundHolding holding, ScoreSingleName score, CancellationToken ct)
     {
-        if (holding.Symbol is null || holding.Symbol.Equals(fund, StringComparison.OrdinalIgnoreCase))
+        if (holding.Symbol is null)
+        {
+            return new HoldingRead(null, null, null, NamesCash(holding.Name));
+        }
+
+        if (holding.Symbol.Equals(fund, StringComparison.OrdinalIgnoreCase))
         {
             return new HoldingRead(holding.Symbol, null, null, false);
         }
@@ -158,6 +165,18 @@ public sealed class EtfLookThroughReader(
             return new HoldingRead(holding.Symbol, null, null, false);
         }
     }
+
+    /// <summary>
+    /// Whether a line listed without a symbol is the fund's cash: "cash" is a word of its name, as in "Cash", "Cash &amp;
+    /// Other" or "USD Cash". Any other unlisted line, such as a private company or a swap, is an exposure the look-through
+    /// cannot score, so it still counts against the fund.
+    /// </summary>
+    private static bool NamesCash(string? name) =>
+        name is not null
+        && NonWordRun().Split(name).Any(w => w.Equals("cash", StringComparison.OrdinalIgnoreCase));
+
+    [GeneratedRegex(@"[^\p{L}\p{Nd}]+")]
+    private static partial Regex NonWordRun();
 
     /// <summary>One holding as scored: the listing read (the source's symbol, or its equity listing), its word and rule, or cash.</summary>
     private sealed record HoldingRead(string? Symbol, VerdictWord? Word, string? FiredRuleId, bool Cash);

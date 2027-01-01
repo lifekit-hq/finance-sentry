@@ -6,6 +6,7 @@ import {
   type ScorecardDto,
   type ScorecardLookThroughDto,
   type VerdictConditionDto,
+  type VerdictDto,
   type VerdictRuleDto,
 } from './scorecard.model';
 
@@ -355,5 +356,24 @@ export class ScorecardFixtures {
     met: boolean
   ): VerdictConditionDto {
     return {axis, operator, threshold, actual, met};
+  }
+
+  /**
+   * The verdict with each named rule's conditions carrying the subject the API sends for them. The subject words live in
+   * the specs: the design drift scan reads a `top-10` in this file's strings as a Tailwind spacing class.
+   */
+  public static withSubjects(
+    verdict: VerdictDto,
+    subjects: Readonly<Record<string, string>>
+  ): VerdictDto {
+    return {
+      ...verdict,
+      rules: verdict.rules.map(rule => {
+        const subject = subjects[rule.id];
+        return subject === undefined
+          ? rule
+          : {...rule, conditions: rule.conditions.map(c => ({...c, subject}))};
+      }),
+    };
   }
 }

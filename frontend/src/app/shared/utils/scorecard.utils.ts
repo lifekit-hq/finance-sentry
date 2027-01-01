@@ -224,9 +224,9 @@ export class ScorecardUtils {
     const unit = VERDICT_CONDITION_UNIT[condition.axis];
     const operator = VERDICT_OPERATOR_LABEL[condition.operator];
     const unary = UNARY_OPERATORS.has(condition.operator);
-    const subject = unary
-      ? VERDICT_AXIS_LABEL[condition.axis]
-      : VERDICT_CONDITION_SUBJECT[condition.axis];
+    const subject =
+      condition.subject ??
+      (unary ? VERDICT_AXIS_LABEL[condition.axis] : VERDICT_CONDITION_SUBJECT[condition.axis]);
     const threshold =
       condition.threshold === null
         ? ''

@@ -93,6 +93,8 @@ public sealed class EtfLookThroughTests
         card.Verdict.Word.Should().Be(nameof(VerdictWord.Avoid));
         card.Verdict.FiredRuleId.Should().Be(EtfVerdictRules.Avoid);
         card.LookThrough!.AvoidWeightSharePct.Should().Be(70m);
+        card.Verdict.Rules.Single(r => r.Id == EtfVerdictRules.Avoid).Conditions.Single().Subject
+            .Should().EndWith("reading AVOID");
     }
 
     [Fact]
@@ -158,15 +160,37 @@ public sealed class EtfLookThroughTests
         card.LookThrough.BuyWeightSharePct.Should().Be(100m);
     }
 
-    [Fact]
-    public async Task ALineWithoutASymbol_CountsAgainstTheFund_WithoutBeingScored()
+    // A fund's cash is not a holding that failed to score, whether the source lists it under a money-market symbol or
+    // under no symbol at all: five BUY lines of 10% over the 90% outside cash is a BUY share of 55.6%, not 50%.
+    [Theory]
+    [InlineData("Cash")]
+    [InlineData("Cash & Other")]
+    [InlineData("USD CASH")]
+    public async Task ALineWithoutASymbolNamedCash_IsReadAsCash_AndLeftOutOfBothShares(string name)
     {
         var harness = new Harness(Strong(Fund));
-        harness.Holdings(Fund, [.. Ten(strong: 10).Take(9), new FundHolding(null, "Cash", 10m)]);
+        harness.Holdings(Fund, [.. Ten(strong: 5).Take(9), new FundHolding(null, name, 10m)]);
 
         var card = await harness.ReadAsync(Fund);
 
-        card.LookThrough!.Holdings[^1].Word.Should().BeNull();
+        var basis = card.LookThrough!;
+        basis.Holdings[^1].Should().Match<LookThroughHolding>(h => h.Symbol == null && h.Cash && h.Word == null);
+        basis.CashWeightPct.Should().Be(10m);
+        basis.BuyWeightSharePct.Should().Be(55.6m);
+        basis.Status.Should().Be(ScorecardLookThrough.Complete);
+        card.Verdict.Word.Should().Be(nameof(VerdictWord.Buy));
+    }
+
+    // SpaceX as the ERShares Private-Public Crossover ETF holds it: a private company, listed without a symbol.
+    [Fact]
+    public async Task ALineWithoutASymbolThatIsNotCash_CountsAgainstTheFund_WithoutBeingScored()
+    {
+        var harness = new Harness(Strong(Fund));
+        harness.Holdings(Fund, [.. Ten(strong: 10).Take(9), new FundHolding(null, "Space Exploration Technologies Corp", 10m)]);
+
+        var card = await harness.ReadAsync(Fund);
+
+        card.LookThrough!.Holdings[^1].Should().Match<LookThroughHolding>(h => h.Word == null && !h.Cash);
         card.LookThrough.Status.Should().Be(ScorecardLookThrough.Partial);
         card.LookThrough.BuyWeightSharePct.Should().Be(90m);
     }

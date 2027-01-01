@@ -248,7 +248,7 @@ public sealed record VerdictDto(
                 r.Matched,
                 r.Id == verdict.FiredRuleId,
                 r.Conditions.Select(c => new VerdictConditionDto(
-                    c.Axis.ToString(), c.Operator.ToString(), c.Threshold, c.Actual, c.Met)).ToList())).ToList(),
+                    c.Axis.ToString(), c.Operator.ToString(), c.Threshold, c.Actual, c.Met, c.Subject)).ToList())).ToList(),
             explanation.Reasons.Select(r => new VerdictReasonDto(r.Axis, r.Status.ToString(), r.Text, r.Decisive)).ToList(),
             explanation.TurnsBuyWhen,
             verdict.WaitReason,
@@ -270,13 +270,17 @@ public sealed record VerdictRuleDto(
     bool Fired,
     IReadOnlyList<VerdictConditionDto> Conditions);
 
-/// <summary>One condition with the threshold and the value it read (null = the axis is missing).</summary>
+/// <summary>
+/// One condition with the threshold and the value it read (null = the axis is missing). <see cref="Subject"/> is what it
+/// measures in words when the axis alone does not say, such as which share of a fund's weight; null otherwise.
+/// </summary>
 public sealed record VerdictConditionDto(
     string Axis,
     string Operator,
     string? Threshold,
     string? Actual,
-    bool Met);
+    bool Met,
+    string? Subject = null);
 
 /// <summary>
 /// One symbol's verdict word and the rule that fired, for a chip, plus the line saying what would turn it into BUY
