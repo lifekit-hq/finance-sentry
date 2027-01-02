@@ -5,6 +5,62 @@ All notable changes to Finance Sentry are documented here. The format follows
 [Semantic Versioning](https://semver.org/). Entries from v0.12.0 onward are
 generated automatically by [release-please](https://github.com/googleapis/release-please).
 
+## [1.27.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.26.0...v1.27.0) (2027-01-02)
+
+
+### Features
+
+* **alerts:** report failing syncs and data sources to the shared error tracker ([d8baf31](https://github.com/lifekit-hq/finance-sentry/commit/d8baf316e7bc165868205c7d70c46cb076ce7e7b))
+* **observability:** report api, MCP, gateway and browser errors to the shared tracker ([ed4cb10](https://github.com/lifekit-hq/finance-sentry/commit/ed4cb10fd6f07fd2c6d0442c22623f134c434bbe))
+* **ui:** add Change category to the Transactions detail and name money in ([fa27aba](https://github.com/lifekit-hq/finance-sentry/commit/fa27aba54a54493b9f0cab82a6a6282b39a8369c))
+* **ui:** give the remaining screens the concept's rows, sheets and panes ([f1deecf](https://github.com/lifekit-hq/finance-sentry/commit/f1deecff8d94aec932d10e9abce850d94c9f63a4))
+* **ui:** let phone list pages scroll as one and open Transactions on This month ([11f09af](https://github.com/lifekit-hq/finance-sentry/commit/11f09af5edcc1afb1a4050e79e804307971b0a6e))
+* **ui:** move the alerts screen to the agreed concept ([722fe5f](https://github.com/lifekit-hq/finance-sentry/commit/722fe5f3dbebaa4a6d43f321fa7387cb6e908639))
+* **ui:** move the main screens to the agreed concept ([fbf7e1f](https://github.com/lifekit-hq/finance-sentry/commit/fbf7e1fea2063ae4539af4220d82431d5980b8d3))
+* **ui:** say one fact under each More page entry ([7585be1](https://github.com/lifekit-hq/finance-sentry/commit/7585be197cc26f264e9d608823b2349f10ca8617))
+
+
+### Bug Fixes
+
+* **alerts:** stop logging a duplicate sync-day insert at Error when two accounts sync together ([9c5388c](https://github.com/lifekit-hq/finance-sentry/commit/9c5388c73da736ca502e0fd229cab2608b12d88f))
+* **api:** answer 503 when a provider cannot be reached, and say so on the connect screen ([f5399bc](https://github.com/lifekit-hq/finance-sentry/commit/f5399bc56054dca540d696ddea2c7385c12ef62c))
+* **deploy:** declare the error tracker label on each service ([5f909b5](https://github.com/lifekit-hq/finance-sentry/commit/5f909b5dce1231c98a7da814230576d950e69af4))
+* **frontend:** drop the black-translucent iOS status bar meta ([88c04ef](https://github.com/lifekit-hq/finance-sentry/commit/88c04efbb9ac88b16eb8052d8c2061f5212008f5))
+* **gateway:** stop forwarding cookies to the static frontend ([9c2ad02](https://github.com/lifekit-hq/finance-sentry/commit/9c2ad0269748dad9cdc28d6710bf1d9b69a3177a))
+* **http:** leave a provider failure's error level to its caller ([3ab7f7b](https://github.com/lifekit-hq/finance-sentry/commit/3ab7f7b9ea0400ed6e9e2d9cdb853f21bb708752))
+* **http:** stop retrying a provider's 501, a permanent answer ([a3e2201](https://github.com/lifekit-hq/finance-sentry/commit/a3e2201be1697770eecc4d8f1e11c581b5533c4e))
+* **mcp:** log a caller's hang-up as a 499 at Information, not an error ([24d7f9f](https://github.com/lifekit-hq/finance-sentry/commit/24d7f9f11182dfaeada7509f733ef54715567d6e))
+* **observability:** log expected startup failures below Error ([db7c61a](https://github.com/lifekit-hq/finance-sentry/commit/db7c61aa2de0018e06d2e8af1fe209f709531816))
+* **observability:** remove provider bodies inside quoted log values before the tracker ([75819f9](https://github.com/lifekit-hq/finance-sentry/commit/75819f97cbc699e21cf410e5b4a925d9e0cc6c3d))
+* **observability:** report only 5xx api exceptions to the error tracker ([0abc2fb](https://github.com/lifekit-hq/finance-sentry/commit/0abc2fbd4344df5496abc1316ac8bc24dcd82b23))
+* **radar:** read the portfolio scan's book and drift one after another ([194d0e0](https://github.com/lifekit-hq/finance-sentry/commit/194d0e0318d43a52995c77b047005f7118a7f5cf))
+* **research:** keep analyst source failure streaks across restarts ([8e82022](https://github.com/lifekit-hq/finance-sentry/commit/8e820221f1074f3fda98f527de26cbaadd404838))
+* **research:** label fund rule conditions by their share and read symbol-less cash as cash ([187c722](https://github.com/lifekit-hq/finance-sentry/commit/187c72270c53a28f60147c4907e4083af40f6aec))
+* **research:** log a GDELT phrase it would not answer below Error ([4bbd5e0](https://github.com/lifekit-hq/finance-sentry/commit/4bbd5e0243c1d7349411a9af69bf4214f9c1df61))
+* **research:** read the verdict chips' scorecards side by side ([6a962f8](https://github.com/lifekit-hq/finance-sentry/commit/6a962f81808b8d78d192df7d6c5abdb04abcde62))
+* **research:** score fund holdings under their equity listing and keep cash out of the share ([17e367a](https://github.com/lifekit-hq/finance-sentry/commit/17e367ab13ce3c453a564defc609465f1819fbc7))
+* **sync:** keep Binance's error text out of exception messages ([c3e30c5](https://github.com/lifekit-hq/finance-sentry/commit/c3e30c5e22eef232780c92d294255a0263c84d85))
+* **sync:** keep provider error bodies out of exception messages ([1e804b5](https://github.com/lifekit-hq/finance-sentry/commit/1e804b5f9aaa014a431e8d8c056fe5c357baa415))
+* **sync:** keep Revolut X's error text out of exception messages ([01a73f2](https://github.com/lifekit-hq/finance-sentry/commit/01a73f29bcf1b657433acd80a791678cb6bee282))
+* **sync:** log a provider outage in a scheduled sync as a warning, not an error ([ae0299a](https://github.com/lifekit-hq/finance-sentry/commit/ae0299aa642265982cd78eb02359c1d170cd2b40))
+* **sync:** remove a bank link in one delete instead of loading its history ([91de17b](https://github.com/lifekit-hq/finance-sentry/commit/91de17bda627518d8463104029f571186bcf96fd))
+* **ui:** give loading skeleton rows the gaps of the loaded rows ([0026850](https://github.com/lifekit-hq/finance-sentry/commit/002685052e6aa06b237227d90501a2568bf0378b))
+* **ui:** reload the unattended days with the accounts on pull to refresh ([a7f8838](https://github.com/lifekit-hq/finance-sentry/commit/a7f8838a919dd613d9b72926d21666d06d2681cc))
+* **ui:** show the alerts page as a plain list while it has no alerts ([0ff2095](https://github.com/lifekit-hq/finance-sentry/commit/0ff2095633d78743d785d64b7576900d1f4d49d9))
+* **ui:** write the order heading in sentence case and keep facts apart by gaps ([1aa9b7e](https://github.com/lifekit-hq/finance-sentry/commit/1aa9b7e3091337a508a74f9c6abb8815bccc2b64))
+* **wealth:** keep IBKR synced when only its Flex feed needs a token ([eacd1ce](https://github.com/lifekit-hq/finance-sentry/commit/eacd1ceea59b22b8820fe41590274a51590e3b7d))
+
+
+### Refactoring
+
+* **ui:** remove the ledger's unused top category and a stale lint exemption ([6a6a59b](https://github.com/lifekit-hq/finance-sentry/commit/6a6a59bfbf2dc5f8a5956988008741d3b25c4486))
+
+
+### Documentation
+
+* **design:** record Home's 320px PC rail as the agreed width ([78f52d8](https://github.com/lifekit-hq/finance-sentry/commit/78f52d8862ac7ce2ea833154da754f78baf97206))
+* **money:** name the screens that show a category breakdown in section 6 ([9a34232](https://github.com/lifekit-hq/finance-sentry/commit/9a3423272918592fecee4161c308d6ecd9953f9e))
+
 ## [1.26.0](https://github.com/lifekit-hq/finance-sentry/compare/v1.25.0...v1.26.0) (2026-12-28)
 
 
