@@ -6,6 +6,7 @@ using FinanceSentry.Modules.Research.Application.Queries;
 using FinanceSentry.Modules.Research.Application.Services;
 using FinanceSentry.Modules.Research.Domain.Scoring;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -77,8 +78,33 @@ public sealed class GetScorecardVerdictsQueryTests
         result[1].TurnsBuyWhen.Should().Be(Card("BBB", 9).Verdict.TurnsBuyWhen).And.NotBeNullOrWhiteSpace();
     }
 
-    private static GetScorecardVerdictsQueryHandler HandlerFor(Mock<IQueryHandler<GetScorecardQuery, ScorecardResult>> single) =>
-        new(single.Object, NullLogger<GetScorecardVerdictsQueryHandler>.Instance);
+    [Fact]
+    public async Task Handle_ReadsTheSymbolsSideBySide_EachInAScopeOfItsOwn_AtMostTheCapAtOnce()
+    {
+        var symbols = Enumerable.Range(0, GetScorecardVerdictsQuery.MaxConcurrentReads * 2).Select(i => $"S{i}").ToList();
+        var reads = new OverlappingReads(GetScorecardVerdictsQuery.MaxConcurrentReads);
+        var services = new ServiceCollection();
+        services.AddScoped<IQueryHandler<GetScorecardQuery, ScorecardResult>>(_ => new OverlappingRead(reads));
+
+        var result = await new GetScorecardVerdictsQueryHandler(
+                services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<GetScorecardVerdictsQueryHandler>.Instance)
+            .Handle(new GetScorecardVerdictsQuery(symbols), CancellationToken.None);
+
+        result.Select(r => r.Symbol).Should().Equal(symbols, "rows keep the order the symbols were asked in");
+        result.Should().OnlyContain(r => r.GapReason == null, "each read saw the others start beside it");
+        reads.MostAtOnce.Should().Be(GetScorecardVerdictsQuery.MaxConcurrentReads);
+        reads.Handlers.Should().HaveCount(symbols.Count, "a scope's DbContext takes one operation at a time");
+    }
+
+    private static GetScorecardVerdictsQueryHandler HandlerFor(Mock<IQueryHandler<GetScorecardQuery, ScorecardResult>> single)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped(_ => single.Object);
+        return new(
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<GetScorecardVerdictsQueryHandler>.Instance);
+    }
 
     private static Mock<IQueryHandler<GetScorecardQuery, ScorecardResult>> SingleRead(params (string Symbol, int Structure)[] cards)
     {
@@ -110,5 +136,51 @@ public sealed class GetScorecardVerdictsQueryTests
             new ScorecardCrowdingAxis("Normal", null, null, 0m, 0m, 0m, null),
             ScorecardValuationAxis.Unavailable,
             VerdictDto.From(verdict, VerdictDto.AdjustedBasis));
+    }
+
+    /// <summary>
+    /// Counts the reads in flight. The first reads wait until <c>cap</c> of them are in flight at once, so reads run one
+    /// after another time out and come back as gaps.
+    /// </summary>
+    private sealed class OverlappingReads(int cap)
+    {
+        private readonly TaskCompletionSource allStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Lock gate = new();
+        private int inFlight;
+
+        public int MostAtOnce { get; private set; }
+
+        public HashSet<OverlappingRead> Handlers { get; } = [];
+
+        public async Task<ScorecardResult> ReadAsync(OverlappingRead handler, string symbol, CancellationToken ct)
+        {
+            lock (gate)
+            {
+                Handlers.Add(handler);
+                MostAtOnce = Math.Max(MostAtOnce, ++inFlight);
+                if (inFlight == cap)
+                {
+                    allStarted.TrySetResult();
+                }
+            }
+
+            try
+            {
+                await allStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                return Card(symbol, 78);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    inFlight--;
+                }
+            }
+        }
+    }
+
+    private sealed class OverlappingRead(OverlappingReads reads) : IQueryHandler<GetScorecardQuery, ScorecardResult>
+    {
+        public Task<ScorecardResult> Handle(GetScorecardQuery query, CancellationToken ct) => reads.ReadAsync(this, query.Symbol, ct);
     }
 }
